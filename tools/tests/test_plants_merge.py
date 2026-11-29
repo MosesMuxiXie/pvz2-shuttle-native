@@ -359,10 +359,11 @@ class ShapeTest(unittest.TestCase):
         with_art = [row["id"] for row in rows if row.get("art")]
         without = [row["id"] for row in rows if not row.get("art")]
         self.assertEqual(len(with_art) + len(without), len(rows))
-        # 262 条里 23 条能在原版美术库命中，其余 239 条没有 art —— 真实缺口，
-        # 引擎按 `battle_view.cpp` 的既有兜底画占位形状，不在这里补假路径。
-        self.assertEqual(len(with_art), 23)
-        self.assertEqual(len(without), 239)
+        # 262 条里 23 条来自名册原有的 animrig/popanim 通道，222 条由
+        # tools/contentc/plant_art.py 按 SHUTTLE index 补上（187 精确 + 35 归一化），
+        # 余下 17 条原版美术库确实没有对应 base —— 保持 null，进 plant_art_gaps.json。
+        self.assertEqual(len(with_art), 245)
+        self.assertEqual(len(without), 17)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """D5: keep the headless screenshot hashes under version control instead of prose.
 
-The nine `--*-screen` / `--battle-snapshot` commands each render one frame and can write a PNG.
+The twelve `--*-screen` / `--play-script` / `--battle-snapshot` commands each render one frame and can write a PNG.
 Their byte counts and SHA-256 used to live in review documents, so every real change had to be
 copy-pasted by hand and nobody could tell "this frame was supposed to change" from "this frame
 regressed". This tool turns them into one recorded artifact:
@@ -59,7 +59,7 @@ DEFAULT_EXE = "build/desktop-gate/Release/PvZ2SHUTTLE.exe"
 ASSETS = "../../PvZ2SHUTTLE/assets"
 
 #: scene -> (argv after the executable, note). The snapshot path is appended by `argv_with_out`,
-#: never baked in here: nine scenes take it as the value of `--snapshot`, while `--battle-snapshot`
+#: never baked in here: eleven scenes take it as the value of `--snapshot`, while `--battle-snapshot`
 #: takes it as a plain third operand (its middle argument is the asset root, and it rejects a sixth
 #: token with `invalid battle preview arguments`).
 SCENES: "dict[str, tuple[list[str], str]]" = {
@@ -102,6 +102,18 @@ SCENES: "dict[str, tuple[list[str], str]]" = {
     "news": (
         ["--news", "native/generated", "--assets", ASSETS, "--frames", "3"],
         "公告页（S8-local）：条目来自 CHANGELOG.md 编译的 announcements.json，零网络",
+    ),
+    # The two frames the 2026-11-29 visual audit named: pirate_1 was the 花屏 report (two preset
+    # snapdragons whose fmt150 atlas decodes as snow) and both stages drew the front lawn instead of
+    # their own art. `--play-script` steps a fixed number of ticks from a fixed script, so unlike
+    # `--battle-snapshot` these two are byte deterministic (measured twice each).
+    "battle-pirate_1": (
+        ["--play-script", "content", "pirate_1", "--seconds", "2", "--assets", ASSETS],
+        "海盗首关第 2 秒：两株预置火龙草 + 甲板舞台 + 按 lawn_geometry 铺的格线",
+    ),
+    "battle-egypt_1": (
+        ["--play-script", "content", "egypt_1", "--seconds", "2", "--assets", ASSETS],
+        "埃及首关第 2 秒：石板舞台与实测棋盘矩形（188,124,884,496）",
     ),
 }
 

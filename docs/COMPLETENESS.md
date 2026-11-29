@@ -1100,3 +1100,127 @@ pwsh -File tools/package.ps1 -Full -SkipBuild
 
 已知限制：成就奖励仍无本地来源（`metagame.json` 的成就只有 id/title/desc 三个键，报告 U3）；每日只有 5 条金币行可领，
 其余 6 条的奖励是宝石/薄荷币，按「免费但不发币」处理；公告屏一屏只画到 y=660，第 5 条落在屏外（`--frames` 截图同样如此）。
+
+## 2.37 P0/P1 视觉审计轮（2026-11-29 晚）
+
+用户拿着一份逐项截图审计（`build/visual-audit-20261129/screens/`）要求"按这些继续更进"：P0 是
+启动到结算的完整流程、海盗首关花屏、世界场景仍是前院草坪；P1 是主菜单/地图/选关/HUD 仍是深色表格、
+图鉴/花园/商店缺图与断行。下面按这五条逐项交代做了什么、证据在哪、哪些没做到。
+
+### P0-1 启动 → 选关 → 战斗 → 结算 → 存档 → 重启继续
+
+原先只有零散的入口：`--menu` 选"世界地图/继续游戏"会直接退出菜单循环，`--battle-snapshot` 只出图
+不结算，`runFlowCycle` 无头跑一关但不存档。本轮新增 `native/src/game_loop.{hpp,cpp}`：
+
+- `pvz::runGame(contentRoot, progressPath, assetRoot, GameLoopOptions)` 在一个进程里串
+  「菜单 → 世界地图 → 选关 → 战斗 → 结算 → 存档 → 回菜单」，`Esc` 逐级返回；
+- **无参数启动 = 双击 = 进这个循环**（`main.cpp` 的 argc==1 分支），`--game` 暴露全部旗标：
+  `--content/--progress/--assets/--frames/--auto-play/--seconds/--level/--seed/--abandon/--snapshot/--quiet`；
+- `menu_view` 新增 `pvz::openMetaScreen(...)`，把图鉴/花园/成就/每日/设置/商店/公告七块屏的派发
+  从 `main.cpp` 挪进菜单层，菜单 9 行 → **10 行**（新增"公告"）。
+
+实测（`--assets` 指真实素材树，存档用临时文件）：
+
+```
+--game --content content --progress loop.json --assets <assets> --auto-play 300 --level frontyard_1
+  → {"screen":"menu","choice":"continue","level":"frontyard_1"}
+  → {"screen":"battle","level":"frontyard_1","started":true}
+  → {"screen":"battle","level":"frontyard_1","next":"frontyard_1","saved":true,"stars":0,"status":"lost"}
+--game … --auto-play 20      （不带 --level，重启语义）
+  → {"screen":"menu","choice":"continue","level":"frontyard_1"}   ← lastLevel 从存档恢复
+```
+
+结论：双击 → 选关 → 战斗 → 结算 → 存档 → 重启继续**成立**。两条诚实限制：①自动打（`--auto-play`）
+用固定策略（每行向日葵+豌豆、每 30 tick 收阳光），打 `frontyard_1` 是 `lost`，只证明流程不证明平衡；
+②`levels` 字段曾恒为 0（目录计数没接上），已改为真实关卡数（1809）。
+
+### P0-2 海盗首关花屏（根因定性，颜色未恢复）
+
+用户看到的两处雪花是 `pirate_1` 的**预置火龙草（snapdragon）**：它是 pack-only 植物，早先没有美术键，
+画的是占位框；本轮给它补上 `art` 后，`shuttle_PLANTSNAPDRAGON` 的图集被真正画出来，雪花回归。
+
+根因（artifex 取证 + 我四条独立探针）：该图集是**单页 PTX fmt 150**（1024²、`16 B/4×4`、`row_bytes 4096`、
+stream 1,048,576 B = 1 B/texel，符合"纯 ETC1"），但那 8 字节 colour 段按 ETC1 解出来是彩色雪花，
+只有 alpha 是对的。已排除：块排列（九种）、selector 位布局（两种）、`[colour|alpha]` 与 `[alpha|colour]`
+顺序、字节序（半字节反转/半互换）、强制 individual、低分辨率页（512² 同样雪花）、ETC1 modifier 表
+（`--flat` 后仍是雪花）。**同一张页里小向日葵干净、三朵大的是雪花**，说明解码器没错，是部分子图的数据
+不是 ETC1。
+
+处置：把"有噪点但整页不可用"的 base 换成**全透明占位**（保 alpha、`color_fidelity="unsupported: …"`），
+并在 `--art-audit` 里点名；受影响 240/1135 base（fmt150 156 / fmt147 82 / fmt160 2）。`pirate_1`
+第 60 tick 现在两株是"看不见的植物"（地上仍有影子），**不是雪花也不是灰板**。这条记为缺陷 **C65**
+（真实编码未解，证据五条写在缺陷行里），并把 `battle-pirate_1` / `battle-egypt_1` 两帧加进截图基线，
+两次渲染逐字节相同，可做字节门禁。
+
+### P0-3 世界场景与棋盘几何
+
+数据侧：`native/generated/lawn_geometry.json`（23,432 B，`sha256:3fd263699523c9c7`）覆盖 **26 个世界**，
+每个给 `boardRect`（含最外圈格子的整块棋盘外框，单位 = 背景图像素）+ `method` + `confidence`：
+17 `plank-lines` / 5 `green-cells` / 4 `full-art`；8 measured / 14 estimated / 4 cover。锚点：
+`frontyard (190,120,900,500)` 格 100×100（原常量，未变）、`egypt (188,124,884,496)` 格 98×99 measured、
+`pirate (192,92,488,500)` 格 54×100 estimated（无草坪绿，靠甲板板缝）、`cowboy` 同样无绿色按板缝。
+
+引擎侧（`native/src/battle_view.cpp`）：背景从 `content/worlds.json` 的 `lawn` 字段按世界加载
+（缺图回落 `lawn/frontyard.png`），非前院世界 **1:1 全屏绘制**（格线是照这张图量的，再缩放就错位），
+棋盘几何读 `lawn_geometry.json` 的 `boardRect` 现算 `cellW/cellH`；**前院帧与旧基线逐字节相同**。
+覆盖层标题改"世界中文名 · 第 N 关"，HUD 去掉 `tick N` 并加波次进度条。
+
+没做到：割草机/矿车仍是几何图形——`FRONTLAWNMOWERGROUP` 等图集同样落在 fmt150 那批（见 C65），
+等颜色解出来才能换真图。
+
+### P1 主菜单 / 世界地图 / 选关 / HUD
+
+三屏从"深色表格"改成美术化画面（auditor，两轮）：
+
+- 主菜单：`ui/bg_home.jpg` 铺满 + 暗幕 + `ui/panel.png` 九宫格托十行 + 选中行左侧 6 px 竖条；
+- 世界地图：**5×6 卡片网格**，每卡世界缩略图（`assets/world/<id>.png`，`kThumbZoom=0.32` 中心窗）
+  + 中文名 + `N 关 ★K` + 门要求药丸 + 锁定状态；右栏详情从
+  `frontyard · available` 改成"前院 / 可进入 / 175 关 · 世界门 0 / 回车进入 前院 第 1 关"；
+- 选关：**4×4 卡片网格**（16 关/页）、三颗星、中文标题（`loc::resolve(extra.name_key)`，取不到
+  就"<世界名> 第 N 关"）、`玩法 N`、通关角标、页码 `1–16 / 175`；详情删掉裸 id 与"序号"行。
+
+**顺带修掉一个真 bug**：选关屏从未设置 `SDL_SetRenderDrawBlendMode(..., SDL_BLENDMODE_BLEND)`，
+alpha 被直接写进目标，截图存成半透明像素、看图软件按白底合成 → "整屏发灰、世界图消失"。加上混合后
+92 的暗幕才真的是暗幕。
+
+### P1 图鉴 / 花园 / 商店
+
+- 图鉴：左列 **208×430 立绘框**（"先量再画"：离屏画一次、读像素求 alpha 包围盒再缩放，因为
+  db/shuttle 的 `armature.bounds` 是图集页尺寸 512/1024/2048/4096，照它缩放会把植物画成一条缝）；
+  覆盖 植物 164/167、僵尸 256/428（精确 + 近似，来源写进 JSON）；正文在构图期清理模板
+  `{KEYWORD}/{STAT}/{FLAVOR}` 与语音标记，屏幕上**一个花括号都没有**；
+- 花园：4×3 的 96×96 盆位格子，有植物画立绘、空盆画轮廓、锁定写"锁"、可收获写"可收获"；
+- 商店：每行 `ui/seedpacket.png` 打底 + 立绘（`assets/art/<world>/<stem>.png`），取不到退化为
+  色块 + 商品名"·"之后的第一个字；拒绝原因按词断行（最多 3 行、超出加 `…`）；**JSON 的 `reason`
+  保持英文原文**（t97 的断言依赖）。
+- 二轮（t118/t119）把屏幕上的内部东西清干净：图鉴的 `suncost · MISSING INFO` 六行改成
+  `阳光 100 / 冷却 快 / 护甲 普通 / 伤害 正常 / 射程 直线 / 大招 持续时间`；列表编号列（`#107` 被
+  36 px 裁成 `#10`）整列删除；名字走 `lawn_strings` zh → `content name_zh` → 才 `?id`；花园的
+  `· props · slotProps · bee · floatingText` 表名、`键/位置/解锁序`、`立绘：db/plants/…` 全部删掉；
+  掉落 id（`collectable_ba…`）改中文；所有页脚的绝对路径改"本地表 / 文件名"。商店删掉
+  `obb_com.pvz2.pla…` 那行 id、页签前的方块字（字体没有的字符）换成"底色提亮 + 2 px 下划线"。
+
+诚实限制：宝石页 8 行里只有 1 行能取到整株立绘、金币页 8/8——其余 7 株在 `assets/art/` 没有整株图，
+`db/shuttle` 图集最大帧是闪光/光圈（放大 160 px 的取证图在 `C:\pvzbuild\shopart2-picks.png`），
+照帧裁会画出发光块，所以回退了。要 8/8 得把骨骼拼成整株（`actor_view.cpp` 的 `drawActor()` 能干，
+但 `shop_render_test` 的源清单里没有 `dragonbones.cpp`/`actor_view.cpp`）。
+
+### 本轮新增/变更的门禁
+
+| 东西 | 现在 |
+| --- | --- |
+| `game_loop` ctest | 新增，覆盖存档写读、坏档三种回执、放弃战斗 |
+| 截图基线 | 10 → **12 场景**（新增 `battle-pirate_1`、`battle-egypt_1`），`battle-snapshot` 仍标 unstable |
+| `--game` / 无参数 | 进 `--help`；无参数 = 双击进游戏 |
+| 三屏 + 图鉴/花园/商店 | 六个场景重锚，理由逐条写进 `docs/PARITY_BASELINE.md` 的变更记录 |
+| 桌面 ctest | **57 项全绿** |
+
+复现：
+
+```
+PvZ2SHUTTLE.exe --game --content content --progress loop.json --assets <assets> --auto-play 300 --level frontyard_1
+PvZ2SHUTTLE.exe --play-script content pirate_1 --seconds 2 --assets <assets> --snapshot pirate.png
+PvZ2SHUTTLE.exe --worldmap-screen content --assets <assets> --frames 2
+PvZ2SHUTTLE.exe --shop-screen content --assets <assets> --page 2 --index 0 --frames 2
+python tools/snapshot_baseline.py --check --exe <exe>
+```

@@ -254,9 +254,9 @@ synthesized_vasebreaker=44
 
 | run | tests |
 | --- | --- |
-| audit | 39 |
-| python | 949 |
-| desktop | 56 |
+| audit | 40 |
+| python | 1020 |
+| desktop | 57 |
 <!-- /test-counts -->
 ## 恢复轮：护甲接线落地 + 构建环境 blocker（2026-11-23 08:10）
 
@@ -546,6 +546,6 @@ desktop **38**，三项 ledger 一致，`[ok] content, build, tests and parity a
 
 | run | tests |
 | --- | --- |
-| audit | 39 |
-| python | 949 |
-| desktop | 56 |
+| audit | 40 |
+| python | 1020 |
+| desktop | 57 |

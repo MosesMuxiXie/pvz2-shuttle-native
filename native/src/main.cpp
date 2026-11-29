@@ -9,6 +9,7 @@
 #include "engine/replay.hpp"
 #include "engine/spawn_offsets.hpp" // C4: spawnOffsetsApplied() for --run-level
 #include "flow.hpp"
+#include "game_loop.hpp"
 #include "progress.hpp"
 #include "rewards.hpp"
 #include "worldmap.hpp"
@@ -17,6 +18,7 @@
 #include "simulation.hpp"
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <optional>
 #ifdef PVZ_ENABLE_DESKTOP
 #include "battle_view.hpp"
@@ -81,8 +83,80 @@ int run(const std::vector<fs::path>& args) {
             std::cout << "PvZ2SHUTTLE " << PVZ_VERSION << "\ndata " << PVZ_DATA_VERSION << '\n';
             return 0;
         }
+        if (args.size() == 1) {
+            // T116 (P0): a double click is not an error. Running the binary with no arguments used to
+            // fall through to "expected a command and a directory" and exit 1; it now opens the game
+            // loop on the main menu, which is what the shipped zip does too.
+            pvz::GameLoopOptions options;
+            options.verbose = true;
+            const fs::path content = pvz::locateContentRoot({}, args.front());
+            return pvz::runGame(content, {}, {}, options);
+        }
+        if (args.size() >= 3 && args[1] == "--game") {
+            // The loop as one command: `--game` with no `--frames`/`--headless` is the double-click
+            // path (window, main menu, manual battles); the headless flags are what the gate drives.
+            fs::path content;
+            fs::path progressPath;
+            fs::path assetRoot;
+            fs::path snapshot;
+            pvz::GameLoopOptions options;
+            for (std::size_t i = 2; i < args.size(); ++i) {
+                const auto& flag = pvz::pathUtf8(args[i]);
+                const auto value = [&](const char* what) -> fs::path {
+                    if (i + 1 >= args.size())
+                        throw std::runtime_error(std::string(what) + " needs a value");
+                    return args[++i];
+                };
+                if (flag == "--content") {
+                    content = value("--content");
+                } else if (flag == "--progress") {
+                    progressPath = value("--progress");
+                } else if (flag == "--assets") {
+                    assetRoot = value("--assets");
+                } else if (flag == "--snapshot") {
+                    snapshot = value("--snapshot");
+                } else if (flag == "--frames") {
+                    options.frames = std::stoi(pvz::pathUtf8(value("--frames")));
+                } else if (flag == "--headless") {
+                    options.headless = true;
+                } else if (flag == "--auto-play") {
+                    options.autoPlaySeconds = parseSecondsValue(pvz::pathUtf8(value("--auto-play")));
+                } else if (flag == "--seconds") {
+                    options.seconds = parseSecondsValue(pvz::pathUtf8(value("--seconds")));
+                } else if (flag == "--level") {
+                    options.level = pvz::pathUtf8(value("--level"));
+                } else if (flag == "--seed") {
+                    options.seed = static_cast<std::uint32_t>(
+                        std::stoul(pvz::pathUtf8(value("--seed"))));
+                } else if (flag == "--abandon") {
+                    // Headless stand-in for closing the window mid-battle: nothing may be written.
+                    options.abandonBattle = true;
+                } else if (flag == "--quiet") {
+                    options.verbose = false;
+                } else {
+                    throw std::runtime_error("unknown --game option: " + flag);
+                }
+            }
+            if (content.empty()) content = pvz::locateContentRoot({}, args.front());
+            if (assetRoot.empty()) assetRoot = pvz::locateAssetRoot(content);
+            options.assetRoot = assetRoot;
+            options.snapshot = snapshot;
+            if (options.headless && options.frames <= 0) {
+                // `--headless` alone still has to stop somewhere: four screens is menu, map, list and
+                // battle, which is the whole chain.
+                options.frames = pvz::kGameLoopDefaultScreens;
+            }
+            return pvz::runGame(content, progressPath, assetRoot, options);
+        }
         if (args.size() == 2 && args[1] == "--help") {
-            std::cout << "PvZ2SHUTTLE native foundation " << PVZ_VERSION << " (data " << PVZ_DATA_VERSION << ")\nUsage:\n  --audit-content <content directory> "
+            std::cout << "PvZ2SHUTTLE native foundation " << PVZ_VERSION << " (data " << PVZ_DATA_VERSION << ")\nUsage:\n  (no arguments)  double click: opens the game loop on the main menu\n  --game <anything> [--content <dir>] [--progress <file>] [--assets <dir>] "
+                         "[--headless] [--auto-play <seconds>] [--level <id>] [--frames <n>] [--snapshot <out.png>] "
+                         "[--seed <n>] [--abandon] [--quiet]\n"
+                         "      the whole loop in one process: menu -> world map -> level list -> battle -> settle -> save -> menu,\n"
+                         "      with Esc walking back one screen at a time; --headless walks the same screens without a window\n"
+                         "      (--frames defaults to 4: menu, map, list, battle), --auto-play settles the battle on a clock,\n"
+                         "      --level skips the map, --abandon stands in for closing the window (nothing is written),\n"
+                         "      --quiet drops the per-screen JSON\n  --audit-content <content directory> "
                          "[rules.pack]\n  --worldmap <content directory> [--progress <file>]\n  --shop <content directory> [--unlock <json>] [--progress <file>] [--coins <n>] [--buy <item id>]\n  --worldmap-screen <content directory> [--progress <file>] [--assets <dir>] [--snapshot <out.png>] [--frames <n>]\n  "
                          "--launcher <asset directory>\n  --launcher-smoke <asset directory>\n  "
                          "--launcher-snapshot <asset directory> <output.bmp>\n  --play <content directory> "
@@ -864,7 +938,7 @@ if (args.size() >= 3 && args[1] == "--worldmap-screen") {
                 out = pvz::renderAlmanacHeadless(content, kind, index, frames, snapshot,
                                                  progressPath, assetRoot);
             } else if (screen == "--garden") {
-                out = pvz::renderGardenHeadless(content, frames, snapshot, assetRoot);
+                out = pvz::renderGardenHeadless(content, progressPath, frames, snapshot, assetRoot);
             } else if (screen == "--achievements") {
                 const pvz::meta::AchievementsModel model = fs::is_regular_file(table)
                                                          ? pvz::meta::AchievementsModel::load(table)
@@ -987,74 +1061,15 @@ if (args.size() >= 3 && args[1] == "--worldmap-screen") {
                 options.snapshot = snapshot;
                 options.frames = frames;
                 // The menu is a loop, not a one-shot: the meta screens live behind it, and coming
-                // back to the menu is what the player expects after closing the almanac. Headless
-                // runs (`frames > 0`) never enter that loop's screens - they report what Enter
-                // would have picked and stop, which is what the render test asserts.
+                // back to the menu is what the player expects after closing the almanac. The
+                // dispatch itself lives in `openMetaScreen()` (T116) so this flag and the game loop
+                // cannot drift apart; `false` means the choice leaves the menu for good. Headless
+                // runs (`frames > 0`) never enter the loop - they report what Enter picked and stop.
                 pvz::MenuResult result = pvz::runMainMenu(catalog, progress, options);
                 while (frames == 0) {
-                    if (result.choice == pvz::MenuChoice::almanac) {
-                        pvz::renderAlmanacHeadless(content, "plant", 0, 0, {}, progressPath,
-                                                   assetRoot);
-                    } else if (result.choice == pvz::MenuChoice::garden) {
-                        pvz::renderGardenHeadless(content, 0, {}, assetRoot);
-                    } else if (result.choice == pvz::MenuChoice::achievements ||
-                               result.choice == pvz::MenuChoice::daily) {
-                        const fs::path table = generatedTable(content, "metagame.json");
-                        const bool achievements = result.choice == pvz::MenuChoice::achievements;
-                        if (achievements) {
-                            const pvz::meta::AchievementsModel model =
-                                fs::is_regular_file(table) ? pvz::meta::AchievementsModel::load(table)
-                                                           : pvz::meta::AchievementsModel::loadShipped();
-                            pvz::meta::AchievementsOptions screen;
-                            screen.assetRoot = assetRoot;
-                            screen.progressFile = progressPath;
-                            screen.metagame = table;
-                            pvz::meta::renderAchievementsHeadless(model, screen);
-                        } else {
-                            const pvz::meta::DailyModel model =
-                                fs::is_regular_file(table) ? pvz::meta::DailyModel::load(table)
-                                                           : pvz::meta::DailyModel::loadShipped();
-                            pvz::meta::DailyOptions screen;
-                            screen.assetRoot = assetRoot;
-                            pvz::meta::renderDailyHeadless(model, screen);
-                        }
-                    } else if (result.choice == pvz::MenuChoice::shop) {
-                        // The shop is the second screen that can write the save: `runShop` calls
-                        // `pvz::shop::purchase()` and persists only when a progress path is set.
-                        pvz::ShopScreenOptions screen;
-                        screen.contentRoot = content;
-                        screen.progressFile = progressPath;
-                        screen.assetRoot = assetRoot;
-                        const pvz::Json receipt = pvz::runShop(screen);
-                        if (!progressPath.empty() && receipt.contains("lastResult") &&
-                            !receipt["lastResult"].is_null()) {
-                            // The purchase already wrote the file; re-read so the next menu frame
-                            // shows the new balance instead of the stale one.
-                            progress = pvz::loadProgress(progressPath);
-                        }
-                    } else if (result.choice == pvz::MenuChoice::news) {
-                        // S8-local: the announcements come from `announcements.json`, compiled
-                        // from CHANGELOG.md. Read-only, no socket, and frames == 0 keeps the
-                        // screen interactive until Esc.
-                        const fs::path newsTable = pvz::news::locateAnnouncements(content);
-                        pvz::news::renderNewsHeadless(newsTable.empty() ? content : newsTable, 0,
-                                                      {});
-                    } else if (result.choice == pvz::MenuChoice::settings) {
-                        // Settings is the one screen that writes the save: the mixer is already
-                        // live, so the values the player hears are the ones that get stored.
-                        pvz::SettingsOptions screen;
-                        screen.assetRoot = assetRoot;
-                        screen.state.audio = progress.audio;
-                        const pvz::SettingsResult adjusted = pvz::runSettingsScreen(screen);
-                        progress.audio = adjusted.state.audio;
-                        if (!progressPath.empty()) {
-                            const auto now = std::chrono::duration_cast<std::chrono::seconds>(
-                                                 std::chrono::system_clock::now().time_since_epoch())
-                                                 .count();
-                            pvz::saveProgress(progressPath, progress, now);
-                        }
-                    } else {
-                        break;  // continue / world map / quit leave the menu for good
+                    if (!pvz::openMetaScreen(result.choice, content, assetRoot, progressPath,
+                                             progress)) {
+                        break;
                     }
                     result = pvz::runMainMenu(catalog, progress, options);
                 }

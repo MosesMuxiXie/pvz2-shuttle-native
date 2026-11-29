@@ -1,6 +1,9 @@
 #include "almanac_view.hpp"
 #include "env_path.hpp"
 
+#include "actor_view.hpp"
+#include "art_index.hpp"
+#include "assets.hpp"
 #include "loc.hpp"
 #include "sdl_support.hpp"
 #include "text.hpp"
@@ -10,6 +13,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
+#include <set>
 #include <stdexcept>
 #include <utility>
 
@@ -71,6 +75,23 @@ std::size_t utf8Step(const std::string& text, std::size_t pos) {
     else if ((lead & 0xF0) == 0xE0) length = 3;
     else if ((lead & 0xF8) == 0xF0) length = 4;
     return std::min(text.size(), pos + length);
+}
+
+// Cuts a string at the last codepoint that still fits, so a long id cannot run into the next
+// column. Appends an ellipsis when anything was dropped.
+std::string clipToWidth(TextRenderer& text, const std::string& value, int size, float maxWidth) {
+    if (text.width(value, size) <= maxWidth) return value;
+    std::string out;
+    std::size_t at = 0;
+    while (at < value.size()) {
+        const std::size_t next = utf8Step(value, at);
+        const std::string candidate = value.substr(0, next);
+        if (text.width(candidate + "…", size) > maxWidth) break;
+        out = candidate;
+        at = next;
+    }
+    if (out.empty()) return std::string("…");
+    return out + "…";
 }
 
 // Wraps by codepoint, not by space: the descriptions are Chinese and contain no spaces at all, so
@@ -236,7 +257,8 @@ std::vector<AlmanacStat> readStats(const Json& stats) {
 
 std::vector<AlmanacEntry> readEntries(const Json& rows, const std::string& kind,
                                       const std::map<std::string, DisplayText>& display,
-                                      const loc::Strings& strings) {
+                                      const loc::Strings& strings,
+                                      std::vector<std::string>* unknowns = nullptr) {
     std::vector<AlmanacEntry> entries;
     if (!rows.is_array()) return entries;
     for (const Json& row : rows) {
@@ -257,23 +279,50 @@ std::vector<AlmanacEntry> readEntries(const Json& rows, const std::string& kind,
         entry.family = kind == "zombie" ? textField(row, "zombieClass") : familyToken(stats);
         entry.costKey = statValueKey(stats, "suncost");
         entry.hpKey = statValueKey(stats, "armor");
+        std::string contentName;
         const auto found = display.find(entry.id);
         if (found != display.end()) {
-            entry.name = found->second.name;
-            entry.nameFromContent = !entry.name.empty();
+            contentName = found->second.name;
             entry.description = found->second.description;
             entry.cost = found->second.cost;
             entry.hp = found->second.hp;
         }
-        // B6b: the content tables are hand-written and cover a subset of the roster, so the
-        // localisation table is the second source, keyed by the metagame entry's own key. Order is
-        // content name_zh -> LawnStrings -> the raw id; `nameFromContent` still means "a content
-        // table named this", so the screen can tell the three cases apart.
-        if (entry.name.empty() && !entry.nameKey.empty())
-            entry.name = loc::resolve(strings, entry.nameKey, std::string());
+        // B6b -> S8.3: the display name is Chinese or nothing. Order is LawnStrings`zh` -> the
+        // hand-written `name_zh` of the content tables -> the id (drawn with a `?` prefix, see
+        // `almanacNameText`). English is deliberately not a source: a handful of content rows carry
+        // only `name_en` (`MoonFlower`, `Nightcap`, `OlivePit`), and printing those on a Chinese
+        // screen was the same defect as printing the id. `nameFromContent` still means "a content
+        // table named this", so the existing counts and the three cases stay distinguishable.
+        entry.nameFromContent = !contentName.empty();
+        if (!entry.nameKey.empty()) {
+            // `stringRow`, not `row`: the loop variable above is the table row, and shadowing it
+            // here read as the same object in review (MSVC C4456).
+            const loc::Entry* stringRow = strings.find(entry.nameKey);
+            if (stringRow != nullptr && !stringRow->zh.empty()) entry.name = stringRow->zh;
+        }
+        if (entry.name.empty() && !contentName.empty()) entry.name = contentName;
         if (entry.description.empty() && !entry.descKey.empty())
             entry.description = loc::resolve(strings, entry.descKey, std::string());
         if (entry.name.empty()) entry.name = entry.id;
+        // S8.2: the shipped prose is a template (`{KEYWORD}范围：{STAT}…`). It is cleaned here, at the
+        // one place the row is built, so every consumer (panel, JSON, a later report) sees the same
+        // text and no brace can reach the screen. The tokens that could not be filled are collected
+        // instead of printed.
+        std::map<std::string, std::string> replaces;
+        replaces["PLANT_NAME"] = entry.name;
+        replaces["PLANT"] = entry.name;
+        replaces["ZOMBIE_NAME"] = entry.name;
+        replaces["NAME"] = entry.name;
+        if (!entry.world.empty()) replaces["WORLD"] = entry.world;
+        if (entry.cost >= 0) replaces["COST"] = std::to_string(entry.cost);
+        if (entry.hp >= 0) replaces["HP"] = std::to_string(entry.hp);
+        if (!entry.family.empty()) replaces["FAMILY"] = entry.family;
+        const TemplateText cleaned = cleanTemplateText(entry.description, replaces);
+        entry.description = cleaned.text;
+        if (unknowns != nullptr)
+            for (const std::string& token : cleaned.unknowns)
+                if (std::find(unknowns->begin(), unknowns->end(), token) == unknowns->end())
+                    unknowns->push_back(token);
         entries.push_back(std::move(entry));
     }
     // Sorted by id here rather than trusting the file's order: the table is written with
@@ -364,9 +413,10 @@ AlmanacData loadAlmanac(const std::filesystem::path& contentRoot) {
         throw std::runtime_error(pathUtf8(data.source) + ": metagame.json has no almanac block");
     const auto plants = almanac->find("plants");
     const auto zombies = almanac->find("zombies");
-    if (plants != almanac->end()) data.plants = readEntries(*plants, "plant", display.plants, strings);
+    if (plants != almanac->end())
+        data.plants = readEntries(*plants, "plant", display.plants, strings, &data.textUnknowns);
     if (zombies != almanac->end())
-        data.zombies = readEntries(*zombies, "zombie", display.zombies, strings);
+        data.zombies = readEntries(*zombies, "zombie", display.zombies, strings, &data.textUnknowns);
     return data;
 }
 
@@ -437,6 +487,484 @@ std::filesystem::path defaultAssetRoot(const std::filesystem::path& contentRoot)
     return root / "assets";
 }
 
+// ---------------------------------------------------------------------------------------------
+// S8.2: the first-frame portrait lookup and the original's inline text templates.
+// ---------------------------------------------------------------------------------------------
+namespace {
+
+/// `POPANIM_PLANT_AKEE` and `akee` have to compare equal for the third portrait step, so every
+/// prefix word and every separator is dropped first.
+std::string normalisedName(const std::string& value) {
+    std::string out;
+    for (char c : value) {
+        const auto raw = static_cast<unsigned char>(c);
+        if (std::isalnum(raw) != 0) out.push_back(static_cast<char>(std::tolower(raw)));
+    }
+    bool changed = true;
+    while (changed) {
+        changed = false;
+        for (const char* prefix : {"popanim", "zombie", "plant"}) {
+            const std::string head(prefix);
+            if (out.size() > head.size() && out.compare(0, head.size(), head) == 0) {
+                out.erase(0, head.size());
+                changed = true;
+            }
+        }
+    }
+    return out;
+}
+
+/// Markers the original uses for layout and voice cues. They are not words: deleting them leaves
+/// the sentence intact (`{KEYWORD}范围：{STAT}任何地方` -> `范围：任何地方`).
+bool markerToken(const std::string& token) {
+    static const std::set<std::string> kMarkers{"KEYWORD", "STAT", "FLAVOR", "ICON", "SOUND"};
+    if (kMarkers.count(token) != 0) return true;
+    const std::string head = token.substr(0, token.find(':'));
+    return head == "SAY" || head == "NPC_ENTER" || head == "EXCITED" || head == "PLAYFUL" ||
+           head == "SFX" || head == "VOICE";
+}
+
+/// Length in bytes of the sentence ender at `at`, 0 when there is none.
+std::size_t enderLength(const std::string& raw, std::size_t at) {
+    static const char* kEnder[] = {"\xE3\x80\x82", "\xEF\xBC\x81", "\xEF\xBC\x9F", "\xEF\xBC\x9B"};
+    for (const char* ender : kEnder)
+        if (raw.compare(at, 3, ender) == 0) return 3;
+    const char c = raw[at];
+    if (c == '\n' || c == '.' || c == '!' || c == '?') return 1;
+    return 0;
+}
+
+/// Every line trimmed, blank lines dropped: the markers sit at line starts, so removing them leaves
+/// indentation behind.
+std::string tidyLines(const std::string& value) {
+    std::string out;
+    std::size_t at = 0;
+    while (at <= value.size()) {
+        const std::size_t end = value.find('\n', at);
+        std::string line = value.substr(at, end == std::string::npos ? std::string::npos : end - at);
+        const auto first = line.find_first_not_of(" \t\r");
+        const auto last = line.find_last_not_of(" \t\r");
+        line = first == std::string::npos ? std::string() : line.substr(first, last - first + 1);
+        if (!line.empty()) {
+            if (!out.empty()) out += '\n';
+            out += line;
+        }
+        if (end == std::string::npos) break;
+        at = end + 1;
+    }
+    return out;
+}
+
+/// The first frame of `model` fitted into `box`, anchored at the model origin (feet centre, the
+/// same convention the battle view uses). False when the assets cannot answer.
+bool drawPortrait(SDL_Renderer* renderer, AssetCache& cache, const std::string& model,
+                  const SDL_FRect& box) {
+    if (model.empty()) return false;
+    const AssetCache::ModelAsset asset = cache.tryModel(model);
+    if (asset.model == nullptr || asset.texture == nullptr) return false;
+    const db::Bounds& bounds = asset.model->armature.bounds;
+    // Every rig is measured: web exports already carry the drawn extent, but SHUTTLE atlases declare
+    // the page size (512 … 4096) with sprites at pivots spread over it, and no arithmetic on that
+    // extent lands the character in the box. One offscreen draw gives the used pixels for both.
+    const bool atlasExtent = true;
+    (void)bounds;
+    // Web exports (`db/plants/…`) carry the drawn extent, so one scale fills the box. SHUTTLE atlases
+    // declare the page size instead (512, 1024, 2048, 4096), and their sprites sit at pivots spread
+    // over that page: no scale derived from it puts the character in the box, which is why a plant
+    // came out as a sliver. Those rigs are measured instead - drawn once into an offscreen target at
+    // scale 1, the used pixels give the real extent, and the second pass fits that extent.
+    SDL_Rect previous{};
+    SDL_GetRenderClipRect(renderer, &previous);
+    const SDL_Rect clip{static_cast<int>(box.x), static_cast<int>(box.y),
+                        static_cast<int>(box.w), static_cast<int>(box.h)};
+
+    float scale = 0.62f;
+    float offsetX = 0.0f;
+    float offsetY = 0.0f;
+    if (!atlasExtent) {
+        if (bounds.height > 0.0f) scale = std::min(scale, box.h * 0.85f / bounds.height);
+        if (bounds.width > 0.0f) scale = std::min(scale, box.w * 0.85f / bounds.width);
+        if (bounds.height > 0.0f && bounds.width > 0.0f && bounds.height < box.h)
+            scale = std::max(0.62f, box.h * 0.8f / bounds.height);
+        if (scale < 0.18f) scale = 0.18f;
+        offsetY = -scale * bounds.height * 0.5f;
+    } else {
+        // Measure at scale 1 with the origin in the middle of the target, then fit the used pixels.
+        SDL_Texture* target = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888,
+                                                SDL_TEXTUREACCESS_TARGET, clip.w, clip.h);
+        if (target == nullptr) return false;
+        const SDL_Texture* oldTarget = SDL_GetRenderTarget(renderer);
+        if (!SDL_SetRenderTarget(renderer, target)) {
+            SDL_DestroyTexture(target);
+            return false;
+        }
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0);
+        SDL_RenderClear(renderer);
+        ActorPose probe;
+        probe.model = model;
+        probe.scale = 1.0f;
+        probe.x = static_cast<float>(clip.w) * 0.5f;
+        probe.y = static_cast<float>(clip.h) * 0.5f;
+        const int probed = drawActor(renderer, cache, probe);
+        int minX = clip.w, minY = clip.h, maxX = -1, maxY = -1;
+        if (probed > 0) {
+            SDL_Surface* shot = SDL_RenderReadPixels(renderer, nullptr);
+            if (shot != nullptr) {
+                for (int y = 0; y < shot->h; ++y)
+                    for (int x = 0; x < shot->w; ++x) {
+                        Uint8 r = 0, g = 0, b = 0, a = 0;
+                        if (!SDL_ReadSurfacePixel(shot, x, y, &r, &g, &b, &a)) continue;
+                        if (a < 24) continue;
+                        if (x < minX) minX = x;
+                        if (y < minY) minY = y;
+                        if (x > maxX) maxX = x;
+                        if (y > maxY) maxY = y;
+                    }
+                SDL_DestroySurface(shot);
+            }
+        }
+        SDL_SetRenderTarget(renderer, const_cast<SDL_Texture*>(oldTarget));
+        SDL_DestroyTexture(target);
+        if (maxX <= minX || maxY <= minY) return false;
+        const float usedW = static_cast<float>(maxX - minX + 1);
+        const float usedH = static_cast<float>(maxY - minY + 1);
+        scale = std::min(box.w * 0.9f / usedW, box.h * 0.9f / usedH);
+        if (!(scale > 0.0f)) return false;
+        const float centreX = static_cast<float>(minX) + usedW * 0.5f;
+        const float centreY = static_cast<float>(minY) + usedH * 0.5f;
+        offsetX = -scale * (centreX - static_cast<float>(clip.w) * 0.5f);
+        offsetY = -scale * (centreY - static_cast<float>(clip.h) * 0.5f);
+    }
+
+    ActorPose pose;
+    pose.model = model;
+    pose.scale = scale;
+    pose.x = box.x + box.w * 0.5f + offsetX;
+    pose.y = box.y + box.h * 0.5f + offsetY;
+    SDL_SetRenderClipRect(renderer, &clip);
+    const int drawn = drawActor(renderer, cache, pose);
+    // SDL reports "no clip" as an empty rect; handing that back would clip the rest of the frame.
+    SDL_SetRenderClipRect(renderer, previous.w > 0 && previous.h > 0 ? &previous : nullptr);
+    return drawn > 0;
+}
+
+}  // namespace
+
+std::string PortraitTable::model(const std::string& kind, const std::string& id) const {
+    const auto found = models.find(kind + ":" + id);
+    return found == models.end() ? std::string() : found->second;
+}
+
+std::string PortraitTable::source(const std::string& kind, const std::string& id) const {
+    const auto found = sources.find(kind + ":" + id);
+    return found == sources.end() ? std::string() : found->second;
+}
+
+bool PortraitTable::fuzzy(const std::string& kind, const std::string& id) const {
+    return source(kind, id) == "fuzzy";
+}
+
+PortraitTable loadPortraits(const std::filesystem::path& contentRoot,
+                            const std::filesystem::path& assetRoot) {
+    PortraitTable table;
+    table.assetRoot = assetRoot;
+    if (assetRoot.empty()) return table;
+
+    std::string note;
+    const Json plants = readJsonOrNull(contentRoot / "plants.json", note);
+    const Json zombies = readJsonOrNull(contentRoot / "zombies.json", note);
+    const std::filesystem::path metagame = metagameTablePath(contentRoot);
+    const std::filesystem::path generated =
+        metagame.empty() ? std::filesystem::path() : metagame.parent_path();
+    const Json packPlants =
+        generated.empty() ? Json() : readJsonOrNull(generated / "plants_from_pack.json", note);
+    const Json roster =
+        generated.empty() ? Json() : readJsonOrNull(generated / "zombie_roster.json", note);
+    const ShuttleArtIndex index = loadShuttleIndex(assetRoot);
+    table.present = index.present || !plants.is_null() || !zombies.is_null();
+    if (!table.present) return table;
+
+    std::map<std::string, std::string> plantArt, zombieArt, plantPop, zombiePop;
+    const auto readRow = [](const Json& row, const char* key) {
+        const auto found = row.find(key);
+        return found == row.end() || !found->is_string() ? std::string() : found->get<std::string>();
+    };
+    if (plants.is_array())
+        for (const Json& row : plants) {
+            const std::string id = readRow(row, "id");
+            const std::string art = readRow(row, "art");
+            if (!id.empty() && !art.empty()) plantArt.emplace(id, art);
+        }
+    if (zombies.is_array())
+        for (const Json& row : zombies) {
+            const std::string id = readRow(row, "id");
+            const std::string art = readRow(row, "art");
+            if (!id.empty() && !art.empty()) zombieArt.emplace(id, art);
+        }
+    if (packPlants.is_object()) {
+        const auto rows = packPlants.find("plants");
+        if (rows != packPlants.end() && rows->is_array())
+            for (const Json& row : *rows) {
+                const std::string id = readRow(row, "id");
+                if (id.empty()) continue;
+                const std::string art = readRow(row, "art");
+                if (!art.empty()) plantArt.emplace(id, art);
+                const auto facts = row.find("packFacts");
+                if (facts != row.end() && facts->is_object()) {
+                    const std::string popAnim = readRow(*facts, "popAnim");
+                    if (!popAnim.empty()) plantPop.emplace(id, popAnim);
+                }
+            }
+    }
+    if (roster.is_object()) {
+        const auto rows = roster.find("added");
+        if (rows != roster.end() && rows->is_array())
+            for (const Json& row : *rows) {
+                const std::string id = readRow(row, "id");
+                const std::string popAnim = readRow(row, "popAnim");
+                if (!id.empty() && !popAnim.empty()) zombiePop.emplace(id, popAnim);
+            }
+    }
+
+    std::map<std::string, std::string> byPopAnim, byNormalised;
+    for (const ShuttleArt& art : index.items) {
+        if (!art.usable()) continue;
+        if (!art.popAnim.empty()) byPopAnim.emplace(art.popAnim, art.dir);
+        const std::string norm = normalisedName(art.popAnim.empty() ? art.base : art.popAnim);
+        if (!norm.empty()) byNormalised.emplace(norm, art.dir);
+    }
+
+    const auto remember = [&table](const std::string& kind, const std::string& id,
+                                   const std::string& dir, const char* source) {
+        if (dir.empty()) return;
+        const std::string key = kind + ":" + id;
+        if (table.models.count(key) != 0) return;
+        table.models.emplace(key, dir);
+        table.sources.emplace(key, source);
+    };
+    const auto lookup = [](const std::map<std::string, std::string>& table, const std::string& id) {
+        const auto found = table.find(id);
+        return found == table.end() ? std::string() : found->second;
+    };
+    const auto resolve = [&](const std::string& kind, const std::string& id,
+                             const std::string& art, const std::string& popAnim) {
+        if (id.empty()) return;
+        if (!art.empty() || !popAnim.empty()) {
+            const ArtResolution hit = resolveArt(assetRoot, index, art, popAnim);
+            if (hit.hit()) {
+                remember(kind, id, hit.dir, "art");
+                return;
+            }
+        }
+        if (!popAnim.empty()) {
+            const auto found = byPopAnim.find(popAnim);
+            if (found != byPopAnim.end()) {
+                remember(kind, id, found->second, "popAnim");
+                return;
+            }
+        }
+        // Step three: the same actor under a different suffix (`_BASIC`, `_DEFAULT`, `1`). Bounded
+        // to a twelve-character tail so `atlantis` cannot grab an unrelated long name.
+        const std::string norm = normalisedName(id);
+        if (norm.empty()) return;
+        for (const std::string& candidate : {norm, norm + "basic", norm + "default", norm + "idle"}) {
+            const auto found = byNormalised.find(candidate);
+            if (found != byNormalised.end()) {
+                remember(kind, id, found->second, "fuzzy");
+                return;
+            }
+        }
+        // Step four: the same family under a longer or shorter name (`atlantis_armor1` against the
+        // `AtlantisArmor` rig, `barrelroller` against `BarrelRollerGargantuar`). Substring either way,
+        // bounded on both sides so a short id cannot grab an unrelated long rig; the longest candidate
+        // wins so `atlantisarmor1` prefers `atlantisarmor` over `atlantis`.
+        const std::string* best = nullptr;
+        for (const auto& row : byNormalised) {
+            const std::string& name = row.first;
+            if (name.size() > norm.size() + 12 && norm.size() > name.size() + 12) continue;
+            if (name.find(norm) == std::string::npos && norm.find(name) == std::string::npos) continue;
+            if (best == nullptr || name.size() > best->size()) best = &name;
+        }
+        if (best != nullptr) {
+            remember(kind, id, byNormalised.at(*best), "fuzzy");
+            return;
+        }
+    };
+
+    std::set<std::string> plantIds, zombieIds;
+    for (const auto& row : plantArt) plantIds.insert(row.first);
+    for (const auto& row : plantPop) plantIds.insert(row.first);
+    for (const auto& row : zombieArt) zombieIds.insert(row.first);
+    for (const auto& row : zombiePop) zombieIds.insert(row.first);
+    // The screen shows the almanac roster, and most of those ids have neither a `content` row nor a
+    // roster popAnim. Resolving only the ids the tables know about left 46 of 428 zombies with a rig;
+    // walking the metagame roster is what lets the fuzzy step (below) reach the rest.
+    const Json almanacDoc = metagame.empty() ? Json() : readJsonOrNull(metagame, note);
+    const auto collectAlmanac = [&almanacDoc](const char* block, std::set<std::string>& out) {
+        if (!almanacDoc.is_object()) return;
+        const auto almanac = almanacDoc.find("almanac");
+        if (almanac == almanacDoc.end() || !almanac->is_object()) return;
+        const auto rows = almanac->find(block);
+        if (rows == almanac->end() || !rows->is_array()) return;
+        for (const Json& row : *rows) {
+            if (!row.is_object()) continue;
+            const auto id = row.find("id");
+            if (id == row.end() || !id->is_string()) continue;
+            out.insert(id->get<std::string>());
+        }
+    };
+    collectAlmanac("plants", plantIds);
+    collectAlmanac("zombies", zombieIds);
+    for (const std::string& id : plantIds)
+        resolve("plant", id, lookup(plantArt, id), lookup(plantPop, id));
+    for (const std::string& id : zombieIds)
+        resolve("zombie", id, lookup(zombieArt, id), lookup(zombiePop, id));
+    return table;
+}
+
+TemplateText cleanTemplateText(const std::string& raw,
+                               const std::map<std::string, std::string>& values) {
+    TemplateText out;
+    std::string text;
+    std::size_t sentenceStart = 0;
+    bool dropped = false;
+    const auto closeSentence = [&](bool keepEnder, const std::string& ender) {
+        if (dropped)
+            text.erase(sentenceStart);
+        else if (keepEnder)
+            text += ender;
+        sentenceStart = text.size();
+        dropped = false;
+    };
+    std::size_t at = 0;
+    while (at < raw.size()) {
+        if (raw[at] == '{') {
+            const std::size_t close = raw.find('}', at + 1);
+            if (close == std::string::npos) break;  // unterminated: nothing behind it is trustable
+            const std::string token = raw.substr(at + 1, close - at - 1);
+            at = close + 1;
+            if (markerToken(token)) continue;
+            const auto found = values.find(token);
+            if (found != values.end()) {
+                text += found->second;
+                continue;
+            }
+            dropped = true;
+            if (std::find(out.unknowns.begin(), out.unknowns.end(), token) == out.unknowns.end())
+                out.unknowns.push_back(token);
+            continue;
+        }
+        const std::size_t length = enderLength(raw, at);
+        if (length != 0) {
+            closeSentence(true, raw.substr(at, length));
+            at += length;
+            continue;
+        }
+        text.push_back(raw[at]);
+        ++at;
+    }
+    closeSentence(false, {});
+    out.text = tidyLines(stripTemplateBraces(text));
+    return out;
+}
+
+std::string stripTemplateBraces(const std::string& value) {
+    std::string out;
+    out.reserve(value.size());
+    for (char c : value) {
+        if (c == '{' || c == '}') continue;
+        out.push_back(c);
+    }
+    return out;
+}
+
+namespace {
+
+/// The sheet spells its fact types in its own vocabulary (`suncost`, `plantfoodpower`, `special2`)
+/// and, for 100 rows, literally `MISSING INFO`. This is the only place that vocabulary is turned
+/// into words a player reads; a type with no entry here is dropped from the panel instead of shown.
+const std::map<std::string, std::string>& statLabels() {
+    static const std::map<std::string, std::string> kLabels{
+        {"suncost", "阳光"},         {"recharge", "冷却"},    {"armor", "护甲"},
+        {"damage", "伤害"},          {"range", "射程"},       {"plantfoodpower", "大招"},
+        {"family", "家族"},          {"area", "范围"},        {"sunprod", "阳光产量"},
+        {"firerate", "射速"},        {"recovery", "恢复"},    {"armingtime", "准备时间"},
+        {"duration", "持续时间"},    {"special", "特殊"},     {"special1", "特殊 1"},
+        {"special2", "特殊 2"},      {"special3", "特殊 3"},  {"special4", "特殊 4"},
+    };
+    return kLabels;
+}
+
+/// A resolved value is usable only when it is a word: an empty string, the key echoed back and the
+/// sheet's own `MISSING INFO` placeholder all mean "the table has nothing here".
+bool readableValue(const std::string& value, const std::string& key) {
+    return !value.empty() && value != key && value.rfind("MISSING", 0) != 0;
+}
+
+}  // namespace
+
+std::string statLabelZh(const std::string& statType) {
+    const auto& labels = statLabels();
+    const auto found = labels.find(statType);
+    return found == labels.end() ? std::string() : found->second;
+}
+
+std::vector<FactLine> almanacFacts(const AlmanacEntry& entry, const loc::Strings& strings) {
+    std::vector<FactLine> facts;
+    std::set<std::string> used;
+    const auto push = [&facts, &used](const std::string& label, const std::string& value) {
+        if (label.empty() || value.empty() || used.count(label) != 0) return;
+        used.insert(label);
+        facts.push_back(FactLine{label, value});
+    };
+    for (const AlmanacStat& stat : entry.stats) {
+        const std::string label = statLabelZh(stat.type);
+        if (label.empty()) continue;
+        std::string value;
+        if (stat.type == "suncost") {
+            value = entry.cost >= 0 ? std::to_string(entry.cost) : std::string("—");
+        } else {
+            const std::string resolved = resolveKey(strings, stat.valueKey);
+            value = readableValue(resolved, stat.valueKey) ? resolved : std::string("—");
+        }
+        push(label, value);
+    }
+    if (used.count("阳光") == 0 && entry.cost >= 0) push("阳光", std::to_string(entry.cost));
+    // Hit points last: `content/` counts them where the sheet only grades them (`普通`, `沙包`), so
+    // the panel shows the six sheet facts first and the count only when a row has room left.
+    if (entry.hp >= 0) push("生命", std::to_string(entry.hp));
+    if (facts.size() > 6) facts.resize(6);
+    return facts;
+}
+
+std::string almanacNameText(const AlmanacEntry& entry) {
+    if (entry.name.empty()) return "?" + entry.id;
+    if (entry.name == entry.id) return "?" + entry.name;
+    return entry.name;
+}
+
+std::string almanacDataLabel() { return "数据：本地图鉴表"; }
+
+namespace {
+
+/// `content/worlds.json` is the only table that spells a world in Chinese (`egypt` → 上古埃及). The
+/// sheet's own id (`skycity`, `rift1a`, `tutorial`) has no string anywhere, so a row whose world is
+/// not in this map simply prints no world — a data token is not a name.
+std::map<std::string, std::string> readWorldNames(const std::filesystem::path& contentRoot) {
+    std::map<std::string, std::string> names;
+    std::string note;
+    const Json table = readJsonOrNull(contentRoot / "worlds.json", note);
+    if (!table.is_array()) return names;
+    for (const Json& row : table) {
+        const std::string id = textField(row, "id");
+        const std::string nameZh = textField(row, "name_zh");
+        if (!id.empty() && !nameZh.empty()) names[id] = nameZh;
+    }
+    return names;
+}
+
+}  // namespace
+
 AlmanacResult runAlmanac(const AlmanacData& data, const std::string& kind, int index,
                          const AlmanacOptions& options) {
     const auto fontFile = options.assetRoot / "ui" / "font_zh.ttc";
@@ -454,6 +982,25 @@ AlmanacResult runAlmanac(const AlmanacData& data, const std::string& kind, int i
     // The table itself so the detail panel can resolve the fact labels it only knows as keys
     // (`STAT_TOUGHNESS_ARMOR0` -> 普通). Loaded once per run, never per frame.
     const loc::Strings strings = loadStrings(data.source);
+    // S8.2: the portrait tree, plus the counts the report and the header need. The lookup is pure
+    // string work over <=1134 index rows and never loads a texture, so it stays off the frame path.
+    const std::map<std::string, std::string> worldNames = readWorldNames(options.contentRoot);
+    const PortraitTable portraits = loadPortraits(options.contentRoot, options.assetRoot);
+    AssetCache artwork(renderer, options.assetRoot);
+    int plantHave = 0;
+    int zombieHave = 0;
+    int fuzzyPortraits = 0;
+    std::vector<std::string> textUnknowns = data.textUnknowns;
+    for (const AlmanacEntry& entry : data.entries("plant")) {
+        if (portraits.model("plant", entry.id).empty()) continue;
+        ++plantHave;
+        if (portraits.fuzzy("plant", entry.id)) ++fuzzyPortraits;
+    }
+    for (const AlmanacEntry& entry : data.entries("zombie")) {
+        if (portraits.model("zombie", entry.id).empty()) continue;
+        ++zombieHave;
+        if (portraits.fuzzy("zombie", entry.id)) ++fuzzyPortraits;
+    }
 
     constexpr float kListX = 248.0f;
     constexpr float kListW = 520.0f;
@@ -555,6 +1102,41 @@ AlmanacResult runAlmanac(const AlmanacData& data, const std::string& kind, int i
             if (active) result.selectedRect = ScreenRect{rect.x, rect.y, rect.w, rect.h};
         }
 
+        // ---- left column below the categories: the selected portrait --------------------------
+        // The original shows the actor itself here; the assets decide whether this build can. A
+        // row whose artwork is missing keeps the same frame with a placeholder box and a label,
+        // because an empty column reads as a bug rather than as a gap in the rip.
+        {
+            const SDL_FRect portraitFrame{24.0f, 186.0f, 208.0f, 430.0f};
+            fill(renderer, portraitFrame, palette.panel);
+            border(renderer, portraitFrame, palette.muted);
+            const std::string model =
+                current == nullptr ? std::string() : portraits.model(currentKind, current->id);
+            const bool drawn =
+                model.empty() ? false : drawPortrait(renderer, artwork, model, portraitFrame);
+            if (!drawn) {
+                border(renderer,
+                       SDL_FRect{portraitFrame.x + 16, portraitFrame.y + 16, portraitFrame.w - 32,
+                                 portraitFrame.h - 32},
+                       palette.dim);
+                const std::string label = "暂无立绘";
+                text.draw(portraitFrame.x + (portraitFrame.w - text.width(label, 20)) * 0.5f,
+                          portraitFrame.y + portraitFrame.h * 0.5f - 12, 20, palette.warn, label);
+                const std::string why = current == nullptr
+                                            ? std::string("未选中条目")
+                                            : current->id + " 在 assets 里没有图集";
+                text.draw(portraitFrame.x + 14, portraitFrame.y + portraitFrame.h * 0.5f + 18, 15,
+                          palette.dim, clipToWidth(text, why, 15, portraitFrame.w - 28));
+            }
+            const std::string caption =
+                current == nullptr
+                    ? std::string()
+                    : (portraits.fuzzy(currentKind, current->id) ? "立绘：同族匹配" : std::string("立绘：第一帧"));
+            if (!caption.empty())
+                text.draw(portraitFrame.x + 12, portraitFrame.y + portraitFrame.h - 24, 14,
+                          palette.dim, caption);
+        }
+
         // ---- middle column: one page of twelve rows ------------------------------------------
         if (shown.total == 0) {
             text.draw(kListX, kFirstRowY + 20, 22, palette.warn, "没有图鉴条目");
@@ -570,14 +1152,28 @@ AlmanacResult runAlmanac(const AlmanacData& data, const std::string& kind, int i
                 fill(renderer, rect, background);
                 if (shown.visible[static_cast<std::size_t>(i)] == shown.index)
                     border(renderer, rect, palette.accent);
-                const std::string order = "#" + std::to_string(shown.visible[
-                                                     static_cast<std::size_t>(i)] + 1);
-                text.draw(rect.x + 10, rect.y + 4, 16, palette.dim, order);
-                text.draw(rect.x + 66, rect.y + 3, 18, entry.seen ? palette.ink : palette.dim,
-                          entry.name);
-                if (!entry.world.empty())
-                    text.draw(rect.x + kListW - 10 - text.width(entry.world, 15), rect.y + 5, 15,
-                              entry.seen ? palette.muted : palette.dim, entry.world);
+                // S8.3: the `#107` ordinal was clipped to `#10` by a 36-pixel column. A number
+                // nobody asked for is not worth widening the row for — the icon and the name carry
+                // the row now.
+                // S8.2: a 24-pixel first frame per row, so the list reads as a roster and not as a
+                // column of ids. A row without artwork keeps the slot empty rather than shifting.
+                const std::string rowModel = portraits.model(currentKind, entry.id);
+                if (!rowModel.empty()) {
+                    const SDL_FRect icon{rect.x + 8, rect.y + 2, 26, 24};
+                    fill(renderer, icon, palette.panel);
+                    if (!drawPortrait(renderer, artwork, rowModel, icon)) {
+                        fill(renderer, icon, palette.panel);
+                        border(renderer, icon, palette.dim);
+                    }
+                }
+                text.draw(rect.x + 42, rect.y + 3, 18, entry.seen ? palette.ink : palette.dim,
+                          clipToWidth(text, almanacNameText(entry), 18, kListW - 110));
+                // The right-hand tag was the sheet's world id (`tutorial`, `kongfu`, `steam`).
+                // Only a world the content table names is drawn; the rest keep the column empty.
+                const auto rowWorld = worldNames.find(entry.world);
+                if (rowWorld != worldNames.end())
+                    text.draw(rect.x + kListW - 10 - text.width(rowWorld->second, 15), rect.y + 5,
+                              15, entry.seen ? palette.muted : palette.dim, rowWorld->second);
                 if (shown.visible[static_cast<std::size_t>(i)] == shown.index)
                     result.selectedRect = ScreenRect{rect.x, rect.y, rect.w, rect.h};
             }
@@ -594,82 +1190,80 @@ AlmanacResult runAlmanac(const AlmanacData& data, const std::string& kind, int i
         border(renderer, SDL_FRect{kDetailX, 88, kDetailW, 560}, palette.muted);
         if (current != nullptr) {
             float y = 104;
-            text.draw(kDetailX + 20, y, 26, current->seen ? palette.ink : palette.dim, current->name);
-            y += 38;
-            text.draw(kDetailX + 20, y, 16, palette.dim, current->id + " · " + current->kind);
-            y += 26;
+            text.draw(kDetailX + 20, y, 26, current->seen ? palette.ink : palette.dim,
+                      almanacNameText(*current));
+            // S8.3: the `peashooter · plant` line is gone. The title above already is the name, and
+            // the id is a data key — two spellings of an internal name on a plant card is the same
+            // defect as a template brace. The id still rides in the JSON (`selectedId`).
+            y += 40;
             text.draw(kDetailX + 20, y, 18, current->seen ? palette.accent : palette.dim,
-                      current->id == current->name ? "名称：无中文文案（内容表未收录）"
+                      current->name == current->id ? "名称：缺翻译（原版未收录中文）"
                                                    : "名称：" + current->name);
             y += 26;
-            const std::string worldText =
-                current->world.empty() ? "世界：表内未标注" : "世界：" + current->world;
-            text.draw(kDetailX + 20, y, 18, palette.muted, worldText);
-            y += 26;
+            // `世界：tutorial` / `世界：rift1a` were ids, not names. The content table names 26
+            // worlds; for the expansion ids it does not name there is no string to print, so the
+            // line is simply absent instead of falling back to the sheet's token.
+            const auto worldName = worldNames.find(current->world);
+            if (current->world.empty()) {
+                text.draw(kDetailX + 20, y, 18, palette.muted, "世界：表内未标注");
+                y += 26;
+            } else if (worldName != worldNames.end()) {
+                text.draw(kDetailX + 20, y, 18, palette.muted, "世界：" + worldName->second);
+                y += 26;
+            }
             const std::string familyText =
                 current->family.empty() ? std::string("族/类型：无")
                                         : "族/类型：" + current->family;
             text.draw(kDetailX + 20, y, 18, palette.muted, familyText);
             y += 26;
 
-            // `resolveKey` answers the key itself when the table has no row, so an unresolved fact
-            // keeps the old "只有分级键" wording instead of printing a bare token. With the table
-            // present the same slot shows the localised grade (普通 / 沙包 …).
-            const std::string costValue = resolveKey(strings, current->costKey);
-            const std::string costText =
-                current->cost >= 0
-                    ? "阳光 " + std::to_string(current->cost)
-                    : (current->costKey.empty()
-                           ? std::string("阳光：表内无")
-                           : (costValue == current->costKey ? "阳光：只有分级键 " + current->costKey
-                                                            : "阳光：" + costValue));
-            text.draw(kDetailX + 20, y, 18, palette.muted, costText);
-            y += 24;
-            const std::string hpValue = resolveKey(strings, current->hpKey);
-            const std::string hpText =
-                current->hp >= 0
-                    ? "生命 " + std::to_string(current->hp)
-                    : (current->hpKey.empty()
-                           ? std::string("生命：表内无")
-                           : (hpValue == current->hpKey ? "生命：只有分级键 " + current->hpKey
-                                                        : "生命：" + hpValue));
-            text.draw(kDetailX + 20, y, 18, palette.muted, hpText);
-            y += 24;
+            // S8.3: the sun cost and the hit points used to be printed here as `阳光：表内无` /
+            // `生命：只有分级键 STAT_…`. Both are fact-sheet rows now, with Chinese labels and an
+            // em dash when the sheet has no value, so this block is only the level count.
             // The table ships a count of referencing level packages, not a first level id.
             text.draw(kDetailX + 20, y, 18, palette.muted,
-                      "出场关卡 " + std::to_string(current->levels) + " 关（表内只给计数）");
+                      "出场关卡 " + std::to_string(current->levels) + " 关");
             y += 30;
 
-            if (current->description.empty()) {
-                text.draw(kDetailX + 20, y, 17, palette.warn, "描述：metagame 表只有本地化键");
+            // S8.2: the prose ships with inline markers (`{KEYWORD}范围：{STAT}…`). Markers are
+            // deleted, the facts this panel already knows are substituted, and any sentence that
+            // still depends on a token nobody can fill is dropped — with the token counted rather
+            // than printed, because a brace on screen is the bug this task is fixing.
+            const std::string& bodyText = current->description;
+            const std::vector<std::string>& bodyUnknowns = textUnknowns;
+            if (bodyText.empty()) {
+                text.draw(kDetailX + 20, y, 17, palette.warn, "描述：原版只有模板标记，已全部删除");
                 y += 22;
-                text.draw(kDetailX + 20, y, 16, palette.dim, current->descKey);
+                if (!bodyUnknowns.empty())
+                    text.draw(kDetailX + 20, y, 15, palette.dim,
+                              "删掉的模板 " + std::to_string(bodyUnknowns.size()) + " 个");
                 y += 26;
             } else {
                 text.draw(kDetailX + 20, y, 17, palette.dim, "描述");
                 y += 22;
-                for (const std::string& line :
-                     wrapText(text, current->description, 17, kDetailW - 40, 4)) {
+                for (const std::string& line : wrapText(text, bodyText, 17, kDetailW - 40, 6)) {
                     text.draw(kDetailX + 20, y, 17, palette.ink, line);
                     y += 22;
                 }
-                y += 4;
+                if (!bodyUnknowns.empty())
+                    text.draw(kDetailX + 20, y, 14, palette.dim,
+                              "另有 " + std::to_string(bodyUnknowns.size()) + " 个模板标记已删除");
+                y += 24;
             }
 
             // The stat sheet, only the rows the panel has room for. The label is the fact name as the
             // table spells it ("Armor", "Special", …) and the value is a localisation key; with the
             // table available it becomes 普通 / 沙包 …, without it the key is shown as before.
-            int shownStats = 0;
-            for (const AlmanacStat& stat : current->stats) {
-                if (shownStats >= 6) break;
-                const std::string line = stat.type + " · " + resolveKey(strings, stat.valueKey);
-                text.draw(kDetailX + 20, y, 15, palette.dim, line);
-                y += 18;
-                ++shownStats;
+            // S8.3: the sheet's own vocabulary (`suncost`, `armor`, `MISSING INFO`) was the second
+            // half of the complaint. A grey label plus the value in body ink reads as a stat card;
+            // `almanacFacts` is shared with the test, so what it asserts is what gets painted.
+            for (const FactLine& fact : almanacFacts(*current, strings)) {
+                if (y > 574) break;
+                text.draw(kDetailX + 20, y, 16, palette.dim, fact.label);
+                text.draw(kDetailX + 20 + text.width(fact.label, 16) + 10, y, 16, palette.ink,
+                          fact.value);
+                y += 22;
             }
-            if (static_cast<int>(current->stats.size()) > shownStats)
-                text.draw(kDetailX + 20, y, 15, palette.dim,
-                          "… 另有 " + std::to_string(current->stats.size() - shownStats) + " 条");
 
             text.draw(kDetailX + 20, 596, 16,
                       current->seen ? palette.accent : palette.warn,
@@ -680,8 +1274,7 @@ AlmanacResult runAlmanac(const AlmanacData& data, const std::string& kind, int i
 
         text.draw(40, 664, 18, palette.muted,
                   "↑↓ 选择 · PgUp/PgDn 翻页（每页 12 行） · ←→ 切换分类 · Esc 退出");
-        if (!data.source.empty())
-            text.draw(40, 690, 15, palette.dim, "数据：" + pathUtf8(data.source));
+        if (!data.source.empty()) text.draw(40, 690, 15, palette.dim, almanacDataLabel());
         if (!data.note.empty()) text.draw(40, 706, 14, palette.dim, "备注：" + data.note);
 
         result.kind = currentKind;
@@ -691,6 +1284,16 @@ AlmanacResult runAlmanac(const AlmanacData& data, const std::string& kind, int i
         result.index = shown.index;
         result.selectedId = current == nullptr ? std::string() : current->id;
         result.json = almanacJson(currentKind, shown.index, shown.total);
+        // New keys only: the four the CLI has always printed keep their meaning.
+        const int plantTotal = static_cast<int>(data.entries("plant").size());
+        const int zombieTotal = static_cast<int>(data.entries("zombie").size());
+        result.json["portraits"] = Json{{"present", portraits.present},
+                                        {"plants", plantHave},
+                                        {"plantsMissing", plantTotal - plantHave},
+                                        {"zombies", zombieHave},
+                                        {"zombiesMissing", zombieTotal - zombieHave},
+                                        {"fuzzy", fuzzyPortraits}};
+        result.json["templateUnknowns"] = textUnknowns;
 
         if (!options.snapshot.empty()) saveScreenSnapshot(renderer, options.snapshot);
         sdl::require(SDL_RenderPresent(renderer), "present almanac");

@@ -88,6 +88,20 @@ struct MenuResult {
 MenuResult runMainMenu(const Catalog& catalog, const Progress& progress,
                        const MenuOptions& options);
 
+/// Opens the meta screen behind `choice` and returns when it closes.
+///
+/// Returns false for the three choices that are not meta screens (`continueGame`, `worldMap`,
+/// `quit`), which is what lets a caller write `if (!openMetaScreen(...)) break;` instead of
+/// repeating the seven-way dispatch. It exists because the game loop (T116) needs the same "the menu
+/// is a loop, the meta screens live behind it" behaviour `--menu` had, and two copies of that
+/// dispatch is how the shop's save reload went missing once already.
+///
+/// `progress` is updated in place by the two screens that can write the save (the shop and
+/// settings), so the next menu frame shows the new balance instead of a stale one.
+bool openMetaScreen(MenuChoice choice, const std::filesystem::path& contentRoot,
+                    const std::filesystem::path& assetRoot,
+                    const std::filesystem::path& progressPath, Progress& progress);
+
 /// Writes the current render target to `path`: `.png`/`.PNG` through SDL_image, anything else as
 /// BMP. Shared with the level list because both screens capture frames the same way; the copy in
 /// worldmap_view.cpp is file-static, so the chain's newer screens share this one.

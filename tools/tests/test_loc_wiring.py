@@ -41,10 +41,10 @@ SCANNED = sorted(set(WIRED) | {"level_select_view.cpp"})
 # world id the caller asked for, and the two almanac fact rows compare the resolved text against the
 # key to decide between "普通" and "只有分级键 …". Keyed by (file, identifier) -> why.
 ALLOWED_RAW_KEY_DRAWS = {
-    ("almanac_view.cpp", "descKey"): "fallback line when no table row and no content blurb",
-    ("almanac_view.cpp", "costKey"): "`costValue == current->costKey` picks the 只有分级键 wording",
-    ("almanac_view.cpp", "hpKey"): "`hpValue == current->hpKey` as above",
-    ("garden_view.cpp", "titleKey"): "`标题键 <key>` line above the resolved title",
+    # One round-two pass (t118) removed the raw-key lines from almanac_view.cpp and
+    # garden_view.cpp: the almanac stats and the garden pot details now render resolved text
+    # only, so their entries here were stale and had to go (this test fails when one is left
+    # behind - that is the point).
     ("worldmap_view.cpp", "world.id"): "a world with no table row and no content name shows its id",
     ("level_select_view.cpp", "worldId"): "screen header names the world the caller asked for",
 }

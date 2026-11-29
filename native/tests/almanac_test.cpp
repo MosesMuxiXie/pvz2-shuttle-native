@@ -227,7 +227,11 @@ int main(int argc, char** argv) {
         const fs::path plantPng = root / "almanac-plant.png";
         const pvz::Json plantJson =
             pvz::renderAlmanacHeadless(content, "plant", 0, 2, plantPng, {}, assets);
-        check(plantJson.size() == 4, "the JSON carries exactly the four wire keys");
+        // The four wire keys stay as they were; portraits/templateUnknowns are additive, so the
+        // object is allowed to grow but must never lose or rename a key the flag already prints.
+        check(plantJson.contains("screen") && plantJson.contains("kind") &&
+                  plantJson.contains("index") && plantJson.contains("total"),
+              "the four wire keys must survive: new fields are additive only");
         check(plantJson.at("screen").get<std::string>() == "almanac", "screen must be almanac");
         check(plantJson.at("kind").get<std::string>() == "plant", "kind must be plant");
         check(plantJson.at("index").get<int>() == 0, "the first entry is index 0");
@@ -307,8 +311,12 @@ int main(int argc, char** argv) {
         check(blazeleaf->name == "炽叶",
               "the almanac must print the LawnStrings name, printed " + blazeleaf->name);
         check(blazeleaf->name != blazeleaf->nameKey, "and never the key " + blazeleaf->nameKey);
-        check(blazeleaf->description.rfind("{FLAVOR}", 0) == 0,
-              "blazeleaf must carry its table description, got " +
+        // The shipped prose opens with the `{FLAVOR}` cue, which is a layout marker rather than a word:
+        // the load step deletes it, so the entry must carry the sentence behind it and no brace.
+        check(!blazeleaf->description.empty() &&
+                  blazeleaf->description.find('{') == std::string::npos &&
+                  blazeleaf->description.find("其实炽叶") == 0,
+              "blazeleaf must carry its table description with the flavour cue removed, got " +
                   blazeleaf->description.substr(0, 24));
 
         const pvz::AlmanacEntry* atlantis = findEntry(table.zombies, "atlantis");
@@ -355,9 +363,190 @@ int main(int argc, char** argv) {
               "a missing LawnStrings must still produce a frame, got " +
                   std::to_string(fs::file_size(root / "almanac-noloc.png")) + " bytes");
 
+        // ---- 11. the portraits: which rows can show the actor, and where it comes from ---------
+        // The assets tree is a rip, not a guarantee: the screen has to know which rows it can draw
+        // and say so, so the count is asserted as a floor and every model path as asset-relative.
+        const pvz::PortraitTable portraits = pvz::loadPortraits(content, assets);
+        check(portraits.present, "the portrait table must load from the shipped asset root");
+        int plantPortraits = 0;
+        int fuzzyPortraits = 0;
+        for (const pvz::AlmanacEntry& entry : table.plants) {
+            const std::string model = portraits.model("plant", entry.id);
+            if (model.empty()) continue;
+            ++plantPortraits;
+            if (portraits.fuzzy("plant", entry.id)) ++fuzzyPortraits;
+            check(model.rfind("D:", 0) != 0 && model.rfind("C:", 0) != 0,
+                  "a portrait path must be asset-relative, got " + model + " for " + entry.id);
+            check(model.find("..") == std::string::npos,
+                  "a portrait path must not climb out of the asset root: " + model);
+        }
+        int zombiePortraits = 0;
+        for (const pvz::AlmanacEntry& entry : table.zombies) {
+            if (portraits.model("zombie", entry.id).empty()) continue;
+            ++zombiePortraits;
+            if (portraits.fuzzy("zombie", entry.id)) ++fuzzyPortraits;
+        }
+        check(plantPortraits >= 140, "at least 140 of 167 plants must have artwork, got " +
+                                         std::to_string(plantPortraits));
+        check(zombiePortraits >= 150, "at least 150 of 428 zombies must have artwork, got " +
+                                          std::to_string(zombiePortraits));
+        check(fuzzyPortraits > 0,
+              "the same-family fallback must be reachable, matched " +
+                  std::to_string(fuzzyPortraits) + " entries exactly");
+        check(portraits.model("plant", "no-such-plant").empty(),
+              "an unknown id must resolve to nothing rather than to a guess");
+
+        // ---- 12. the template markers never reach the screen -----------------------------------
+        // The OBB descriptions are templates: `{KEYWORD}范围：{STAT}…`, `{FLAVOR}…`. A brace on
+        // screen is a bug, so this asserts on the cleaned text the panel actually prints.
+        int withProse = 0;
+        for (const pvz::AlmanacEntry& entry : table.plants) {
+            check(entry.description.find('{') == std::string::npos &&
+                      entry.description.find('}') == std::string::npos,
+                  "a plant description must not carry a template marker: " + entry.id + " -> " +
+                      entry.description);
+            if (!entry.description.empty()) ++withProse;
+        }
+        for (const pvz::AlmanacEntry& entry : table.zombies)
+            check(entry.description.find('{') == std::string::npos &&
+                      entry.description.find('}') == std::string::npos,
+                  "a zombie description must not carry a template marker: " + entry.id);
+        check(withProse >= 20, "cleaning must leave prose behind, kept " + std::to_string(withProse));
+
+        const pvz::TemplateText filled = pvz::cleanTemplateText(
+            "{KEYWORD}冷却：{COOLDOWN} 秒，血量 {HP}。{FLAVOR}很香。",
+            {{"COOLDOWN", "7.5"}, {"HP", "300"}});
+        check(filled.text.find("7.5") != std::string::npos && filled.text.find("300") != std::string::npos,
+              "values the save can supply must be filled in: " + filled.text);
+        check(filled.text.find('{') == std::string::npos, "filled text must have no braces");
+        check(filled.unknowns.empty(), "a fully substituted line has no unknowns");
+
+        const pvz::TemplateText dropped = pvz::cleanTemplateText("前一页。{TOTAL} 个僵尸。最后一页。");
+        check(dropped.text.find("前一页") != std::string::npos &&
+                  dropped.text.find("最后一页") != std::string::npos,
+              "a line with an unknown marker must lose only its own sentence: " + dropped.text);
+        check(dropped.text.find("个僵尸") == std::string::npos,
+              "the sentence carrying the unknown marker must be dropped");
+        check(!dropped.unknowns.empty() && dropped.unknowns[0] == "TOTAL",
+              "the dropped marker must be recorded as an unknown");
+        check(pvz::cleanTemplateText("{STAT}").text.empty(),
+              "a description made only of markers cleans to nothing");
+        check(pvz::stripTemplateBraces("a{b}c").find_first_of("{}") == std::string::npos,
+              "the last-resort strip must remove every brace");
+
+        // ---- 13. the frame publishes the portrait and template facts ---------------------------
+        pvz::AlmanacOptions portraitOptions = options;
+        portraitOptions.snapshot = root / "almanac-portraits.png";
+        const pvz::AlmanacResult portraitResult =
+            pvz::runAlmanac(table, "plant", 0, portraitOptions);
+        check(portraitResult.json.contains("portraits"), "the frame must publish a portraits block");
+        const auto& jsonPortraits = portraitResult.json["portraits"];
+        check(jsonPortraits["plants"] == plantPortraits && jsonPortraits["zombies"] == zombiePortraits,
+              "the published portrait counts must match the table");
+        check(jsonPortraits["plantsMissing"] ==
+                  static_cast<int>(table.plants.size()) - plantPortraits,
+              "the missing count must be the table's size minus the hits");
+        check(jsonPortraits["fuzzy"] == fuzzyPortraits,
+              "the fuzzy count must be published, the table says " +
+                  std::to_string(fuzzyPortraits) + " and the frame says " +
+                  std::to_string(jsonPortraits["fuzzy"].get<int>()));
+        check(portraitResult.json.contains("templateUnknowns") &&
+                  portraitResult.json["templateUnknowns"].is_array(),
+              "the frame must list the template markers it had to drop");
+        check(fs::file_size(root / "almanac-portraits.png") > 10 * 1024,
+              "the portrait frame must be a real picture, got " +
+                  std::to_string(fs::file_size(root / "almanac-portraits.png")) + " bytes");
+
+        // ---- 14. the panels speak the player's words, not the sheet's -------------------------
+        // The complaint that opened this pass was `{KEYWORD}` on screen; the same objection applies
+        // to `suncost · MISSING INFO`, `peashooter · plant` and an asset path under a portrait. What
+        // the panel paints is what `almanacFacts`/`almanacNameText` return, so this asserts there.
+        // Same derivation and the same narrow-string handoff the panel uses: `loc::load` takes a
+        // std::string, and on this platform `path.string()` is what the panel passes, so the test
+        // must not hand it a UTF-8 copy instead (the two disagree on non-ASCII paths).
+        const fs::path locRoot = pvz::metagameTablePath(content).parent_path().parent_path();
+        const pvz::loc::Strings words = pvz::loc::load(locRoot.string());
+        const pvz::AlmanacEntry* pea = nullptr;
+        for (const pvz::AlmanacEntry& entry : table.plants)
+            if (entry.id == "peashooter") pea = &entry;
+        check(pea != nullptr, "the shipped table must still carry a peashooter row");
+        const std::vector<pvz::FactLine> peaFacts = pvz::almanacFacts(*pea, words);
+        const auto factValue = [&peaFacts](const std::string& label) {
+            for (const pvz::FactLine& fact : peaFacts)
+                if (fact.label == label) return fact.value;
+            return std::string("(missing)");
+        };
+        check(factValue("阳光") == "100",
+              "the sun cost must be the content number, got " + factValue("阳光"));
+        check(factValue("冷却") == "快",
+              "the recharge grade must be 快, got " + factValue("冷却") + " (rows=" +
+                  std::to_string(words.size()) + ", source=" + words.source + ", direct=" +
+                  pvz::loc::resolve(words, "STAT_RECHARGE_RECHARGE4", "?") + ", error=" +
+                  words.error + ")");
+        check(factValue("护甲") == "普通", "the armour grade must be 普通, got " + factValue("护甲"));
+        check(factValue("伤害") == "正常", "the damage grade must be 正常, got " + factValue("伤害"));
+        check(factValue("射程") == "直线", "the range grade must be 直线, got " + factValue("射程"));
+        check(factValue("大招") == "持续时间",
+              "plantfood must read 大招 持续时间, got " + factValue("大招"));
+        check(pvz::almanacNameText(*pea) == "豌豆射手",
+              "the printable name must be the Chinese one, got " + pvz::almanacNameText(*pea));
+
+        // The tokens the sheet uses and the ones this pass removed. None may survive in a label, a
+        // value or a name anywhere in the 567 rows.
+        const char* const kForbidden[] = {"MISSING INFO", "suncost", "recharge", "armor",
+                                         "damage",       "plantfoodpower", "STAT_",
+                                         "peashooter · plant"};
+        int factsTotal = 0;
+        int unknownNames = 0;
+        for (const std::vector<pvz::AlmanacEntry>* rows : {&table.plants, &table.zombies}) {
+            for (const pvz::AlmanacEntry& entry : *rows) {
+                const std::string name = pvz::almanacNameText(entry);
+                if (!name.empty() && name[0] == '?') ++unknownNames;
+                for (const char* token : kForbidden) {
+                    check(name.find(token) == std::string::npos,
+                          std::string("an entry name must not carry the sheet's words (") + token +
+                              "): " + entry.id + " -> " + name);
+                }
+                check(name.find('{') == std::string::npos && name.find('}') == std::string::npos,
+                      "a name must not carry a template marker: " + entry.id);
+                for (const pvz::FactLine& fact : pvz::almanacFacts(entry, words)) {
+                    ++factsTotal;
+                    check(fact.label.find('{') == std::string::npos &&
+                              fact.value.find('{') == std::string::npos,
+                          "a fact must not carry a template marker: " + entry.id + " / " + fact.label);
+                    for (const char* token : kForbidden) {
+                        check(fact.label.find(token) == std::string::npos &&
+                                  fact.value.find(token) == std::string::npos,
+                              std::string("a fact must not carry the sheet's words (") + token +
+                                  "): " + entry.id + " / " + fact.label + " = " + fact.value);
+                    }
+                }
+            }
+        }
+        check(factsTotal > 500,
+              "the fact sheets must survive the relabelling, painted " + std::to_string(factsTotal));
+        // `minishroom` is the one plant the shipped table never translated; a row with no name has
+        // to announce that instead of printing its id as if it were a name.
+        const pvz::AlmanacEntry* shroom = nullptr;
+        for (const pvz::AlmanacEntry& entry : table.plants)
+            if (entry.id == "minishroom") shroom = &entry;
+        check(shroom != nullptr, "the shipped table must still carry a minishroom row");
+        check(pvz::almanacNameText(*shroom) == "?minishroom",
+              "an untranslated row must be marked, got " + pvz::almanacNameText(*shroom));
+        check(unknownNames >= 1,
+              "at least the untranslated row must be marked, got " + std::to_string(unknownNames));
+
+        const std::string dataLabel = pvz::almanacDataLabel();
+        check(dataLabel.find("native") == std::string::npos &&
+                  dataLabel.find('\\') == std::string::npos &&
+                  dataLabel.find(':') == std::string::npos,
+              "the footer must not print a path, got " + dataLabel);
+
         std::cout << "almanac render tests passed (plants=167, zombies=428, named=" << named
                   << ", fromTable=" << fromTable << ", described=" << described
-                  << ", ink=" << ink << ")\n";
+                  << ", ink=" << ink << ", plantPortraits=" << plantPortraits
+                  << ", zombiePortraits=" << zombiePortraits << ", fuzzy=" << fuzzyPortraits
+                  << ")\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

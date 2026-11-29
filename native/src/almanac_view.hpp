@@ -23,10 +23,12 @@
 // it stays visible instead of being greyed out forever.
 
 #include "catalog.hpp"
+#include "loc.hpp"
 #include "menu_view.hpp"
 #include "progress.hpp"
 
 #include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -83,6 +85,11 @@ struct AlmanacData {
     /// What could not be read (empty when everything was). Never an exception for a missing
     /// optional input: a content tree without `plants.json` still shows the almanac.
     std::string note;
+
+    /// Template tokens (`{TOTAL}`, `{NUMBER}` …) that no save value could fill. The sentence carrying
+    /// one was dropped from the prose; the token is kept here so the screen and the report can say how
+    /// much of the original text could not be restored. Empty when every marker was a layout cue.
+    std::vector<std::string> textUnknowns;
 
     /// `kind == "zombie"` selects `zombies`, anything else `plants`.
     const std::vector<AlmanacEntry>& entries(const std::string& kind) const;
@@ -164,5 +171,86 @@ Json renderAlmanacHeadless(const std::filesystem::path& contentRoot, const std::
 /// Font/artwork root used when a caller does not pass one: `PVZ_ASSET_ROOT`, then `assets/` next to
 /// the content directory, then `<workspace>/PvZ2SHUTTLE/assets`.
 std::filesystem::path defaultAssetRoot(const std::filesystem::path& contentRoot);
+
+// ---------------------------------------------------------------------------------------------
+// S8.2 bits the almanac and the garden both need: the first frame of a portrait, and the text the
+// original ships with inline template markers in it.
+// ---------------------------------------------------------------------------------------------
+
+/// Where a plant's or a zombie's first animation frame lives, per id.
+///
+/// The chain is the same one the battle view uses, widened by what the compiled tables carry:
+///   1. `db/<art>` — the legacy web export, art key from `content/` then `plants_from_pack.json`;
+///   2. the SHUTTLE index joined on the pack `popAnim` (`packFacts.popAnim`, `zombie_roster`);
+///   3. a normalized name match against the SHUTTLE index (`AKEE` -> `POPANIM_PLANT_AKEE*`), which
+///      is what lifts zombie coverage from 36 to 174 rows; `fuzzy` counts those so the report can
+///      say how many portraits are a family match rather than the exact row.
+///
+/// `missing` is "the assets have nothing under any step", i.e. the row that gets the placeholder
+/// box. Nothing here throws; a missing asset tree simply yields an empty table.
+struct PortraitTable {
+    std::filesystem::path assetRoot;
+    bool present = false;
+    /// Asset-relative model directory per `<kind>:<id>`.
+    std::map<std::string, std::string> models;
+    /// Which step answered for that key: `art`, `popAnim` or `fuzzy`. Missing keys have no row.
+    std::map<std::string, std::string> sources;
+    /// Empty when the assets have nothing for that id — the row that gets the placeholder box.
+    std::string model(const std::string& kind, const std::string& id) const;
+    std::string source(const std::string& kind, const std::string& id) const;
+    bool fuzzy(const std::string& kind, const std::string& id) const;
+};
+
+/// Reads `content/plants.json`, `content/zombies.json`, `plants_from_pack.json`, `zombie_roster.json`
+/// and `db/shuttle/index.json`. `contentRoot` is what the almanac already loads; `assetRoot` the
+/// artwork tree. A missing input yields `present == false` and empty lookups.
+PortraitTable loadPortraits(const std::filesystem::path& contentRoot,
+                            const std::filesystem::path& assetRoot);
+
+/// The original writes prose with inline markers: `{KEYWORD}范围：{STAT}任何地方`, `{FLAVOR}…`, and
+/// voice cues (`{SAY:winnie}`). The markers are not words, so they are deleted; a token the caller
+/// can fill from data (`{PLANT_NAME}`, `{WORLD}`, `{COST}` …) is substituted; a token nobody can
+/// fill drops its whole sentence, and every dropped token is reported back so the caller can print
+/// a count instead of a brace.
+struct TemplateText {
+    std::string text;
+    std::vector<std::string> unknowns;
+};
+TemplateText cleanTemplateText(const std::string& raw,
+                               const std::map<std::string, std::string>& values = {});
+
+/// Last-resort guard for the screen: nothing containing `{` or `}` reaches the renderer. Exposed so
+/// the test can assert the invariant over every shipped row rather than over a screenshot.
+std::string stripTemplateBraces(const std::string& value);
+
+// ---- the words the detail panel paints (second pass: no internal vocabulary) ------------------
+//
+// Removing the template braces left the sheet's own vocabulary on screen: `suncost · MISSING INFO`,
+// `peashooter · plant`, `native\generated\metagame.json`. Those are data structures, not a player's
+// language. The mapping lives here rather than inline in the renderer so a test can assert the very
+// strings the panel draws instead of trusting a screenshot.
+
+/// One row of the fact sheet: a grey label and a value in body ink.
+struct FactLine {
+    std::string label;
+    std::string value;
+};
+
+/// `suncost` → 阳光, `plantfoodpower` → 大招 … Empty for a type the sheet itself spells
+/// `MISSING INFO` (100 rows ship that way), which the panel drops instead of printing.
+std::string statLabelZh(const std::string& statType);
+
+/// The fact rows of the detail panel, in draw order: `{生命, 300}`, `{阳光, 100}`, `{冷却, 快}`,
+/// `{护甲, 普通}`, `{伤害, 正常}`, `{射程, 直线}`, `{大招, 持续时间}`. A value the table cannot
+/// answer becomes an em dash — never the key, never `MISSING INFO`. At most six rows fit the panel.
+std::vector<FactLine> almanacFacts(const AlmanacEntry& entry, const loc::Strings& strings);
+
+/// What the list row and the panel title show: the translated name, or `?<id>` when nothing named
+/// this row. The question mark is a display marker — the model keeps the bare id, so JSON and the
+/// existing assertions are untouched.
+std::string almanacNameText(const AlmanacEntry& entry);
+
+/// `数据：本地图鉴表` — the table's path belongs in the log, not in the footer.
+std::string almanacDataLabel();
 
 }  // namespace pvz

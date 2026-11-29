@@ -128,8 +128,13 @@ struct RewardLogEntry {
 /// the log, so this is the canonical form both the parser and the landing pass produce.
 void sortUniqueRewardLog(std::vector<RewardLogEntry>& log);
 
+/// The save schema this build writes. A file that names a higher version was written by a newer
+/// client; the loop reports it and starts from an empty save rather than silently dropping fields it
+/// does not know how to keep.
+inline constexpr int kProgressSchemaVersion = 1;
+
 struct Progress {
-  int version = 1;
+  int version = kProgressSchemaVersion;
   std::int64_t updated = 0;
   int keys = 0;
   int coins = 0;

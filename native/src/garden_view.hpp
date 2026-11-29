@@ -22,6 +22,7 @@
 #include "menu_view.hpp"
 
 #include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -85,9 +86,26 @@ struct GardenZen {
     int plantRewards = 0;
 };
 
+/// One pot: the slot the sheet describes plus what the optional save planted in it.
+struct GardenPot {
+    int index = 0;
+    std::string positionKey;
+    /// `mX, mY` as the sheet spells it, for the detail panel.
+    std::string position;
+    std::string unlockIndex;
+    bool locked = false;
+    /// Content plant id from the save; empty when the pot is empty.
+    std::string plant;
+    /// Localised plant name when `content/plants.json` carries the id.
+    std::string plantName;
+    bool harvestable = false;
+};
+
 struct GardenData {
     std::vector<GardenItem> drops;
     GardenZen zen;
+    /// The pots the screen draws, in sheet order. `plant` stays empty until a save says otherwise.
+    std::vector<GardenPot> pots;
     std::filesystem::path source;
     /// What could not be read. Empty when everything was; never an exception for a missing input.
     std::string note;
@@ -95,6 +113,43 @@ struct GardenData {
 
 /// Reads `metagame.json` (loudly when it is missing) and the `garden` block out of it.
 GardenData loadGarden(const std::filesystem::path& contentRoot);
+
+// ---- the words the garden paints (second pass: no internal vocabulary) -----------------------
+//
+// The first pass drew the sheet's own keys: `collectable_ba…`, `· props · slotProps`, `键 0`,
+// `位置 -201,-61`, `立绘：db/plants/PeashooterPLANT`. Same defect as a template brace — it is the
+// data structure talking. Exposed so a test asserts the strings, not a screenshot.
+
+/// The name a player reads for a collectable: the LawnStrings title (41 of 65 have one), then the
+/// built-in glossary for the ids that have no row, then the id itself so a row is never blank.
+/// `worlds` maps a world id to its Chinese name for the `pinata_<world>` family when available.
+std::string gardenDropName(const GardenItem& item, const std::map<std::string, std::string>& worlds = {});
+
+/// Everything the pot panel says, one field per line, so a test can assert the words.
+struct GardenPotWords {
+    /// 豌豆射手 / `?peashooter` when nothing translated it / 空盆.
+    std::string name;
+    /// 解锁：初始 — the sheet ships no star gate for a pot, so this is what the data supports.
+    std::string unlock;
+    /// 状态：已解锁 / 状态：锁定.
+    std::string state;
+    /// 可收获：是 / 可收获：否.
+    std::string harvest;
+};
+GardenPotWords gardenPotWords(const GardenPot& pot,
+                              const std::map<std::string, std::string>& plants);
+
+/// `数据：本地花园表` — the metagame path is for the log, not the footer.
+std::string gardenDataLabel();
+
+/// `存档：zen-garden-demo.json` — file name only, never a directory or a drive letter.
+std::string gardenSaveLabel(const std::filesystem::path& saveFile);
+
+/// Applies the optional planting state out of a save file. The shape it looks for is
+/// `{"zenGarden":{"pots":[{"slot":0,"plant":"peashooter","harvestable":true}, ...]}}`;
+/// the original keeps this on the account, so a shipped save has no such block and every pot
+/// stays empty. Never throws: an unreadable save leaves the pots as they are and appends a note.
+void applyGardenPlantings(GardenData& data, const std::filesystem::path& saveFile);
 
 /// One page of the drop list; `index` clamped into `[0, total-1]`, an empty table yields `total == 0`.
 struct GardenPage {
@@ -114,6 +169,9 @@ struct GardenOptions {
     std::filesystem::path contentRoot;
     /// Holds `ui/font_zh.ttc`.
     std::filesystem::path assetRoot;
+    /// Optional save with the planting state; `main.cpp` has no flag for it, so the headless
+    /// entry point reads `PVZ_PROGRESS` instead.
+    std::filesystem::path progressFile;
     /// Optional frame capture; `.png` writes PNG, anything else BMP.
     std::filesystem::path snapshot;
     /// >0 renders this many frames headlessly and returns; 0 runs the interactive window.
@@ -126,11 +184,18 @@ struct GardenResult {
     int zen = 0;
     int zenTables = 0;
     int zenPots = 0;
+    /// How many pots the save filled in.
+    int planted = 0;
     /// The collectable the cursor sat on. Empty when the table had no rows.
     std::string selectedTypeName;
+    /// The pot the cursor sat on, `"<index>:<plant-or-empty>"`. Empty when there are no pots.
+    std::string selectedPot;
+    /// Which pane the cursor is in: `"pots"` or `"drops"`.
+    std::string focus = "pots";
     /// Where the selected row was drawn, for the render test.
     ScreenRect selectedRect;
-    /// Exactly the four keys the CLI prints: `screen`, `drops`, `zen`, `pots`.
+    /// Exactly the four keys the CLI prints: `screen`, `drops`, `zen`, `pots`; the pot and focus
+    /// facts ride along as extra keys so the shipped four keep their meaning.
     Json json;
 };
 
@@ -142,6 +207,13 @@ GardenResult runGarden(const GardenData& data, int index, const GardenOptions& o
 
 /// The one call `main.cpp` needs: load, draw `frames` frames into `snapshot`, return the CLI JSON.
 Json renderGardenHeadless(const std::filesystem::path& contentRoot, int frames,
+                          const std::filesystem::path& snapshot,
+                          const std::filesystem::path& assetRoot = {});
+
+/// Same screen with an explicit save instead of the `PVZ_PROGRESS` environment variable; the
+/// `--garden --progress <file>` call site uses this one so the CLI flag means what it says.
+Json renderGardenHeadless(const std::filesystem::path& contentRoot,
+                          const std::filesystem::path& progressFile, int frames,
                           const std::filesystem::path& snapshot,
                           const std::filesystem::path& assetRoot = {});
 

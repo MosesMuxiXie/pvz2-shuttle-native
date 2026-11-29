@@ -12,11 +12,27 @@
    "width": 1280
   },
   "almanac": {
-   "bytes": 106400,
+   "bytes": 102812,
    "command": "build/desktop-gate/Release/PvZ2SHUTTLE.exe --almanac content --assets ../../PvZ2SHUTTLE/assets --frames 3 --snapshot build/snapshots/almanac.png",
    "height": 720,
    "note": "图鉴植物页首屏",
-   "sha256": "8dca6c55a275634fb5e978c78d52d71889745a42ec45f1b9af41ae591c16006d",
+   "sha256": "8b7aa75444aec39eba4d7dda55c3034b3188efc9e2fdd9202ffc84273f864fb6",
+   "width": 1280
+  },
+  "battle-egypt_1": {
+   "bytes": 1904622,
+   "command": "build/desktop-gate/Release/PvZ2SHUTTLE.exe --play-script content egypt_1 --seconds 2 --snapshot build/snapshots/battle-egypt_1.png",
+   "height": 720,
+   "note": "埃及首关第 2 秒：石板舞台与实测棋盘矩形（188,124,884,496）",
+   "sha256": "125012ba5b72b268eb4dba58f92c370f3f5a7941977d2f6c478902a85a94c52e",
+   "width": 1280
+  },
+  "battle-pirate_1": {
+   "bytes": 1236524,
+   "command": "build/desktop-gate/Release/PvZ2SHUTTLE.exe --play-script content pirate_1 --seconds 2 --assets ../../PvZ2SHUTTLE/assets --snapshot build/snapshots/battle-pirate_1.png",
+   "height": 720,
+   "note": "海盗首关第 2 秒：两株预置火龙草 + 甲板舞台 + 按 lawn_geometry 铺的格线",
+   "sha256": "83782a974352f3409ffcd3d2e769d5a4cbfdf8e0ab2405d7113473e721924bc0",
    "width": 1280
   },
   "battle-snapshot": {
@@ -37,27 +53,27 @@
    "width": 1280
   },
   "garden": {
-   "bytes": 112022,
+   "bytes": 84523,
    "command": "build/desktop-gate/Release/PvZ2SHUTTLE.exe --garden content --assets ../../PvZ2SHUTTLE/assets --frames 3 --snapshot build/snapshots/garden.png",
    "height": 720,
    "note": "花园场景；植物列表来自存档",
-   "sha256": "8704170f9d1e7e424a58af1e79620e44beb0d5327b37c178348796717c00cebd",
+   "sha256": "0e994f679d2d562fdac732f1d731a96b69f15ce2c7d301a45558dcb463df7d97",
    "width": 1280
   },
   "level-select": {
-   "bytes": 93815,
+   "bytes": 251753,
    "command": "build/desktop-gate/Release/PvZ2SHUTTLE.exe --level-select content --world egypt --assets ../../PvZ2SHUTTLE/assets --frames 3 --snapshot build/snapshots/level-select.png",
    "height": 720,
    "note": "埃及关卡列表；关卡徽章与已通关标记影响像素",
-   "sha256": "4ea63fc0f3f64b786ed4423c23f81f48acb62dfb16410022b084adf13e29d4e8",
+   "sha256": "a71f6e9782948316e8e004a1b7cd182fd42966dd8c3b5a73486c95bd14a6c25d",
    "width": 1280
   },
   "menu": {
-   "bytes": 45298,
+   "bytes": 650968,
    "command": "build/desktop-gate/Release/PvZ2SHUTTLE.exe --menu content --assets ../../PvZ2SHUTTLE/assets --frames 3 --snapshot build/snapshots/menu.png",
    "height": 720,
    "note": "S4 主菜单一帧；菜单项从 3 项增到 8 项后 rect 位置整体变化",
-   "sha256": "d639e887cf423e4b7a2f466e8d2dfe6d1d45ba297743489be8fd88b95852b1fb",
+   "sha256": "ab2bc122ad6ed50d8d4f52f6b8b90479f9a349b6471ec49e6ed7d309171245c4",
    "width": 1280
   },
   "news": {
@@ -77,11 +93,11 @@
    "width": 1280
   },
   "worldmap-screen": {
-   "bytes": 120465,
+   "bytes": 809201,
    "command": "build/desktop-gate/Release/PvZ2SHUTTLE.exe --worldmap-screen content --assets ../../PvZ2SHUTTLE/assets --frames 3 --snapshot build/snapshots/worldmap-screen.png",
    "height": 720,
    "note": "世界地图：选中世界与星数来自存档，默认空存档",
-   "sha256": "dfc07d8da44cbdea06a572eea31f9746d8f1203410530777aefcdd83160861c4",
+   "sha256": "fb4104224537305b8a6056602cd3cd0245c67c4a97313a77430ab991b49ad711",
    "width": 1280
   }
  }

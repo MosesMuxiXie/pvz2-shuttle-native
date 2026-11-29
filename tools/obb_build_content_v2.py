@@ -412,8 +412,7 @@ def build_plants_roster(manual_path: Path | None = None,
 
 def write_plants_roster(result: plants_merge.MergeResult | None = None) -> plants_merge.MergeResult:
     result = result or build_plants_roster()
-    plants_merge.DEFAULT_MANUAL.write_bytes(plants_merge.render(result.rows))
-    plants_merge.DEFAULT_BLOCKED.write_bytes(plants_merge.render_blocked(result.blocked))
+    plants_merge.write_outputs(result)
     return result
 
 
@@ -763,7 +762,8 @@ def main(argv: list[str] | None = None) -> int:
             on_disk = -1
         print(f"  plants={on_disk} authored={rc['authored']} pack={rc['pack']} "
               f"playable={rc['playable']} blocked={rc['blocked']} "
-              f"conflicts={rc['conflicts']} merged={rc['total']} packRoster={rc['packRoster']}")
+              f"conflicts={rc['conflicts']} merged={rc['total']} packRoster={rc['packRoster']} "
+              f"artKeys={rc.get('artKeys', -1)} artMissing={rc.get('artMissing', -1)}")
         if mismatches:
             print(f"mismatches (first {len(mismatches)}):")
             for line in mismatches:

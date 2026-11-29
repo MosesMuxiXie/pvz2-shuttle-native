@@ -42,11 +42,13 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 from tools.contentc import emit  # noqa: E402
+from tools.contentc import plant_art  # noqa: E402
 
 DEFAULT_MANUAL = ROOT / "content" / "plants.json"
 DEFAULT_PACK = ROOT / "native" / "generated" / "plants_from_pack.json"
 DEFAULT_PLAYABLE = ROOT / "native" / "generated" / "plant_playable.json"
 DEFAULT_BLOCKED = ROOT / "native" / "generated" / "plant_blocked.json"
+DEFAULT_GAPS = plant_art.DEFAULT_GAPS
 MARKER = "plants-merge-v1"
 BLOCKED_MARKER = "plant-blocked-v1"
 PACK_SOURCE = "pack"
@@ -75,6 +77,7 @@ class MergeResult:
     conflicts: list[str] = field(default_factory=list)
     pack_only: list[str] = field(default_factory=list)
     blocked: dict = field(default_factory=dict)
+    art: plant_art.ArtResult | None = None
 
     @property
     def total(self) -> int:
@@ -281,12 +284,20 @@ def merge_rows(manual: list[dict], pack: list[dict],
 
 
 def build(manual_path: Path = DEFAULT_MANUAL, pack_path: Path = DEFAULT_PACK,
-          playable_path: Path = DEFAULT_PLAYABLE) -> MergeResult:
+          playable_path: Path = DEFAULT_PLAYABLE,
+          index_path: Path = plant_art.DEFAULT_INDEX,
+          assets: Path = plant_art.DEFAULT_ASSETS) -> MergeResult:
     manual = load_manual(manual_path)
     playable_new, blocked, playable_authored = load_playable(playable_path)
     pack, skipped, roster_total = load_pack(pack_path, allow=playable_new)
-    return merge_rows(manual, pack, skipped, blocked,
-                      playable_authored=len(playable_authored), pack_roster=roster_total)
+    result = merge_rows(manual, pack, skipped, blocked,
+                        playable_authored=len(playable_authored), pack_roster=roster_total)
+    # 美术键在合并之后统一补：只有 pack 行是候选，手工行一根手指都不碰。
+    result.art = plant_art.apply(result.rows, index=plant_art.load_index(index_path),
+                                 assets=assets)
+    result.counts["artKeys"] = result.art.counts["packWithArt"]
+    result.counts["artMissing"] = result.art.counts["missing"]
+    return result
 
 
 def render(rows: list[dict]) -> bytes:
@@ -298,14 +309,36 @@ def render_blocked(payload: dict) -> bytes:
     return emit.dumps(payload).encode("utf-8")
 
 
+def render_gaps(result: MergeResult) -> bytes:
+    """17 条没命中美术库的行：名册里 ``art`` 仍是 null，但缺口要可审计。"""
+    art = result.art
+    if art is None:
+        pack_rows = [row for row in result.rows if row.get("source") == PACK_SOURCE]
+        art = plant_art.apply(pack_rows)
+    return plant_art.render_gaps(plant_art.gaps_payload(art))
+
+
+def write_outputs(result: MergeResult, target: Path = DEFAULT_MANUAL,
+                  blocked_path: Path = DEFAULT_BLOCKED,
+                  gaps_path: Path = DEFAULT_GAPS) -> None:
+    """三份产物一次写完：名册、被阻断行、美术缺口。"""
+    Path(target).write_bytes(render(result.rows))
+    Path(blocked_path).write_bytes(render_blocked(result.blocked))
+    Path(gaps_path).parent.mkdir(parents=True, exist_ok=True)
+    Path(gaps_path).write_bytes(render_gaps(result))
+
+
 def check(target: Path = DEFAULT_MANUAL, manual_path: Path = DEFAULT_MANUAL,
           pack_path: Path = DEFAULT_PACK, playable_path: Path = DEFAULT_PLAYABLE,
-          blocked_path: Path = DEFAULT_BLOCKED) -> tuple[bool, str, MergeResult]:
-    """盘上两份产物是否等于重新合并的结果（逐字节）。"""
+          blocked_path: Path = DEFAULT_BLOCKED,
+          gaps_path: Path = DEFAULT_GAPS) -> tuple[bool, str, MergeResult]:
+    """盘上三份产物是否等于重新合并的结果（逐字节）。"""
     result = build(manual_path, pack_path, playable_path)
     problems: list[str] = []
     for path, expected in ((Path(target), render(result.rows)),
-                           (Path(blocked_path), render_blocked(result.blocked))):
+                           (Path(blocked_path), render_blocked(result.blocked)),
+                           (Path(gaps_path), render_gaps(result))):
+
         if not path.is_file():
             problems.append(f"{path} 不存在")
             continue
@@ -314,14 +347,17 @@ def check(target: Path = DEFAULT_MANUAL, manual_path: Path = DEFAULT_MANUAL,
             problems.append(f"{path} 与合并结果不一致（盘上 {len(actual)} B / 期望 {len(expected)} B）")
     if problems:
         return False, "；".join(problems), result
-    return True, f"{Path(target)} 与 {Path(blocked_path)} 已是最新", result
+    return (True,
+            f"{Path(target)}、{Path(blocked_path)} 与 {Path(gaps_path)} 已是最新",
+            result)
 
 
 def summarize(result: MergeResult) -> str:
     c = result.counts
     return (f"plants={c['total']} authored={c['authored']} pack={c['pack']} "
             f"conflicts={c['conflicts']} playable={c['playable']} blocked={c['blocked']} "
-            f"packRoster={c['packRoster']}")
+            f"packRoster={c['packRoster']} artKeys={c.get('artKeys', -1)} "
+            f"artMissing={c.get('artMissing', -1)}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -331,13 +367,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--playable", type=Path, default=DEFAULT_PLAYABLE)
     ap.add_argument("--out", type=Path, default=DEFAULT_MANUAL)
     ap.add_argument("--blocked", type=Path, default=DEFAULT_BLOCKED)
+    ap.add_argument("--gaps", type=Path, default=DEFAULT_GAPS)
     ap.add_argument("--check", action="store_true", help="只比对，不写盘；不一致退 1")
     ap.add_argument("-n", "--dry-run", action="store_true", help="只打印计数，不写盘")
     args = ap.parse_args(argv)
 
     try:
         if args.check:
-            ok, message, result = check(args.out, args.manual, args.pack, args.playable, args.blocked)
+            ok, message, result = check(args.out, args.manual, args.pack, args.playable,
+                                        args.blocked, args.gaps)
             print(f"{MARKER}: {summarize(result)}")
             print(message)
             return 0 if ok else 1
@@ -352,10 +390,10 @@ def main(argv: list[str] | None = None) -> int:
               + (" …" if len(result.conflicts) > 12 else ""))
     if args.dry_run:
         return 0
-    args.out.write_bytes(render(result.rows))
-    args.blocked.write_bytes(render_blocked(result.blocked))
+    write_outputs(result, args.out, args.blocked, args.gaps)
     print(f"wrote {args.out} ({args.out.stat().st_size} B)")
     print(f"wrote {args.blocked} ({args.blocked.stat().st_size} B)")
+    print(f"wrote {args.gaps} ({args.gaps.stat().st_size} B)")
     return 0
 
 

@@ -49,4 +49,14 @@ Json renderShopHeadless(const std::filesystem::path& contentRoot,
 /// final screen state plus `lastResult` (the receipt of the last Enter, or null).
 Json runShop(const ShopScreenOptions& options);
 
+/// How many image files the shop has decoded since the process started. Row icons are cached per
+/// relative path (a missing file is cached as "missing"), so rendering a second frame must not move
+/// this number; the tests assert exactly that.
+std::size_t shopImageDecodeCount();
+
+/// Seed rows drawn on the last frame and how many of those resolved to real art (`art/**` or a
+/// DragonBones frame). The ratio is the number the shop report quotes as "N of 8 rows".
+std::size_t shopPortraitHits();
+std::size_t shopPortraitTries();
+
 }  // namespace pvz

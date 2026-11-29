@@ -116,6 +116,21 @@ target_link_libraries(pvz_progress PUBLIC pvz_catalog pvz_engine)
 add_library(pvz_shop src/shop.cpp)
 target_link_libraries(pvz_shop PUBLIC pvz_progress)
 # T46: the S4 loop as a library — pick the level a save points at, play it, fold the result back.
+# P0: the game loop (menu -> map -> level -> battle -> settle -> save). It is SDL-free; the windowed
+# branch is compiled out behind PVZ_ENABLE_DESKTOP, so `game_loop_test` runs in the audit build.
+add_library(pvz_game_loop src/game_loop.cpp)
+target_link_libraries(pvz_game_loop PUBLIC pvz_flow pvz_progress pvz_catalog pvz_engine)
+pvz_warnings(pvz_game_loop)
+
+# The loop owns the screens the player walks through, so in a desktop build it has to be able to
+# draw them: without this define `--game --snapshot` answered "this build has no renderer" and the
+# interactive path never opened a window. `pvz_launcher` does not depend on `pvz_game_loop`, so this
+# is not a cycle.
+if(PVZ_ENABLE_DESKTOP)
+    target_compile_definitions(pvz_game_loop PRIVATE PVZ_ENABLE_DESKTOP=1)
+    target_link_libraries(pvz_game_loop PUBLIC pvz_launcher)
+endif()
+
 # No SDL and no window, so `flow_test` runs in the audit configuration and `--flow` works headless;
 # the desktop screens call the same pick, so "continue" cannot disagree with a scripted run.
 add_library(pvz_flow src/flow.cpp)
@@ -127,7 +142,7 @@ target_compile_definitions(PvZ2SHUTTLE PRIVATE PVZ_VERSION="${PROJECT_VERSION}")
 target_compile_definitions(PvZ2SHUTTLE PRIVATE PVZ_DATA_VERSION="${PVZ_DATA_VERSION}")
 # S6.0: `--run-level --progress` folds the finished battle into the save, so the CLI needs
 # the progress library. One added link target; no source of this file changed otherwise.
-target_link_libraries(PvZ2SHUTTLE PRIVATE pvz_catalog pvz_simulation pvz_engine pvz_save pvz_progress pvz_shop pvz_flow pvz_audio_core)
+target_link_libraries(PvZ2SHUTTLE PRIVATE pvz_catalog pvz_simulation pvz_engine pvz_save pvz_progress pvz_shop pvz_flow pvz_game_loop pvz_audio_core)
 pvz_warnings(PvZ2SHUTTLE)
 
 if(BUILD_TESTING)
@@ -308,6 +323,15 @@ if(BUILD_TESTING)
     add_test(NAME flow COMMAND flow_test "${PVZ_TEST_CONTENT}" "${PVZ_TEST_TEMP}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts")
     set_tests_properties(flow PROPERTIES TIMEOUT 180)
 
+    # P0: the loop the player actually walks. The test drives it headless (auto-play) and then looks
+    # at the save: a finished level must be recorded once, a quit must not be written at all, and
+    # "continue" has to recover the level from an older save that never heard of `lastLevel`.
+    add_executable(game_loop_test tests/game_loop_test.cpp)
+    target_link_libraries(game_loop_test PRIVATE pvz_game_loop pvz_flow pvz_progress pvz_catalog pvz_engine)
+    pvz_warnings(game_loop_test)
+    add_test(NAME game_loop COMMAND game_loop_test "${PVZ_TEST_CONTENT}" "${PVZ_TEST_TEMP}")
+    set_tests_properties(game_loop PROPERTIES TIMEOUT 300)
+
     # S5.7 runtime mechanics: plant food (buff + the six sheet-declared actions) and the 85
     # fusion recipes, plus the proof that switching them off leaves the hash untouched.
     add_executable(s5_runtime_test tests/s5_runtime_test.cpp)
@@ -450,8 +474,11 @@ if(PVZ_ENABLE_DESKTOP)
     # pvz_engine: the battle view drives `engine::World`, not the legacy `Battle`.
     # T86: the almanac screen reads the save itself (`renderAlmanacHeadless` takes a `--progress`
     # path), so the launcher library now needs pvz_progress rather than only the executable.
+    # S8-local: `shop_view.cpp`/`shop_layout.cpp` live in this library and call `pvz::Shop`, so the
+    # dependency is public - without it every render test that links the launcher failed with five
+    # unresolved symbols (Shop::load/purchase/find, owns, grantKindName).
     target_link_libraries(pvz_launcher PUBLIC pvz_catalog pvz_simulation pvz_engine pvz_audio_core
-                                     pvz_progress SDL3::SDL3 SDL3_image::SDL3_image)
+                                     pvz_shop pvz_progress SDL3::SDL3 SDL3_image::SDL3_image)
     target_link_libraries(pvz_launcher PRIVATE freetype)
     pvz_warnings(pvz_launcher)
     # The define has to sit on the library as well, not only on the executable: four of the
@@ -544,19 +571,19 @@ set_tests_properties(audio_device PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
         pvz_warnings(battle_view_test)
         add_test(NAME battle_render COMMAND battle_view_test "${PVZ_TEST_CONTENT}" "${PVZ_TEST_ASSETS}" "${PVZ_TEST_TEMP}")
     add_executable(worldmap_render_test tests/worldmap_render_test.cpp)
-    target_link_libraries(worldmap_render_test PRIVATE pvz_launcher pvz_progress)
+    target_link_libraries(worldmap_render_test PRIVATE pvz_launcher pvz_progress pvz_shop)
     pvz_warnings(worldmap_render_test)
     add_test(NAME worldmap_render COMMAND worldmap_render_test "${PVZ_TEST_CONTENT}"
         "${PVZ_TEST_ASSETS}" "${PVZ_TEST_TEMP}")
     # S4: the two screens that close the meta-game chain. Their tests read a save, so they link
     # pvz_progress; both draw text, so the "ink pixels" assertions live in the render tests.
     add_executable(menu_render_test tests/menu_render_test.cpp)
-    target_link_libraries(menu_render_test PRIVATE pvz_launcher pvz_progress)
+    target_link_libraries(menu_render_test PRIVATE pvz_launcher pvz_progress pvz_shop)
     pvz_warnings(menu_render_test)
     add_test(NAME menu_render COMMAND menu_render_test "${PVZ_TEST_CONTENT}"
         "${PVZ_TEST_ASSETS}" "${PVZ_TEST_TEMP}")
     add_executable(level_select_render_test tests/level_select_render_test.cpp)
-    target_link_libraries(level_select_render_test PRIVATE pvz_launcher pvz_progress)
+    target_link_libraries(level_select_render_test PRIVATE pvz_launcher pvz_progress pvz_shop)
     pvz_warnings(level_select_render_test)
     add_test(NAME level_select COMMAND level_select_render_test "${PVZ_TEST_CONTENT}"
         "${PVZ_TEST_ASSETS}" "${PVZ_TEST_TEMP}")

@@ -197,6 +197,20 @@ function Step-Build {
 # because a teammate was mid-edit. Stamp the code before and after; a moved tree downgrades
 # the exit code to 2 ("inconclusive"), which is neither a pass nor a failure.
 function Get-TreeStamp {
+    # Hash bytes instead of trusting the clock. `path|length|mtime` called a run inconclusive on
+    # 2026-11-29 22:48 because `native/generated/plant_art_gaps.json` had a new timestamp and the
+    # same bytes (cloud sync / an idempotent rewrite). A verdict is about content, so stamp content.
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $hashOf = {
+        param($file)
+        try {
+            $stream = [System.IO.File]::OpenRead($file)
+            try { return [System.BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '') }
+            finally { $stream.Dispose() }
+        } catch {
+            return 'unreadable'
+        }
+    }
     # The roots must cover everything the gate actually measures. The first version watched only
     # the sources, so editing `content/` (1809 levels), regenerating `native/generated/*` (smoke
     # baseline, family tables, pack) or rewriting `docs/PARITY_*` during a run was invisible and
@@ -226,7 +240,7 @@ function Get-TreeStamp {
         if (Test-Path -LiteralPath $path -PathType Leaf) {
             $item = Get-Item -LiteralPath $path
             if (-not (& $isSelfWritten $item.FullName)) {
-                "$($item.FullName)|$($item.Length)|$($item.LastWriteTimeUtc.Ticks)"
+                "$($item.FullName)|$(& $hashOf $item.FullName)"
             }
             continue
         }
@@ -236,7 +250,7 @@ function Get-TreeStamp {
             # calls itself inconclusive (measured 2026-11-24 14:17 on a quiet tree).
             Where-Object { $_.FullName -notmatch '__pycache__' -and $_.Extension -ne '.pyc' } |
             Where-Object { -not (& $isSelfWritten $_.FullName) } |
-            ForEach-Object { "$($_.FullName)|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)" }
+            ForEach-Object { "$($_.FullName)|$(& $hashOf $_.FullName)" }
     }
     $sorted = @($entries | Sort-Object)
     if ($env:PVZ_STAMP_DEBUG) {
@@ -306,6 +320,7 @@ try {
     # 逐关可玩性底账（1809 关 × 机制 × 玩法）：读上面四份表 + content/levels 的 extra 开关，
     # 逐关判「有没有 data-only 机制 / 有没有被阻断的玩法」。任何一份上游表变了这里就会报过期。
     Step 'level playability' { python tools/contentc/level_playability.py --check }
+    Step 'lawn geometry' { python tools/contentc/lawn_geometry.py --check }          # 16 s (re-measures the art)
     Step 'loot binding' { python tools/contentc/loot_binding.py --check }
 
     # 元游戏（图鉴/花园/任务/成就）、可玩植物子集（339 判 293 可玩）、植物等级（323 株 / 133 可升级）
@@ -385,6 +400,24 @@ Step 'news' { python tools/contentc/news.py --check }                           
         Write-Host '[skip] -NoDesktop: battle_view.cpp / assets.cpp were NOT compiled, so this run says nothing about the desktop configuration' -ForegroundColor Yellow
     } else {
         Step-Build -Name 'desktop build' -BuildDir $desktopBuild -AuditOnly $false
+
+        # T116 (P0): the loop itself, driven as a program. The unit test (ctest `game_loop`) proves the
+        # seams; this step proves the shipped binary accepts the flags a player/auditor types and that
+        # a settled battle reaches the save. It runs the binary that was just built, in a temp save.
+        Step 'game loop' {
+            $exePath = Join-Path $desktopBuild 'Release/PvZ2SHUTTLE.exe'
+            if (-not (Test-Path $exePath)) { throw "the desktop build produced no $exePath" }
+            $loopSave = Join-Path $repo 'build/game_loop.gate.json'
+            Remove-Item -LiteralPath $loopSave -Force -ErrorAction SilentlyContinue
+            $lines = & $exePath --game --content (Join-Path $repo 'content') --progress $loopSave `
+                --headless --auto-play 240 --level frontyard_1 2>&1
+            if ($LASTEXITCODE -ne 0) { throw "the game loop exited $LASTEXITCODE`n$($lines -join "`n")" }
+            $text = $lines -join "`n"
+            if ($text -notmatch '"screen":"game"') { throw "no game receipt`n$text" }
+            if ($text -notmatch '"launched":true') { throw "the loop did not launch`n$text" }
+            if ($text -notmatch '"saved":true') { throw "a settled battle did not reach the save`n$text" }
+            if (-not (Test-Path $loopSave)) { throw "no save was written to $loopSave" }
+        }
     }
 
     $matrix = Join-Path $repo 'docs/PARITY_MATRIX.md'

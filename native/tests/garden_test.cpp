@@ -187,7 +187,11 @@ int main(int argc, char** argv) {
         // ---- 5. the JSON the flag prints ------------------------------------------------------
         const fs::path gardenPng = root / "garden.png";
         const pvz::Json json = pvz::renderGardenHeadless(content, 2, gardenPng, assets);
-        check(json.size() == 4, "the JSON carries exactly the four wire keys");
+        // The four wire keys stay as they were; potsPlanted/focus/selectedPot/zenTables are
+        // additive, so the object may grow but must never lose a key the flag already prints.
+        check(json.contains("screen") && json.contains("drops") && json.contains("zen") &&
+                  json.contains("pots"),
+              "the four wire keys must survive: new fields are additive only");
         check(json.at("screen").get<std::string>() == "garden", "screen must be garden");
         check(json.at("drops").get<int>() == 65, "drops must be 65");
         check(json.at("zen").get<int>() == 4, "zen must be 4");
@@ -307,9 +311,187 @@ int main(int argc, char** argv) {
               "a missing LawnStrings must still produce a frame, got " +
                   std::to_string(fs::file_size(root / "garden-noloc.png")) + " bytes");
 
+        // ---- 11. the twelve pots are a grid, and they start empty -----------------------------
+        // The sheet describes the slots only; the planting state lives on the account, so a shipped
+        // save has no such block and the screen must show twelve empty pots rather than invent plants.
+        check(data.pots.size() == data.zen.pots.size(),
+              "the drawn pots must match the sheet's slots, drew " +
+                  std::to_string(data.pots.size()));
+        for (int i = 0; i < static_cast<int>(data.pots.size()); ++i) {
+            const pvz::GardenPot& pot = data.pots[static_cast<std::size_t>(i)];
+            check(pot.index == i, "pot " + std::to_string(i) + " must keep its own index");
+            check(pot.positionKey == data.zen.pots[static_cast<std::size_t>(i)].positionKey,
+                  "pot " + std::to_string(i) + " must keep the sheet's position key");
+            check(!pot.positionKey.empty(), "pot " + std::to_string(i) + " has no position key");
+            check(pot.plant.empty(), "no save means no plant, pot " + std::to_string(i) +
+                                         " claims " + pot.plant);
+            check(!pot.harvestable, "an empty pot cannot be harvestable");
+        }
+
+        // ---- 12. a save that does record plantings is followed, and the grid draws them --------
+        const fs::path saveFile = root / "zen-garden-demo.json";
+        {
+            std::ofstream out(saveFile, std::ios::binary);
+            out << R"({"version":1,"zenGarden":{"pots":[)"
+                   R"({"slot":0,"plant":"peashooter","harvestable":true},)"
+                   R"({"slot":5,"plant":"sunflower"},)"
+                   R"({"slot":11,"plant":"wallnut"}]}})";
+        }
+        pvz::GardenData planted = pvz::loadGarden(content);
+        pvz::applyGardenPlantings(planted, saveFile);
+        int filled = 0;
+        for (const pvz::GardenPot& pot : planted.pots)
+            if (!pot.plant.empty()) ++filled;
+        check(filled == 3, "three pots must be planted from the fixture, got " +
+                               std::to_string(filled));
+        check(planted.pots[0].plant == "peashooter" && planted.pots[0].harvestable,
+              "pot 0 must hold a harvestable peashooter");
+        check(planted.pots[5].plant == "sunflower" && !planted.pots[5].harvestable,
+              "pot 5 must hold a sunflower that is not harvestable yet");
+        check(planted.pots[11].plant == "wallnut", "pot 11 must hold the wallnut");
+        check(planted.pots[1].plant.empty(), "a pot the save does not mention stays empty");
+
+        pvz::GardenOptions plantedOptions = options;
+        plantedOptions.progressFile = saveFile;
+        plantedOptions.snapshot = root / "garden-planted.png";
+        const pvz::GardenResult plantedResult = pvz::runGarden(planted, 0, plantedOptions);
+        check(plantedResult.planted == 3, "the screen must report three planted pots");
+        check(plantedResult.focus == "pots", "the cursor starts in the pots, got " + plantedResult.focus);
+        check(plantedResult.selectedPot == "0:peashooter",
+              "the first pot must be selected, got " + plantedResult.selectedPot);
+        // The four keys the CLI prints keep their meaning; the pot facts ride along beside them.
+        check(plantedResult.json["screen"] == "garden" && plantedResult.json["drops"] == 65 &&
+                  plantedResult.json["zen"] == 4 && plantedResult.json["pots"] == 12,
+              "gardenJson must keep the four CLI keys unchanged");
+        check(plantedResult.json["potsPlanted"] == 3 &&
+                  plantedResult.json["selectedPot"] == "0:peashooter",
+              "the pot facts must be published next to the four keys");
+        check(fs::file_size(root / "garden-planted.png") > 10 * 1024,
+              "the planted garden must still produce a frame, got " +
+                  std::to_string(fs::file_size(root / "garden-planted.png")) + " bytes");
+
+        // A portrait fills its cell; an empty outline does not. Comparing the two cells is the
+        // cheapest way to assert "the artwork is actually on screen" without pinning a hash.
+        int potWidth = 0;
+        int potHeight = 0;
+        const std::size_t pot0Ink = inkPixels(root / "garden-planted.png",
+                                              pvz::ScreenRect{120.0, 200.0, 96.0, 96.0}, 4, 24,
+                                              &potWidth, &potHeight);
+        const std::size_t pot1Ink = inkPixels(root / "garden-planted.png",
+                                              pvz::ScreenRect{236.0, 200.0, 96.0, 96.0}, 4, 24,
+                                              &potWidth, &potHeight);
+        check(potWidth == 1280 && potHeight == 720,
+              "the garden frame must stay 1280x720, got " + std::to_string(potWidth) + "x" +
+                  std::to_string(potHeight));
+        check(pot0Ink > pot1Ink + 200,
+              "the planted pot must carry more pixels than the empty one, got " +
+                  std::to_string(pot0Ink) + " vs " + std::to_string(pot1Ink));
+
+        // ---- 13. a save without the block, or with a broken one, is a note and not an exception -
+        pvz::GardenData plainSave = pvz::loadGarden(content);
+        const fs::path plainFile = root / "plain-save.json";
+        {
+            std::ofstream out(plainFile, std::ios::binary);
+            out << R"({"version":1,"coins":0})";
+        }
+        pvz::applyGardenPlantings(plainSave, plainFile);
+        check(plainSave.note.find("zenGarden") != std::string::npos,
+              "a save without the block must say so, note: " + plainSave.note);
+        int plainFilled = 0;
+        for (const pvz::GardenPot& pot : plainSave.pots)
+            if (!pot.plant.empty()) ++plainFilled;
+        check(plainFilled == 0, "a save without the block leaves every pot empty");
+
+        pvz::GardenData brokenSave = pvz::loadGarden(content);
+        const fs::path brokenFile = root / "broken-save.json";
+        {
+            std::ofstream out(brokenFile, std::ios::binary);
+            out << "{not json";
+        }
+        pvz::applyGardenPlantings(brokenSave, brokenFile);  // must not throw
+        check(!brokenSave.note.empty(), "an unreadable save must leave a note");
+        pvz::GardenData missingSave = pvz::loadGarden(content);
+        pvz::applyGardenPlantings(missingSave, root / "no-such-save.json");  // must not throw
+        check(missingSave.pots.size() == 12, "a missing save must not remove the pots");
+
+        // ---- 14. the panels speak the player's words, not the sheet's -------------------------
+        // The screen used to print `collectable_ba…` (an id clipped mid-word), `键 0`, `位置 -201,-61`
+        // and `立绘：db/plants/PeashooterPLANT`. What the panels paint is what these helpers return,
+        // so the assertion sits on the helpers rather than on pixels.
+        std::map<std::string, std::string> worldNames;
+        {
+            std::ifstream worldsFile(content / "worlds.json");
+            check(bool(worldsFile), "content/worlds.json must be readable");
+            const nlohmann::json worlds = nlohmann::json::parse(worldsFile);
+            check(worlds.is_array(), "content/worlds.json must be an array of worlds");
+            for (const nlohmann::json& row : worlds)
+                worldNames[row.value("id", std::string())] = row.value("name_zh", std::string());
+        }
+        const char* const kDropPrefixes[] = {"collectable_", "costume_", "dangerroom_", "pinata_",
+                                            "powerup",      "endlevelreward"};
+        int named = 0;
+        for (const pvz::GardenItem& item : data.drops) {
+            const std::string label = pvz::gardenDropName(item, worldNames);
+            check(!label.empty(), "every drop needs a printable name: " + item.typeName);
+            check(label.find('{') == std::string::npos,
+                  "a drop name must not carry a template marker: " + label);
+            for (const char* prefix : kDropPrefixes) {
+                check(label.rfind(prefix, 0) != 0,
+                      std::string("a drop name must not start with the sheet's prefix (") + prefix +
+                          "): " + label);
+            }
+            if (item.title.empty()) ++named;
+        }
+        check(named >= 20,
+              "the rows with no title key must still be named, renamed " + std::to_string(named));
+
+        // The pot detail panel: 盆位 1 / 解锁：初始 / 状态：已解锁 / 豌豆射手 / 可收获：是.
+        check(!data.pots.empty(), "the garden must still carry twelve pots");
+        const pvz::GardenPot& firstPot = data.pots.front();
+        std::map<std::string, std::string> plantNames;
+        for (const pvz::GardenItem& item : data.drops) (void)item;  // keeps the loop shape honest
+        {
+            std::ifstream plantsFile(content / "plants.json");
+            check(bool(plantsFile), "content/plants.json must be readable");
+            const nlohmann::json plants = nlohmann::json::parse(plantsFile);
+            for (const nlohmann::json& row : plants)
+                plantNames[row.value("id", std::string())] = row.value("name_zh", std::string());
+        }
+        pvz::GardenPot plantedPot = firstPot;
+        plantedPot.plant = "peashooter";
+        plantedPot.harvestable = true;
+        const pvz::GardenPotWords words = pvz::gardenPotWords(plantedPot, plantNames);
+        check(words.name == "豌豆射手",
+              "the pot must name the plant, not its id: " + words.name);
+        check(words.name.find('(') == std::string::npos,
+              "the id must not come back in brackets: " + words.name);
+        check(words.unlock == "解锁：初始", "an unlocked pot reads 解锁：初始, got " + words.unlock);
+        check(words.state == "状态：已解锁", "a pot reads 状态：已解锁, got " + words.state);
+        check(words.harvest == "可收获：是", "a ripe pot reads 可收获：是, got " + words.harvest);
+        const pvz::GardenPotWords emptyPot = pvz::gardenPotWords(firstPot, plantNames);
+        check(emptyPot.name == "空盆", "a pot with no save row reads 空盆, got " + emptyPot.name);
+
+        // Footers: a table name and a file name, never a drive letter or an asset path.
+        const std::string dataLabel = pvz::gardenDataLabel();
+        const std::string saveLabel = pvz::gardenSaveLabel(root / "zen-garden-fixture.json");
+        const std::string noSave = pvz::gardenSaveLabel({});
+        for (const std::string* label : {&dataLabel, &saveLabel, &noSave}) {
+            check(label->find('\\') == std::string::npos,
+                  "a footer must not print a Windows path, got " + *label);
+            check(label->find(':') == std::string::npos,
+                  "a footer must not print a drive letter, got " + *label);
+            check(label->find("native") == std::string::npos,
+                  "a footer must not print a source directory, got " + *label);
+            check(label->find("db/") == std::string::npos,
+                  "a footer must not print an asset path, got " + *label);
+        }
+        check(saveLabel.find("zen-garden-fixture.json") != std::string::npos,
+              "the save footer keeps the file name, got " + saveLabel);
+
         std::cout << "garden render tests passed (drops=65, zen=4, pots=12, priced=" << priced
                   << ", sources=" << withSources << ", titled=" << titled << ", ink=" << ink
-                  << ")\n";
+                  << ", planted=" << filled << ", pot0Ink=" << pot0Ink
+                  << ", pot1Ink=" << pot1Ink << ")\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

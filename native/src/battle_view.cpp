@@ -19,7 +19,11 @@
 
 namespace pvz {
 namespace {
-constexpr float boardX = 190, boardY = 120, cellW = 100, cellH = 100;
+// The board rectangle belongs to the stage art: the frontyard sheet frames a 5x9 board at
+// (190,120) with 100x100 cells, but egypt's lawn sits near (215,160) and pirate's deck is only
+// ~470 px wide. These are the frontyard defaults; `applyBoardGeometry()` overrides them per world
+// from `generated/lawn_geometry.json` and leaves them alone when a world is missing there.
+constexpr float kBoardX = 190, kBoardY = 120, kCellW = 100, kCellH = 100;
 constexpr float plantScale = 0.62f;
 constexpr float zombieScale = 0.58f;
 constexpr float armorScale = 0.58f;
@@ -163,11 +167,92 @@ float cardBody(std::size_t count) { return std::min(138.0f, cardStep(count) - 8.
 std::uint64_t ticksOf(double seconds) {
     return static_cast<std::uint64_t>(seconds / engine::World::stepSeconds + 0.5);
 }
-sdl::Texture loadLawn(SDL_Renderer* renderer, const std::filesystem::path& assetRoot) {
-    const auto lawnPath = assetRoot / "lawn" / "frontyard.png";
-    if (!std::filesystem::is_regular_file(lawnPath))
-        throw std::runtime_error(pathUtf8(lawnPath) + ": missing battle lawn");
-    return sdl::texture(renderer, lawnPath);
+/// One world's measured board rectangle, straight out of `lawn_geometry.json`.
+struct BoardRect {
+    float x = kBoardX;
+    float y = kBoardY;
+    float w = 9.0f * kCellW;
+    float h = 5.0f * kCellH;
+    int rows = 5;
+    int cols = 9;
+    std::string method;
+};
+
+/// Reads the per-world board table once. A missing or unreadable table is not an error: the
+/// frontyard numbers stay in force and the run is unchanged (this is how every build behaved
+/// before the table existed).
+const std::map<std::string, BoardRect>& boardTable() {
+    static const std::map<std::string, BoardRect> table = [] {
+        std::map<std::string, BoardRect> out;
+        const auto directory = engine::generatedDir();
+        if (directory.empty()) return out;
+        const auto path = directory / "lawn_geometry.json";
+        std::error_code error;
+        if (!std::filesystem::is_regular_file(path, error)) return out;
+        std::ifstream stream(path);
+        if (!stream) return out;
+        nlohmann::json document;
+        try {
+            stream >> document;
+        } catch (const std::exception&) {
+            return out;   // a broken table must not take the battle down
+        }
+        const auto worlds = document.find("worlds");
+        if (worlds == document.end() || !worlds->is_object()) return out;
+        for (auto it = worlds->begin(); it != worlds->end(); ++it) {
+            if (!it->is_object()) continue;
+            const auto rect = it->find("boardRect");
+            if (rect == it->end() || !rect->is_object()) continue;
+            BoardRect board;
+            board.x = rect->value("x", board.x);
+            board.y = rect->value("y", board.y);
+            board.w = rect->value("w", board.w);
+            board.h = rect->value("h", board.h);
+            board.rows = it->value("rows", board.rows);
+            board.cols = it->value("cols", board.cols);
+            board.method = it->value("method", std::string{});
+            if (board.rows <= 0 || board.cols <= 0 || board.w <= 0 || board.h <= 0) continue;
+            out.emplace(it.key(), board);
+        }
+        return out;
+    }();
+    return table;
+}
+
+/// A world's stage art. `fullScreen` is true only for the frontyard sheet, which is already
+/// framed for this board; every other world is a 16:9 stage that has to be cover-cropped under
+/// the grid (its lawn sits somewhere else in the frame - egypt's board is 464..824 px wide,
+/// pirate's deck has no green at all).
+struct LawnArt {
+    sdl::Texture texture;
+    bool fullScreen = true;
+    std::string relative;
+};
+
+LawnArt loadLawn(SDL_Renderer* renderer, const std::filesystem::path& assetRoot,
+                 const LevelDefinition& level, const Catalog& catalog) {
+    std::string relative = "lawn/frontyard.png";
+    const auto world = catalog.worlds.find(level.world);
+    if (world != catalog.worlds.end() && !world->second.lawn.empty())
+        relative = world->second.lawn;
+    std::filesystem::path path = assetRoot / relative;
+    if (!std::filesystem::is_regular_file(path)) {
+        relative = "lawn/frontyard.png";
+        path = assetRoot / relative;
+    }
+    if (!std::filesystem::is_regular_file(path))
+        throw std::runtime_error(pathUtf8(path) + ": missing battle lawn");
+    const bool fullScreen = relative == "lawn/frontyard.png";
+    return LawnArt{sdl::texture(renderer, path), fullScreen, relative};
+}
+
+/// `神秘埃及 · 第 1 关`, from the catalog rather than the level id.
+std::string sceneTitleOf(const Catalog& catalog, const LevelDefinition& level) {
+    std::string name = level.world;
+    const auto world = catalog.worlds.find(level.world);
+    if (world != catalog.worlds.end() && !world->second.name.empty())
+        name = world->second.name;
+    return name + " · 第 " + std::to_string(level.index) + " 关";
 }
 } // namespace
 
@@ -180,7 +265,7 @@ class BattleScene {
                 bool headless, const char* title, std::uint32_t seed)
         : catalog_(catalog), level_(level), world_(std::make_unique<engine::World>(catalog, level, seed)),
           seed_(seed), display_(headless, title),
-          lawn_(loadLawn(display_.renderer.get(), assetRoot)),
+          lawn_(loadLawn(display_.renderer.get(), assetRoot, level, catalog)),
           sunArt_(sdl::texture(display_.renderer.get(), assetRoot / "ui/sun.png")),
           panelArt_(sdl::texture(display_.renderer.get(), assetRoot / "ui/panel.png")),
           assets_(display_.renderer.get(), assetRoot),
@@ -195,6 +280,18 @@ class BattleScene {
         plantShoot_["peashooter"] =
             firstAnimation(assets_, plantModel("peashooter"), {"Shoot", "Idle", "Idle1"});
         message_ = starterHint();
+        sceneTitle_ = sceneTitleOf(catalog, level);
+
+        // P0-3: the grid follows the stage art. A world the table does not cover keeps the
+        // frontyard rectangle, which is exactly what every earlier build drew.
+        const auto& table = boardTable();
+        if (const auto found = table.find(level.world); found != table.end()) {
+            boardX = found->second.x;
+            boardY = found->second.y;
+            cellW = found->second.w / static_cast<float>(found->second.cols);
+            cellH = found->second.h / static_cast<float>(found->second.rows);
+            boardMethod_ = found->second.method;
+        }
         previousNs_ = SDL_GetTicksNS();
         // A screenshot run attaches in `headless` mode, which never opens a device: the pixels
         // below stay byte-identical whether or not this build has a sound card.
@@ -205,6 +302,31 @@ class BattleScene {
     engine::World& world() { return *world_; }
     const std::vector<std::string>& deck() const { return deck_; }
     bool quit() const { return quit_; }
+    bool settled() const { return settled_; }
+    void enableSettle() { settleOnFinish_ = true; }
+    void beginNow() { started_ = true; }
+
+    /// Deterministic auto-play for the flow test. It plants a back line in every row and collects
+    /// every sun as it lands, then stops on a win, a loss, or the time budget - so a headless run
+    /// can never hang on an unwinnable level.
+    void autoPlay(double seconds) {
+        const auto board = world_->snapshot();
+        (void)world_->plant("sunflower", 0, 0);
+        (void)world_->plant("peashooter", 0, 1);
+        const std::uint64_t limit = ticksOf(seconds);
+        for (std::uint64_t i = 0; i < limit && !world_->finished(); ++i) {
+            if (i % 30 == 0) {
+                std::vector<engine::EntityId> ids;
+                for (const auto& sun : world_->suns()) ids.push_back(sun.id);
+                for (auto id : ids) (void)world_->collect(id);
+                for (int row = 0; row < board.rows; ++row) {
+                    (void)world_->plant("sunflower", row, 0);
+                    (void)world_->plant("peashooter", row, 1);
+                }
+            }
+            world_->step();
+        }
+    }
 
     void reset() {
         world_ = std::make_unique<engine::World>(catalog_, level_, seed_);
@@ -266,8 +388,16 @@ class BattleScene {
         auto* r = display_.renderer.get();
         color(r, 15, 22, 24);
         sdl::require(SDL_RenderClear(r), "clear battle");
-        const SDL_FRect full{0, 0, 1280, 720};
-        sdl::require(SDL_RenderTexture(r, lawn_.get(), nullptr, &full), "draw lawn");
+        if (lawn_.fullScreen) {
+            const SDL_FRect full{0, 0, 1280, 720};
+            sdl::require(SDL_RenderTexture(r, lawn_.texture.get(), nullptr, &full), "draw lawn");
+        } else {
+            // Another world's stage: drawn 1:1, because the board rectangle was measured against
+            // this very sheet (lawn_geometry.json). Cropping it would move the lawn away from the
+            // grid again - the exact defect this replaces.
+            const SDL_FRect full{0, 0, 1280, 720};
+            sdl::require(SDL_RenderTexture(r, lawn_.texture.get(), nullptr, &full), "draw world lawn");
+        }
         sdl::require(SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND), "set blend mode");
         for (int row = 0; row < snap.rows; ++row)
             for (int col = 0; col < snap.cols; ++col) {
@@ -515,8 +645,18 @@ class BattleScene {
         text_.draw(748, 46, 16, SDL_Color{206, 220, 198, 255},
                    "剩余僵尸 " + std::to_string(snap.zombies.size()) + " · 阳光 " + std::to_string(snap.sun));
         text_.draw(748, 72, 15, SDL_Color{184, 198, 176, 255},
-                   "状态：" + statusText(snap.status) + " · " + clockText(snap.tick) + " · tick " +
-                       std::to_string(snap.tick));
+                   "状态：" + statusText(snap.status) + " · " + clockText(snap.tick));
+        // The wave meter: wave N of M as one bar, because a raw tick counter told the player
+        // nothing about how much of the level was left.
+        {
+            const float share = snap.waves > 0
+                                    ? std::clamp(static_cast<float>(snap.wave) /
+                                                     static_cast<float>(snap.waves),
+                                                 0.0f, 1.0f)
+                                    : 0.0f;
+            rect(r, 748, 96, 300, 8, SDL_Color{26, 42, 36, 220});
+            if (share > 0.0f) rect(r, 748, 96, 300.0f * share, 8, SDL_Color{196, 214, 122, 240});
+        }
         const SDL_Color shovelTint = shovel_ ? SDL_Color{186, 138, 64, 255} : SDL_Color{58, 74, 62, 235};
         rect(r, 946, 20, 134, 56, shovelTint);
         text_.drawCentered(1013, 26, 20, cream, "铲子");
@@ -538,7 +678,7 @@ class BattleScene {
         text_.draw(880, 680, 14, SDL_Color{150, 168, 148, 210}, footer);
         if (!started_ || world_->paused() || snap.status != "playing") {
             rect(r, 300, 240, 680, 290, SDL_Color{8, 18, 17, 226});
-            const std::string title = !started_ ? "前院 · 第 1 天"
+            const std::string title = !started_ ? sceneTitle_
                                       : world_->paused() ? "已暂停"
                                       : snap.status == "won" ? "关卡完成"
                                                              : "僵尸吃掉了你的脑子";
@@ -547,6 +687,7 @@ class BattleScene {
                 !started_ ? (vaseBoard ? "敲开所有罐子 · 清空后且场上没有僵尸就过关"
                                        : "点击卡组种植 · 初始阳光来自关卡")
                 : world_->paused() ? "按空格或点击暂停按钮继续。"
+                : settleOnFinish_ ? "按回车返回，这一局的星级会存进存档。"
                 : snap.status == "won" ? "按 R 重开一局，不保存进度。"
                                        : "按 R 重试，不保存进度。";
             text_.drawCentered(640, 344, 19, SDL_Color{216, 230, 212, 255}, subtitle);
@@ -758,6 +899,11 @@ class BattleScene {
                     started_ = true;
                 else
                     world_->pause(!world_->paused());
+            } else if ((key == SDLK_RETURN || key == SDLK_KP_ENTER) && settleOnFinish_ &&
+                       world_->finished()) {
+                // P0: a caller that owns the save gets the result here instead of the scene
+                // swallowing it. `R` still restarts for the preview.
+                settled_ = true;
             } else if (key == SDLK_R) {
                 reset();
             } else if (key == SDLK_S) {
@@ -881,7 +1027,19 @@ class BattleScene {
     sdl::Display display_;
     // Artwork is resolved before the asset cache and the font on purpose: a missing artwork
     // tree must fail with the lawn diagnostic, not with whichever texture came first.
-    sdl::Texture lawn_, sunArt_, panelArt_;
+    LawnArt lawn_;
+    /// P0-3: per-world board rect (pixels) and cell size, resolved from the stage art.
+    float boardX = kBoardX;
+    float boardY = kBoardY;
+    float cellW = kCellW;
+    float cellH = kCellH;
+    sdl::Texture sunArt_, panelArt_;
+    std::string sceneTitle_;
+    /// How `boardRect` was measured (lawn_geometry.json `method`); empty = frontyard default.
+    std::string boardMethod_;
+    /// P0: set by runBattleLevel so Enter hands the result back to the game loop.
+    bool settleOnFinish_ = false;
+    bool settled_ = false;
     AssetCache assets_;
     TextRenderer text_;
     std::vector<std::string> deck_;
@@ -1014,5 +1172,41 @@ Json runPlayScript(const Catalog& catalog, const std::string& levelId, const eng
     const auto bytes = std::filesystem::file_size(options.snapshot, ec);
     summary["snapshotBytes"] = ec ? 0 : static_cast<std::uint64_t>(bytes);
     return summary;
+}
+
+BattleRunResult runBattleLevel(const Catalog& catalog, const std::string& levelId,
+                               const BattleRunOptions& options) {
+    const auto found = catalog.levels.find(levelId);
+    if (found == catalog.levels.end()) throw std::runtime_error("unknown level: " + levelId);
+    auto assetRoot = options.assetRoot;
+    if (assetRoot.empty())
+        assetRoot = locateAssets(found->second.file.empty()
+                                     ? std::filesystem::path{}
+                                     : found->second.file.parent_path().parent_path());
+    if (assetRoot.empty())
+        throw std::runtime_error("cannot locate battle assets (lawn/frontyard.png); pass --assets <dir>");
+    BattleScene scene(catalog, found->second, assetRoot, options.headless, "PvZ 2 SHUTTLE",
+                      options.seed);
+    scene.enableSettle();
+    if (options.autoPlaySeconds > 0.0) {
+        scene.beginNow();
+        scene.autoPlay(options.autoPlaySeconds);
+    } else if (!options.headless) {
+        while (!scene.quit() && !scene.settled()) {
+            scene.pollEvents();
+            scene.advanceFrame();
+            scene.drawFrame();
+            scene.present();
+            SDL_Delay(1);
+        }
+    }
+    scene.drawFrame();
+    if (!options.snapshot.empty()) scene.writeSnapshot(options.snapshot);
+    BattleRunResult result;
+    result.levelId = levelId;
+    result.status = scene.world().status();
+    result.attempt = pvz::outcomeOf(scene.world());
+    result.quit = scene.quit();
+    return result;
 }
 } // namespace pvz

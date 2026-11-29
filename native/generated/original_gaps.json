@@ -1,7 +1,7 @@
 {
  "counts": {
   "agree": 1380,
-  "clientOnly": 14216,
+  "clientOnly": 14438,
   "clientWorlds": 26,
   "entities": 12,
   "joinedWorldClientLevels": 1432,
@@ -1361,7 +1361,7 @@
   {
    "agree": 0,
    "clientField": "art",
-   "clientOnly": 126,
+   "clientOnly": 348,
    "entity": "plants",
    "field": "PopAnim",
    "mapped": 44,

@@ -16,6 +16,7 @@
 //    reachable on screen even though `buyable` is only 72.
 
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -53,11 +54,52 @@ struct ShopRow {
     /// under "此客户端无法交付" instead of greying them out.
     bool unmodelled = false;
     std::string reason;  ///< the sentence `purchase()` would return; empty when affordable
+    /// What the row's icon is made of, filled from the catalogue and never printed in JSON.
+    /// "seed" rows get `ui/seedpacket.png` plus the plant's own portrait; "costume" rows get a
+    /// tinted `ui/panel.png` plate. `iconKey` is the plant id for seeds and the row id otherwise.
+    std::string iconKind;  ///< seed | costume | other
+    std::string iconKey;
+    /// Plant stem the row's portrait is looked up with: `obb_com.pvz2.plant.impatiensshooter` ->
+    /// `impatiensshooter`, `seed_iris` -> `iris`. Empty for costumes and other rows, and drawing
+    /// only: it never reaches the JSON and never reaches the screen.
+    std::string portraitStem;
 };
 
 /// What the row's price cell and the detail panel print: "免费领取（原价 N 宝石）" for gem/mint
 /// claims, "免费" for `free` rows, "N currency" otherwise.
 std::string shopPriceLabel(const ShopRow& row);
+
+/// One wrapped paragraph: at most `maxLines` lines, `truncated` when text had to be dropped.
+struct ShopTextBlock {
+    std::vector<std::string> lines;
+    bool truncated = false;
+};
+
+/// Measures a candidate line the way the screen will draw it. The shop passes
+/// `TextRenderer::width`; a test can pass a byte count so the rule is checkable without SDL.
+using ShopMeasure = std::function<float(const std::string&)>;
+
+/// Greedy word wrap. Breaks only at spaces and hyphens, so no line ever ends in half an English
+/// word; a single token wider than `maxWidth` is the one case that splits inside a token (the
+/// screen has no other way to keep it inside the panel). At most `maxLines` lines are returned and
+/// the last one gets a trailing "…" when the rest was dropped.
+ShopTextBlock shopWrapWords(const std::string& text, float maxWidth, const ShopMeasure& measure,
+                            int maxLines = 3);
+
+/// The Chinese sentence the detail panel draws for a refusal reason. Purely a drawing aid:
+/// `shopJson` keeps `ShopRow::reason` verbatim, so the CLI and the tests still see the English
+/// sentence `purchase()` returns. Unknown sentences come back unchanged.
+std::string shopReasonLabel(const std::string& reason);
+
+/// The detail panel's price line: the original price next to what is charged now, plus the note
+/// that explains why a gem/mint row is free.
+std::string shopPriceDetailLabel(const ShopRow& row);
+
+/// Plant stem behind a seed row, for the icon lookup only. The id is the first source:
+/// `obb_com.pvz2.plant.impatiensshooter` -> `impatiensshooter`, `seed_iris` -> `iris`. A numeric
+/// tail (`obb_com.pvz2.plant.141`) falls back to the payload (`burnade`). Empty when neither
+/// yields a name.
+std::string shopPortraitStem(const std::string& id, const std::string& payload);
 
 /// The whole tab plus where the cursor is. `rows` is the full tab (not just the page) so a caller
 /// can count, filter or print it without re-reading the catalogue.

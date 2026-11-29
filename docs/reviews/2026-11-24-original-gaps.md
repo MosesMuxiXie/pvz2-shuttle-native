@@ -1,6 +1,6 @@
 # 原版 ↔ 客户端字段级差距盘点（2026-11-24）
 
-**一句话结论**：12 个实体里能逐字段对上的只有 **13081** 处；原版有值、客户端没有字段的有 **787** 处，客户端自创字段 **14216** 处；13 个子系统里 **7** 个是原版有、客户端整块没有。
+**一句话结论**：12 个实体里能逐字段对上的只有 **13081** 处；原版有值、客户端没有字段的有 **787** 处，客户端自创字段 **14438** 处；13 个子系统里 **7** 个是原版有、客户端整块没有。
 
 本次盘点扫描原版 **2116** 张 pkg 表（其中关卡定义 1809 个文件 / 41218 个对象），客户端读 `content/*.json` 与 1809 个关卡文件。
 
@@ -23,7 +23,7 @@
 | plants | almanac_no | IntegerID | 409 | 44 | 0 | 103 | 1 |
 | plants | cooldown | PacketCooldown | 409 | 44 | 0 | 365 | 40 |
 | plants | plantfood | PlantFoodDurationSeconds | 409 | 17 | 6 | 380 | 1 |
-| plants | art | PopAnim | 409 | 44 | 0 | 126 | 0 |
+| plants | art | PopAnim | 409 | 44 | 0 | 348 | 0 |
 | zombies | armor | ArmorType | 55 | 0 | 0 | 16 | 0 |
 | zombies | eat_dps | EatDPS | 55 | 28 | 0 | 27 | 24 |
 | zombies | hp | Hitpoints | 55 | 28 | 0 | 27 | 28 |
@@ -104,12 +104,12 @@
 | plants | cost | 365 | 原版 Cost 在这些记录上无值（含原版没有该对象的情形） |
 | plants | hp | 365 | 原版 Hitpoints 在这些记录上无值（含原版没有该对象的情形） |
 | plants | cooldown | 365 | 原版 PacketCooldown 在这些记录上无值（含原版没有该对象的情形） |
+| plants | art | 348 | 原版 PopAnim 在这些记录上无值（含原版没有该对象的情形） |
 | levels | waves | 223 | 原版 WaveCount 在这些记录上无值（含原版没有该对象的情形） |
 | waves | waves | 161 | 原版 Waves 在这些记录上无值（含原版没有该对象的情形） |
 | projectiles | plants | 148 | 原版 BaseDamage 在这些记录上无值（含原版没有该对象的情形） |
 | projectiles | projectile | 148 | 原版 ClassName 在这些记录上无值（含原版没有该对象的情形） |
 | projectiles | plants | 148 | 原版 CollisionFlags 在这些记录上无值（含原版没有该对象的情形） |
-| plants | art | 126 | 原版 PopAnim 在这些记录上无值（含原版没有该对象的情形） |
 
 - 商品：客户端 585 件、原版 565 件，`sku` 对齐后 **20** 件是客户端自创（`source` 标 legacy）。
 - 定价：原版 `Price` 565 件里 **561** 件是 0、其余 4 件是 99999；客户端 `price`/`price_gems`/`price_mints` 是自创数值，不能从原版抄。

@@ -428,9 +428,334 @@ void testRendersAreDeterministic() {
     check(first.find("\"cursor\":3") != std::string::npos, "the cursor must be reported");
 }
 
+// ---------------------------------------------------------------------------------------------
+// 9. Refusal sentences: word wrap, localisation, and the JSON field that must not change
+// ---------------------------------------------------------------------------------------------
+
+/// Byte-based stand-in for `TextRenderer::width`, so the wrap rule is testable without SDL. Eight
+/// pixels per byte is close to the real 16 px font for ASCII and roughly three times too wide for a
+/// Chinese glyph, which is fine: the assertions are about *where* the rule breaks, not how wide a
+/// glyph really is.
+float byteWidth(const std::string& line) { return static_cast<float>(line.size()) * 8.0f; }
+
+bool asciiOnly(const std::string& text) {
+    for (const char c : text) {
+        if (static_cast<unsigned char>(c) >= 0x80) return false;
+    }
+    return true;
+}
+
+bool endsWithEllipsis(const std::string& line) {
+    return line.size() >= 3 && line.compare(line.size() - 3, 3, "…") == 0;
+}
+
+/// Every catalogue sentence, wrapped: each produced line must be a literal run of the source whose
+/// two ends sit on a word boundary. That is the whole requirement — a line like "h" + "ave 0)" is
+/// impossible because "h" never starts a word in the source.
+void testWrapKeepsWholeWords() {
+    const Shop shop = Shop::load(gContent, gUnlock);
+    Progress broke;  // no coins: every coin row refuses
+    std::set<std::string> sentences;
+    for (int tab = 0; tab < static_cast<int>(shopTabs().size()); ++tab) {
+        for (const ShopRow& row : shopRowsForTab(shop, broke, tab)) {
+            if (!row.reason.empty()) sentences.insert(row.reason);
+        }
+    }
+    check(sentences.size() >= 6,
+          "the catalogue must exercise several refusal sentences, got " +
+              std::to_string(sentences.size()));
+
+    // One sentence, one rule: every produced line is a literal run of the source and both of its ends
+    // sit on a word boundary. A pixel slicer cannot satisfy this — "h" from "have 0)" starts nowhere.
+    const auto checkWrapped = [](const std::string& text) {
+        const ShopTextBlock block = shopWrapWords(text, 348.0f, byteWidth, 3);
+        check(!block.lines.empty(), "wrapping must produce at least one line for: " + text);
+        check(block.lines.size() <= 3, "at most three lines for: " + text);
+        std::size_t cursor = 0;
+        for (const std::string& line : block.lines) {
+            std::string body = line;
+            if (endsWithEllipsis(body)) body.resize(body.size() - 3);
+            if (body.empty()) continue;
+            const std::size_t at = text.find(body, cursor);
+            check(at != std::string::npos,
+                  "line '" + line + "' must be a whole run of '" + text + "'");
+            const bool startsAtWord = at == 0 || text[at - 1] == ' ' || text[at - 1] == '-';
+            const std::size_t end = at + body.size();
+            const bool endsAtWord =
+                end == text.size() || text[end] == ' ' || text[end] == '-' || body.back() == '-';
+            check(startsAtWord && endsAtWord,
+                  "line '" + line + "' must start and end on a word boundary of '" + text + "'");
+            cursor = end;
+        }
+    };
+
+    for (const std::string& reason : sentences) {
+        checkWrapped(reason);
+        checkWrapped(shopReasonLabel(reason));
+    }
+
+    // Three cases the catalogue does not reach today, kept so the rule is pinned even if the data
+    // changes: the audit sentence, one long enough to need two lines, and a hyphenated one (the
+    // hyphen must stay on the left piece, never become a dangling "-").
+    checkWrapped("not enough coins (need 500, have 0)");
+    checkWrapped("payload seed_pack, seed_slots, sun_shovel is not modelled yet");
+    checkWrapped("star-gated: needs 12 stars");
+}
+
+void testWrapTruncatesLongSentences() {
+    const std::string longText =
+        "this sentence is deliberately longer than the detail panel so the block has to drop the "
+        "tail and say so rather than draw past the footer";
+    // 200 px is narrower than the panel on purpose: the point is that some text cannot fit, and the
+    // block must report that instead of drawing a fourth line over the key hints.
+    const ShopTextBlock block = shopWrapWords(longText, 200.0f, byteWidth, 3);
+    check(block.lines.size() == 3, "a long sentence must use all three lines");
+    check(block.truncated, "a sentence that does not fit must report truncated");
+    check(endsWithEllipsis(block.lines.back()), "the last line of a truncated block must end in …");
+    for (const std::string& line : block.lines) {
+        std::string body = line;
+        if (endsWithEllipsis(body)) body.resize(body.size() - 3);
+        if (body.empty()) continue;
+        check(longText.find(body) != std::string::npos,
+              "even a truncated block must not cut inside a word, got '" + line + "'");
+    }
+
+    const ShopTextBlock fits = shopWrapWords("already owned", 348.0f, byteWidth, 3);
+    check(!fits.truncated, "a short sentence must not be marked truncated");
+    check(fits.lines.size() == 1, "a short sentence must fit on one line");
+    check(shopWrapWords("", 348.0f, byteWidth, 3).lines.empty(), "empty text wraps to nothing");
+}
+
+void testReasonLabelsAreLocalised() {
+    check(shopReasonLabel("not enough coins (need 500, have 0)") == "金币不足：需要 500，现有 0",
+          "the wallet sentence must name both numbers");
+    check(shopReasonLabel("already owned") == "已拥有", "already owned must localise");
+    check(shopReasonLabel("not implemented in this client") == "此客户端尚未实现",
+          "not implemented must localise");
+    check(shopReasonLabel("star-gated: needs 12 stars") == "需要 12 颗星才能解锁",
+          "the star gate must localise");
+    check(shopReasonLabel("currency star is not modelled yet") == "货币 star 尚未建模",
+          "an unmodelled currency must keep its name");
+    check(shopReasonLabel("payload gift_box is not modelled yet") == "载荷 gift_box 尚未建模",
+          "an unmodelled payload must keep its key");
+    check(shopReasonLabel("") == "", "an empty reason stays empty");
+    check(shopReasonLabel("a sentence from a future build") == "a sentence from a future build",
+          "an unknown sentence must be drawn unchanged rather than invented");
+}
+
+void testPriceDetailLabelShowsBothPrices() {
+    ShopRow gemClaim;
+    gemClaim.currency = "gem";
+    gemClaim.price = 0;
+    gemClaim.originalPrice = 90000;
+    gemClaim.freeByCurrency = "gem";
+    check(shopPriceDetailLabel(gemClaim) == "现价 免费领取 · 原价 90000 宝石",
+          "a waived gem row must show both the free price and the sheet's price");
+
+    ShopRow coin;
+    coin.currency = "coin";
+    coin.price = 500;
+    coin.originalPrice = 500;
+    check(shopPriceDetailLabel(coin) == "价格 500 金币（与原价相同）",
+          "a plain coin row says the two prices agree");
+
+    ShopRow sale;
+    sale.currency = "coin";
+    sale.price = 300;
+    sale.originalPrice = 500;
+    check(shopPriceDetailLabel(sale) == "原价 500 金币 · 现价 300 金币",
+          "a discounted row must show the original next to the current price");
+
+    ShopRow free;
+    free.currency = "free";
+    check(shopPriceDetailLabel(free) == "免费（行内没有价格）", "a free row says so");
+}
+
+/// The refusal sentences are the contract with `purchase()`: the screen localises them, the JSON
+/// must not. This runs over the whole catalogue, not just one page.
+void testJsonReasonStaysEnglish() {
+    const Shop shop = Shop::load(gContent, gUnlock);
+    Progress broke;
+    int sentences = 0;
+    for (const ShopItem& item : shop.items()) {
+        const std::string reason = shopRefusalReason(item, broke);
+        if (reason.empty()) continue;
+        ++sentences;
+        check(asciiOnly(reason), "the JSON reason must stay English: " + reason);
+    }
+    check(sentences > 100,
+          "a good part of the catalogue is refused with no coins, got " + std::to_string(sentences));
+
+    // The histogram the report quotes counts every catalogue row once, so it has to agree with the
+    // loop above; a row that gained a refusal sentence without gaining a histogram bucket is a bug.
+    const Json summary = shopSummaryJson(shop, broke);
+    int refused = 0;
+    for (auto it = summary.at("reasons").begin(); it != summary.at("reasons").end(); ++it) {
+        if (it.key() != "(buyable)") refused += it.value().get<int>();
+    }
+    check(refused == sentences,
+          "shopSummaryJson must bucket every refusal once: " + std::to_string(refused) + " vs " +
+              std::to_string(sentences));
+
+    // And the JSON the CLI prints carries it verbatim.
+    const ShopLayout layout = shopLayout(shop, broke, 0, 0);
+    const Json json = shopJson(shop, broke, layout);
+    check(json.at("items").size() == static_cast<std::size_t>(layout.count),
+          "the JSON must carry the visible page");
+    for (const Json& entry : json.at("items")) {
+        const std::string id = entry.value("id", std::string());
+        const ShopItem* item = shop.find(id);
+        check(item != nullptr, "the JSON row must name a catalogue item: " + id);
+        const std::string reason = entry.value("reason", std::string());
+        check(reason == shopRefusalReason(*item, broke),
+              "the JSON reason must be the sentence purchase() returns for " + id);
+        check(asciiOnly(reason), "the JSON reason must stay English: " + reason);
+    }
+}
+
+/// The icon fields and the localised sentences live in the view only: the JSON this test pins is the
+/// one the CLI prints, and its keys must not move for a drawing change.
+void testJsonShapeIsUnchanged() {
+    const Shop shop = Shop::load(gContent, gUnlock);
+    const Progress progress;
+    const ShopLayout layout = shopLayout(shop, progress, 2, 0);
+    const Json json = shopJson(shop, progress, layout);
+    std::set<std::string> top;
+    for (auto it = json.begin(); it != json.end(); ++it) top.insert(it.key());
+    const std::set<std::string> expectedTop = {"buyable", "coins",     "cursor", "gems", "items",
+                                               "page",    "pages",     "rows",   "screen", "tab",
+                                               "tabIndex", "tabLabel", "totalInTab"};
+    check(top == expectedTop, "the shop JSON must keep its thirteen top-level keys");
+
+    const std::set<std::string> expectedRow = {
+        "affordable", "currency", "freeByCurrency", "id",           "label", "originalPrice",
+        "owned",      "price",    "reason",         "selected",     "unmodelled"};
+    check(json.at("items").size() > 0, "the gem tab must have rows to inspect");
+    for (const Json& entry : json.at("items")) {
+        std::set<std::string> keys;
+        for (auto it = entry.begin(); it != entry.end(); ++it) keys.insert(it.key());
+        check(keys == expectedRow, "the shop row must keep its eleven keys");
+        break;  // every row is built by the same code path
+    }
+}
+
+/// Writes the exact object the CLI prints for all five tabs. The report diffs these against the
+/// bytes captured before the drawing change: a shop screen that gained icons must not move a key, a
+/// value or a sentence in the JSON (t97's assertions read that JSON).
+void testJsonDumpsMatchTheCli() {
+    const Shop shop = Shop::load(gContent, gUnlock);
+    const Progress progress;
+    for (int tab = 0; tab < static_cast<int>(shopTabs().size()); ++tab) {
+        const Json json = shopJson(shop, progress, shopLayout(shop, progress, tab, 0));
+        const fs::path file = gTemp / ("shop-json-tab" + std::to_string(tab) + ".json");
+        std::ofstream out(file, std::ios::binary);
+        out << json.dump();
+        out.close();
+        check(fs::is_regular_file(file), "the JSON dump must be written: " + pathUtf8(file));
+        check(fs::file_size(file) > 500, "the JSON dump must carry a page of rows");
+    }
+}
+
+/// The icon material is chosen in the layout layer, so it can be checked without a renderer.
+void testRowsCarryIconMaterial() {
+    const Shop shop = Shop::load(gContent, gUnlock);
+    Progress progress;
+    int seeds = 0;
+    int costumes = 0;
+    int others = 0;
+    for (int tab = 1; tab < static_cast<int>(shopTabs().size()); ++tab) {
+        for (const ShopRow& row : shopRowsForTab(shop, progress, tab)) {
+            if (row.iconKind == "seed") {
+                ++seeds;
+                check(!row.iconKey.empty(), "a seed row needs a plant key for its art: " + row.id);
+            } else if (row.iconKind == "costume") {
+                ++costumes;
+                check(!row.iconKey.empty(), "a costume row needs a costume key for its plate: " + row.id);
+            } else {
+                ++others;
+                check(row.iconKind == "other", "every row must declare one of three icon kinds");
+            }
+        }
+    }
+    check(seeds > 0 && costumes > 0, "the catalogue must contain seed and costume rows");
+    check(seeds + costumes + others == static_cast<int>(shop.size()),
+          "every catalogue row must be bucketed exactly once, got " +
+              std::to_string(seeds + costumes + others));
+}
+
+/// The portrait stem is a drawing-only idea, so it is a pure function and can be checked without a
+/// renderer. It must never be the raw catalogue id: `obb_com.pvz2.plant.impatiensshooter` is what the
+/// panel used to print, and that string must not appear anywhere on the screen.
+void testPortraitStemsComeFromTheId() {
+    check(shopPortraitStem("obb_com.pvz2.plant.impatiensshooter", "appeasemint") == "impatiensshooter",
+          "the dotted id must give the plant stem, got " +
+              shopPortraitStem("obb_com.pvz2.plant.impatiensshooter", "appeasemint"));
+    check(shopPortraitStem("seed_iris", "iris") == "iris",
+          "a seed_ id must lose its prefix, got " + shopPortraitStem("seed_iris", "iris"));
+    check(shopPortraitStem("obb_com.pvz2.plant.141", "Burnade") == "burnade",
+          "a numeric id must fall back to the payload, lowercased, got " +
+              shopPortraitStem("obb_com.pvz2.plant.141", "Burnade"));
+    check(shopPortraitStem("obb_com.pvz2.plant.119", "").empty(),
+          "a numeric id with no payload has no stem to offer, got " +
+              shopPortraitStem("obb_com.pvz2.plant.119", ""));
+    check(shopPortraitStem("", "").empty(), "an empty id has no stem to offer");
+}
+
 #ifdef PVZ_ENABLE_DESKTOP
 // ---------------------------------------------------------------------------------------------
-// 9. The desktop half: two screenshots, 1280x720, different pages differ
+// 9b. The icon cache: drawing a second frame must not decode anything again
+// ---------------------------------------------------------------------------------------------
+
+void testIconCacheReusesTextures() {
+    const std::size_t base = shopImageDecodeCount();
+    renderShopHeadless(gContent, {}, 1, {}, 1, 0);
+    const std::size_t oneFrame = shopImageDecodeCount() - base;
+    check(oneFrame > 0, "the first frame must decode the row icons, decoded 0 files");
+
+    // Three frames inside one call share one ImageCache: the decode count has to come out identical
+    // to the single-frame run, otherwise every frame is calling IMG_Load again.
+    renderShopHeadless(gContent, {}, 3, {}, 1, 0);
+    const std::size_t threeFrames = shopImageDecodeCount() - base - oneFrame;
+    check(threeFrames == oneFrame,
+          "three frames must decode the same images as one frame, got " +
+              std::to_string(threeFrames) + " vs " + std::to_string(oneFrame));
+    std::cout << "icon decodes: 1 frame=" << oneFrame << "  3 frames=" << threeFrames << "\n";
+}
+
+// ---------------------------------------------------------------------------------------------
+// 9c. How many rows actually reach a drawing
+// ---------------------------------------------------------------------------------------------
+
+/// The numbers the report quotes: of the eight gem rows exactly one plant has a full-body drawing in
+/// `assets/art`, while all eight coin rows do. Everything else falls back to a letter plate, and the
+/// counters make that a checked fact instead of a claim.
+void testSeedRowsReachForAPortrait() {
+    const std::size_t baseTries = shopPortraitTries();
+    const std::size_t baseHits = shopPortraitHits();
+    renderShopHeadless(gContent, {}, 1, {}, 2, 0);
+    const std::size_t gemTries = shopPortraitTries() - baseTries;
+    const std::size_t gemHits = shopPortraitHits() - baseHits;
+    // Nine, not eight: the eight rows plus the 72 px portrait in the detail panel.
+    check(gemTries == 9, "the gem page draws eight rows and one panel portrait, got " +
+                             std::to_string(gemTries));
+    check(gemHits == 2, "one gem-page row plus the panel portrait has a drawing in assets/art, got " +
+                            std::to_string(gemHits));
+
+    const std::size_t coinBaseTries = shopPortraitTries();
+    const std::size_t coinBaseHits = shopPortraitHits();
+    renderShopHeadless(gContent, {}, 1, {}, 1, 0);
+    const std::size_t coinTries = shopPortraitTries() - coinBaseTries;
+    const std::size_t coinHits = shopPortraitHits() - coinBaseHits;
+    check(coinTries == 9, "the coin page draws eight rows and one panel portrait, got " +
+                              std::to_string(coinTries));
+    check(coinHits == 9, "every coin-page plant has a drawing in assets/art, got " +
+                             std::to_string(coinHits));
+    std::cout << "portraits: gem " << gemHits << "/" << gemTries << "  coin " << coinHits << "/"
+              << coinTries << "\n";
+}
+
+// ---------------------------------------------------------------------------------------------
+// 10. The desktop half: the screenshots, the icons they draw, and the missing-font path
 // ---------------------------------------------------------------------------------------------
 
 void testScreenshots() {
@@ -456,6 +781,52 @@ void testScreenshots() {
     sdl::Surface image(IMG_Load(pathUtf8(shotA).c_str()), SDL_DestroySurface);
     check(bool(image), "the screenshot must decode");
     check(image->w == 1280 && image->h == 720, "the screen must be 1280x720");
+
+    // The coin tab with an empty wallet: the audit case, where the refusal sentence is the longest
+    // one the panel has to draw.
+    Progress broke;
+    const fs::path brokeSave = gTemp / "shop-broke.json";
+    saveProgress(brokeSave, broke, 4);
+    const fs::path shotC = gTemp / "shop-coin-broke.png";
+    renderShopHeadless(gContent, brokeSave, 2, shotC, 1, 0);
+    check(fs::is_regular_file(shotC), "the coin page screenshot must be written");
+    check(fs::file_size(shotC) > 10 * 1024, "the coin page screenshot must exceed 10 KB");
+    sdl::Surface brokeImage(IMG_Load(pathUtf8(shotC).c_str()), SDL_DestroySurface);
+    check(bool(brokeImage), "the coin page screenshot must decode");
+    check(brokeImage->w == 1280 && brokeImage->h == 720, "the coin page must be 1280x720");
+
+    // The row icons must actually be drawn: sample the first row's icon box (the rect drawShop uses:
+    // listLeft + 8 = 48, listTop + 3 = 115, 44 x 44) and require more than a flat plate. A row that
+    // silently fell back to a plain rectangle would give one or two colours, a seed packet with a
+    // plant portrait gives dozens.
+    const auto iconColours = [](const fs::path& file) {
+        sdl::Surface shot(IMG_Load(pathUtf8(file).c_str()), SDL_DestroySurface);
+        check(bool(shot), "the icon probe screenshot must decode: " + pathUtf8(file));
+        sdl::Surface rgba(SDL_ConvertSurface(shot.get(), SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface);
+        check(bool(rgba), "the icon probe screenshot must convert to RGBA32");
+        std::set<std::uint32_t> colours;
+        for (int row = 0; row < 44; ++row) {
+            for (int col = 0; col < 44; ++col) {
+                Uint8 r = 0;
+                Uint8 g = 0;
+                Uint8 b = 0;
+                Uint8 a = 0;
+                if (!SDL_ReadSurfacePixel(rgba.get(), 48 + col, 115 + row, &r, &g, &b, &a)) continue;
+                colours.insert((static_cast<std::uint32_t>(r) << 24) |
+                               (static_cast<std::uint32_t>(g) << 16) |
+                               (static_cast<std::uint32_t>(b) << 8) | a);
+            }
+        }
+        return colours.size();
+    };
+    const std::size_t gemIconColours = iconColours(shotB);
+    const std::size_t coinIconColours = iconColours(shotC);
+    check(gemIconColours >= 8,
+          "the gem page's first row icon must be drawn, got " + std::to_string(gemIconColours) +
+              " colours in a 44x44 box");
+    check(coinIconColours >= 8,
+          "the coin page's first row icon must be drawn, got " + std::to_string(coinIconColours) +
+              " colours in a 44x44 box");
 
     // A missing font must fail loudly instead of drawing an empty screen.
     const fs::path missing = gTemp / "no-assets";
@@ -495,7 +866,18 @@ int run(int argc, char** argv) {
     testRefusalSentencesMatchPurchase();
     testPreviewDoesNotWriteSave();
     testRendersAreDeterministic();
+    testWrapKeepsWholeWords();
+    testWrapTruncatesLongSentences();
+    testReasonLabelsAreLocalised();
+    testPriceDetailLabelShowsBothPrices();
+    testJsonReasonStaysEnglish();
+    testJsonShapeIsUnchanged();
+    testJsonDumpsMatchTheCli();
+    testRowsCarryIconMaterial();
+    testPortraitStemsComeFromTheId();
 #ifdef PVZ_ENABLE_DESKTOP
+    testIconCacheReusesTextures();
+    testSeedRowsReachForAPortrait();
     testScreenshots();
     std::cout << "shop ui render tests passed\n";
 #else

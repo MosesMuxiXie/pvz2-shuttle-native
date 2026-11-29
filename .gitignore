@@ -35,3 +35,7 @@ Renders/
 # OS
 Thumbs.db
 .DS_Store
+
+# Local scratch (screenshots taken while chasing a defect; the shipped ones live in docs/media)
+work/_p0_shots/
+work/loop*.json
