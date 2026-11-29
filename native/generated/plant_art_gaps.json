@@ -416,8 +416,8 @@
   }
  ],
  "sources": {
-  "assets": "PvZ2SHUTTLE/assets",
-  "index": "PvZ2SHUTTLE/assets/db/shuttle/index.json",
+  "assets": ".",
+  "index": "db/shuttle/index.json",
   "plants": "content/plants.json"
  }
 }

@@ -136,6 +136,18 @@ def _squash(text: str) -> str:
     return re.sub(r"[^A-Za-z0-9]", "", text or "").upper()
 
 
+def _relativeToAssets(path: Path, assets: Path) -> str:
+    """`db/shuttle/index.json` and friends, written the same way in every checkout.
+
+    A clone reaches the same art tree through PVZ_ASSETS, so absolute-or-workspace-relative
+    strings differ even though the bytes of the artifact should not.
+    """
+    try:
+        return path.resolve().relative_to(Path(assets).resolve()).as_posix()
+    except ValueError:
+        return portable(path)
+
+
 def load_index(path: Path = DEFAULT_INDEX) -> Index:
     """``base.upper() -> item`` for every index entry that has a base."""
     doc = _read_json(path)
@@ -281,8 +293,8 @@ def gaps_payload(result: ArtResult, index: Index | None = None,
         "format": FORMAT,
         "marker": GAPS_MARKER,
         "sources": {
-            "index": portable(idx.path if idx is not None else DEFAULT_INDEX),
-            "assets": portable(assets),
+            "index": _relativeToAssets(idx.path if idx is not None else DEFAULT_INDEX, assets),
+            "assets": ".",
             "plants": portable(plants_path),
         },
         "counts": {
