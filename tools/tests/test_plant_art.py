@@ -35,6 +35,25 @@ def _read(path: Path):
     return json.load(io.open(path, encoding="utf-8"))
 
 
+# The art index lives in the extracted asset tree (`PvZ2SHUTTLE/assets/db/shuttle/index.json`),
+# which is 4.6 GB and never committed. A clone without it can still run every check that does not
+# need the real index, so the classes that call `apply()` with the shipped defaults are skipped.
+_INDEX = pa.DEFAULT_INDEX
+_MISSING_INDEX = not _INDEX.is_file()
+_MISSING_REASON = (
+    f"needs the extracted art index at {_INDEX}; set PVZ_ASSETS or place PvZ2SHUTTLE/assets "
+    "next to the workspace to run these"
+)
+
+
+def _skip_without_index(cls):
+    if _MISSING_INDEX:
+        cls.__unittest_skip__ = True
+        cls.__unittest_skip_why__ = _MISSING_REASON
+    return cls
+
+
+@_skip_without_index
 class ShippedStateTest(unittest.TestCase):
     """盘上的名册与缺口清单：数字必须自洽，且 art 都是可解析的路径。"""
 
@@ -134,6 +153,7 @@ class MatchTest(unittest.TestCase):
             self.assertLessEqual(row["ratio"], 1.0)
 
 
+@_skip_without_index
 class AuthoredRowsTest(unittest.TestCase):
     """手工 147 行不归这个工具管。"""
 
@@ -186,6 +206,7 @@ class SkeletonGuardTest(unittest.TestCase):
             self.assertEqual(pa.match("snapdragon", index, assets).kind, "exact")
 
 
+@_skip_without_index
 class IdempotencyTest(unittest.TestCase):
     """两次计算结果逐字节相同，`--check` 以盘上字节为准。"""
 
