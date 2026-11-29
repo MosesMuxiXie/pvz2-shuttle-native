@@ -40,7 +40,12 @@ struct ShopRow {
     std::string id;
     std::string label;     ///< the row's Chinese name, falling back to the id
     std::string currency;  ///< coin | gem | mint | free, verbatim
+    /// What the player actually pays: 0 for free and for gem/mint claims.
     int price = 0;
+    /// The sheet's own price, kept for the "领（原价 N 宝石）" label. Equals `price` for coin rows.
+    int originalPrice = 0;
+    /// Set for gem/mint rows: the currency that row was priced in and is now waived.
+    std::string freeByCurrency;
     bool affordable = false;  ///< pressing Enter right now would succeed
     bool owned = false;       ///< `owns(progress, id)`; only `one_time` rows can block on it
     /// True when the refusal is the client's fault rather than the player's: not implemented, a
@@ -49,6 +54,10 @@ struct ShopRow {
     bool unmodelled = false;
     std::string reason;  ///< the sentence `purchase()` would return; empty when affordable
 };
+
+/// What the row's price cell and the detail panel print: "免费领取（原价 N 宝石）" for gem/mint
+/// claims, "免费" for `free` rows, "N currency" otherwise.
+std::string shopPriceLabel(const ShopRow& row);
 
 /// The whole tab plus where the cursor is. `rows` is the full tab (not just the page) so a caller
 /// can count, filter or print it without re-reading the catalogue.

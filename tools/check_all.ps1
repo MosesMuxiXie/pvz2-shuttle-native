@@ -321,6 +321,7 @@ try {
     # 会把「产物有、Step 没有」直接判红并点名。
     Step 'level extra rules' { python tools/contentc/level_extra_rules.py --check }   # 5.5 s
     Step 'lawn strings' { python tools/contentc/loc.py --check }                       # 2.6 s
+Step 'news' { python tools/contentc/news.py --check }                              # 0.3 s
     Step 'level modules' { python tools/contentc/levelextra.py --check }               # 3.2 s
     Step 'elements' { python tools/contentc/elements_authored.py --check }             # 0.7 s
     Step 'bosses' { python tools/contentc/bosses.py --check }                          # 3.1 s

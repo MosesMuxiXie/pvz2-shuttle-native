@@ -1,4 +1,5 @@
 #include "art_index.hpp"
+#include "env_path.hpp"
 #include "content/model.hpp"
 #include <algorithm>
 #include <cstdlib>
@@ -223,8 +224,11 @@ std::filesystem::path executableDir() {
 
 std::filesystem::path locateAssetRoot(const std::filesystem::path& contentRoot) {
     std::vector<std::filesystem::path> candidates;
-    // 1) an explicit override wins and is used as the asset directory itself
-    if (const char* override_ = std::getenv("PVZ_ASSET_ROOT"); override_ != nullptr && *override_ != '\0')
+    // 1) an explicit override wins and is used as the asset directory itself. The wide reader
+    // matters: `getenv()` returns ANSI bytes on Windows, so a tree under a non-ASCII path would
+    // otherwise be looked up under a mangled name (see `env_path.hpp`).
+    if (const std::filesystem::path override_ = pvz::envPath("PVZ_ASSET_ROOT");
+        !override_.empty())
         candidates.emplace_back(override_);
     // 2) the directory holding the executable, then its parent (exe next to `assets/`)
     const auto exeDir = executableDir();

@@ -280,9 +280,13 @@ Shop Shop::parse(const std::string& shopText, const std::string& shopOrigin,
       item.unlock = UnlockKind::unknown;
     }
 
-    // `free` rows cost nothing; `coin` rows must quote a positive price. Everything else is a
-    // currency Progress cannot spend, and saying so is the honest answer.
-    const bool spendable = item.currency == "free" || (item.currency == "coin" && item.price > 0);
+    // `free` rows cost nothing; `coin` rows must quote a positive price. `gem` and `mint` rows are
+    // priced in currencies this client cannot settle (no store, no receipt), so they are handed
+    // out for free instead of being refused: the player gets to use what the build already
+    // downloaded. Everything else is a currency `Progress` cannot spend, and saying so is honest.
+    const bool freeCurrency =
+        item.currency == "free" || item.currency == "gem" || item.currency == "mint";
+    const bool spendable = freeCurrency || (item.currency == "coin" && item.price > 0);
     const bool freebie = item.currency == "free";
     if (!spendable) {
       ++out.unmodelledCurrency_;
@@ -343,6 +347,7 @@ BuyResult purchase(const Shop& shop, const std::string& itemId, Progress& progre
     return result;
   }
   int cost = 0;
+  std::string freeCurrency;
   if (item->currency == "free") {
     cost = 0;
   } else if (item->currency == "coin") {
@@ -351,8 +356,14 @@ BuyResult purchase(const Shop& shop, const std::string& itemId, Progress& progre
       return result;
     }
     cost = item->price;
+  } else if (item->currency == "gem" || item->currency == "mint") {
+    // Free claim. The client has no store to buy gems or mints with, so charging for these rows
+    // would be a price nobody can pay; the original currency rides along in the receipt so the
+    // screen can say "free (was N gems)" instead of pretending the row was always free.
+    cost = 0;
+    freeCurrency = item->currency;
   } else {
-    // Progress tracks coins only. Saying so beats handing out gem rows for free.
+    // Progress tracks coins only. Saying so beats handing out rows no one can settle.
     result.reason = "currency " + item->currency + " is not modelled yet";
     return result;
   }
@@ -381,6 +392,7 @@ BuyResult purchase(const Shop& shop, const std::string& itemId, Progress& progre
 
   progress.coins -= cost;
   result.coinsSpent = cost;
+  result.freeByCurrency = freeCurrency;
   if (!owns(progress, itemId)) {
     progress.purchases.push_back(itemId);
     std::sort(progress.purchases.begin(), progress.purchases.end());

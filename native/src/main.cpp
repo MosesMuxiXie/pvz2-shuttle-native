@@ -31,6 +31,7 @@
 #include "daily_view.hpp"
 #include "garden_view.hpp"
 #include "settings_view.hpp"
+#include "news.hpp"
 #include "shop_view.hpp"
 #endif
 #include <iostream>
@@ -104,7 +105,9 @@ int run(const std::vector<fs::path>& args) {
                          "<out.png>] [--frames <n>]\n  --achievements <content directory> [--progress "
                          "<file>] [--metagame <json>] [--page <n>] [--assets <dir>] [--snapshot <out.png>] "
                          "[--frames <n>]\n  --daily <content directory> [--metagame <json>] [--page <n>] "
-                         "[--assets <dir>] [--snapshot <out.png>] [--frames <n>]\n  --rewards-report <content directory> "
+                         "[--date <YYYY-MM-DD>] [--assets <dir>] [--snapshot <out.png>] "
+                         "[--frames <n>]\n  --news <content directory> [--assets <dir>] "
+                         "[--snapshot <out.png>] [--frames <n>]\n  --rewards-report <content directory> "
                          "[--progress <file>] [--land-constants] [--land-rift]\n  --settings <content "
                          "directory> [--progress <file>] [--assets <dir>] [--snapshot <out.png>] "
                          "[--frames <n>]\n  --shop-screen <content directory> [--progress <file>] "
@@ -794,8 +797,9 @@ if (args.size() >= 3 && args[1] == "--worldmap-screen") {
         }
         if (args.size() >= 3 && (args[1] == "--almanac" || args[1] == "--garden" ||
                                  args[1] == "--achievements" || args[1] == "--daily" ||
-                                 args[1] == "--settings" || args[1] == "--shop-screen")) {
-            // The six meta screens, same contract as every other screen command: one flag, one
+                                 args[1] == "--settings" || args[1] == "--shop-screen" ||
+                                 args[1] == "--news")) {
+            // The seven meta screens, same contract as every other screen command: one flag, one
             // headless entry point, one JSON line, optional `--snapshot`. They read the generated
             // tables through `generatedTable()`, so an installed tree (generated/ next to content/)
             // and a source checkout (native/generated/) both work.
@@ -810,6 +814,7 @@ if (args.size() >= 3 && args[1] == "--worldmap-screen") {
             int index = 0;
             int page = 0;
             int frames = 0;
+            std::string date;
             for (std::size_t i = 3; i < args.size(); ++i) {
                 const auto& flag = pvz::pathUtf8(args[i]);
                 const auto value = [&](const char* what) -> fs::path {
@@ -829,9 +834,15 @@ if (args.size() >= 3 && args[1] == "--worldmap-screen") {
                     page = std::stoi(pvz::pathUtf8(value("--page")));
                 } else if (flag == "--metagame") {
                     metagame = value("--metagame");
+                } else if (flag == "--date" && screen == "--daily") {
+                    // S8-local: the calendar day the daily rows are judged against. Without
+                    // it the screen uses today, which makes a screenshot unreproducible.
+                    date = pvz::pathUtf8(value("--date"));
                 } else if (flag == "--kind" && screen == "--almanac") {
                     kind = pvz::pathUtf8(value("--kind"));
-                } else if (flag == "--index" && screen == "--almanac") {
+                } else if (flag == "--index" &&
+                           (screen == "--almanac" || screen == "--shop-screen")) {
+                    // The almanac pages and the shop rows both take a cursor index.
                     index = std::stoi(pvz::pathUtf8(value("--index")));
                 } else {
                     throw std::runtime_error("unknown " + screen + " option: " + flag);
@@ -875,6 +886,7 @@ if (args.size() >= 3 && args[1] == "--worldmap-screen") {
                 options.snapshot = snapshot;
                 options.frames = frames;
                 options.page = page;
+                options.date = date;
                 out = pvz::meta::renderDailyHeadless(model, options);
             } else if (screen == "--shop-screen") {
                 // Preview only: `renderShopHeadless` never writes the save, which is what makes it
@@ -882,6 +894,16 @@ if (args.size() >= 3 && args[1] == "--worldmap-screen") {
                 // screen loads `shop_unlock.json` through `generatedDir()` itself, so there is no
                 // table to pre-check here; a missing one comes back as its own error message.
                 out = pvz::renderShopHeadless(content, progressPath, frames, snapshot, page, index);
+            } else if (screen == "--news") {
+                // S8-local: the announcements and the version line are read from
+                // `announcements.json` (`CHANGELOG.md` headings + the compiled-in version).
+                // Nothing here opens a socket, and a missing table is an answer, not a throw.
+                // `renderNewsHeadless` reads the directory it is handed, so resolve the table the
+                // same way every other generated lookup does first (`PVZ_GENERATED_DIR`, the
+                // content root, the tree above it, then the working directory).
+                const fs::path newsTable = pvz::news::locateAnnouncements(content);
+                out = pvz::news::renderNewsHeadless(newsTable.empty() ? content : newsTable, frames,
+                                                    snapshot);
             } else {
                 // Settings: the screen applies the values to the process-wide mixer itself; this
                 // command only reports them. Persisting belongs to `--menu`, which owns a save.
@@ -936,16 +958,11 @@ if (args.size() >= 3 && args[1] == "--worldmap-screen") {
             }
             if (levelSelect && world.empty())
                 throw std::runtime_error("--level-select needs --world <id>");
-            if (assetRoot.empty()) {
-                // Same discovery the other screens use, so a checkout needs no --assets.
-                for (const fs::path& candidate :
-                     {fs::current_path() / "PvZ2SHUTTLE" / "assets", fs::current_path() / "assets"}) {
-                    if (fs::is_regular_file(candidate / "ui/font_zh.ttc")) {
-                        assetRoot = candidate;
-                        break;
-                    }
-                }
-            }
+            if (assetRoot.empty())
+                // Same discovery the other screens use: PVZ_ASSET_ROOT (wide read), the
+                // executable's own directory, then an upward walk, so a checkout needs no
+                // --assets no matter which directory the shell started in.
+                assetRoot = pvz::locateAssetRoot(content);
             pvz::Progress progress;
             if (!progressPath.empty()) progress = pvz::loadProgress(progressPath);
             const pvz::Catalog catalog = pvz::loadCatalog(content);
@@ -1015,6 +1032,13 @@ if (args.size() >= 3 && args[1] == "--worldmap-screen") {
                             // shows the new balance instead of the stale one.
                             progress = pvz::loadProgress(progressPath);
                         }
+                    } else if (result.choice == pvz::MenuChoice::news) {
+                        // S8-local: the announcements come from `announcements.json`, compiled
+                        // from CHANGELOG.md. Read-only, no socket, and frames == 0 keeps the
+                        // screen interactive until Esc.
+                        const fs::path newsTable = pvz::news::locateAnnouncements(content);
+                        pvz::news::renderNewsHeadless(newsTable.empty() ? content : newsTable, 0,
+                                                      {});
                     } else if (result.choice == pvz::MenuChoice::settings) {
                         // Settings is the one screen that writes the save: the mixer is already
                         // live, so the values the player hears are the ones that get stored.

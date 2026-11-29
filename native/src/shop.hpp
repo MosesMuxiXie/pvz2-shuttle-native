@@ -114,8 +114,11 @@ class Shop {
   const std::map<UnlockKind, std::size_t>& byUnlock() const { return byUnlock_; }
   const std::map<std::string, std::size_t>& byCurrency() const { return byCurrency_; }
   /// Rows a player can actually buy today: implemented, spendable currency, no star gate.
+  /// `gem` and `mint` rows count here: this client cannot settle those currencies, so it hands
+  /// them out for free rather than refusing what the build already downloaded.
   std::size_t buyable() const { return buyable_; }
-  /// Rows priced in a currency this client cannot spend yet (gem / mint).
+  /// Rows priced in a currency neither `Progress` nor the free-claim rule can handle (anything
+  /// that is not `free`, `coin`, `gem` or `mint`). Zero for the shipped catalogue.
   std::size_t unmodelledCurrency() const { return unmodelledCurrency_; }
   /// Rows present in shop.json with no record in the compiled table.
   std::size_t missingRows() const { return missingRows_; }
@@ -138,6 +141,9 @@ struct BuyResult {
   std::string reason;
   std::string grantedSeed;  ///< first granted seed, kept for callers of the seed-only API
   int coinsSpent = 0;
+  /// Set when the row was priced in a currency this client cannot settle (`gem` / `mint`) and was
+  /// therefore handed out for free; holds that currency so the receipt can say "was N gems".
+  std::string freeByCurrency;
   /// The receipt: exactly what was written into `Progress`, in the order it was written.
   /// Empty on a refusal, and empty when the row genuinely grants nothing.
   std::vector<Grant> granted;

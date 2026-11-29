@@ -11,9 +11,10 @@
 //  * It buys through `pvz::purchase()` - the same function `--shop --buy` uses - and prints its
 //    receipt. A successful purchase is written back to `--progress` only when that file was given;
 //    with no save file the screen is a read-only preview and never touches the disk.
-//  * It cannot pay in gems or mints: those rows carry `unmodelledCurrency`, and the panel says so
-//    with the same sentence the CLI prints.
-//  * Server-side rows (`mints`, `event_energy`) stay refused; nothing here invents a currency.
+//  * It cannot settle gems or mints (no store, no receipt), so those rows are free claims: the
+//    list prints "免费领取（原价 N 宝石）" and the purchase costs nothing. `unmodelledCurrency`
+//    now only counts currencies nothing can pay with (`free`/`coin`/`gem`/`mint` are all handled).
+//  * Rows whose payload is not implemented stay refused and still print the exact reason.
 
 #include <filesystem>
 

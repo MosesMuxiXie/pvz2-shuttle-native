@@ -59,7 +59,7 @@ DEFAULT_EXE = "build/desktop-gate/Release/PvZ2SHUTTLE.exe"
 ASSETS = "../../PvZ2SHUTTLE/assets"
 
 #: scene -> (argv after the executable, note). The snapshot path is appended by `argv_with_out`,
-#: never baked in here: eight scenes take it as the value of `--snapshot`, while `--battle-snapshot`
+#: never baked in here: nine scenes take it as the value of `--snapshot`, while `--battle-snapshot`
 #: takes it as a plain third operand (its middle argument is the asset root, and it rejects a sixth
 #: token with `invalid battle preview arguments`).
 SCENES: "dict[str, tuple[list[str], str]]" = {
@@ -98,6 +98,10 @@ SCENES: "dict[str, tuple[list[str], str]]" = {
     "settings": (
         ["--settings", "content", "--assets", ASSETS, "--frames", "3"],
         "设置页；音量滑块的默认值来自存档，空存档走默认",
+    ),
+    "news": (
+        ["--news", "native/generated", "--assets", ASSETS, "--frames", "3"],
+        "公告页（S8-local）：条目来自 CHANGELOG.md 编译的 announcements.json，零网络",
     ),
 }
 

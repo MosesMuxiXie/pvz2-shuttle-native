@@ -86,20 +86,23 @@ void testCatalogueCounts() {
   check(shop.byUnlock().at(UnlockKind::world) == 1, "exactly one row is world-attached");
   check(shop.byUnlock().at(UnlockKind::stars) == 0, "no shipped row is star-gated");
   check(shop.missingRows() == 0, "every shop row must have an unlock record");
-  // Gem and mint prices are still refused: `Progress` can hold gems now, but no row may *spend*
-  // them until a sink and a price policy exist. So this counter keeps its old meaning.
-  check(shop.unmodelledCurrency() == 479, "479 rows are priced in a currency we cannot spend");
+  // Gem and mint prices are free claims now: a client that cannot reach the server must not lock
+  // content away, so those rows cost nothing and `unmodelledCurrency` only counts currencies
+  // nothing in this build can pay with (none in the shipped table).
+  check(shop.unmodelledCurrency() == 0, "no row is priced in an unpayable currency, got " +
+                                            std::to_string(shop.unmodelledCurrency()));
   check(shop.byUnlockCategory().at("costume") == 447, "447 rows are costumes");
 
-  // buyable = implemented + spendable + every payload key modellable. The breakdown below is the
-  // data fact this task changed: 21 seed rows alone used to be the whole list.
-  check(shop.buyable() == 72, "72 rows are buyable now, got " + std::to_string(shop.buyable()));
+  // buyable = implemented + spendable + every payload key modellable. Gem and mint rows join the
+  // list as free claims, which is what lifts 72 to 478.
+  check(shop.buyable() == 478, "478 rows are buyable now, got " + std::to_string(shop.buyable()));
   std::size_t seeds = 0;
   std::size_t costumes = 0;
   std::size_t keys = 0;
   std::size_t slots = 0;
   std::size_t refresh = 0;
   std::size_t gems = 0;
+  std::size_t coinBundles = 0;
   std::size_t refusedBundles = 0;
   for (const ShopItem& item : shop.items()) {
     if (!item.payloadModelled) {
@@ -108,7 +111,10 @@ void testCatalogueCounts() {
       }
       continue;
     }
-    if (item.currency != "coin" && item.currency != "free") continue;
+    if (item.currency != "coin" && item.currency != "free" && item.currency != "gem" &&
+        item.currency != "mint") {
+      continue;
+    }
     if (!item.implemented) continue;
     if (item.unlock == UnlockKind::stars || item.unlock == UnlockKind::unknown) continue;
     for (const Grant& grant : item.grants) {
@@ -120,25 +126,28 @@ void testCatalogueCounts() {
         case GrantKind::plantfood_refresh: ++refresh; break;
         case GrantKind::gems: ++gems; break;
         case GrantKind::setting: break;
-        case GrantKind::coins: break;
+        case GrantKind::coins: ++coinBundles; break;
       }
     }
   }
-  check(seeds == 21, "21 seed rows are buyable, got " + std::to_string(seeds));
-  check(costumes == 45, "45 costume rows are buyable, got " + std::to_string(costumes));
+  check(seeds == 23, "23 seed rows are buyable, got " + std::to_string(seeds));
+  check(costumes == 447, "447 costume rows are buyable, got " + std::to_string(costumes));
   check(keys == 1, "1 world-key row is buyable, got " + std::to_string(keys));
   check(slots == 2, "2 plant-food slot rows are buyable, got " + std::to_string(slots));
   check(refresh == 1, "1 plant-food refresh row is buyable, got " + std::to_string(refresh));
   check(gems == 2, "2 gem bundle rows are buyable, got " + std::to_string(gems));
-  check(seeds + costumes + keys + slots + refresh + gems == shop.buyable(),
+  check(seeds + costumes + keys + slots + refresh + gems + coinBundles == shop.buyable(),
         "the per-kind breakdown must add up to buyable()");
+  check(coinBundles == 2, "2 gem-priced coin bundles are free claims now, got " +
+                              std::to_string(coinBundles));
   check(refusedBundles == 15,
         "15 implemented coin-priced rows are refused for an undeliverable payload, got " +
             std::to_string(refusedBundles));
   std::cout << "catalogue rows=" << shop.size() << " buyable=" << shop.buyable()
             << " unmodelledCurrency=" << shop.unmodelledCurrency() << " seeds=" << seeds
             << " costumes=" << costumes << " keys=" << keys << " slots=" << slots
-            << " refresh=" << refresh << " gems=" << gems << "\n";
+            << " refresh=" << refresh << " gems=" << gems << " coinBundles=" << coinBundles
+            << "\n";
 }
 
 void testKnownRows() {
@@ -231,18 +240,36 @@ void testFreeRowCostsNothing() {
   check(row.grantedSeed == "sunflower", "a free claim must still deliver its payload");
 }
 
-void testGemRowIsRefused() {
+void testGemRowIsAFreeClaim() {
+  // Gems cannot be bought from this client, so a gem-priced row must not be locked behind the
+  // server: it is a free claim whose original price is still recorded on the receipt.
   const Shop shop = Shop::load(gContent, gUnlock);
   Progress progress;
   progress.coins = 100000;
   progress.gems = 1000000;
   const BuyResult result = purchase(shop, "obb_Tonywrite.Costume.1", progress);
-  check(!result.ok, "a gem-priced row must not be buyable");
-  check(result.reason.find("gem") != std::string::npos,
-        "the refusal must name the currency, got " + result.reason);
-  check(progress.coins == 100000, "a refused purchase must not spend coins");
-  check(progress.gems == 1000000, "a refused purchase must not spend gems either");
-  check(!owns(progress, "obb_Tonywrite.Costume.1"), "a refused purchase must not be recorded");
+  check(result.ok, "gem-priced row must be free, got refused: " + result.reason);
+  check(result.freeByCurrency == "gem",
+        "the receipt must name the original currency, got " + result.freeByCurrency);
+  check(result.coinsSpent == 0, "a free claim must cost nothing, got " +
+                                    std::to_string(result.coinsSpent));
+  check(progress.coins == 100000, "a free claim must not spend coins");
+  check(progress.gems == 1000000, "a free claim must not spend gems either");
+  check(owns(progress, "obb_Tonywrite.Costume.1"), "a free claim must still be recorded");
+  const Grant* grant = findGrant(result, GrantKind::costume);
+  check(grant != nullptr && grant->text == "1",
+        "a free claim must still deliver its costume payload");
+
+  // Mint rows follow the same rule: the currency must never reach the wallet.
+  Progress wallet;
+  wallet.coins = 100000;
+  const BuyResult mint = purchase(shop, "obb_com.pvz2.plant.jasmine", wallet);
+  check(mint.ok, "mint-priced row must be free, got refused: " + mint.reason);
+  check(mint.freeByCurrency == "mint",
+        "the receipt must name mint as the original currency, got " + mint.freeByCurrency);
+  check(mint.coinsSpent == 0, "a mint row must not spend coins, spent " +
+                                  std::to_string(mint.coinsSpent));
+  check(wallet.coins == 100000, "a mint claim must leave the wallet alone");
 }
 
 void testSeedPayloadIsDeliveredOnce() {
@@ -282,16 +309,17 @@ void testCoinsPayloadIsCredited() {
   check(grant != nullptr && grant->number() == 250.0, "the receipt must carry the 250 coins");
   check(grant->number() == 250.0, "the receipt amount must match the credit");
 
-  // The shipped coin bundles exist but are gem-priced: they must still be refused, and the
-  // refusal must be about the currency, not about the payload.
+  // The shipped coin bundles exist and are gem-priced: they are free claims now, so the wallet
+  // must not move and the bundle must still pay out.
   const Shop shipped = Shop::load(gContent, gUnlock);
   Progress wallet;
   wallet.coins = 100000;
   const BuyResult gemPriced = purchase(shipped, "obb_com.popcap.pvz2.coins.3000.consume", wallet);
-  check(!gemPriced.ok, "a gem-priced coin bundle must not be sold for coins");
-  check(gemPriced.reason.find("gem") != std::string::npos,
-        "the refusal must name the currency first, got " + gemPriced.reason);
-  check(wallet.coins == 100000, "the refused bundle must not move the wallet");
+  check(gemPriced.ok, "a gem-priced coin bundle must be a free claim: " + gemPriced.reason);
+  check(gemPriced.freeByCurrency == "gem",
+        "the receipt must name the original currency, got " + gemPriced.freeByCurrency);
+  check(wallet.coins == 100000 + 3000,
+        "a free bundle must still pay out without charging, got " + std::to_string(wallet.coins));
 }
 
 void testGemsPayloadIsCredited() {
@@ -471,7 +499,8 @@ void testBundleWithUnknownHalfIsRefused() {
   check(progress.coins == 5000, "the refused bundle must not move the wallet");
   check(progress.seeds.empty(), "the refused bundle must not grant a seed");
 
-  // The shipped row of exactly this shape is gem-priced, so it is refused on currency first.
+  // The shipped row of exactly this shape is gem-priced, which is a free claim now, so the
+  // refusal is the payload's and nothing else.
   const Shop shop = Shop::load(gContent, gUnlock);
   const ShopItem& starreed = pick(shop, "obb_com.pvz2.bundle.starreed");
   check(starreed.undeliverable.size() == 1 && starreed.undeliverable.front() == "seed_pack",
@@ -479,9 +508,10 @@ void testBundleWithUnknownHalfIsRefused() {
   Progress wallet;
   wallet.coins = 1000000;
   const BuyResult refused = purchase(shop, "obb_com.pvz2.bundle.starreed", wallet);
-  check(!refused.ok, "the gem-priced bundle must be refused");
-  check(refused.reason.find("gem") != std::string::npos,
-        "the currency refusal must come first, got " + refused.reason);
+  check(!refused.ok, "the half-modelled bundle must still be refused");
+  check(refused.reason == "payload seed_pack is not modelled yet",
+        "the payload refusal must be the only one left, got " + refused.reason);
+  check(wallet.coins == 1000000, "the refused bundle must not move the wallet");
 }
 
 void testUnknownPayloadKindsAreRefused() {
@@ -653,7 +683,9 @@ void testWorldRowNeverMintsAKey() {
   Progress progress;
   progress.coins = 1000000;
   const BuyResult result = purchase(shop, worldRow, progress);
-  check(!result.ok, "an unmodelled-currency world row must be refused");
+  check(!result.ok, "a world row whose payload is not modelled must still be refused");
+  check(result.reason == "payload seed_pack is not modelled yet",
+        "the refusal must name the seed pack, got " + result.reason);
   check(progress.keys == 0, "a refused purchase must never grant a key");
   check(progress.purchases.empty(), "a refused purchase must not be recorded");
 }
@@ -724,7 +756,7 @@ void run() {
   testKnownRows();
   testPurchaseSpendsCoins();
   testFreeRowCostsNothing();
-  testGemRowIsRefused();
+  testGemRowIsAFreeClaim();
   testSeedPayloadIsDeliveredOnce();
   testCoinsPayloadIsCredited();
   testGemsPayloadIsCredited();

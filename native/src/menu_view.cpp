@@ -74,6 +74,7 @@ const char* menuChoiceName(MenuChoice choice) {
         case MenuChoice::daily: return "daily";
         case MenuChoice::settings: return "settings";
     case MenuChoice::shop: return "shop";
+    case MenuChoice::news: return "news";
         case MenuChoice::quit: return "quit";
     }
     return "quit";
@@ -120,6 +121,7 @@ MenuResult runMainMenu(const Catalog& catalog, const Progress& progress,
         {"每日挑战", MenuChoice::daily, true},
         {"设置", MenuChoice::settings, true},
         {"商店", MenuChoice::shop, true},
+        {"公告", MenuChoice::news, true},
         {"退出", MenuChoice::quit, true},
     };
     result.items = static_cast<int>(items.size());
@@ -145,11 +147,12 @@ MenuResult runMainMenu(const Catalog& catalog, const Progress& progress,
 
     constexpr float kItemX = 400.0f;
     constexpr float kItemW = 480.0f;
-    // Nine rows: 132 + 8*58 + 48 = 644, clear of the footer at 648. The three-row layout used
-    // 88 px boxes at 112 px steps; the boxes shrank twice as the meta screens and the shop landed.
-    constexpr float kItemH = 48.0f;
+    // Ten rows: 132 + 9*52 + 44 = 644, clear of the footer at 648. The three-row layout used
+    // 88 px boxes at 112 px steps; the boxes shrank three times as the meta screens, the shop
+    // and the local announcements landed.
+    constexpr float kItemH = 44.0f;
     constexpr float kItemY = 132.0f;
-    constexpr float kItemStep = 58.0f;
+    constexpr float kItemStep = 52.0f;
 
     bool running = true;
     int frame = 0;

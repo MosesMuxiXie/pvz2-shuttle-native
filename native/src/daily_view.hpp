@@ -1,22 +1,18 @@
 #pragma once
 
-// The daily challenges screen (B4): the 11 `quests.daily` rows from
+// The daily challenges screen (B4/B6b/S8-local): the 11 `quests.daily` rows from
 // `native/generated/metagame.json`, shown with the schedule fields that file actually carries.
 //
 // What the sheet says, and what it does not (checked, see the B4 report):
 //   * 11 entries, all `category/slot = DailyActivities`, all `Repeatable: true`;
 //   * the only scheduling field is `params.Disabled` (false on all 11 today). There is no date,
-//     no start/end time, no rotation index - so "open" is `Disabled == false` and nothing more;
-//   * `quests.tabs` carries the two page tabs (`DailyActivities`, `EpicQuests`); only the first
-//     tab is what this screen lists, the second is the epic tree and out of scope;
-//   * no quest names a level id. `targetType` is the closest thing ("BeatXAdventureLevels…"),
-//     and one of the eleven (`PLAY_LEVEL_OF_THE_DAY_DQ`) is about a daily level whose id the
-//     sheet never writes. The screen shows the target type and the report says why.
+//     no start/end time, no rotation index in the sheet.
 //
-// Rewards: `rewards[]` is `{type, amount, subtype}`; the types in the sheet are `coins`, `gems`
-// and `mints`. Only `coins` has somewhere to go locally (`Progress::coins`), so `payable` is
-// true only when every row of the reward list is coins - the same gem/mint line the shop drew
-// in B1-9 (`unmodelledCurrency = 479`) and for the same reason.
+// S8-local: "open" is therefore a *local* verdict, not a remote one - `Disabled == false` **and**
+// a known local calendar date (runtime given via `DailyOptions::date`, otherwise today's local
+// date). With no readable clock the rows report "本地日历未知" instead of pretending to be live.
+// `payable` keeps its B4 meaning: every reward row is `coins`, the one currency `Progress` can
+// take; gems and mints have no local source or sink and are shown as text only.
 
 #include "achievements_view.hpp"  // PageRange, humanizeGameKey
 #include "progress.hpp"
@@ -37,6 +33,8 @@ struct DailyRow {
     std::string reward;
     /// True only when every reward currency can be paid into `Progress` today (coins).
     bool payable = false;
+    /// The sheet's own gate, kept so `applyLocalCalendar` can re-decide without re-reading JSON.
+    bool disabled = false;
     bool open = true;
     /// Why the row is closed; empty when open.
     std::string reason;
@@ -45,6 +43,9 @@ struct DailyRow {
 struct DailyModel {
     std::vector<DailyRow> rows;
     int open = 0;
+    /// S8-local: the local calendar day the verdicts were made for (`YYYY-MM-DD`), empty when no
+    /// clock was readable.
+    std::string date;
     /// `quests.tabs` length (2 in this data): reported so the screen cannot pretend the epic
     /// tab does not exist.
     int tabs = 0;
@@ -66,8 +67,21 @@ struct DailyLayout {
     static constexpr float kRowHeight = 42.0f;
 };
 
+/// S8-local: re-decides `open` from the sheet's `Disabled` flag **and** the local calendar.
+/// `date` empty means "no clock", which closes every row with a reason saying so; a known date
+/// leaves `Disabled == false` rows open. Idempotent, and it never touches `payable`.
+void applyLocalCalendar(DailyModel& model, const std::string& date);
+
+/// `{"date":"2026-11-29","open":11,"claimable":5,
+///   "note":"本地日历 2026-11-29：Disabled=false 的行今天开放，金币奖励本地可领",
+///   "rows":[{"id":..,"open":true,"payable":true,"claimable":true,"reason":..}, ...]}`
+/// `claimable` is `open && payable`: the row can be both played and paid today, locally.
+Json dailyLocalJson(const DailyModel& model);
+
 /// `{"screen":"daily","total":11,"open":11,"tabs":2,"perPage":12,"page":0,"pages":1,
 ///   "visible":[{"id":..,"title":..,"target":..,"reward":..,"open":true,"payable":false}, ...]}`
+/// The B4 shape, kept byte-compatible; the S8-local verdicts travel in the `local` block that
+/// `renderDailyHeadless` merges into its return value.
 Json dailyJson(const DailyModel& model, const PageRange& range, int perPage);
 
 #ifdef PVZ_ENABLE_DESKTOP
@@ -76,6 +90,9 @@ struct DailyOptions {
     std::filesystem::path assetRoot;
     /// Optional frame capture; `.png` writes PNG, anything else BMP.
     std::filesystem::path snapshot;
+    /// S8-local: the local calendar day the rows are judged against (`YYYY-MM-DD`). Empty means
+    /// "use today", which is what `--daily` does; a test or a screenshot pins it here.
+    std::string date;
     /// >0 renders this many frames headlessly and returns; 0 runs the interactive window.
     int frames = 0;
     int page = 0;

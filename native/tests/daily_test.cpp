@@ -161,6 +161,83 @@ void testDisabledClosesTheRow() {
     check(scratch.tabs == 2, "the tabs count must be read from the sheet");
 }
 
+// S8-local: "open" is decided locally - the sheet's `Disabled` flag *and* a calendar day the
+// runtime supplies. A screen that cannot read a clock must say so rather than show live rows.
+void testLocalCalendarOpensRows() {
+    DailyModel model = shipped();
+    applyLocalCalendar(model, "2026-11-29");
+    check(model.date == "2026-11-29", "the model must remember the day it judged, got " + model.date);
+    check(model.open == 11, "all 11 rows are Disabled=false, so a known day opens all 11, got " +
+                                std::to_string(model.open));
+    for (const DailyRow& row : model.rows) {
+        check(row.open, "row " + row.id + " must be open on a known day");
+        check(row.reason.empty(), "an open row must not carry a reason: " + row.id);
+    }
+}
+
+void testLocalCalendarUnknownDateCloses() {
+    DailyModel model = shipped();
+    const int payableBefore = [&model] {
+        int n = 0;
+        for (const DailyRow& row : model.rows) {
+            if (row.payable) ++n;
+        }
+        return n;
+    }();
+    applyLocalCalendar(model, "");
+    check(model.date.empty(), "an unknown day must stay empty in the model");
+    check(model.open == 0, "with no clock every row must close, got " +
+                               std::to_string(model.open));
+    for (const DailyRow& row : model.rows) {
+        check(!row.open, "row " + row.id + " cannot be open without a calendar");
+        check(row.reason.find("本地日历") != std::string::npos,
+              "a clock-less row must say why, got " + row.reason);
+    }
+    int payableAfter = 0;
+    for (const DailyRow& row : model.rows) {
+        if (row.payable) ++payableAfter;
+    }
+    check(payableAfter == payableBefore,
+          "the calendar must not touch the currency verdict (payable)");
+}
+
+void testLocalCalendarKeepsTheSheetsGate() {
+    DailyModel model = shipped();
+    model.rows[0].disabled = true;  // what load() would have set for a Disabled=true row
+    applyLocalCalendar(model, "2026-11-29");
+    check(model.open == 10, "a Disabled=true row stays shut even on a known day, got " +
+                                std::to_string(model.open));
+    check(!model.rows[0].open, "the disabled row must stay closed");
+    check(model.rows[0].reason.find("Disabled") != std::string::npos,
+          "a disabled row must name the sheet's flag, got " + model.rows[0].reason);
+}
+
+void testLocalJsonShape() {
+    DailyModel model = shipped();
+    applyLocalCalendar(model, "2026-11-29");
+    const Json local = dailyLocalJson(model);
+    std::set<std::string> keys;
+    for (auto it = local.begin(); it != local.end(); ++it) keys.insert(it.key());
+    const std::set<std::string> expected{"date", "open", "claimable", "note", "rows"};
+    check(keys == expected, "the local JSON keys drifted from the agreed set");
+    check(local["date"] == "2026-11-29", "the local block must carry the day");
+    check(local["open"] == 11, "open must be 11 on a known day");
+    check(local["claimable"] == 5, "five rows have a coins-only reward, got " +
+                                       std::to_string(local["claimable"].get<int>()));
+    check(local["rows"].size() == 11, "every row needs a local verdict");
+    for (const Json& row : local["rows"]) {
+        check(row.contains("open") && row.contains("payable") && row.contains("claimable"),
+              "a row must publish open/payable/claimable");
+        check(row["claimable"] == (row["open"].get<bool>() && row["payable"].get<bool>()),
+              "claimable must be open && payable");
+    }
+    const std::string note = local["note"].get<std::string>();
+    check(note.find("本地日历") != std::string::npos, "the note must name the local calendar, got " +
+                                                         note);
+    check(note.find("服务器") == std::string::npos,
+          "no note may hand the schedule to a remote authority, got " + note);
+}
+
 void testPageRange() {
     const PageRange single = PageRange::of(11, 0, 12);
     check(single.pages == 1 && single.count == 11, "11 rows fit one page of 12");
@@ -224,11 +301,16 @@ void testRenderWritesPng(const fs::path& assets) {
     options.frames = 2;
     options.snapshot = gTemp / "daily.png";
     options.perPage = DailyLayout::kPerPage;
+    // S8-local: pin the calendar day so the render test does not depend on the wall clock.
+    options.date = "2026-11-29";
 
     const Json result = renderDailyHeadless(model, options);
     check(result["screen"] == "daily", "the render must return the same JSON");
     check(result["total"] == 11, "the render must return total=11");
     check(result["open"] == 11, "the render must return open=11");
+    check(result.contains("local"), "the render must publish the local block");
+    check(result["local"]["date"] == "2026-11-29", "the local block must echo the pinned day");
+    check(result["local"]["claimable"] == 5, "five rows are claimable locally");
     check(fs::is_regular_file(options.snapshot), "the snapshot must be written");
     check(fs::file_size(options.snapshot) > 10 * 1024,
           "a screen with 11 rows of text must exceed 10 KB, got " +
@@ -305,6 +387,10 @@ int run(int argc, char** argv) {
     testDisabledClosesTheRow();
     testPageRange();
     testJsonShape();
+    testLocalCalendarOpensRows();
+    testLocalCalendarUnknownDateCloses();
+    testLocalCalendarKeepsTheSheetsGate();
+    testLocalJsonShape();
 #ifdef PVZ_ENABLE_DESKTOP
     testRenderWritesPng(assets);
     std::cout << "daily render tests passed\n";

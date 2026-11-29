@@ -80,6 +80,7 @@ class Product:
 #: role="no-check"     producer has no --check; a unit test pins it instead
 PRODUCTS: tuple[Product, ...] = (
     Product("armor_report.md", "armors", "report"),
+    Product("announcements.json", "news", "compiler"),
     Product("armors_from_pack.json", "armors", "compiler"),
     Product("board_sizes.json", "geometry", "no-check", note="geometry.py has --out but no --check", covered_by="tools/tests/test_geometry.py"),
     Product("boss_report.md", "bosses", "report"),

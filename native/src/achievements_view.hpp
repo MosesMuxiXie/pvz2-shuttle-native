@@ -1,25 +1,24 @@
 #pragma once
 
-// The achievements screen (B4): the 53 rows the OBB carries, and nothing invented about them.
+// The achievements screen (B4/B6b/S8-local): the 53 rows the OBB carries.
 //
 // What `native/generated/metagame.json` actually holds (checked, see the B4 report):
 //   * 53 entries with `id`, `titleKey`, `descKey`, `serverOnly: true`, `rewards: null`,
 //     `rewardSource: "serverOnly"`, and `resolved.*` flags that only say whether a key was
 //     found in LawnStrings - the localised text itself lives in the OBB, not in this tree;
-//   * no condition, threshold or counter anywhere. `achievements.counts` is 53/53/0 and
-//     `unknowns[U4]` says so in words: "成就本地只有 ACHIEVE_* 文案键，没有奖励表".
+//   * no condition, threshold or counter anywhere. `achievements.counts` is 53/53/0.
 //
-// Two consequences the screen refuses to paper over:
-//   1. A row can only show progress the save can actually answer. Three ids name a total we
-//      keep (`COWBOY_STARS`, `EGYPT_STARS`, `PIRATE_STARS`); every other row shows `-` rather
-//      than a number that would be a guess.
-//   2. Every row carries the `server` badge and the footer says, in one sentence, that the
-//      server settles these and the client only lists the conditions.
+// S8-local changes the reading, not the data: `serverOnly` is the field's historical name for
+// "the shipped table names no local condition", and the screen now answers every row from what
+// the save can prove (`achievement_rules.hpp`): the star/world families are computed from
+// `Progress`, and the in-level stunts are reported as `本地无法验证` with their own description as
+// the reason. Nothing is deferred to a remote authority, and no number is invented.
 //
 // The pure half (model + JSON + paging) has no SDL so `achievements_test` runs in the
 // AuditOnly configuration; `renderAchievementsHeadless()` is the desktop half that draws the
 // frames and writes the PNG, and it is what the render test and (later) `--achievements` call.
 
+#include "achievement_rules.hpp"  // LocalRule / worldLevelCounts / localCounters (S8-local)
 #include "progress.hpp"
 
 #include <cstddef>
@@ -42,11 +41,21 @@ struct AchievementRow {
     /// A total the save can answer, or `-` when it cannot.
     std::string progress;
     bool serverOnly = true;
+    /// S8-local: the row's localised `descKey` text ("完成狂野西部"), used as the rule's source.
+    std::string description;
+    /// S8-local: what the save says about this row. `localKnown == false` means the save cannot
+    /// answer it; `localUnknown` then says why. See `achievement_rules.hpp` for the families.
+    LocalRule local;
 };
 
 struct AchievementsModel {
     std::vector<AchievementRow> rows;
     int serverOnly = 0;
+    /// S8-local: rows the save can settle (`local.known`) and rows it cannot.
+    int localDone = 0;
+    int localUnknown = 0;
+    /// S8-local: the five counters `Progress` can answer, in a fixed order.
+    std::vector<LocalCounter> counters;
     /// The file that was read, for the JSON and for error messages.
     std::filesystem::path source;
 
@@ -64,9 +73,21 @@ int starsInWorld(const Progress& progress, const std::string& worldId);
 int clearedInWorld(const Progress& progress, const std::string& worldId);
 
 /// Fills every row's `progress` from the save. Rule (documented in the B4 report):
-/// `*_STARS` -> "<n> 星（<world>）"; everything else -> "-". Nothing else in metagame.json says
-/// what an achievement counts, so nothing else can be derived without inventing it.
+/// `*_STARS` -> "<n> 星（<world>）"; everything else -> "-". This is the B4 column and its shape
+/// is part of the JSON contract, so S8-local leaves it alone.
 void applyProgress(AchievementsModel& model, const Progress& progress);
+
+/// S8-local: fills every row's `local` verdict from the save, and the model's two counters.
+/// `localDone + localUnknown == rows.size()` always holds - every row is either answered or
+/// explained, never silently dropped (the render test asserts the sum).
+void applyLocalRules(AchievementsModel& model, const Progress& progress,
+                     const std::map<std::string, int>& worldLevels);
+
+/// `{"done":N,"unknown":M,"counters":[{"name":..,"current":..,"rule":..}],
+///   "rows":[{"id":..,"current":..,"target":..,"done":..,"rule":..,"unknown":..}, ...]}`
+/// Every row of the model appears in `rows`, in list order, so a caller can pair it with
+/// `visible[]` by id.
+Json achievementsLocalJson(const AchievementsModel& model);
 
 /// One page of a list, with the clamp rules the screen and the JSON share.
 struct PageRange {
@@ -91,7 +112,10 @@ struct AchievementsLayout {
 };
 
 /// `{"screen":"achievements","total":53,"serverOnly":53,"perPage":12,"page":0,"pages":5,
-///   "visible":[{"id":..,"title":..,"progress":..,"server":true}, ...]}`
+///   "visible":[{"id":..,"title":..,"progress":..,"server":true}, ...]}` - the B4 shape, kept
+/// byte-compatible so `--achievements` consumers do not break. The S8-local verdicts travel in
+/// the separate `local` block (`achievementsLocalJson`), which `renderAchievementsHeadless`
+/// merges into its return value.
 Json achievementsJson(const AchievementsModel& model, const PageRange& range, int perPage);
 
 #ifdef PVZ_ENABLE_DESKTOP

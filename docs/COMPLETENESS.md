@@ -1055,3 +1055,48 @@ python tools/contentc/mechanic_entity_resolution.py --check
 python tools/snapshot_baseline.py --check --exe build\desktop-gate\Release\PvZ2SHUTTLE.exe
 python tools/smoke_rebaseline.py --check --exe build\desktop-gate\Release\PvZ2SHUTTLE.exe
 ```
+
+## 2.36 S8 本地化轮（2026-11-29）
+
+用户要求：**把联网部分改成单机、取消联网与消费；环境前提全部收进安装器；商店里需要联网充值的商品直接改为免费。**
+本轮不再有任何网络请求，也没有任何支付：`grep -rn "curl\|WinHttp\|socket(" native/src` 零命中，
+`announcements.json` 由 `CHANGELOG.md` 本地编译，成就/每日由 `Progress` 本地判定，宝石/薄荷币商品按免费领取发放。
+
+| 交付 | 落点 | 读数 |
+| --- | --- | --- |
+| 商店免费领取 | `native/src/shop.cpp`、`shop_layout.{hpp,cpp}`、`shop_view.{hpp,cpp}` | `buyable` **72 → 478**、`unmodelledCurrency` **479 → 0**；585 行 = 478 可购买 + 107 逐行原因；行文案「免费领取（原价 N 宝石）」并保留 `originalPrice` |
+| 成就本地结算 | `native/src/achievement_rules.{hpp,cpp}`、`achievements_view.cpp` | 53 条 = **本地可验证 8**（星级族 3 + 世界完成族 5）+ **本地无法验证 45**（逐条原因）；`localCounters` 五项（clearedLevels/totalStars/coins/keys/unlockedPlants） |
+| 每日本地日历 | `daily_view.{hpp,cpp}`、`DailyOptions::date` | `open 11 / claimable 5`（可领的 5 条都是金币奖励行）；`PVZ_LOCAL_DATE` 可覆盖日期，CLI `--daily --date` |
+| 公告零网络 | `tools/contentc/news.py`、`native/src/news.{hpp,cpp}`、`--news` | `entries 5`（build 1 + changelog 4/4）、`notes 15`、`sha256:a6b9bba40f06fb4e`；缺表返回 `available:false` 不抛 |
+| 全量自包含安装包 | `tools/package.ps1 -Full`、`tools/install.ps1` | 6.35 GiB / 9,847 条目 / `79ef4668…2138`；`assets` 4.72 GiB + `payload` 45.3 MB；解压后**零环境变量**五条命令全 exit 0 |
+| 中文环境变量 | `native/src/env_path.hpp`（6 处调用点） | `PVZ_ASSET_ROOT` / `PVZ_GENERATED_DIR` 走 `_wgetenv`，不再出现 `No mapping for the Unicode character…` |
+
+队长接线（`native/src/main.cpp`、`menu_view.{hpp,cpp}`、`native/tests/menu_render_test.cpp`）：
+`--news` 与 `--daily --date` 进 CLI，菜单从 9 行扩到 **10 行**（新增「公告」），`--shop-screen --index` 与帮助文本对齐，
+`--menu` 的资源根改用 `pvz::locateAssetRoot(content)`（原先只认 cwd，中文素材树必红）。
+
+真问题（都在本轮修掉）：
+1. `renderNewsHeadless(contentRoot, …)` 的第一个参数是**生成表目录**而不是 content 根 —— 先用 `locateAnnouncements()` 再传。
+2. Windows 的 `getenv()`/`_dupenv_s()` 返回 ANSI 字节，`fs::path(std::string)` 遇中文路径抛 `system_error` —— 新增 `envPath()`。
+3. `news_test.cpp` 的 `sdl::Surface` 未限定命名空间 → `pvz::sdl::Surface`（`sdl_support.hpp` 在 `namespace pvz` 下）。
+4. 公告 note 原来按像素硬写，最宽一条 1191 px 越出卡片（限 1156 px）→ `fitNote()` 按**码点**回退再量，绝不切半个汉字。
+5. `locateAnnouncements()` 末段还搜 cwd，桌面用例在仓库根跑会摸到仓库的表 → 只锚 contentRoot 与 2 层祖先 + `PVZ_GENERATED_DIR`。
+6. `install.ps1` 的 `$destination` 与参数 `$Destination` 大小写同名，目标路径越拼越长 → 改名 `$destPath`；CMake 把 junction 形式的 `ui` 装成 `\??\D:\…` 绝对符号链接 → 复制前先清 `stage\assets`。
+
+明确不做（按用户要求取消，不是缺口）：
+- **无联网**：没有版本查询、公告拉取、排行榜、账号或云存档；`--news` 只读本地编译表。
+- **无消费**：宝石/薄荷币行免费领取，不需要钱包、充值或支付回调；金币行仍按本地存档扣币。
+- **无服务端结算**：45 条成就永远显示「本地无法验证」并写明原因，不做假装完成的兜底。
+
+复现：
+```
+python tools/contentc/news.py --check
+PvZ2SHUTTLE.exe --news native\generated --frames 2
+PvZ2SHUTTLE.exe --achievements content --assets <assets> --frames 2
+PvZ2SHUTTLE.exe --daily content --assets <assets> --date 2026-11-29 --frames 2
+PvZ2SHUTTLE.exe --shop-screen content --page 2 --index 0 --frames 2 --snapshot shop.png
+pwsh -File tools/package.ps1 -Full -SkipBuild
+```
+
+已知限制：成就奖励仍无本地来源（`metagame.json` 的成就只有 id/title/desc 三个键，报告 U3）；每日只有 5 条金币行可领，
+其余 6 条的奖励是宝石/薄荷币，按「免费但不发币」处理；公告屏一屏只画到 y=660，第 5 条落在屏外（`--frames` 截图同样如此）。

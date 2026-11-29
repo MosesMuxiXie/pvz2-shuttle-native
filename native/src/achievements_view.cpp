@@ -124,6 +124,12 @@ AchievementsModel AchievementsModel::load(const fs::path& file) {
         row.title = loc::resolve(strings, row.titleKey, std::string());
         if (row.title.empty()) row.title = humanizeGameKey(row.titleKey);
         if (row.title.empty()) row.title = row.id;
+        // S8-local: the description is the rule's source when the save cannot answer the row, so
+        // it is worth keeping even though B4 never drew it.
+        const auto descKey = entry.find("descKey");
+        if (descKey != entry.end() && descKey->is_string()) {
+            row.description = loc::resolve(strings, descKey->get<std::string>(), std::string());
+        }
         row.progress = "-";
         if (row.serverOnly) ++model.serverOnly;
         model.rows.push_back(std::move(row));
@@ -174,6 +180,54 @@ void applyProgress(AchievementsModel& model, const Progress& progress) {
         const int stars = starsInWorld(progress, world);
         row.progress = std::to_string(stars) + " 星（" + world + "）";
     }
+}
+
+void applyLocalRules(AchievementsModel& model, const Progress& progress,
+                     const std::map<std::string, int>& worldLevels) {
+    model.localDone = 0;
+    model.localUnknown = 0;
+    for (AchievementRow& row : model.rows) {
+        row.local = ruleFor(row.id, row.description, progress, worldLevels);
+        if (row.local.known) {
+            ++model.localDone;
+        } else {
+            ++model.localUnknown;
+        }
+    }
+    model.counters = localCounters(progress, worldLevels);
+}
+
+Json achievementsLocalJson(const AchievementsModel& model) {
+    Json out;
+    out["done"] = model.localDone;
+    out["unknown"] = model.localUnknown;
+    Json counters = Json::array();
+    // Published without a target: no shipped row asks for one of these five counts, and a made-up
+    // milestone would be invented data (see achievement_rules.hpp).
+    for (const LocalCounter& counter : model.counters) {
+        Json item;
+        item["name"] = counter.name;
+        item["current"] = counter.current;
+        item["rule"] = counter.rule;
+        counters.push_back(std::move(item));
+    }
+    out["counters"] = std::move(counters);
+    Json rows = Json::array();
+    for (const AchievementRow& row : model.rows) {
+        Json item;
+        item["id"] = row.id;
+        item["current"] = row.local.current;
+        item["target"] = row.local.target;
+        item["done"] = row.local.done;
+        if (row.local.known) {
+            item["rule"] = row.local.rule;
+        } else {
+            item["unknown"] = row.local.unknown;
+        }
+        rows.push_back(std::move(item));
+    }
+    out["rows"] = std::move(rows);
+    return out;
 }
 
 PageRange PageRange::of(int rows, int page, int perPage) {
@@ -260,7 +314,15 @@ Json renderAchievementsHeadless(const AchievementsModel& model, const Achievemen
         throw std::runtime_error(pathUtf8(fontFile) + ": cannot open the Chinese font");
     }
 
-    PageRange range = PageRange::of(static_cast<int>(model.rows.size()), options.page,
+    // S8-local: the verdicts depend on the save, so the screen works on its own copy. Applying
+    // the rules here (rather than asking the caller) is what lets `--achievements` differ from
+    // with/without `--progress`, and it keeps the picture and the returned JSON in step.
+    AchievementsModel view = model;
+    const Progress progress =
+        options.progressFile.empty() ? Progress{} : loadProgress(options.progressFile);
+    applyLocalRules(view, progress, worldLevelCounts(engine::generatedDir()));
+
+    PageRange range = PageRange::of(static_cast<int>(view.rows.size()), options.page,
                                     options.perPage);
     const bool headless = options.frames > 0;
     sdl::Display display(headless, "PvZ 2 SHUTTLE - Achievements");
@@ -283,14 +345,14 @@ Json renderAchievementsHeadless(const AchievementsModel& model, const Achievemen
                         break;
                     case SDLK_PAGEDOWN:
                         if (range.page + 1 < range.pages) {
-                            range = PageRange::of(static_cast<int>(model.rows.size()),
+                            range = PageRange::of(static_cast<int>(view.rows.size()),
                                                   range.page + 1, options.perPage);
                             selected = range.first;
                         }
                         break;
                     case SDLK_PAGEUP:
                         if (range.page > 0) {
-                            range = PageRange::of(static_cast<int>(model.rows.size()),
+                            range = PageRange::of(static_cast<int>(view.rows.size()),
                                                   range.page - 1, options.perPage);
                             selected = range.first;
                         }
@@ -312,14 +374,16 @@ Json renderAchievementsHeadless(const AchievementsModel& model, const Achievemen
         fill(renderer, SDL_FRect{0, 0, AchievementsLayout::kWidth, 64}, palette.panel);
         text.draw(40, 16, 30, palette.ink, "成就");
         text.draw(132, 26, 20, palette.muted,
-                  "共 " + std::to_string(model.rows.size()) + " 项 · 全部由服务器结算 · 本地只列条件");
+                  "共 " + std::to_string(view.rows.size()) + " 项 · 本地可验证 " +
+                      std::to_string(view.localDone) + " · 本地无法验证 " +
+                      std::to_string(view.localUnknown));
         text.draw(40, 88, 16, palette.muted, "名称");
-        text.draw(780, 88, 16, palette.muted, "进度（本地存档）");
-        text.draw(1120, 88, 16, palette.muted, "来源");
+        text.draw(780, 88, 16, palette.muted, "本地进度");
+        text.draw(1120, 88, 16, palette.muted, "本地判定");
 
         for (int i = 0; i < range.count; ++i) {
             const int index = range.first + i;
-            const AchievementRow& row = model.rows[static_cast<std::size_t>(index)];
+            const AchievementRow& row = view.rows[static_cast<std::size_t>(index)];
             const float y = AchievementsLayout::kRowTop + static_cast<float>(i) * AchievementsLayout::kRowHeight;
             const SDL_FRect rect{AchievementsLayout::kRowLeft, y, AchievementsLayout::kRowWidth,
                                  AchievementsLayout::kRowHeight - 4.0f};
@@ -328,25 +392,40 @@ Json renderAchievementsHeadless(const AchievementsModel& model, const Achievemen
             if (isSelected) border(renderer, rect, palette.accent);
 
             text.draw(rect.x + 16, y + 8, 20, palette.ink, row.title);
-            const bool derived = row.progress != "-";
-            text.draw(780, y + 10, 18, derived ? palette.accent : palette.muted, row.progress);
-            if (row.serverOnly) {
-                const std::string badge = "server";
-                const float w = text.width(badge, 16) + 20.0f;
-                const SDL_FRect badgeRect{1216.0f - w, y + 7, w, 26.0f};
-                fill(renderer, badgeRect, palette.panel);
-                border(renderer, badgeRect, palette.warn);
-                text.drawCentered(badgeRect.x + badgeRect.w * 0.5f, y + 11, 16, palette.warn, badge);
+            // The save's answer. A known rule always carries a number (`current/target`, or
+            // `current（目标未知）` when the tree ships no level count for that world); an unknown
+            // rule says so in words rather than leaving a dash that reads like "zero".
+            if (row.local.known) {
+                const std::string counted =
+                    row.local.target > 0
+                        ? std::to_string(row.local.current) + "/" + std::to_string(row.local.target)
+                        : std::to_string(row.local.current) + "（目标未知）";
+                text.draw(780, y + 10, 18, row.local.done ? palette.accent : palette.ink, counted);
+            } else {
+                text.draw(780, y + 10, 18, palette.muted, "本地无法验证");
             }
+            const std::string badge = row.local.known ? (row.local.done ? "已完成" : "未完成")
+                                                      : "无法验证";
+            const SDL_Color badgeColor = row.local.known ? palette.accent : palette.warn;
+            const float w = text.width(badge, 16) + 20.0f;
+            const SDL_FRect badgeRect{1216.0f - w, y + 7, w, 26.0f};
+            fill(renderer, badgeRect, palette.panel);
+            border(renderer, badgeRect, badgeColor);
+            text.drawCentered(badgeRect.x + badgeRect.w * 0.5f, y + 11, 16, badgeColor, badge);
         }
 
         text.draw(40, 676, 18, palette.muted,
                   "第 " + std::to_string(range.page + 1) + "/" + std::to_string(range.pages) +
                       " 页 · PgUp/PgDn 翻页 · ↑↓ 选择 · Esc 退出");
-        // The one sentence the screen exists to say. Right-aligned because it is a statement
-        // about the whole list, not about the selected row.
-        const std::string note = "这些成就由服务器结算，本地只展示条件";
-        text.draw(1240.0f - text.width(note, 18), 676, 18, palette.accent, note);
+        // S8-local: the note says what the save cannot answer and why, instead of handing the
+        // question to a remote authority. The reason is the selected row's own description.
+        const AchievementRow& focus = view.rows[static_cast<std::size_t>(
+            std::clamp(selected, 0, static_cast<int>(view.rows.size()) - 1))];
+        const std::string note = focus.local.known
+                                     ? "本地判定：" + focus.local.rule
+                                     : "本地无法验证：" + focus.local.unknown;
+        const std::string clipped = note.size() > 96 ? note.substr(0, 96) + "…" : note;
+        text.draw(1240.0f - text.width(clipped, 16), 676, 16, palette.muted, clipped);
 
         if (!options.snapshot.empty()) saveSnapshot(renderer, options.snapshot);
         sdl::require(SDL_RenderPresent(renderer), "present achievements");
@@ -354,7 +433,9 @@ Json renderAchievementsHeadless(const AchievementsModel& model, const Achievemen
         if (headless && frame >= options.frames) break;
         if (!headless) SDL_Delay(16);
     }
-    return achievementsJson(model, range, options.perPage);
+    Json out = achievementsJson(view, range, options.perPage);
+    out["local"] = achievementsLocalJson(view);
+    return out;
 }
 #endif
 

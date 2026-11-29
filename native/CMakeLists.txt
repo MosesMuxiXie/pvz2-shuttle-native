@@ -261,7 +261,8 @@ if(BUILD_TESTING)
     # B4: the achievements screen. Its data is `generated/metagame.json` (53 rows, all
     # serverOnly), its one derivable number is a save's star total per world, and the picture is
     # asserted in the desktop block below - the audit build only checks the model and the JSON.
-    add_executable(achievements_test tests/achievements_test.cpp src/achievements_view.cpp)
+    add_executable(achievements_test tests/achievements_test.cpp src/achievements_view.cpp
+                   src/achievement_rules.cpp)
     target_link_libraries(achievements_test PRIVATE pvz_catalog pvz_progress pvz_engine)
     pvz_warnings(achievements_test)
     add_test(NAME achievements COMMAND achievements_test "${PVZ_TEST_TEMP}")
@@ -269,11 +270,24 @@ if(BUILD_TESTING)
 
     # B4: the daily challenges screen. Same table, 11 rows; the only schedule field is
     # `params.Disabled`, which the test proves by loading a scratch sheet with one closed row.
-    add_executable(daily_test tests/daily_test.cpp src/daily_view.cpp src/achievements_view.cpp)
+    add_executable(daily_test tests/daily_test.cpp src/daily_view.cpp src/achievements_view.cpp
+                   src/achievement_rules.cpp)
     target_link_libraries(daily_test PRIVATE pvz_catalog pvz_progress pvz_engine)
     pvz_warnings(daily_test)
     add_test(NAME daily COMMAND daily_test "${PVZ_TEST_TEMP}")
     set_tests_properties(daily PROPERTIES TIMEOUT 120)
+
+    # S8-local: the announcements screen. `tools/contentc/news.py` compiles CHANGELOG.md into
+    # `generated/announcements.json`; this test reads that real table (1 build entry + 4 changelog
+    # entries), pins the version line to native/CMakeLists.txt, and proves a missing or broken
+    # table comes back as `available:false` rather than an exception. `news.cpp` needs no library
+    # beyond JSON, so this runs in the audit configuration; the PNG half is in the desktop block.
+    add_executable(news_test tests/news_test.cpp src/news.cpp)
+    target_include_directories(news_test PRIVATE src)
+    target_link_libraries(news_test PRIVATE nlohmann_json::nlohmann_json)
+    pvz_warnings(news_test)
+    add_test(NAME news COMMAND news_test "${CMAKE_CURRENT_SOURCE_DIR}/generated" "${PVZ_TEST_TEMP}")
+    set_tests_properties(news PROPERTIES TIMEOUT 60)
 
     # B6: the compiled localisation table (`generated/lawn_strings.json`, 2.9 MB) and the resolve
     # order. `loc.cpp` has no SDL and no engine dependency - it takes a content root - so this runs
@@ -423,7 +437,14 @@ if(PVZ_ENABLE_DESKTOP)
                 # link line has to carry them. `shop_layout.cpp` is the SDL-free half of the shop
                 # (tabs, paging, refusal sentences), `shop_view.cpp` is what the 商店 row opens.
                 src/achievements_view.cpp src/daily_view.cpp src/settings_view.cpp
+                # S8-local: the local rule tables the achievements screen reads its verdicts from
+                # (star totals per world, cleared counts, currency counters).
+                src/achievement_rules.cpp
                 src/shop_layout.cpp src/shop_view.cpp
+                # S8-local: the announcements screen. `news.cpp` is SDL-free in its pure half and
+                # keeps `renderNewsHeadless` inside `#ifdef PVZ_ENABLE_DESKTOP`; the library
+                # carries the define, and the CLI's `--news` row lives in main.cpp.
+                src/news.cpp
                 src/drag_plant.cpp src/assets.cpp
                 src/actor_view.cpp src/dragonbones.cpp src/text.cpp)
     # pvz_engine: the battle view drives `engine::World`, not the legacy `Battle`.
@@ -555,7 +576,8 @@ set_tests_properties(audio_device PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
     # B4: the achievements and daily screens draw through their own `render*Headless()` entry
     # points, so these two tests compile the view source directly (the same shape as
     # `battle_drag_test`) instead of going through main.cpp - the captain wires the CLI later.
-    add_executable(achievements_render_test tests/achievements_test.cpp src/achievements_view.cpp)
+    add_executable(achievements_render_test tests/achievements_test.cpp src/achievements_view.cpp
+                   src/achievement_rules.cpp)
     target_compile_definitions(achievements_render_test PRIVATE PVZ_ENABLE_DESKTOP=1)
     target_link_libraries(achievements_render_test PRIVATE pvz_launcher pvz_progress pvz_catalog
         pvz_engine)
@@ -563,12 +585,23 @@ set_tests_properties(audio_device PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
     add_test(NAME achievements_render COMMAND achievements_render_test "${PVZ_TEST_ASSETS}"
         "${PVZ_TEST_TEMP}")
     add_executable(daily_render_test tests/daily_test.cpp src/daily_view.cpp
-        src/achievements_view.cpp)
+        src/achievements_view.cpp src/achievement_rules.cpp)
     target_compile_definitions(daily_render_test PRIVATE PVZ_ENABLE_DESKTOP=1)
     target_link_libraries(daily_render_test PRIVATE pvz_launcher pvz_progress pvz_catalog
         pvz_engine)
     pvz_warnings(daily_render_test)
     add_test(NAME daily_render COMMAND daily_render_test "${PVZ_TEST_ASSETS}" "${PVZ_TEST_TEMP}")
+    # S8-local: the same `news_test.cpp` again, this time with the desktop half compiled in, so the
+    # PNG is asserted too: 1280x720, two runs byte-identical, and one entry is not the same picture
+    # as five. `news.cpp` is already in pvz_launcher, but compiling it here keeps the test target
+    # self-contained the way `achievements_render_test` does.
+    add_executable(news_render_test tests/news_test.cpp src/news.cpp)
+    target_compile_definitions(news_render_test PRIVATE PVZ_ENABLE_DESKTOP=1)
+    target_link_libraries(news_render_test PRIVATE pvz_launcher nlohmann_json::nlohmann_json)
+    pvz_warnings(news_render_test)
+    add_test(NAME news_render COMMAND news_render_test "${CMAKE_CURRENT_SOURCE_DIR}/generated"
+        "${PVZ_TEST_TEMP}" "${PVZ_TEST_ASSETS}")
+    set_tests_properties(news news_render PROPERTIES TIMEOUT 120)
     set_tests_properties(almanac_render garden_render PROPERTIES TIMEOUT 120)
     # A7: the badge table behind the level list's "玩法" line. Pure data, no SDL: the test builds its
     # own two-table fixture in the temp directory, so it also pins the truncation and the

@@ -1,4 +1,5 @@
 #include "loc.hpp"
+#include "env_path.hpp"
 
 // Reads `generated/lawn_strings.json` (written by `tools/contentc/loc.py`).
 //
@@ -60,9 +61,8 @@ std::vector<fs::path> candidates(const std::string& contentRoot) {
         return out;
     }
 
-    const std::string configured = readVariable("PVZ_GENERATED_DIR");
-    if (!configured.empty()) {
-        out.emplace_back(fs::path(configured) / kFileName);
+    if (const fs::path configured = pvz::envPath("PVZ_GENERATED_DIR"); !configured.empty()) {
+        out.emplace_back(configured / kFileName);
     }
 
     // Walk up from the working directory, the same way `engine::generatedDir()` finds the other

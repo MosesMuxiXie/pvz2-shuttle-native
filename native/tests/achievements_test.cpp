@@ -17,6 +17,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <map>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -267,6 +268,158 @@ void testJsonShape() {
     check(last["page"] == 4, "the last page must report page 4");
 }
 
+// S8-local: every row must end up in exactly one of the two buckets - "the save can answer this"
+// or "the save cannot, and here is why". A row that silently lands in neither is a row the screen
+// would draw as neither done nor unknown.
+void testLocalRulesCoverTheSave() {
+    AchievementsModel model = shipped();
+    const Progress save = sampleSave();
+    applyLocalRules(model, save, {});
+    check(model.localDone + model.localUnknown == 53,
+          "localDone + localUnknown must be 53, got " + std::to_string(model.localDone) + " + " +
+              std::to_string(model.localUnknown));
+    check(model.localDone > 0, "a save with 50 cleared levels must settle some rows locally");
+
+    // The star family is the one rule the sheet's ids spell out: 10 egypt levels on 2 stars = 20.
+    const AchievementRow& egypt = pick(model, "EGYPT_STARS");
+    check(egypt.local.known, "EGYPT_STARS must be answerable from the save");
+    check(egypt.local.current == 20,
+          "achievement total stars must follow Progress, got " + std::to_string(egypt.local.current));
+
+    // A known rule with no shipped level index still answers with a number; it just cannot say how
+    // far 20 is from the target, and must say so instead of inventing a denominator.
+    check(egypt.local.target == 0,
+          "with no level index the target stays unknown, got " + std::to_string(egypt.local.target));
+    check(!egypt.local.rule.empty(), "a known rule must carry the sentence the screen prints");
+
+    const AchievementRow& future = pick(model, "FUTURE_COMPLETE");
+    check(future.local.known, "FUTURE_COMPLETE has a world rule");
+    check(future.local.current == 0,
+          "no future progress must read 0, got " + std::to_string(future.local.current));
+    check(!future.local.done, "an empty world must not report the achievement as done");
+
+    int unknownWithReason = 0;
+    for (const AchievementRow& row : model.rows) {
+        if (row.local.known) {
+            check(row.local.unknown.empty(),
+                  "a known row must not carry an unknown reason: " + row.id);
+            continue;
+        }
+        check(!row.local.unknown.empty(),
+              "an unknown row must say why the save cannot answer it: " + row.id);
+        ++unknownWithReason;
+    }
+    check(unknownWithReason == model.localUnknown,
+          "every unknown row needs a reason, counted " + std::to_string(unknownWithReason));
+}
+
+// The level index is what turns "20 stars" into "20/135". Both halves must come from the shipped
+// tree (level_mechanics.json, else minigames.json), never from a hard-coded table.
+void testLocalRulesUseTheShippedIndex() {
+    std::map<std::string, int> worldLevels;
+    worldLevels["frontyard"] = 40;
+    worldLevels["egypt"] = 45;
+    AchievementsModel model = shipped();
+    applyLocalRules(model, sampleSave(), worldLevels);
+
+    const AchievementRow& egypt = pick(model, "EGYPT_STARS");
+    check(egypt.local.target == 135,
+          "45 egypt levels on 3 stars must be 135, got " + std::to_string(egypt.local.target));
+
+    // 40 of 40 frontyard levels cleared is the world-completion rule's whole point.
+    const AchievementRow& green = pick(model, "OFF_THE_GREEN");
+    check(green.local.known, "OFF_THE_GREEN is one of the five world-completion ids");
+    check(green.local.current == 40 && green.local.target == 40,
+          "40/40 frontyard must read done, got " + std::to_string(green.local.current) + "/" +
+              std::to_string(green.local.target));
+    check(green.local.done, "a fully cleared world must report the achievement as done");
+
+    // A world with no progress is a real 0/N answer, not an unknown.
+    const AchievementRow& ice = pick(model, "ICEAGE_MELTDOWN");
+    check(ice.local.known && ice.local.current == 0,
+          "ICEAGE_MELTDOWN must answer 0 even with no ice age progress");
+}
+
+// Two reverse probes. Each one would read a green rule as a red one if the rule swapped its
+// source field, which is the only way this table can silently lie.
+void testLocalRulesReverseProbes() {
+    // Probe 1: the star rule counts `LevelRecord::stars`, not the coin purse.
+    Progress rich = sampleSave();
+    rich.coins = 99999;
+    rich.keys = 77;
+    AchievementsModel withCoins = shipped();
+    applyLocalRules(withCoins, rich, {});
+    const int starsWithCoins = pick(withCoins, "EGYPT_STARS").local.current;
+    check(starsWithCoins == starsInWorld(rich, "egypt"),
+          "achievement total stars must follow Progress, got " + std::to_string(starsWithCoins));
+    check(starsWithCoins == 20,
+          "coins must not move a star total, got " + std::to_string(starsWithCoins));
+
+    // Probe 2: the cleared-count rule counts `cleared` levels, not stars. Dropping a star from a
+    // cleared level changes the star total and leaves the cleared total alone.
+    Progress starred = sampleSave();
+    starred.levels["frontyard_1"].stars = 0;
+    AchievementsModel odd = shipped();
+    applyLocalRules(odd, starred, {});
+    const int cleared = pick(odd, "OFF_THE_GREEN").local.current;
+    check(cleared == clearedInWorld(starred, "frontyard"),
+          "achievement cleared levels must follow Progress, got " + std::to_string(cleared));
+    check(cleared == 40, "a lost star must not un-clear a level, got " + std::to_string(cleared));
+    check(starsInWorld(starred, "frontyard") == 39,
+          "the star total must still drop by one, got " +
+              std::to_string(starsInWorld(starred, "frontyard")));
+}
+
+void testLocalJsonShape() {
+    AchievementsModel model = shipped();
+    applyLocalRules(model, sampleSave(), {});
+    const Json local = achievementsLocalJson(model);
+    std::set<std::string> keys;
+    for (auto it = local.begin(); it != local.end(); ++it) keys.insert(it.key());
+    const std::set<std::string> expected{"done", "unknown", "counters", "rows"};
+    check(keys == expected, "the local JSON keys drifted from the agreed set");
+    check(local["done"] == model.localDone, "done must repeat the model's count");
+    check(local["unknown"] == model.localUnknown, "unknown must repeat the model's count");
+    check(local["done"].get<int>() + local["unknown"].get<int>() == 53,
+          "done + unknown must always equal the 53 rows");
+
+    check(local["rows"].size() == 53,
+          "every row needs a local verdict, got " + std::to_string(local["rows"].size()));
+    for (std::size_t i = 0; i < local["rows"].size(); ++i) {
+        check(local["rows"][i]["id"] == model.rows[i].id,
+              "the local rows must keep the model's order at index " + std::to_string(i));
+    }
+    bool sawKnown = false;
+    for (const Json& row : local["rows"]) {
+        check(row.contains("id") && row.contains("current") && row.contains("target") &&
+                  row.contains("done"),
+              "every row must publish id/current/target/done");
+        if (row.contains("unknown")) {
+            check(!row["unknown"].get<std::string>().empty(),
+                  "an unknown row must publish a reason, not an empty string");
+            check(!row.contains("rule"), "an unknown row must not claim a rule");
+        } else {
+            sawKnown = true;
+            check(row.contains("rule") && !row["rule"].get<std::string>().empty(),
+                  "a known row must publish the rule sentence");
+        }
+    }
+    check(sawKnown, "at least one row must be answerable from a 50-level save");
+
+    check(local["counters"].size() == 5,
+          "five counters are expected (cleared/stars/coins/keys/plants), got " +
+              std::to_string(local["counters"].size()));
+    std::set<std::string> names;
+    for (const Json& counter : local["counters"]) {
+        names.insert(counter["name"].get<std::string>());
+        check(!counter["rule"].get<std::string>().empty(),
+              "a counter must name where it comes from");
+    }
+    const std::set<std::string> expectedNames{"clearedLevels", "totalStars", "coins", "keys",
+                                              "unlockedPlants"};
+    check(names == expectedNames, "the counter names drifted");
+}
+
 #ifdef PVZ_ENABLE_DESKTOP
 /// FNV-1a over a few thousand sampled pixels: enough to tell two different draws apart without
 /// depending on a codec.
@@ -302,6 +455,11 @@ void testRenderWritesPng(const fs::path& assets) {
     check(result["screen"] == "achievements", "the render must return the same JSON");
     check(result["total"] == 53, "the render must return total=53");
     check(result["serverOnly"] == 53, "the render must return serverOnly=53");
+    // S8-local: the picture's verdicts travel in their own block, and the two buckets must still
+    // account for all 53 rows.
+    check(result.contains("local"), "the render must publish the local block");
+    check(result["local"]["done"].get<int>() + result["local"]["unknown"].get<int>() == 53,
+          "the rendered local block must cover all 53 rows");
     check(fs::is_regular_file(options.snapshot), "the snapshot must be written");
     check(fs::file_size(options.snapshot) > 10 * 1024,
           "a screen with 12 rows of text must exceed 10 KB, got " +
@@ -384,6 +542,10 @@ int run(int argc, char** argv) {
     testOnlyStarRowsCarryNumbers();
     testEmptySaveShowsZeros();
     testJsonShape();
+    testLocalRulesCoverTheSave();
+    testLocalRulesUseTheShippedIndex();
+    testLocalRulesReverseProbes();
+    testLocalJsonShape();
 #ifdef PVZ_ENABLE_DESKTOP
     testRenderWritesPng(assets);
     std::cout << "achievements render tests passed\n";

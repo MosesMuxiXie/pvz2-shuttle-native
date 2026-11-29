@@ -1,4 +1,5 @@
 #include "shop_view.hpp"
+#include "env_path.hpp"
 
 #include "engine/plantfood.hpp"  // generatedDir(): where shop_unlock.json lives
 
@@ -79,8 +80,9 @@ std::string clipped(TextRenderer& text, const std::string& value, float size, fl
 /// project's machines use: `<dir>/assets/ui/font_zh.ttc` (a content tree that carries its art) and
 /// `<dir>/PvZ2SHUTTLE/assets/ui/font_zh.ttc` (the launcher checkout next to the repo).
 std::filesystem::path defaultAssetRoot(const std::filesystem::path& contentRoot) {
-    if (const char* configured = std::getenv("PVZ_ASSET_ROOT")) {
-        if (configured[0] != '\0') return std::filesystem::path(configured);
+    if (const std::filesystem::path configured = pvz::envPath("PVZ_ASSET_ROOT");
+        !configured.empty()) {
+        return configured;
     }
     // Canonicalise first: a relative `content` has no parent, and `""/assets` would silently miss
     // the art even though the caller is standing in the repository root.
@@ -139,6 +141,7 @@ Json buyResultJson(const BuyResult& result) {
                 {"itemId", result.itemId},
                 {"reason", result.reason},
                 {"coinsSpent", result.coinsSpent},
+                {"freeByCurrency", result.freeByCurrency},
                 {"granted", std::move(granted)}};
 }
 
@@ -191,10 +194,9 @@ void drawShop(SDL_Renderer* renderer, TextRenderer& text, const Shop& shop, cons
         text.draw(listLeft + 14.0f, y + 8.0f, 20, labelColor,
                   clipped(text, row.label, 20, listWidth - 260.0f));
 
-        // Price on the right of the row; "免费" instead of "0 金币" for the six free rows.
-        const std::string price = row.currency == "free"
-                                      ? std::string("免费")
-                                      : (std::to_string(row.price) + " " + row.currency);
+        // Price on the right of the row: "免费" for free rows, "免费领取（原价 N 宝石）" for the
+        // gem/mint rows this client cannot settle, and the coin price otherwise.
+        const std::string price = shopPriceLabel(row);
         const float priceWidth = text.width(price, 18);
         text.draw(listLeft + listWidth - priceWidth - 14.0f, y + 8.0f, 18,
                   row.currency == "coin" ? p.warn : p.muted, price);
@@ -220,9 +222,7 @@ void drawShop(SDL_Renderer* renderer, TextRenderer& text, const Shop& shop, cons
         y += 40.0f;
         text.draw(panel.x + 16.0f, y, 15, p.muted, clipped(text, row.id, 15, 348.0f));
         y += 34.0f;
-        const std::string price = row.currency == "free"
-                                      ? std::string("免费")
-                                      : (std::to_string(row.price) + " " + row.currency);
+        const std::string price = shopPriceLabel(row);
         text.draw(panel.x + 16.0f, y, 20, p.warn, "价格 " + price);
         y += 38.0f;
         text.draw(panel.x + 16.0f, y, 18, row.affordable ? p.good : p.bad,
@@ -250,20 +250,23 @@ void drawShop(SDL_Renderer* renderer, TextRenderer& text, const Shop& shop, cons
         }
     }
 
-    // Footer: keys, then the standing note about server-side currencies.
+    // Footer: keys, then the standing note about the currencies this client cannot settle.
     text.draw(40.0f, 612.0f, 16, p.muted,
               "↑↓ 移动    Tab / ←→ 切换分页    Enter 购买    Esc 退出");
     text.draw(40.0f, 640.0f, 15, p.warn,
-              "宝石与薄荷币由服务器结算，本客户端不能支付；不可购买的行都会写明原因");
+              "宝石与薄荷币行免费领取（原价照录）；不可购买的行都会写明原因");
     text.draw(40.0f, 664.0f, 15, p.muted,
               "目录 " + std::to_string(shop.size()) + " 行 · 可购买 " +
                   std::to_string(shop.buyable()) + " 行");
 
     if (lastResult != nullptr) {
         const bool ok = lastResult->value("ok", false);
+        const std::string freeCurrency = lastResult->value("freeByCurrency", std::string());
         const std::string line =
-            ok ? ("已购买 " + lastResult->value("itemId", std::string()) + "，花费 " +
-                  std::to_string(lastResult->value("coinsSpent", 0)) + " 金币")
+            ok ? ("已购买 " + lastResult->value("itemId", std::string()) + "，" +
+                  (freeCurrency.empty()
+                       ? ("花费 " + std::to_string(lastResult->value("coinsSpent", 0)) + " 金币")
+                       : ("免费领取（原价 " + freeCurrency + " 计价）")))
                : ("购买失败：" + lastResult->value("reason", std::string()));
         text.draw(40.0f, 584.0f, 16, ok ? p.good : p.bad, clipped(text, line, 16, 1200.0f));
     }

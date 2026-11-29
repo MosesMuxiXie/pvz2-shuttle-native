@@ -96,7 +96,7 @@ void testTabPartition() {
 
     const Json summary = shopSummaryJson(shop(), save);
     check(summary["rows"] == 585, "the catalogue has 585 rows");
-    check(summary["buyable"] == 72, "the buyable set is 72 rows");
+    check(summary["buyable"] == 478, "the buyable set is 478 rows");
     check(summary["currencyPartition"] == 585, "summary must report the same partition");
     check(summary["tabSizes"]["gem"] == 469, "469 rows are priced in gems");
     check(summary["tabSizes"]["coin"] == 100, "100 rows are priced in coins");
@@ -122,13 +122,14 @@ void testBuyableTabIsAffordable() {
     const Progress save = richSave();
     const ShopLayout layout = shopLayout(shop(), save, 0, 0);
     check(layout.tabKey == "buyable", "tab 0 is the buyable view");
-    check(layout.total == 72, "72 rows in the buyable tab, got " + std::to_string(layout.total));
+    check(layout.total == 478, "478 rows in the buyable tab, got " + std::to_string(layout.total));
     for (const ShopRow& row : layout.rows) {
         check(row.affordable, "row " + row.id + " is listed as buyable but refuses: " + row.reason);
         check(row.reason.empty(), "an affordable row must not carry a reason");
         check(!row.owned, "nothing is owned in a fresh save: " + row.id);
-        check(row.currency == "coin" || row.currency == "free",
-              "buyable rows are coin or free, " + row.id + " is " + row.currency);
+        check(row.currency == "coin" || row.currency == "free" || row.currency == "gem" ||
+                  row.currency == "mint",
+              "buyable rows are coin, free, gem or mint, " + row.id + " is " + row.currency);
         // Independently of the layout's filter, the purchase rule must accept it.
         Progress copy = save;
         const BuyResult result = purchase(shop(), row.id, copy);
@@ -140,7 +141,7 @@ void testBuyableTabIsAffordable() {
     check(json["screen"] == "shop", "screen must be `shop`");
     check(json["coins"] == save.coins, "coins must be reported");
     check(json["gems"] == save.gems, "gems must be reported");
-    check(json["buyable"] == 72, "buyable must be 72");
+    check(json["buyable"] == 478, "buyable must be 478");
     check(json["rows"] == 585, "rows must be 585");
     check(json["tab"] == "buyable", "tab key must be stable");
     check(json["items"].size() == static_cast<std::size_t>(kShopPageSize),
@@ -148,7 +149,8 @@ void testBuyableTabIsAffordable() {
     std::set<std::string> keys;
     for (auto it = json["items"][0].begin(); it != json["items"][0].end(); ++it) keys.insert(it.key());
     const std::set<std::string> expected{"id", "label", "price", "currency", "affordable",
-                                         "owned", "unmodelled", "reason", "selected"};
+                                         "owned", "unmodelled", "reason", "selected",
+                                         "originalPrice", "freeByCurrency"};
     check(keys == expected, "the per-row JSON keys drifted");
     check(json["items"][0]["selected"] == true, "the cursor's row must be marked selected");
 }
@@ -161,17 +163,19 @@ void testPaging() {
     const Progress save = richSave();
     const ShopLayout first = shopLayout(shop(), save, 0, 0);
     check(first.pageSize == 8, "the page size is 8 rows");
-    check(first.pages == 9, "72 rows over 8 per page is 9 pages, got " +
+    check(first.pages == 60, "478 rows over 8 per page is 60 pages, got " +
                                 std::to_string(first.pages));
     check(first.page == 0 && first.first == 0 && first.count == 8, "page 0 is the first 8 rows");
 
-    const ShopLayout last = shopLayout(shop(), save, 0, 71);
-    check(last.page == 8 && last.first == 64 && last.count == 8,
-          "the last page starts at row 64 and holds 8 rows");
+    const ShopLayout last = shopLayout(shop(), save, 0, 477);
+    check(last.page == 59 && last.first == 472 && last.count == 6,
+          "the last page starts at row 472 and holds 6 rows, got page " +
+              std::to_string(last.page) + " first " + std::to_string(last.first) + " count " +
+              std::to_string(last.count));
 
     const ShopLayout past = shopLayout(shop(), save, 0, 999);
-    check(past.cursor == 71, "a cursor past the end clamps to the last row, got " +
-                                 std::to_string(past.cursor));
+    check(past.cursor == 477, "a cursor past the end clamps to the last row, got " +
+                                  std::to_string(past.cursor));
     const ShopLayout negative = shopLayout(shop(), save, 0, -5);
     check(negative.cursor == 0, "a negative cursor clamps to 0");
 
@@ -282,10 +286,48 @@ void testRefusalSentencesMatchPurchase() {
         }
         throw std::runtime_error("shop ui test failed: no row priced in " + currency);
     };
-    check(shopRefusalReason(findWith("gem"), rich) == "currency gem is not modelled yet",
-          "gem rows must say the currency is not modelled");
-    check(shopRefusalReason(findWith("mint"), rich) == "currency mint is not modelled yet",
-          "mint rows must say the currency is not modelled");
+    // Gem and mint prices are free claims now, so no row may be refused for its currency: either
+    // it is affordable (no sentence) or the payload is the reason.
+    const ShopItem& gemRow = findWith("gem");
+    const std::string gemWhy = shopRefusalReason(gemRow, rich);
+    check(gemWhy.find("currency") == std::string::npos,
+          "a gem row must never be refused for its currency, got " + gemWhy);
+    if (gemRow.payloadModelled && gemRow.implemented) {
+        check(gemWhy.empty(), "a modelled gem row is a free claim, got " + gemWhy);
+    }
+    const ShopItem& mintRow = findWith("mint");
+    const std::string mintWhy = shopRefusalReason(mintRow, rich);
+    check(mintWhy.find("currency") == std::string::npos,
+          "a mint row must never be refused for its currency, got " + mintWhy);
+
+    // The row the screen draws must carry the free price and say so, while keeping the table price.
+    const auto rowFor = [&](const std::string& id) -> const ShopRow& {
+        static ShopRow found;
+        for (int tab = 1; tab < countTabs(); ++tab) {
+            for (const ShopRow& row : shopRowsForTab(shop(), rich, tab)) {
+                if (row.id == id) {
+                    found = row;
+                    return found;
+                }
+            }
+        }
+        throw std::runtime_error("shop ui test failed: no row on screen for " + id);
+    };
+    const ShopRow& gemShown = rowFor("obb_Tonywrite.Costume.1");
+    check(gemShown.price == 0, "a gem row must be drawn at price 0, got " +
+                                   std::to_string(gemShown.price));
+    check(gemShown.originalPrice == shop().find("obb_Tonywrite.Costume.1")->price,
+          "the table price must still be carried, got " +
+              std::to_string(gemShown.originalPrice));
+    check(gemShown.freeByCurrency == "gem", "the row must name gem as the original currency");
+    check(gemShown.affordable, "a gem row must be affordable with no gems at all");
+    check(shopPriceLabel(gemShown) == "免费领取（原价 3000 宝石）",
+          "the price label must say it is a free claim, got " + shopPriceLabel(gemShown));
+    const ShopRow& mintShown = rowFor("obb_com.pvz2.plant.jasmine");
+    check(mintShown.price == 0 && mintShown.freeByCurrency == "mint",
+          "a mint row must be a 0-priced free claim in mint");
+    check(shopPriceLabel(mintShown) == "免费领取（原价 450000 薄荷币）",
+          "the mint row must say it is a free claim, got " + shopPriceLabel(mintShown));
 
     const ShopItem* payload = nullptr;
     for (const ShopItem& item : shop().items()) {
@@ -405,7 +447,7 @@ void testScreenshots() {
     check(fs::file_size(shotA) > 10 * 1024, "the screenshot must exceed 10 KB");
     const std::string a = readBytes(shotA);
 
-    // Frame 2: the gem tab, where every row is refused for a named reason.
+    // Frame 2: the gem tab, where every row is a free claim with its old gem price beside it.
     const fs::path shotB = gTemp / "shop-gem.png";
     renderShopHeadless(gContent, save, 2, shotB, 2, 0);
     const std::string b = readBytes(shotB);

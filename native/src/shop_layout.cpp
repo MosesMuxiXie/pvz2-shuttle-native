@@ -11,8 +11,16 @@ namespace {
 bool blamesClient(const ShopItem& item) {
     if (!item.implemented) return true;
     if (item.unlock == UnlockKind::unknown) return true;
-    if (item.currency != "coin" && item.currency != "free") return true;
+    const bool payable = item.currency == "coin" || item.currency == "free" ||
+                         item.currency == "gem" || item.currency == "mint";
+    if (!payable) return true;
     return !item.payloadModelled;
+}
+
+/// A gem/mint row is a free claim: the client has no store to settle those currencies, so the row
+/// costs nothing and the original price is reported separately instead of being charged.
+bool isFreeClaim(const std::string& currency) {
+    return currency == "gem" || currency == "mint";
 }
 
 }  // namespace
@@ -38,7 +46,7 @@ std::string shopRefusalReason(const ShopItem& item, const Progress& progress) {
     }
     if (item.unlock == UnlockKind::unknown) return "unlock kind is unknown for this row";
     int cost = 0;
-    if (item.currency == "free") {
+    if (item.currency == "free" || isFreeClaim(item.currency)) {
         cost = 0;
     } else if (item.currency == "coin") {
         if (item.price <= 0) return "item has no coin price";
@@ -62,6 +70,15 @@ std::string shopRefusalReason(const ShopItem& item, const Progress& progress) {
     return {};
 }
 
+std::string shopPriceLabel(const ShopRow& row) {
+    if (!row.freeByCurrency.empty()) {
+        const std::string verb = row.freeByCurrency == "gem" ? "宝石" : "薄荷币";
+        return "免费领取（原价 " + std::to_string(row.originalPrice) + " " + verb + "）";
+    }
+    if (row.currency == "free") return "免费";
+    return std::to_string(row.price) + " " + row.currency;
+}
+
 std::vector<ShopRow> shopRowsForTab(const Shop& shop, const Progress& progress, int tab) {
     const auto& tabs = shopTabs();
     const int index = std::clamp(tab, 0, static_cast<int>(tabs.size()) - 1);
@@ -72,9 +89,10 @@ std::vector<ShopRow> shopRowsForTab(const Shop& shop, const Progress& progress, 
     for (const ShopItem& item : shop.items()) {
         if (key == "buyable") {
             // The one view that is a filter, and it must agree with `Shop::buyable_` exactly
-            // (native/src/shop.cpp:285-293): spendable means a free row or a positive coin price.
-            const bool spendable =
-                item.currency == "free" || (item.currency == "coin" && item.price > 0);
+            // (native/src/shop.cpp:283-296): spendable means a free/gem/mint row or a positive
+            // coin price.
+            const bool spendable = item.currency == "free" || isFreeClaim(item.currency) ||
+                                   (item.currency == "coin" && item.price > 0);
             if (!spendable || !item.implemented || item.unlock == UnlockKind::stars ||
                 item.unlock == UnlockKind::unknown || !item.payloadModelled) {
                 continue;
@@ -86,7 +104,11 @@ std::vector<ShopRow> shopRowsForTab(const Shop& shop, const Progress& progress, 
         row.id = item.id;
         row.label = item.nameZh.empty() ? item.id : item.nameZh;
         row.currency = item.currency;
-        row.price = item.price;
+        // A free claim costs nothing; the sheet's price is kept beside it so the screen can say
+        // "领（原价 90000 宝石）" without pretending the row was never priced.
+        row.originalPrice = item.price;
+        row.price = isFreeClaim(item.currency) ? 0 : item.price;
+        row.freeByCurrency = isFreeClaim(item.currency) ? item.currency : std::string();
         row.owned = owns(progress, item.id);
         row.reason = shopRefusalReason(item, progress);
         row.affordable = row.reason.empty();
@@ -120,6 +142,8 @@ Json shopJson(const Shop& shop, const Progress& progress, const ShopLayout& layo
         Json entry{{"id", row.id},
                    {"label", row.label},
                    {"price", row.price},
+                   {"originalPrice", row.originalPrice},
+                   {"freeByCurrency", row.freeByCurrency},
                    {"currency", row.currency},
                    {"affordable", row.affordable},
                    {"owned", row.owned},

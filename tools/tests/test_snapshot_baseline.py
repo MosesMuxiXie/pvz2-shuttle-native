@@ -110,7 +110,7 @@ class Fixture(unittest.TestCase):
 
 
 class SceneCatalogTests(Fixture):
-    def test_nine_scenes_are_defined(self) -> None:
+    def test_ten_scenes_are_defined(self) -> None:
         expected = {
             "menu",
             "worldmap-screen",
@@ -121,6 +121,7 @@ class SceneCatalogTests(Fixture):
             "achievements",
             "daily",
             "settings",
+            "news",
         }
         self.assertEqual(set(sb.SCENES), expected)
         for name, (argv, note) in sb.SCENES.items():
@@ -168,10 +169,10 @@ class SceneCatalogTests(Fixture):
     def test_list_prints_one_block_per_scene(self) -> None:
         code, out, err = self.cli("--list", "--baseline", str(self.baseline))
         self.assertEqual(code, 0, err)
-        self.assertIn("9 scenes defined, 0 recorded", out)
+        self.assertIn("10 scenes defined, 0 recorded", out)
         for name in sb.SCENES:
             self.assertIn(name, out)
-        self.assertEqual(out.count("build/snapshots/"), 9)
+        self.assertEqual(out.count("build/snapshots/"), 10)
 
 
 # --------------------------------------------------------------------- measuring
@@ -210,10 +211,10 @@ class MeasureTests(Fixture):
 
 
 class CollectTests(Fixture):
-    def test_collect_records_nine_scenes(self) -> None:
+    def test_collect_records_ten_scenes(self) -> None:
         report = self.collect()
         self.assertEqual(report["format"], sb.REPORT_FORMAT)
-        self.assertEqual(len(report["scenes"]), 9)
+        self.assertEqual(len(report["scenes"]), 10)
         for name, entry in report["scenes"].items():
             for key in ("command", "bytes", "sha256", "width", "height", "note"):
                 self.assertIn(key, entry, f"{name} missing {key}")
@@ -254,7 +255,7 @@ class CheckTests(Fixture):
         path = self.write_report(report)
         code, out, err = self.cli("--check", "--baseline", str(self.baseline), "--from", str(path))
         self.assertEqual(code, 0, err)
-        self.assertIn("9 scenes, no change", out)
+        self.assertIn("10 scenes, no change", out)
 
     def test_one_changed_byte_is_named(self) -> None:
         before = self.seed_baseline()
@@ -380,7 +381,7 @@ class AcceptTests(Fixture):
         self.assertEqual(code, 2)
         self.assertIn("--reason", err)
         # A refused accept must not touch the baseline.
-        self.assertEqual(len(sb.load(self.baseline)["scenes"]), 9)
+        self.assertEqual(len(sb.load(self.baseline)["scenes"]), 10)
 
     def test_unknown_scene_is_refused(self) -> None:
         self.seed_baseline()
@@ -538,7 +539,7 @@ class RealRenderTests(Fixture):
 
     def test_all_scenes_render(self) -> None:
         report = sb.collect(self.exe, self.root / "frames", record_exe=sb.DEFAULT_EXE)
-        self.assertEqual(len(report["scenes"]), 9)
+        self.assertEqual(len(report["scenes"]), 10)
         for name, entry in report["scenes"].items():
             self.assertGreater(entry["bytes"], 1000, f"{name} is suspiciously small")
             self.assertGreater(entry["width"], 100, name)

@@ -1,4 +1,5 @@
 #include "almanac_view.hpp"
+#include "env_path.hpp"
 
 #include "loc.hpp"
 #include "sdl_support.hpp"
@@ -334,13 +335,11 @@ std::filesystem::path metagameTablePath(const std::filesystem::path& contentRoot
         if (std::filesystem::is_regular_file(directory / "metagame.json", error))
             return directory / "metagame.json";
     }
-    if (const char* configured = std::getenv("PVZ_GENERATED_DIR")) {
-        if (configured[0] != '\0') {
-            std::error_code error;
-            const std::filesystem::path candidate =
-                std::filesystem::path(configured) / "metagame.json";
-            if (std::filesystem::is_regular_file(candidate, error)) return candidate;
-        }
+    if (const std::filesystem::path configured = pvz::envPath("PVZ_GENERATED_DIR");
+        !configured.empty()) {
+        std::error_code error;
+        const std::filesystem::path candidate = configured / "metagame.json";
+        if (std::filesystem::is_regular_file(candidate, error)) return candidate;
     }
     return root / "native" / "generated" / "metagame.json";
 }
@@ -423,8 +422,9 @@ Json almanacJson(const std::string& kind, int index, int total) {
 }
 
 std::filesystem::path defaultAssetRoot(const std::filesystem::path& contentRoot) {
-    if (const char* configured = std::getenv("PVZ_ASSET_ROOT")) {
-        if (configured[0] != '\0') return std::filesystem::path(configured);
+    if (const std::filesystem::path configured = pvz::envPath("PVZ_ASSET_ROOT");
+        !configured.empty()) {
+        return configured;
     }
     const std::filesystem::path root = contentRoot.parent_path();
     std::error_code error;

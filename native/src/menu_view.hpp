@@ -25,7 +25,8 @@ namespace pvz {
 /// continue; otherwise the menu starts on 世界地图 so a fresh install cannot "continue" into a
 /// game that does not exist.
 ///
-/// The second half (`almanac` … `settings`) are the meta screens added with A/B/C: the menu is the
+/// The second half (`almanac` … `news`) are the meta screens added with A/B/C and S8-local: the
+/// menu is the
 /// only place that knows they exist, so each one needs a value here and a branch in `main.cpp`.
 /// They never touch the battle clock — `runMainMenu` returns, the caller opens the screen, and the
 /// menu is shown again when it closes.
@@ -38,6 +39,7 @@ enum class MenuChoice {
     daily,
     settings,
     shop,
+    news,
     quit,
 };
 
