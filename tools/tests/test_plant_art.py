@@ -104,6 +104,7 @@ class ShippedStateTest(unittest.TestCase):
         self.assertEqual(self.gaps["marker"], pa.GAPS_MARKER)
 
 
+@_skip_without_index
 class MatchTest(unittest.TestCase):
     """解析阶梯：精确优先、归一化有据可查，绝不靠相似度。"""
 
@@ -188,6 +189,7 @@ class AuthoredRowsTest(unittest.TestCase):
         self.assertEqual(result.counts["filled"], 0)
 
 
+@_skip_without_index
 class SkeletonGuardTest(unittest.TestCase):
     """`db/<art>` 没有 skeleton.json 就不是美术：宁可记缺口也不写。"""
 
