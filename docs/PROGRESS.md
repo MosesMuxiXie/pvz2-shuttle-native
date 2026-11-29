@@ -18,6 +18,10 @@
   `9d4d670` 确定性戳 → `460d105` content 统一 LF → `dcb4395` portable 尾段回溯。
   干净 clone 实测：不设 `PVZ2_OBB_DIR` → `Ran 630 / OK (skipped=399)`；
   设了 → `Ran 648 / OK (skipped=75)`。
+  2026-11-29 复测（P0/P1 轮后，master 上 `600d6b3`）：不设任何环境变量 →
+  `Ran 960 / OK (skipped=498)`；`PVZ2_OBB_DIR` + `PVZ_ASSET_ROOT` + `PVZ_ASSETS` 三个都指向
+  真实数据 → `Ran 983 / OK (skipped=78)`。两者都必须是 OK：clone 里没有 `PvZ2SHUTTLE/assets`
+  （4.6 GB）也没有 `work/obb_packages`，依赖它们的模块会自带原因跳过，而不是报错。
 - 32 场景冒烟固定基准，双跑零差异；`--flow` 已能「选关 → 战斗 → 结算 → 写档 → 下一关」闭环。
 - **双击即玩**：无参数启动进 `runGame`——菜单 → 世界地图 → 选关 → 战斗 → 结算 → 存档 → 重启后「继续游戏」，
   实测存档写入 `lastLevel` 并在下一次启动恢复（`--game` 暴露同一循环的全部旗标）。

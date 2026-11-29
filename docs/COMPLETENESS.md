@@ -811,6 +811,17 @@ T54 接线后 `native/src/rewards.{hpp,cpp}`（挂 `pvz_progress`，失败抛 `r
 结论：本轮「对齐最新版」在**数据侧**已到 460.9；**代码侧**的 460.11 新玩法（肉鸽/老虎机/酸性/虚空龙）
 属于「有实现无数据」的客户端特性，复刻口径里记为未实现（C59），不做猜测性反推。
 
+**干净 clone 复测（2026-11-29 收尾）**：本轮把三个只活在开发树里的假设修掉了，否则 clone 出来的
+仓库跑不绿——
+
+| 缺陷 | 现象 | 修法 |
+| --- | --- | --- |
+| `test_plant_art` 无美术索引 | clone 无 `PvZ2SHUTTLE/assets`（4.6 GB 不入库），六个用例 `InputError` | 三个直接调 `apply()` 的测试类加 `_skip_without_index`（`b1a0a34`、`038a699`） |
+| `plant_art.DEFAULT_INDEX` 不认环境变量 | clone 把 `PVZ_ASSETS` 指向真实美术树仍报 `找不到 D:\Temp\PvZ2SHUTTLE\assets\…`，`plants_merge` 连带 14 条红 | `_assets_root()` 依次读 `PVZ_ASSETS` → `PVZ_ASSET_ROOT` → 旧的 workspace 推导（`61dca03`） |
+| `sources` 里路径随树位置变 | 同一份产物在开发树写 `PvZ2SHUTTLE/assets/db/shuttle/index.json`、在 clone 写 `shuttle/index.json`，`--check` 判过期 | 索引改成相对美术根（`db/shuttle/index.json`），根写成 `.`（`600d6b3`） |
+
+复测：无环境变量 `Ran 960 / OK (skipped=498)`；三个变量都指向真实数据 `Ran 983 / OK (skipped=78)`。
+
 ## 3. 缺陷汇总（按严重度）
 
 | ID | 级别 | 系统 | 问题 | 归属阶段 |
