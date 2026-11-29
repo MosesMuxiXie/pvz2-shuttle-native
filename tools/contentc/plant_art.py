@@ -46,6 +46,7 @@ from __future__ import annotations
 import argparse
 import difflib
 import json
+import os
 import re
 import sys
 from dataclasses import dataclass, field
@@ -59,8 +60,25 @@ from tools.contentc.portable import portable
 
 ROOT = Path(__file__).resolve().parents[2]
 _SHUTTLE = ROOT.parent.parent / "PvZ2SHUTTLE"
-DEFAULT_INDEX = _SHUTTLE / "assets" / "db" / "shuttle" / "index.json"
-DEFAULT_ASSETS = _SHUTTLE / "assets"
+
+
+def _assets_root() -> Path:
+    """Where the extracted art tree lives.
+
+    A clone holds no art (4.6 GB), and the dev layout is only one possible place, so the two
+    environment variables the rest of the toolchain already honours win over the guess.
+    """
+    for name in ("PVZ_ASSETS", "PVZ_ASSET_ROOT"):
+        value = os.environ.get(name)
+        if value:
+            candidate = Path(value)
+            if candidate.is_dir():
+                return candidate
+    return _SHUTTLE / "assets"
+
+
+DEFAULT_ASSETS = _assets_root()
+DEFAULT_INDEX = DEFAULT_ASSETS / "db" / "shuttle" / "index.json"
 DEFAULT_PLANTS = ROOT / "content" / "plants.json"
 DEFAULT_GAPS = ROOT / "native" / "generated" / "plant_art_gaps.json"
 
