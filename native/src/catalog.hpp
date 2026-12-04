@@ -48,11 +48,16 @@ struct WaveDefinition {
     bool flag = false;
     std::vector<ZombieSpawn> zombies;
 };
+struct WavePacing {
+    double minimumGapSeconds;
+    double remainingHealthRatio;
+};
 struct LevelDefinition {
     std::string id, world, title;
     int index = 1, sun = 250, seedBank = 6, flags = 1, rows = 5, cols = 9;
     std::vector<std::string> deck;
     std::vector<WaveDefinition> waves;
+    std::optional<WavePacing> wavePacing;
     Json extra = Json::object(), raw;
     std::filesystem::path file;
     bool synthesized() const;

@@ -4,6 +4,10 @@
  "index": 6,
  "title": "SHUTTLE - AE - Day 6",
  "sun": 350,
+ "wave_pacing": {
+  "minimum_gap_seconds": 15,
+  "remaining_health_ratio": 0.55
+ },
  "deck": [
   "sunflower",
   "peashooter",
@@ -12,7 +16,7 @@
  ],
  "waves": [
   {
-   "delay": 18,
+   "delay": 12,
    "flag": false,
    "zombies": [
     {

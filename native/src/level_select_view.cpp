@@ -401,7 +401,7 @@ LevelSelectResult runLevelSelect(const Catalog& catalog, const Progress& progres
         sdl::require(SDL_SetTextureBlendMode(platforms.get(), SDL_BLENDMODE_BLEND), "blend trail platforms");
     WorldIllustrations illustrations(renderer, visuals / "world-carousel");
     attachAudio(options.assetRoot, headless);
-    playAudioMenuMusic();
+    playAudioMusicForWorld("map");
 
     LevelRoute route(result.levels);
     bool running = true;

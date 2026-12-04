@@ -85,10 +85,10 @@ public:
     /// Sound for one `engine::World::events()` name. Empty when the table leaves it null
     /// (deliberately silent) and also when the name is unknown; callers must report both
     /// instead of substituting a sample of their own.
-    std::string soundForEngineEvent(std::string_view event) const;
+    std::string soundForEngineEvent(std::string_view event, const AudioCatalog* catalog = nullptr) const;
     /// Level for `event` from `kEventPriorities`; 0 (default) when the event has no level.
     int priorityForEngineEvent(std::string_view event) const;
-    /// BGM track for a world name (`frontyard`, `menu`, ...); empty when unknown.
+    /// BGM name for a world ID or a named screen.
     std::string music(std::string_view world, bool intro = false) const;
     const std::vector<EventBinding>& bindings() const { return bindings_; }
 

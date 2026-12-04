@@ -201,9 +201,7 @@ EventMap::EventMap()
           {"sfx_plant", "sfx_plant", "plant"},
       },
       gameEvents_{
-          // Exactly the names `engine::World::events()` emits. An empty `sound` is a decision,
-          // not an oversight: the 18 shipped sfx have no sample for it, and borrowing one would
-          // make the report lie about what the player hears.
+          // Engine names and cues shared by the bundled and optional local sound libraries.
           {"action_unknown", "sfx_error", "", "unknown action reported as an error"},
           {"armor_absorbed", "shoot_hit", "sfx_shoot", "armour contact is a hit"},
           {"armor_blocked", "shoot_hit", "sfx_shoot", "armour contact is a hit"},
@@ -213,13 +211,13 @@ EventMap::EventMap()
           {"boss_died", "sfx_die", "zombie_groan2", "bosses die like every other zombie"},
           {"boss_fire", "sfx_shoot", "", "boss projectile launch"},
           {"boss_spawn", "zombie_groan", "", "no dedicated roar; the zombie groan is the closest sample"},
-          {"boss_stage", "", "", "stage banner, no sample"},
+          {"boss_stage", "sfx_boss_phase", "sfx_wave", "boss phase transition"},
           {"boss_unavailable", "", "", "diagnostic event, not a sound"},
-          {"explosion", "", "", "no explosion sample in the shipped assets"},
-          {"fusion", "", "", "fusion has no sample"},
+          {"explosion", "sfx_explosion", "shoot_hit", "explosion impact"},
+          {"fusion", "sfx_fusion", "plant_sprout", "plant fusion"},
           {"input_late", "", "", "diagnostic event, not a sound"},
           {"input_rejected", "sfx_error", "", "rejected input is the error sound"},
-          {"level_lost", "sfx_die", "", "no game-over sample; the death sting stands in"},
+          {"level_lost", "defeat", "sfx_die", "loss jingle"},
           {"level_start", "", "", "diagnostic event, not a sound"},
           {"level_won", "victory", "menu", "the victory track is the shipped win jingle"},
           {"mower_spent", "", "", "no mower sample"},
@@ -265,9 +263,9 @@ MusicSelection selectMusic(const AudioCatalog& catalog, const EventMap& events,
     for (const auto& candidate : {preferred, secondary}) {
         if (candidate.empty()) continue;
         const Sound* sound = catalog.find(candidate);
-        if (sound == nullptr) continue;
+        if (sound == nullptr || !sound->present) continue;
         selection.track = candidate;
-        selection.present = sound->present;
+        selection.present = true;
         selection.note = candidate == preferred ? "world track" : "world track (alternate)";
         return selection;
     }
@@ -289,7 +287,13 @@ MusicSelection selectMusic(const AudioCatalog& catalog, const EventMap& events,
         selection.note = "obb/MUSIC_* fallback";
         return selection;
     }
-    selection.note = "no track in the catalog";
+    if (const Sound* menu = catalog.find("menu"); menu != nullptr && menu->present) {
+        selection.track = menu->name;
+        selection.present = true;
+        selection.note = "menu fallback";
+    } else {
+        selection.note = "no track in the catalog";
+    }
     return selection;
 }
 
@@ -342,10 +346,17 @@ const std::array<SfxPriority, 16> kEventPriorities{{
     {"boss_fire", 1},
 }};
 
-std::string EventMap::soundForEngineEvent(std::string_view event) const {
-    const std::string name(event);
-    for (const auto& entry : gameEvents_)
-        if (entry.event == name) return entry.sound;
+std::string EventMap::soundForEngineEvent(std::string_view event, const AudioCatalog* catalog) const {
+    for (const auto& entry : gameEvents_) {
+        if (entry.event != event) continue;
+        if (catalog != nullptr && !entry.fallback.empty()) {
+            const auto* primary = catalog->find(entry.sound);
+            const auto* fallback = catalog->find(entry.fallback);
+            if ((primary == nullptr || !primary->present) && fallback != nullptr && fallback->present)
+                return entry.fallback;
+        }
+        return entry.sound;
+    }
     return {};
 }
 
@@ -360,36 +371,11 @@ int EventMap::priorityForEngineEvent(std::string_view event) const {
 std::string EventMap::music(std::string_view world, bool intro) const {
     const std::string norm = normalize(world);
     if (norm.empty()) return {};
-    struct Track {
-        const char* world;
-        const char* loop;
-        const char* intro;
-    };
-    static constexpr Track kTracks[] = {
-        {"frontyard", "frontyard_loop", "frontyard_intro"},
-        {"egypt", "egypt_loop", "egypt_intro"},
-        {"pirate", "pirate_loop", "pirate_intro"},
-        {"cowboy", "cowboy_loop", "cowboy_intro"},
-        {"dark", "dark_loop", "dark_intro"},
-        {"beach", "beach_loop", "beach_intro"},
-        {"future", "future_loop", "future_intro"},
-        {"lostcity", "lostcity_loop", "lostcity_intro"},
-        {"chinesegarden", "chinesegarden_loop", "chinesegarden_intro"},
-        {"losantosvice", "losantosvice_loop", "losantosvice_intro"},
-        {"lunarrainbowmarket", "lunarrainbowmarket_loop", "lunarrainbowmarket_intro"},
-        {"menu", "menu", ""},
-        {"title", "menu", ""},
-        {"map", "chinesegarden_map", ""},
-        {"chinesegarden_map", "chinesegarden_map", ""},
-        {"victory", "victory", ""},
-        {"defeat", "defeat", ""},
-    };
-    for (const auto& track : kTracks) {
-        if (norm != track.world) continue;
-        if (intro && track.intro[0] != '\0') return track.intro;
-        return track.loop;
-    }
-    return {};
+    if (norm == "title") return "menu";
+    if (norm == "map") return "chinesegarden_map";
+    if (norm == "menu" || norm == "chinesegarden_map" || norm == "victory" || norm == "defeat")
+        return norm;
+    return norm + (intro ? "_intro" : "_loop");
 }
 
 EventHit EventMap::resolve(std::string_view key, std::string_view value) const {

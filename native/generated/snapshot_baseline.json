@@ -4,51 +4,51 @@
  "generated": "snapshot-baseline@1",
  "scenes": {
   "achievements": {
-   "bytes": 111482,
+   "bytes": 107484,
    "command": "build/desktop-gate/Release/PvZ2SHUTTLE.exe --achievements content --assets ../../PvZ2SHUTTLE/assets --frames 3 --snapshot build/snapshots/achievements.png",
    "height": 720,
    "note": "成就页第 0 页；metagame.json 缺失时用 shipped 模型",
-   "sha256": "6df70e1d740b4430464e0f9b93a78a8220e7a0ef8a8c9d7d71ad2d64d51ae24e",
+   "sha256": "73e71d703c89f0673dc4b5059f13d18b1f2555a9606a768d290594bbce6fe721",
    "width": 1280
   },
   "almanac": {
-   "bytes": 257296,
+   "bytes": 226602,
    "command": "build/desktop-gate/Release/PvZ2SHUTTLE.exe --almanac content --assets ../../PvZ2SHUTTLE/assets --frames 3 --snapshot build/snapshots/almanac.png",
    "height": 720,
    "note": "图鉴植物页首屏",
-   "sha256": "9284c9d3c6cc876acf4ad534ee553c238f9085f35ee54335697c44d412846733",
+   "sha256": "64d8b317b4110cec2da0891c2622867c04fcc34e21649736b443ebea4fcdabc2",
    "width": 1280
   },
   "almanac-zombies": {
-   "bytes": 243655,
+   "bytes": 216563,
    "command": "build/desktop-gate/Release/PvZ2SHUTTLE.exe --almanac content --kind zombie --assets ../../PvZ2SHUTTLE/assets --frames 3 --snapshot build/snapshots/almanac-zombies.png",
    "height": 720,
    "note": "图鉴敌人页首屏，含独立机械插画",
-   "sha256": "b7c75c8e4f2daf0e48c880bd8fbbfc08347b19cf3bc2c54698bb020c2a5c994c",
+   "sha256": "495af0c62b0164554ac51d10170bbc034c3e01bb432e843eb8710c800814a11e",
    "width": 1280
   },
   "battle-beach-six": {
-   "bytes": 1836693,
+   "bytes": 1827709,
    "command": "build/desktop-gate/Release/PvZ2SHUTTLE.exe --play-script content beach_10 --boards native/generated/board_sizes.json --seconds 55 --assets ../../PvZ2SHUTTLE/assets --snapshot build/snapshots/battle-beach-six.png",
    "height": 720,
    "note": "原创海岸棋盘六行矿车关，含植物、敌人和轨道推车",
-   "sha256": "8f70430f9ed497084c9d102feb04bb41832fc6be329e4968d6d9532be357f891",
+   "sha256": "5481191c9ebe2110702c10f90a095886c3f6f12dfc8213a088c28b8dfcb26da6",
    "width": 1280
   },
   "battle-egypt_1": {
-   "bytes": 1892068,
+   "bytes": 1882529,
    "command": "build/desktop-gate/Release/PvZ2SHUTTLE.exe --play-script content egypt_1 --seconds 2 --assets ../../PvZ2SHUTTLE/assets --snapshot build/snapshots/battle-egypt_1.png",
    "height": 720,
    "note": "埃及首关第 2 秒：石板舞台与实测棋盘矩形（188,124,884,496）",
-   "sha256": "4cc431ce4b67de28a86efe70dc24fce04f3c8b52de32010f44ad49650b5261e3",
+   "sha256": "c8c63b778eb9c926d703dd581cc7d6154410470673eb32b793d8a40eb79f8cb9",
    "width": 1280
   },
   "battle-pirate_1": {
-   "bytes": 1930845,
+   "bytes": 1921221,
    "command": "build/desktop-gate/Release/PvZ2SHUTTLE.exe --play-script content pirate_1 --seconds 2 --assets ../../PvZ2SHUTTLE/assets --snapshot build/snapshots/battle-pirate_1.png",
    "height": 720,
    "note": "海盗首关第 2 秒：两株预置火龙草 + 甲板舞台 + 按 lawn_geometry 铺的格线",
-   "sha256": "01047c3767dad39393da149769388db701fc903889202fbf4a2ccf1b38365a12",
+   "sha256": "160ad978b471c4b274ca2eb62ccf9659031478da9ea5ecb425da1d4d577359ca",
    "width": 1280
   },
   "battle-snapshot": {
@@ -61,19 +61,19 @@
    "width": 1280
   },
   "daily": {
-   "bytes": 139870,
+   "bytes": 137244,
    "command": "build/desktop-gate/Release/PvZ2SHUTTLE.exe --daily content --assets ../../PvZ2SHUTTLE/assets --frames 3 --date 2026-11-29 --snapshot build/snapshots/daily.png",
    "height": 720,
    "note": "每日挑战页第 0 页，固定本地日历日期",
-   "sha256": "3352e24df0830974e2644d2bf5bffb6e5d03bc4f5a3c2cf200292927c66d1196",
+   "sha256": "12cbbe0417612d916623329028d02e3f9c83cee96dbcbb6b982e107c990ee957",
    "width": 1280
   },
   "garden": {
-   "bytes": 126891,
+   "bytes": 105937,
    "command": "build/desktop-gate/Release/PvZ2SHUTTLE.exe --garden content --assets ../../PvZ2SHUTTLE/assets --frames 3 --snapshot build/snapshots/garden.png",
    "height": 720,
    "note": "花园场景；植物列表来自存档",
-   "sha256": "02cf869c794382824c72bcf588b8643b25b21fb1df991cf34b99038c1b5a72fa",
+   "sha256": "1265277e0c1b82701e21a757c2ed7ea0243f265b64f75c9b7c5cc1ce0a152c57",
    "width": 1280
   },
   "level-select": {
@@ -85,11 +85,11 @@
    "width": 1280
   },
   "menu": {
-   "bytes": 1791935,
+   "bytes": 1797544,
    "command": "build/desktop-gate/Release/PvZ2SHUTTLE.exe --menu content --assets ../../PvZ2SHUTTLE/assets --frames 3 --snapshot build/snapshots/menu.png",
    "height": 720,
    "note": "Reimagined 温室主菜单，空存档选中世界地图",
-   "sha256": "5271e2d28a5be64b8bdf278b72aabbc2cde201a07deed25f42657d9a3b903e32",
+   "sha256": "9239b4bd29b6ace7f06614f14ad47f9d05c129085fd82d7dd94d0b7e60109608",
    "width": 1280
   },
   "news": {
@@ -109,19 +109,19 @@
    "width": 1280
   },
   "shop": {
-   "bytes": 813219,
+   "bytes": 816298,
    "command": "build/desktop-gate/Release/PvZ2SHUTTLE.exe --shop-screen content --page 2 --assets ../../PvZ2SHUTTLE/assets --frames 2 --snapshot build/snapshots/shop.png",
    "height": 720,
    "note": "温室商店宝石页的货架、详情与原价",
-   "sha256": "73234381257b982ec727593074b61cfca2c00b3a5973a4945e788682b600c9f0",
+   "sha256": "caec5d19cd914265f2a76b66b0385015e1a65fb5e06a3e58c2249aad91ed4149",
    "width": 1280
   },
   "worldmap-screen": {
-   "bytes": 1508591,
+   "bytes": 1503858,
    "command": "build/desktop-gate/Release/PvZ2SHUTTLE.exe --worldmap-screen content --assets ../../PvZ2SHUTTLE/assets --frames 3 --snapshot build/snapshots/worldmap-screen.png",
    "height": 720,
    "note": "世界地图：选中世界与星数来自存档，默认空存档",
-   "sha256": "6c9eadb77a58b8f72042fd7f85225b58cdf59aba1c1427314ec878994971a995",
+   "sha256": "658c39e14540572a1b8478fa88f864dc9df377d2f6ff75187f1c74cde9fe822e",
    "width": 1280
   }
  }

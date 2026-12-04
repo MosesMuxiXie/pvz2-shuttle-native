@@ -94,6 +94,7 @@ World::World(const Catalog& catalog, const LevelDefinition& level, std::uint32_t
         mowers_.push_back(mower);
     }
     director_ = Director(level_, rows_, rng_);
+    if (level_.wavePacing) waveInitialHealth_.resize(level_.waves.size());
     // T66: 460.9 taught `WaveManagerProperties` a per-level `SuppressFlagZombie` switch, and the
     // patch sheet has a real value for 271 levels (215 true / 56 false). This is the game's own
     // field, not something invented here: when it is true the level's flag waves must arrive as
@@ -648,7 +649,22 @@ bool World::resolveChallengeOutcome() {
 
 void World::tickWaves() {
     const auto previousWave = director_.spawnedWaves();
-    for (const auto& spawn : director_.takeDue(tick_ - combatStartTick_)) {
+    const auto combatTick = tick_ - combatStartTick_;
+    if (const auto& pacing = level_.wavePacing) {
+        const auto eligible = director_.waveEligibleForAdvance(combatTick, ticksOf(pacing->minimumGapSeconds));
+        if (eligible && waveInitialHealth_[*eligible] > 0.0) {
+            double remainingHealth = 0.0;
+            for (const auto& zombie : zombies_) {
+                if (zombie.alive && zombie.waveIndex == eligible) remainingHealth += zombie.hp + zombie.armorHp;
+            }
+            const double ratio = remainingHealth / waveInitialHealth_[*eligible];
+            if (ratio <= pacing->remainingHealthRatio) {
+                director_.advanceNextWave(combatTick);
+                event("wave_advanced", Json{{"wave", *eligible + 1}, {"remainingHealthRatio", ratio}});
+            }
+        }
+    }
+    for (const auto& spawn : director_.takeDue(combatTick)) {
         // T66: this kernel has no separate flag-zombie entity - a flag wave differs only by the
         // marker the director carries on each spawn (the spread window is baked in when the
         // schedule is built). So honouring 460.9's `SuppressFlagZombie` means the wave arrives as
@@ -687,6 +703,11 @@ void World::tickWaves() {
             ++rejectedSpawns_;
             event("wave_spawn_rejected", Json{{"type", spawn.type}, {"row", row}, {"wave", spawn.wave}});
             continue;
+        }
+        if (!waveInitialHealth_.empty()) {
+            auto& zombie = zombies_.back();
+            zombie.waveIndex = spawn.wave;
+            waveInitialHealth_[spawn.wave] += zombie.hp + zombie.armorHp;
         }
         event("wave_spawn", Json{{"type", spawn.type}, {"row", row}, {"wave", spawn.wave},
                                  {"flag", spawn.flag && !flagDropped}, {"final", spawn.final}});
@@ -847,16 +868,16 @@ void World::tickZombies() {
         if (!zombie.elements.empty()) {
             std::erase_if(zombie.elements, [this](const auto& attached) { return attached.second <= tick_; });
         }
-        if (zombie.frozenUntil > tick_) {
-            zombie.state = ZombieState::walking;
-            zombie.target = 0;
-            continue;
-        }
         // A staged boss owns its own timeline: it does not walk, eat, vault or reach the
         // mower line, so it is handled here and skipped by everything below. The plain
         // `gargantuar`-marker levels keep `bossStages == 0` and run the normal path.
         if (zombie.isBoss && zombie.bossStages > 0) {
             tickBoss(zombie);
+            continue;
+        }
+        if (zombie.frozenUntil > tick_ || zombie.stunnedUntil > tick_) {
+            zombie.state = ZombieState::walking;
+            zombie.target = 0;
             continue;
         }
         if (tickRangedZombie(zombie)) continue;
@@ -1094,9 +1115,15 @@ void World::configureMutatorProfile() {
     });
     if (mutatorMeasure_) mutatorPeakPlants_ = static_cast<int>(std::count_if(plants_.begin(), plants_.end(),
         [](const auto& plant) { return plant.alive; }));
-    if (!profile->unapplied.empty()) {
-        mechanicUnknown_["mutators"] += static_cast<int>(profile->unapplied.size());
-        event("mutator_profile_unapplied", Json{{"aliases", profile->unapplied}});
+    auto unapplied = profile->unapplied;
+    // The Rift encounter resolves these two profile declarations in its own runtime.
+    if (bossDefinition_ != nullptr && bossDefinition_->id == kRiftBoss) {
+        std::erase(unapplied, "ZombossBatterySystem_Easy");
+        if (bossDefinition_->stages.size() == 5) std::erase(unapplied, "OverrideZombossPhases5");
+    }
+    if (!unapplied.empty()) {
+        mechanicUnknown_["mutators"] += static_cast<int>(unapplied.size());
+        event("mutator_profile_unapplied", Json{{"aliases", std::move(unapplied)}});
     }
     event("mutator_profile_active", Json{{"sun", sun_}, {"cap", sunCap_},
           {"seedSlots", profile->seedSlots}, {"startingFood", plantFoodCharges_}, {"objectives", profile->objectives.size()}});
@@ -1303,7 +1330,8 @@ PlantEntity World::constructPlant(const std::string& type, int row, int col, boo
             slot.trigger = action.trigger;
             slot.damage = action.damage.value_or(0);
             slot.splash = action.splashDamage.value_or(0);
-            slot.slow = action.chillDuration.value_or(0) + action.freezeDuration.value_or(0);
+            slot.conditions = {action.chillDuration.value_or(0), action.freezeDuration.value_or(0),
+                               action.stunDuration.value_or(0)};
             slot.radius = action.explodeRadius.value_or(0);
             if (action.triggerRect) {
                 slot.triggerWidth = action.triggerRect->width;
@@ -2147,6 +2175,8 @@ void World::tickBoss(ZombieEntity& zombie) {
         }
         return;
     }
+    // Committed impacts and the Rift battery keep their clocks while a condition prevents new casts.
+    if (zombie.frozenUntil > tick_ || zombie.stunnedUntil > tick_) return;
     if (zombie.bossIdleTicks > 0) {
         --zombie.bossIdleTicks;
         if (zombie.bossIdleTicks > 0) return;
@@ -2890,16 +2920,26 @@ void World::plantStrikeZombie(EntityId id, double amount, EntityId sourcePlant) 
 }
 
 void World::applyZombieCondition(ZombieEntity& zombie, std::string_view kind, double seconds) {
-    if (seconds <= 0) return;
+    if (!zombie.alive || zombie.bossOwner != 0 || seconds <= 0) return;
     bool newlyActive = false;
     if (kind == "freeze") {
         newlyActive = zombie.frozenUntil <= tick_;
         zombie.frozenUntil = std::max(zombie.frozenUntil, tick_ + ticksOf(seconds));
     } else if (kind == "chill") {
         newlyActive = zombie.slowUntilTick <= static_cast<double>(tick_);
-        zombie.slowUntilTick = static_cast<double>(tick_) + seconds / tuning::kStepSeconds;
+        zombie.slowUntilTick = std::max(zombie.slowUntilTick, static_cast<double>(tick_ + ticksOf(seconds)));
+    } else if (kind == "stun") {
+        newlyActive = zombie.stunnedUntil <= tick_;
+        zombie.stunnedUntil = std::max(zombie.stunnedUntil, tick_ + ticksOf(seconds));
     }
-    if (mutatorMeasure_ && newlyActive && zombie.alive) ++mutatorConditions_[std::string(kind)];
+    if (mutatorMeasure_ && newlyActive) ++mutatorConditions_[std::string(kind)];
+}
+
+void World::applyZombieConditions(ZombieEntity& zombie, const ZombieConditions& conditions) {
+    if (!conditions.any()) return;
+    applyZombieCondition(zombie, "chill", conditions.chill);
+    applyZombieCondition(zombie, "freeze", conditions.freeze);
+    applyZombieCondition(zombie, "stun", conditions.stun);
 }
 
 void World::strikeZombie(EntityId id, double amount, std::string_view element) {
@@ -2999,15 +3039,27 @@ void World::strikeZombie(EntityId id, double amount, std::string_view element) {
 }
 
 void World::explode(int row, double x, double radius, double damage, double splash,
-                    EntityId sourcePlant) {
+                    EntityId sourcePlant, ZombieConditions conditions, std::string_view shape) {
     const auto before = killed_;
+    if (const auto* plant = plantById(sourcePlant); plant != nullptr) {
+        if (const auto* factor = mutatorFactor(plant->type); factor != nullptr) {
+            conditions.chill *= factor->condition;
+            conditions.freeze *= factor->condition;
+            conditions.stun *= factor->condition;
+        }
+    }
     for (auto& zombie : zombies_) {
         if (!zombie.alive || zombie.airborne(tick_)) continue;
-        if (std::abs(zombie.row - row) > 1) continue;
-        if (std::abs(zombie.x - x) > radius) continue;
-        const double factor = zombie.row == row ? 1.0 : (splash > 0 ? splash : 0.0);
-        if (factor <= 0) continue;
-        plantStrikeZombie(zombie.id, damage * factor, sourcePlant);
+        const int rowDistance = std::abs(zombie.row - row);
+        const double columnDistance = std::abs(zombie.x - x);
+        const double factor = rowDistance == 0 ? 1.0 : splash;
+        if (rowDistance <= 1 && columnDistance <= radius && factor > 0 && damage > 0)
+            plantStrikeZombie(zombie.id, damage * factor, sourcePlant);
+        const bool affected = shape == "row" ? rowDistance == 0 :
+                              shape == "row_adjacent" ? rowDistance == 1 :
+                              shape == "column_gridwide" ? columnDistance <= radius :
+                              rowDistance <= 1 && columnDistance <= radius && factor > 0;
+        if (affected) applyZombieConditions(zombie, conditions);
     }
     if (const auto* source = plantById(sourcePlant); source != nullptr) {
         event("plant_blast", Json{{"id", sourcePlant}, {"type", source->type}, {"defeats", killed_ - before}});
@@ -3020,14 +3072,14 @@ void World::explode(int row, double x, double radius, double damage, double spla
         if (std::abs(item.row - row) > 1) continue;
         if (std::abs(centerOf(item.col) - x) > radius) continue;
         const double factor = item.row == row ? 1.0 : (splash > 0 ? splash : 0.0);
-        if (factor <= 0) continue;
+        if (factor <= 0 || damage <= 0) continue;
         damageGridItem(item, damage * factor);
     }
     event("explosion", Json{{"row", row}, {"x", x}, {"radius", radius}, {"damage", damage}});
 }
 
 EntityId World::spawnShot(int row, double x, double damage, const std::string& projectileType, int pierce,
-                          double splash, double slow, EntityId owner) {
+                          double splash, ZombieConditions conditions, EntityId owner) {
     if (shots_.size() >= static_cast<std::size_t>(tuning::kMaxShots)) return 0;
     ShotEntity shot;
     shot.id = nextId_++;
@@ -3038,7 +3090,7 @@ EntityId World::spawnShot(int row, double x, double damage, const std::string& p
     shot.speed = tuning::kShotSpeedColsPerSec;
     shot.pierce = pierce;
     shot.splash = splash;
-    shot.slow = slow;
+    shot.conditions = conditions;
     shot.owner = owner;
     shot.projectileType = projectileType;
     // C4: count this shot when its plant declares a vertical spawn offset (`SpawnOffset.y`).
@@ -3059,6 +3111,7 @@ EntityId World::spawnShot(int row, double x, double damage, const std::string& p
     // throwing would turn a data gap into a crash.
     const ProjectileSpec* spec = projectiles_ ? projectiles_->find(projectileType) : nullptr;
     if (spec) {
+        shot.conditions.stun = std::max(shot.conditions.stun, spec->stunSeconds);
         if (spec->speedCols > 0.0) shot.speed = spec->speedCols;
         if (spec->hitRadiusCols > 0.0) shot.hitRadius = spec->hitRadiusCols;
         shot.trajectory = spec->trajectory;
@@ -3091,7 +3144,9 @@ EntityId World::spawnShot(int row, double x, double damage, const std::string& p
         if (const auto* factor = mutatorFactor(shooter->type); factor != nullptr) {
             shot.damage *= factor->damage;
             shot.splashDamage *= factor->damage;
-            shot.slow *= factor->condition;
+            shot.conditions.chill *= factor->condition;
+            shot.conditions.freeze *= factor->condition;
+            shot.conditions.stun *= factor->condition;
         }
     }
     shots_.push_back(shot);
@@ -3178,13 +3233,21 @@ std::uint64_t World::hash() const {
         << '|' << plants_.size() << '|' << shots_.size() << '|' << suns_.size() << '|' << nextId_ << '|'
         << spawned_ << '|' << killed_ << '|' << removed_ << '|' << quantize(skySunTimer_) << '|'
         << (firstSkySunSpawned_ ? 1 : 0) << '|';
+    if (!waveInitialHealth_.empty() && !director_.allSpawned()) {
+        out << 'W' << director_.lastTick();
+        for (const double health : waveInitialHealth_) out << ',' << quantize(health);
+        out << ';';
+    }
     // Pending player cooldowns change what can happen next, so a hash that skipped
     // them would report "identical" for two worlds that diverge on the next click.
     for (const auto& [type, readyTick] : cooldowns_) out << 'C' << type << ',' << readyTick << ';';
     for (const auto& plant : plants_) {
         out << 'P' << plant.id << ',' << plant.row << ',' << plant.col << ',' << quantize(plant.hp) << ','
             << plant.type << ',' << quantize(plant.actionTimer) << ';';
-        for (const auto& slot : plant.slots) out << 'p' << slot.kind << ',' << slot.remainingTicks << ';';
+        for (const auto& slot : plant.slots) {
+            out << 'p' << slot.kind << ',' << slot.remainingTicks << ';';
+            if (slot.lastConditionTarget != 0) out << 'l' << slot.lastConditionTarget << ';';
+        }
         // S5.7 state, but only while it is in play: appending `plantFoodTicks=0` to every plant
         // would move every recorded baseline hash for a difference that cannot exist.
         if (plant.plantFoodTicks > 0 || plant.plantFoodArmed) {
@@ -3259,7 +3322,9 @@ std::uint64_t World::hash() const {
             }
         }
         if (zombie.airborne(tick_)) out << 'D' << zombie.airborneUntil << ';';
+        if (zombie.waveIndex && !director_.allSpawned()) out << 'A' << *zombie.waveIndex << ';';
         if (zombie.frozenUntil > tick_) out << 'F' << zombie.frozenUntil << ';';
+        if (zombie.stunnedUntil > tick_) out << 'T' << zombie.stunnedUntil << ';';
         if (zombie.bossRallyUntil > tick_) out << 'j' << zombie.bossRallyUntil << ';';
         if (zombie.vulnerableUntil > tick_) {
             out << 'v' << zombie.vulnerableUntil << ',' << quantize(zombie.physicalMultiplier) << ';';
@@ -3279,7 +3344,9 @@ std::uint64_t World::hash() const {
     for (const auto& shot : shots_) {
         out << 'S' << shot.id << ',' << shot.row << ',' << quantize(shot.x) << ',' << quantize(shot.damage) << ','
             << quantize(shot.speed) << ',' << shot.pierce << ',' << quantize(shot.splash) << ','
-            << quantize(shot.slow) << ',' << shot.owner << ';';
+            << quantize(shot.conditions.chill) << ',' << shot.owner << ';';
+        if (shot.conditions.freeze > 0 || shot.conditions.stun > 0)
+            out << 't' << quantize(shot.conditions.freeze) << ',' << quantize(shot.conditions.stun) << ';';
         if (!shot.element.empty()) out << 's' << shot.element << ';';
         for (const auto target : shot.hitZombies) out << 'h' << target << ';';
     }

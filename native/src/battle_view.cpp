@@ -3,6 +3,7 @@
 #include "assets.hpp"
 #include "audio/audio_runtime.hpp"
 #include "content/model.hpp" // the pack lookups need the complete ContentPack, not catalog.hpp's fwd decl
+#include "currency_view.hpp"
 #include "dedicated_art.hpp"
 #include "portrait_atlas.hpp"
 #include "offline_trials.hpp"
@@ -69,6 +70,25 @@ const SDL_Color cream{244, 236, 205, 255};
 const SDL_Color ink{26, 32, 26, 255};
 const SDL_Color leaf{126, 196, 108, 255};
 const SDL_Color gold{255, 214, 92, 255};
+constexpr SDL_FRect kSunHudIcon{19, 24, 54, 54};
+
+struct VisibleSun {
+    engine::EntityId id;
+    SDL_FPoint center;
+    float radius;
+
+    bool contains(SDL_FPoint point) const {
+        const float dx = point.x - center.x;
+        const float dy = point.y - center.y;
+        const float hitRadius = radius + 3.f;
+        return dx * dx + dy * dy <= hitRadius * hitRadius;
+    }
+};
+
+struct CollectedSun {
+    SDL_FPoint origin;
+    std::uint64_t tick;
+};
 
 enum class BossEffect { shell, flame, beam, wind, frost, water, movement, leap, drop, portal, supply, rally };
 
@@ -130,19 +150,18 @@ std::string challengeHint(const engine::World& world) {
     const auto progress = world.challengeProgress();
     const auto score = [&] { return std::to_string(progress.current) + " / " + std::to_string(progress.target); };
     switch (progress.mode) {
-        case engine::ChallengeMode::courier: return "轨道运送 " + score() + " · 将植物装上矿车并送到终点";
+        case engine::ChallengeMode::courier: return "运送植物到终点 " + score();
         case engine::ChallengeMode::duel:
             return "限时擂台 " + score() + " · 剩余 " + std::to_string((progress.remainingTicks + 59) / 60) + " 秒";
-        case engine::ChallengeMode::guard: return "警戒防守 · 敌人越过红线即失败";
-        case engine::ChallengeMode::outsize: return world.outsizeScale() < 1 ? "疾行小队 · 敌人更快，生命更低"
-                                                                            : "重装部队 · 敌人更慢，生命更高";
-        case engine::ChallengeMode::constellation: return "星灯阵 " + score() + " · 同时守住三个标记格";
-        case engine::ChallengeMode::nursery: return "育苗场 " + score() + " · 标记格中的植物需扎根 8 秒";
+        case engine::ChallengeMode::guard: return "守住红线";
+        case engine::ChallengeMode::outsize: return world.outsizeScale() < 1 ? "疾行小队" : "重装部队";
+        case engine::ChallengeMode::constellation: return "守住标记格 " + score();
+        case engine::ChallengeMode::nursery: return "标记格扎根 8 秒 · " + score();
         case engine::ChallengeMode::none: break;
     }
     if (world.columnGoal() > 0)
-        return "列阵接力 " + std::to_string(world.columnRelays()) + " / " + std::to_string(world.columnGoal()) +
-               " · 同列种满三行，触发叶绿素";
+        return "同列种满三行 · " + std::to_string(world.columnRelays()) + " / " +
+               std::to_string(world.columnGoal());
     return {};
 }
 
@@ -507,15 +526,6 @@ std::string plantCard(engine::World& world, const std::string& type, int row, in
     if (world.cartAt(row, col) != nullptr) return world.plantOnCart(type, row, col);
     return world.plant(type, row, col);
 }
-std::string statusText(const std::string& status) {
-    if (status == "playing")
-        return "战斗中";
-    if (status == "won")
-        return "关卡完成";
-    if (status == "lost")
-        return "已失守";
-    return status;
-}
 std::string clockText(std::uint64_t ticks) {
     const auto total = static_cast<long long>(ticks / 60);
     char buffer[32];
@@ -668,7 +678,6 @@ class BattleScene {
             reportOnce(reported_, error);
         }
         message_ = starterHint();
-        opening_ = false;
         sceneTitle_ = sceneTitleOf(catalog, level);
 
         // Apply one vertical transform to the measured stage and its grid. First-row actors
@@ -773,18 +782,16 @@ class BattleScene {
         audioCursor_ = 0;
         armorDropOrigins_.clear();
         bites_.clear();
+        visibleSuns_.clear();
+        collectedSuns_.clear();
     }
 
-    /// What the prompt line says before the first click. A vasebreaker board has no seed bank, so
-    /// the "pick a card" wording would point at something that is not there.
     std::string starterHint() const {
-        if (world_->nightMode() && !world_->waitingForLastStand() && !vaseLevel())
-            return "夜间没有天降阳光，产光植物仍能工作。";
-        if (world_->waitingForLastStand()) return "用现有阳光布置防线，准备好后点开战。";
-        if (const auto hint = challengeHint(*world_); !hint.empty()) return hint;
-        if (world_->tideMode()) return "湿地植物行动变慢，开水泵排开一列积水。";
-        if (world_->vaseBossWithSeedBank()) return "布置防线后敲罐。清场后迎战首领。";
-        return vaseLevel() ? "敲开草坪上的罐子，看看里面是什么。" : "先点一张卡，再点草坪格子。";
+        if (world_->waitingForLastStand()) return "先布置防线";
+        if (world_->vaseBossWithSeedBank()) return "布置防线后敲罐";
+        if (vaseOnly()) return "点击罐子";
+        if (world_->sunGoal() > 0) return "点击阳光收集";
+        return {};
     }
 
     const std::vector<std::string>& activeCards() const {
@@ -846,6 +853,7 @@ class BattleScene {
 
     void drawFrame() {
         const auto snap = world_->snapshot();
+        visibleSuns_.clear();
         auto* r = display_.renderer.get();
         sdl::beginFrame(r);
         color(r, 15, 22, 24);
@@ -981,8 +989,6 @@ class BattleScene {
                 circle(r, pose.x + 13, pose.y - 2, 6, ink);
             }
         }
-        bool usedPlantMarker = false;
-        bool usedSupplement = false;
         std::set<engine::EntityId> fedPlants;
         if (world_->plantFoodCapacity() > 0) {
             for (const auto& food : world_->plantFoodStates()) fedPlants.insert(food.plant);
@@ -1037,8 +1043,6 @@ class BattleScene {
                     const bool drawn = drawSupplement(r, standbyArt_.get(), plantStandbyArt(p.type), pose,
                                                       battleHeight(true, p.type), -9 * kick);
                     drawPlantMarker(r, p.type, anchorX, anchorY, drawn);
-                    usedPlantMarker |= !drawn;
-                    usedSupplement |= drawn;
                 }
                 drawCostumeBadge(r, p.type, anchorX + cellW * .27f, anchorY - 14, 8);
                 if (p.hp < p.maxHp * 0.999) {
@@ -1175,7 +1179,6 @@ class BattleScene {
                     const bool drawn = drawSupplement(r, standbyArt_.get(), kIntruderArt, pose,
                                                       battleHeight(false, z.type) * enemyScale,
                                                       staged ? bossAngle : 6 * stride);
-                    usedSupplement |= drawn;
                     if (drawn) {
                         const auto definition = catalog_.zombies.find(z.type);
                         const std::string label = definition != catalog_.zombies.end() &&
@@ -1378,11 +1381,27 @@ class BattleScene {
                 circle(r, x + 14, y + 10, 7, SDL_Color{34, 34, 34, 255});
             }
         for (const auto& sun : snap.suns) {
-            const float x = boardX + static_cast<float>(sun.x) * cellW;
-            const float y = boardY + static_cast<float>(sun.y) * cellH;
-            const float pulse = 1.0f + 0.06f * std::sin(seconds * 3.0f + static_cast<float>(sun.id));
-            const float size = 54.0f * pulse;
-            const SDL_FRect body{x - size / 2, y - size / 2, size, size};
+            // A sky sun and a plant sun have the same lifetime in the engine. Only the sky
+            // origin moves, using battle ticks so pause, game speed and scripted frames agree.
+            const auto remaining = sun.expires > snap.tick ? sun.expires - snap.tick : 0;
+            const auto ticksLeft = std::min(remaining,
+                static_cast<std::uint64_t>(engine::tuning::kSunLifetimeTicks));
+            const float age = static_cast<float>((engine::tuning::kSunLifetimeTicks - ticksLeft) *
+                                                  engine::World::stepSeconds);
+            float x = boardX + static_cast<float>(sun.x) * cellW;
+            float y = boardY + static_cast<float>(sun.y) * cellH;
+            if (sun.row < 0) {
+                const float phase = std::min(age / 1.65f, 1.f);
+                const float descent = phase * phase * (3.f - 2.f * phase);
+                const float landing = .23f + .055f * static_cast<float>(sun.id % 5);
+                y += cellH * static_cast<float>(snap.rows) * landing * descent;
+                const float direction = sun.id % 2 == 0 ? 1.f : -1.f;
+                x += direction * cellW * .17f * std::sin(phase * 6.2831853f) * (1.f - phase);
+            }
+            const float radius = 27.f + 1.6f * std::sin(age * 3.f + static_cast<float>(sun.id % 7));
+            visibleSuns_.push_back({sun.id, {x, y}, radius});
+            const SDL_FRect body{x - radius, y - radius, 2.f * radius, 2.f * radius};
+            reimagined::glow(r, x, y, radius * 1.42f, radius * 1.4f, {255, 199, 83, 82});
             drawSunIcon(r, body);
         }
         for (const auto& pickup : world_->plantFoodPickups()) {
@@ -1424,12 +1443,24 @@ class BattleScene {
         using reimagined::Material;
         skin_.band({3, 1, 1274, 106});
         skin_.face({14, 15, 126, 74}, Material::recess);
-        const SDL_FRect sunIcon{19, 24, 54, 54};
-        drawSunIcon(r, sunIcon);
+        drawSunIcon(r, kSunHudIcon);
         const std::string sunText = std::to_string(snap.sun);
         const int sunSize = text_.width(sunText, 30) > 58 ? 22 : 30;
         reimagined::label(text_, 134 - text_.width(sunText, sunSize), 33, sunSize,
                           reimagined::cream, sunText);
+        constexpr std::uint64_t collectTicks = 18;
+        std::erase_if(collectedSuns_, [&snap](const CollectedSun& sun) {
+            return snap.tick - sun.tick >= collectTicks;
+        });
+        for (const auto& sun : collectedSuns_) {
+            const float t = static_cast<float>(snap.tick - sun.tick) / collectTicks;
+            const float travel = t * (2.f - t);
+            const float x = std::lerp(sun.origin.x, kSunHudIcon.x + kSunHudIcon.w * .5f, travel);
+            const float y = std::lerp(sun.origin.y, kSunHudIcon.y + kSunHudIcon.h * .5f, travel) -
+                            48.f * t * (1.f - t);
+            const float radius = std::lerp(23.f, 7.f, t);
+            drawSunIcon(r, {x - radius, y - radius, radius * 2.f, radius * 2.f});
+        }
         // A1 (T80): a vasebreaker board has no seed bank - the engine refuses every plant call
         // with "no seed bank" - so the strip would only offer cards that cannot be played. It is
         // drawn empty and a hint takes its place. `count` is the only thing the loop below keys
@@ -1485,11 +1516,7 @@ class BattleScene {
                                    std::to_string((remaining + 59) / 60) + "s");
             }
         }
-        if (vaseBoard) {
-            text_.draw(200, 26, 26, cream, "砸罐子");
-            text_.draw(200, 62, 15, SDL_Color{206, 220, 198, 255},
-                       "点草坪上的罐子把它敲开 · 里面可能是僵尸、植物卡或道具");
-        }
+        if (vaseBoard) reimagined::label(text_, 200, 26, 26, cream, "砸罐子");
         if (world_->tideMode()) {
             const auto ready = world_->tidePumpReadyTick();
             const auto label = ready > snap.tick ? "水泵 " + std::to_string((ready - snap.tick + 59) / 60) + " 秒"
@@ -1510,11 +1537,10 @@ class BattleScene {
             const auto ticksLeft = world_->sunDeadline() > snap.tick ? world_->sunDeadline() - snap.tick : 0;
             const auto secondsLeft = static_cast<int>(std::ceil(static_cast<double>(ticksLeft) *
                                                                engine::World::stepSeconds));
-            text_.draw(216, 26, 26, cream, "拾光计时");
-            text_.draw(216, 61, 17, cream, "点击草坪上的阳光");
-            text_.draw(748, 26, 20, cream,
-                       std::to_string(world_->collectedSuns()) + "/" + std::to_string(world_->sunGoal()) +
-                       " · 剩余 " + std::to_string(secondsLeft) + " 秒");
+            reimagined::label(text_, 216, 26, 26, cream, "拾光计时");
+            reimagined::label(text_, 748, 20, 20, cream,
+                "阳光 " + std::to_string(world_->collectedSuns()) + " / " + std::to_string(world_->sunGoal()));
+            reimagined::label(text_, 748, 51, 18, cream, std::to_string(secondsLeft) + " 秒");
         } else {
             const auto boss = std::find_if(bossStates.begin(), bossStates.end(),
                 [](const auto& state) { return state.stages > 0; });
@@ -1525,10 +1551,9 @@ class BattleScene {
             else if (!vaseBoard)
                 text_.draw(748, 18, 18, cream,
                            "第 " + std::to_string(snap.wave) + " / " + std::to_string(snap.waves) + " 波");
-            text_.draw(748, 46, 16, SDL_Color{206, 220, 198, 255},
-                       "剩余僵尸 " + std::to_string(snap.zombies.size()) + " · 阳光 " + std::to_string(snap.sun));
-            text_.draw(748, 72, 15, SDL_Color{184, 198, 176, 255},
-                       "状态：" + (preparing ? "部署中" : statusText(snap.status)) + " · " + clockText(snap.tick));
+            text_.draw(748, 53, 16, SDL_Color{206, 220, 198, 255},
+                       preparing ? "部署中" : "僵尸 " + std::to_string(snap.zombies.size()) +
+                                             "  ·  " + clockText(snap.tick));
             // The wave meter: wave N of M as one bar, because a raw tick counter told the player
             // nothing about how much of the level was left.
             {
@@ -1557,23 +1582,10 @@ class BattleScene {
         text_.drawCentered(1169, 57, 12, SDL_Color{216, 226, 208, 220}, preparing ? "Enter" : "空格");
         skin_.face({0, 663, 1280, 56}, Material::recess);
         text_.draw(20, 670, 16, SDL_Color{206, 220, 198, 255},
-                   lightTrial ? "点击阳光收集 · 空格暂停 · R 重开"
-                              : "1-8 选卡 · 点击阳光收集 · 右键取消 · 空格暂停 · R 重开 · S 铲子");
+                   lightTrial || vaseBoard ? "R 重开" : "1–8 选卡 · 右键取消 · R 重开");
         text_.draw(20, 692, 16, gold, message_);
         const bool toolsVisible = world_->plantFoodCapacity() > 0 && !lightTrial;
         if (toolsVisible) drawTools();
-        else if (usedPlantMarker)
-            text_.draw(880, 680, 16, cream, "缺少植物动画时，显示名称标记");
-        else if (usedSupplement)
-            text_.draw(940, 680, 16, cream, "部分角色使用原创替代美术");
-        if (opening_ && started_ && !world_->paused() && snap.status == "playing" && snap.tick < 44) {
-            const float phase = static_cast<float>(snap.tick) / 44;
-            const float fade = std::min(1.f, (1 - phase) * 2.4f);
-            const float y = 155 - 13 * phase;
-            rect(r, 431, y, 418, 41, {17, 33, 25, static_cast<Uint8>(192 * fade)});
-            rect(r, 446, y + 37, 388, 2, {239, 203, 120, static_cast<Uint8>(185 * fade)});
-            text_.drawCentered(640, y + 6, 23, {250, 232, 188, static_cast<Uint8>(255 * fade)}, "列阵展开");
-        }
         if (!started_ || world_->paused() || snap.status != "playing") {
             rect(r, 0, 112, 1280, 548, SDL_Color{12, 16, 14, 117});
             skin_.frame({300, 240, 680, 290}, Material::recess, 13);
@@ -1583,26 +1595,27 @@ class BattleScene {
                                       : lightTrial ? "时间到"
                                       : world_->challengeProgress().mode != engine::ChallengeMode::none ||
                                             world_->columnGoal() > 0 ? "挑战未达成"
-                                                   : "僵尸吃掉了你的脑子";
+                                                   : "防线失守";
             reimagined::title(text_, 640 - text_.width(title, 38) * .5f, 279, 38, title);
             const std::string subtitle =
-                !started_ ? (trial ? trial->rule : vaseBoard ? "敲开所有罐子 · 清空后且场上没有僵尸就过关"
-                                       : "点击卡组种植 · 初始阳光来自关卡")
-                : world_->paused() ? "按空格或点击暂停按钮继续。"
-                : settleOnFinish_ ? (trial ? "按回车返回每日挑战" : "按回车返回，这一局的星级会存进存档。")
-                : snap.status == "won" ? "按 R 重开一局，不保存进度。"
-                                       : "按 R 重试，不保存进度。";
-            text_.drawCentered(640, 344, 19, SDL_Color{216, 230, 212, 255}, subtitle);
+                !started_ ? (trial ? trial->rule : vaseBoard ? "敲开全部罐子并清除僵尸" : "")
+                : world_->paused() ? "空格 继续"
+                : settleOnFinish_ ? "Enter 返回" : snap.status == "won" ? "R 重开" : "R 重试";
+            reimagined::centered(text_, 640, 344, 19, cream, subtitle);
             if (rewards_ && world_->finished()) {
-                std::string gain = "本场奖励  " + std::to_string(rewards_->coins) + " 金币 · " +
-                                   std::to_string(rewards_->seeds.size()) + " 种子包";
-                if (rewards_->gems > 0) gain += " · " + std::to_string(rewards_->gems) + " 宝石";
+                using reimagined::Currency;
+                if (rewards_->gems > 0)
+                    reimagined::currencyRow(r, text_, skin_, 640, 382,
+                        {{Currency::coins, rewards_->coins}, {Currency::diamonds, rewards_->gems}}, true);
+                else
+                    reimagined::currencyRow(r, text_, skin_, 640, 382, {{Currency::coins, rewards_->coins}}, true);
+                std::string gain = std::to_string(rewards_->seeds.size()) + " 种子包";
                 if (rewards_->sprouts > 0) gain += " · " + std::to_string(rewards_->sprouts) + " 嫩芽";
-                text_.drawCentered(640, 392, 18, gold, gain);
+                reimagined::centered(text_, 640, 434, 18, gold, gain);
             }
             if (!started_) {
-                rect(r, 440, 430, 400, 60, SDL_Color{73, 126, 67, 255});
-                text_.drawCentered(640, 444, 26, SDL_Color{250, 245, 215, 255}, "开始 [空格]");
+                skin_.button({440, 430, 400, 60}, Material::leaf);
+                reimagined::centered(text_, 640, 444, 26, cream, "开始 [空格]");
             }
         }
     }
@@ -2575,14 +2588,13 @@ class BattleScene {
         }
         previousNs_ = SDL_GetTicksNS();
         started_ = true;
-        opening_ = true;
     }
 
     void toggleBattleClock() {
         if (world_->waitingForLastStand()) {
             if (world_->startLastStand()) {
                 world_->pause(false);
-                message_ = "阵地已准备，抵挡来袭的敌人。";
+                message_.clear();
             }
         } else {
             world_->pause(!world_->paused());
@@ -2879,12 +2891,16 @@ class BattleScene {
                 return;
             }
         }
-        for (const auto& sun : world_->snapshot().suns)
-            if (!usingItem && std::hypot(x - (boardX + static_cast<float>(sun.x) * cellW),
-                           y - (boardY + static_cast<float>(sun.y) * cellH)) < 30) {
-                (void)world_->collect(sun.id);
-                return;
+        if (!usingItem) {
+            // Events are polled before simulating the next frame. Pick from the last drawn
+            // positions, front to back, including the radius used by that frame's pulse.
+            for (auto sun = visibleSuns_.rbegin(); sun != visibleSuns_.rend(); ++sun) {
+                if (sun->contains(mouse) && world_->collect(sun->id)) {
+                    collectedSuns_.push_back({sun->center, world_->tick()});
+                    return;
+                }
             }
+        }
         const std::size_t count = activeCards().size();
         if (const int index = cardAt(x, y); index >= 0) {
             selected_ = index;
@@ -2998,13 +3014,15 @@ class BattleScene {
     std::map<std::pair<std::string, std::string>, BossClip> bossCastClips_;
     std::map<std::string, std::string> zombieWalk_;
     std::set<std::string> reported_;
+    std::vector<VisibleSun> visibleSuns_;
+    std::vector<CollectedSun> collectedSuns_;
     int selected_ = -1;
     /// T50 drag-to-plant: armed by a press on a card, resolved by the release.
     ui::DragController drag_;
     LawnTool tool_ = LawnTool::none;
     bool tidePumpSelected_ = false;
     engine::EntityId fusionFirst_ = 0;
-    bool shovel_ = false, started_ = false, quit_ = false, opening_ = false;
+    bool shovel_ = false, started_ = false, quit_ = false;
     std::string message_;
     std::uint64_t previousNs_ = 0;
     /// How much of `world_->events()` the audio cursor has already played. The stream only grows,

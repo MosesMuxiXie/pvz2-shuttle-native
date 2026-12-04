@@ -3,7 +3,11 @@
  "world": "egypt",
  "index": 2,
  "title": "SHUTTLE - AE - Day 2",
- "sun": 190,
+ "sun": 100,
+ "wave_pacing": {
+  "minimum_gap_seconds": 14,
+  "remaining_health_ratio": 0.6
+ },
  "deck": [
   "sunflower",
   "peashooter",
@@ -12,7 +16,7 @@
  ],
  "waves": [
   {
-   "delay": 18,
+   "delay": 10,
    "flag": false,
    "zombies": [
     {

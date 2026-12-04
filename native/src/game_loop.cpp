@@ -227,7 +227,8 @@ GameAttempt playBattle(const Catalog& catalog, Progress& progress, const std::fi
     if (arcade && windowed && options.autoPlaySeconds <= 0 && !options.abandonBattle) {
         const auto& level = catalog.levels.at(levelId);
         const auto root = assetRoot.empty() ? locateAssetRoot(level.file.parent_path().parent_path()) : assetRoot;
-        const auto result = runStandaloneArcadeView(root, arcade->mode, options.seed, level.index, {}, arcade->modifiers);
+        const auto result = runStandaloneArcadeView(root, arcade->mode, options.seed, level.index, {},
+                                                   arcade->modifiers, level.world);
         attempt.status = arcadeStatusName(result.status);
         attempt.outcome.won = result.status == ArcadeStatus::won;
         attempt.outcome.tick = result.ticks;

@@ -33,6 +33,7 @@ struct ProjectileSpec {
     double damage = 0.0;         // 0 = no direct damage declared
     bool hasDamage = false;      // false for null / 2147483647 sentinel rows
     bool damageSentinel = false;
+    double stunSeconds = 0.0;
 
     bool hasSplash = false;
     double splashDamage = 0.0;

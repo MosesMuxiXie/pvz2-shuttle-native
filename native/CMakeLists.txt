@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(PvZ2SHUTTLE VERSION 0.2.0 LANGUAGES CXX)
+project(PvZ2SHUTTLE VERSION 0.2.1 LANGUAGES CXX)
 
 # S7: static CRT so the shipped exe needs no vc_redist on the target machine. Every
 # dependency here is built from source in this tree (SDL3 static, SDL3_image static,
@@ -526,8 +526,13 @@ endif()
 # closes right after its test block, which is where the `elseif` expects it.
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/generated/" DESTINATION generated
     COMPONENT ShuttleRuntime FILES_MATCHING PATTERN "*.json")
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../packaging/audio/" DESTINATION assets/audio
+    COMPONENT ShuttleRuntime)
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/generated/content.pack"
+    "${CMAKE_CURRENT_SOURCE_DIR}/generated/id_mapping.csv"
     DESTINATION generated COMPONENT ShuttleRuntime)
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../tools/import_android_save.py"
+    DESTINATION tools COMPONENT ShuttleRuntime)
 # content/ is the data half of the runtime (levels, plants, projectiles, every generated
 # table's inputs). The exe takes it as a CLI argument, so the packaged tree keeps it in a
 # `content/` folder next to the exe and the launcher's default resolves it relative to
@@ -558,6 +563,9 @@ install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../docs/PROGRESS.md"
 # which is inside the test's own work, not a hang. 120 s was the inherited default and it
 # turned a slow-but-correct run into a red gate.
 set_tests_properties(audio_device PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
+        add_test(NAME audio_packaged_device COMMAND audio_runtime_device_test
+            "${CMAKE_CURRENT_SOURCE_DIR}/../packaging" "${PVZ_TEST_CONTENT}" "${PVZ_CONTENT_PACK}")
+        set_tests_properties(audio_packaged_device PROPERTIES TIMEOUT 180 SKIP_RETURN_CODE 77)
         add_executable(launcher_test tests/launcher_test.cpp)
         target_link_libraries(launcher_test PRIVATE pvz_launcher)
         pvz_warnings(launcher_test)

@@ -196,7 +196,9 @@ int run(const std::vector<fs::path>& args) {
                          "<pack>] [--boards <json>] [--script <file>] [--seconds <n>] [--snapshot <out.png|out.bmp>] "
                          "[--variants] [--assets <dir>]\n  --art-audit <content directory> [--pack <pack>] [--assets "
                          "<dir>]\n  --audio-audit <asset directory>\n  --audio-off   mute every screen (screenshots/tests)\n  --volume <0..100>  master volume (0 is silent, default 100)\n  --music-volume <0..100>  trim the music bus (default: inherit the master)\n  --sfx-volume <0..100>  trim the effect bus (default: inherit the master)\n  --mute-bgm    silence the music bus\n  --mute-sfx    silence the effect bus\n  --import-python-save "
-                         "<source.json> <new-native.json>\n  --audit-save <native.json>\n  "
+                         "<source.json> <new-native.json>\n  --audit-save <progress.json|native.json>\n"
+                         "      inspect playable progress or a legacy Python import without changing the file\n"
+                         "      Android RTON conversion: python tools/import_android_save.py --help\n  "
                          "--menu <content directory> [--progress <file>] [--assets <dir>] "
                          "[--snapshot <out.png>] [--frames <n>] [--flow-after]\n  --level-select <content "
                          "directory> --world <id> [--progress <file>] [--assets <dir>] "
@@ -228,9 +230,23 @@ int run(const std::vector<fs::path>& args) {
             return 0;
         }
         if (args.size() == 3 && args[1] == "--audit-save") {
-            const auto save = pvz::readNativeSave(args[2]);
-            std::cout << "save_schema=" << save.at("schema_version")
-                      << "\ncompleted=" << save.at("progress").at("completed").size() << '\n';
+            const auto save = pvz::readSaveForAudit(args[2]);
+            if (save.contains("format")) {
+                std::cout << "save_schema=" << save.at("schema_version")
+                          << "\ncompleted=" << save.at("progress").at("completed").size() << '\n';
+                return 0;
+            }
+            const auto version = save.find("version");
+            if (version == save.end() || !version->is_number_integer() ||
+                *version != pvz::kProgressSchemaVersion) {
+                throw std::runtime_error(pvz::pathUtf8(args[2]) + ": unsupported playable progress version");
+            }
+            const auto progress = pvz::parseProgress(save, pvz::pathUtf8(args[2]));
+            std::cout << "save_schema=" << progress.version
+                      << "\ncompleted=" << progress.clearedLevels()
+                      << "\nstars=" << progress.totalStars()
+                      << "\nunlocked_plants=" << progress.unlockedPlants.size()
+                      << "\ncoins=" << progress.coins << "\ngems=" << progress.gems << '\n';
             return 0;
         }
         if (args.size() >= 2 && (args[1] == "--play" || args[1] == "--battle-snapshot")) {

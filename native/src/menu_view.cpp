@@ -4,6 +4,7 @@
 #include "almanac_view.hpp"
 #include "audio/audio_runtime.hpp"
 #include "battle_view.hpp"
+#include "currency_view.hpp"
 #include "daily_view.hpp"
 #include "offline_trials.hpp"
 #include "engine/plantfood.hpp"  // engine::generatedDir() for the metagame table
@@ -308,9 +309,12 @@ MenuResult runMainMenu(const Catalog& catalog, const Progress& progress,
         const std::string stats = "星星 " + std::to_string(result.stars) + "   钥匙 " +
                                   std::to_string(result.keys) + "   已通关 " +
                                   std::to_string(result.cleared);
-        const float statsWidth = text.width(stats, 18);
-        skin.frame({1218 - statsWidth - 23, 25, statsWidth + 45, 47}, Material::recess, 5);
-        reimagined::label(text, 1218 - statsWidth, 36, 18, reimagined::cream, stats);
+        using reimagined::Currency;
+        reimagined::currencyRow(renderer, text, skin, 1241, 24,
+                                {{Currency::coins, progress.coins}, {Currency::diamonds, progress.gems}});
+        const float statsWidth = text.width(stats, 16);
+        skin.face({1229 - statsWidth, 73, statsWidth + 12, 29}, Material::recess);
+        reimagined::label(text, 1235 - statsWidth, 77, 16, reimagined::cream, stats);
 
         for (std::size_t i = 0; i < items.size(); ++i) {
             SDL_FRect bounds = menuItemRect(static_cast<int>(i));

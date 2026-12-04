@@ -205,9 +205,11 @@ void runActionSlots(World& world, PlantEntity& plant) {
         if (extra != def->raw.end() && extra->is_object()) shotLimit = extra->value("shots", 0);
     }
     int shots = 0;
+    bool destroyAfterSlots = false;
     for (std::size_t index = 0; index < plant.slots.size(); ++index) {
         auto& slot = plant.slots[index];
         const content::Action* action = packActionOf(world, plant, index);
+        if (destroyAfterSlots && !(slot.kind == "explode" && slot.conditions.any())) continue;
         // Secondary projectiles are selected by plant-specific abilities. Giving them an
         // autonomous timer also gives ordinary attacks the ability's projectile.
         if (action && action->kind == content::ActionKind::projectile && action->secondary.value_or(false)) continue;
@@ -234,7 +236,7 @@ void runActionSlots(World& world, PlantEntity& plant) {
                 const double offset =
                     action && action->spawnOffset ? spawnOffsetColumns(action, 0.0) : tuning::kShotStartOffsetCols;
                 world.spawnShot(plant.row, centre + offset, packDamage(world, plant, slot), slot.projectileType,
-                                slot.pierce, slot.splash, slot.slow, plant.id);
+                                slot.pierce, slot.splash, slot.conditions, plant.id);
                 ++shots;
                 fired = true;
             }
@@ -243,17 +245,40 @@ void runActionSlots(World& world, PlantEntity& plant) {
             fired = true;
         } else if (slot.kind == "explode") {
             const auto area = triggerAreaOf(action);
-            if (!area.active || triggerSeesTarget(world, plant, slot, action)) {
-                world.explode(plant.row, centre, explodeRadiusOf(slot, action, area), packDamage(world, plant, slot),
-                              slot.splash, plant.id);
-                fired = true;
-                if (selfDestructs(action, slot.cooldownTicks)) {
-                    world.removePlant(plant.id);
-                    return;
+            if (action && action->explode == "enemy" && slot.conditions.any()) {
+                // A status trap with no normal trigger is reserved for a scripted activation.
+                if (!area.active) continue;
+                ZombieEntity* target = nullptr;
+                for (auto& zombie : world.mutableZombies()) {
+                    if (!zombie.alive || zombie.airborne(world.tick()) ||
+                        !covers(area, zombie.x - centre, static_cast<double>(zombie.row - plant.row))) continue;
+                    if (target == nullptr || std::abs(zombie.x - centre) < std::abs(target->x - centre))
+                        target = &zombie;
                 }
+                if (target != nullptr && target->id != slot.lastConditionTarget) {
+                    world.applyZombieConditions(*target, slot.conditions);
+                    fired = true;
+                }
+                slot.lastConditionTarget = target != nullptr ? target->id : 0;
+            } else if (!area.active || triggerSeesTarget(world, plant, slot, action)) {
+                const double damage = action && action->damage == 0.0 ? 0.0 : packDamage(world, plant, slot);
+                const std::string_view shape = action && slot.conditions.any() ? action->explode : std::string_view{};
+                world.explode(plant.row, centre, explodeRadiusOf(slot, action, area), damage, slot.splash,
+                              plant.id, slot.conditions, shape);
+                fired = true;
             }
+            if (fired && selfDestructs(action, slot.cooldownTicks)) destroyAfterSlots = true;
         } else if (slot.kind == "special") {
-            if (!familyCoveredBySheet(plant, plant.family)) {
+            const auto area = triggerAreaOf(action);
+            if (slot.conditions.chill > 0.0 && slot.damage > 0.0 && area.active) {
+                for (auto& zombie : world.mutableZombies()) {
+                    if (!zombie.alive || zombie.airborne(world.tick()) ||
+                        !covers(area, zombie.x - centre, static_cast<double>(zombie.row - plant.row))) continue;
+                    world.plantStrikeZombie(zombie.id, packDamage(world, plant, slot), plant.id);
+                    world.applyZombieConditions(zombie, slot.conditions);
+                    fired = true;
+                }
+            } else if (!familyCoveredBySheet(plant, plant.family)) {
                 if (const auto* behavior = Registry::shared().plantBehavior(plant.family)) {
                     (*behavior)(world, plant.id);
                     if (!plant.alive) return; // the behaviour removed the plant
@@ -274,7 +299,7 @@ void runActionSlots(World& world, PlantEntity& plant) {
                     const double offset = action && action->spawnOffset ? spawnOffsetColumns(action, 0.0)
                                                                        : tuning::kShotStartOffsetCols;
                     world.spawnShot(plant.row, centre + offset, packDamage(world, plant, slot), projectile,
-                                    slot.pierce, slot.splash, slot.slow, plant.id);
+                                    slot.pierce, slot.splash, slot.conditions, plant.id);
                     fired = true;
                 }
             }
@@ -298,6 +323,7 @@ void runActionSlots(World& world, PlantEntity& plant) {
                                : slot.cooldownTicks;
         slot.remainingTicks = (fired || idlesOnCooldown(slot.kind)) ? std::max(1, period) : 1;
     }
+    if (destroyAfterSlots) world.removePlant(plant.id);
 }
 
 } // namespace pvz::engine

@@ -1,6 +1,7 @@
 #include "catalog.hpp"
 #include "content/model.hpp"
 #include "engine/boss.hpp"
+#include "engine/tuning.hpp"
 #include "engine/world.hpp"
 #include <algorithm>
 #include <cmath>
@@ -393,10 +394,15 @@ void testModernRocketHasALaunchAndSingleContact(const pvz::Catalog& catalog) {
           "the 0.75-second rocket flight must be published with the cast");
     const auto aimTime = cast.castRemainingTicks - 45;
     check(aimTime > 0 && !cast.rocketInFlight, "the barrel must aim before any projectile is launched");
+    check(world.useBattleItem("ice_charge", cast.id), "the boss can be frozen during the warning");
     for (std::uint64_t tick = 0; tick < aimTime; ++tick) world.step();
     const auto launched = world.bossStates().front();
     check(launched.rocketInFlight && launched.rocketFlightElapsedTicks == 0,
           "the engine must expose the rocket at a zero-age launch frame");
+    check(std::any_of(world.events().rbegin(), world.events().rend(), [&world](const auto& event) {
+        return event.at("type") == "boss_rocket_launched" && event.at("tick") == world.tick();
+    }),
+          "a committed rocket must emit its launch even when the boss is frozen");
     for (int tick = 0; tick < 44; ++tick) world.step();
     const auto approach = world.bossStates().front();
     check(approach.rocketInFlight && approach.rocketFlightElapsedTicks == 44,
@@ -550,6 +556,78 @@ void testBossScheduleUsesSourceRepeatAndIdleRanges(const pvz::Catalog& catalog) 
         waits.insert(idle);
     }
     check(waits.size() > 1, "seeded idle sampling must use more than the upper bound");
+}
+
+void testShippedRiftCanBeRetriedAndCleared(const pvz::Catalog& catalog) {
+    const auto& level = catalog.levels.at("mausoleum_40");
+    pvz::engine::WorldOptions options;
+    options.elements = true;
+    options.laneVariants = true;
+    constexpr unsigned seed = 71;
+    {
+        pvz::engine::World loss(catalog, level, seed, options);
+        check(loss.startLastStand(), "the shipped Rift has an explicit setup phase");
+        check(stepUntil(loss, 18000, [&] { return loss.riftBattery().gems > 0; }) != 0,
+              "the first attempt must reach the actual boss and accrue a reward");
+        // This profile refills its mowers indefinitely. Force two simultaneous leaks to
+        // exercise a loss after accrual without depending on the outcome of an idle run.
+        const double beyondMower = pvz::engine::tuning::kLoseX - 0.01;
+        check(loss.spawnZombieAt("basic", 0, beyondMower) && loss.spawnZombieAt("basic", 0, beyondMower),
+              "the forced leak must place both walkers");
+        loss.step();
+        check(loss.status() == "lost" && !loss.riftBattery().cleared,
+              "the failed attempt must not secure its accrued battery");
+    }
+    pvz::engine::World retry(catalog, level, seed, options);
+    check(!retry.riftBattery().active && retry.riftBattery().gems == 0 && retry.waitingForLastStand(),
+          "a retry must start with a fresh setup and no battery from the failed attempt");
+    check(!retry.mechanicUnknown().contains("mutators"),
+          "the five-stage encounter and its easy battery must satisfy the two declared rules");
+    for (int row = 0; row < retry.rows(); ++row) {
+        const int back = row % 2 == 0 ? 1 : 0;
+        check(retry.plant("peashooter", row, back).empty() &&
+              retry.plant("peashooter", row, back + 2).empty(),
+              "each row must accept its starting fire support");
+        // The random initial gravestones may already occupy these defensive cells.
+        if (retry.gridItemAt(row, 4) == nullptr)
+            check(retry.plant("wallnut", row, 4).empty(), "open front cells accept a wall-nut");
+        if (retry.gridItemAt(row, 5) == nullptr)
+            check(retry.plant("sunflower", row, 5).empty(), "open front cells accept a sunflower");
+    }
+    check(retry.startLastStand(), "the retry must be playable with the normal deck");
+    const auto replace = [&](const char* plant, int row, int col) {
+        if (retry.plantAt(row, col) == nullptr && retry.gridItemAt(row, col) == nullptr &&
+            retry.cooldown(plant) <= retry.tick()) (void)retry.plant(plant, row, col);
+    };
+    for (int second = 0; second < 700 && !retry.finished(); ++second) {
+        while (!retry.suns().empty()) {
+            check(retry.collect(retry.suns().front().id), "each available sun must be collectable");
+        }
+        for (int row = 0; row < retry.rows(); ++row) {
+            const int back = row % 2 == 0 ? 1 : 0;
+            if (second >= 13 + 5 * row && (second - 13 - 5 * row) % 29 == 0)
+                replace("peashooter", row, back);
+            if (second >= 16 + 5 * row && (second - 16 - 5 * row) % 29 == 0)
+                replace("peashooter", row, back + 2);
+            if (second >= 30 + 5 * row && (second - 30 - 5 * row) % 28 == 0)
+                replace("bloomerang", row, 4);
+            if (second == 268 + 6 * row) replace("bloomerang", row, 5);
+        }
+        retry.advance(1);
+    }
+    const auto& battery = retry.riftBattery();
+    check(retry.status() == "won" && retry.wave() == level.waves.size() && retry.removedZombies() == 0,
+          "the retry must beat every wave and the boss through plant attacks and mowers");
+    std::vector<int> stages;
+    std::set<int> resolved;
+    for (const auto& event : retry.events()) {
+        if (event.at("type") == "boss_stage") stages.push_back(event.at("details").at("stage").get<int>());
+        if (event.at("type") == "boss_skill_resolved") resolved.insert(event.at("details").at("stage").get<int>());
+    }
+    check(stages == std::vector{0, 1, 2, 3, 4} && resolved.size() == stages.size(),
+          "each phase must enter in sequence and resolve an action during the fight");
+    check(battery.cleared && battery.gems > 0 && battery.goldCoins > 0 && battery.silverCoins > 0 &&
+          battery.sprouts > 0, "the victory must secure each earned currency");
 }
 
 void testDiveGuardsThenChangesLane(const pvz::Catalog& catalog) {
@@ -791,6 +869,7 @@ int main(int argc, char** argv)
         testFairyHeadsFollowOnlyTheActiveModule(catalog);
         testVaseThenBoss(catalog);
         testRiftDefaultEncounterAndBatteryClocks(catalog);
+        testShippedRiftCanBeRetriedAndCleared(catalog);
         testBossScheduleUsesSourceRepeatAndIdleRanges(catalog);
         testSpeakerRayRequiresThePlacedResonator(catalog);
         testGlacierLaysAColumnAndFreezesOccupants(catalog);

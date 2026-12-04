@@ -1,4 +1,5 @@
 #include "bloom_circuit_view.hpp"
+#include "audio/audio_runtime.hpp"
 #include "reimagined_ui.hpp"
 #include "sdl_support.hpp"
 #include "text.hpp"
@@ -166,7 +167,6 @@ void draw(SDL_Renderer* r, TextRenderer& text, const BloomCircuit& board, const 
     if (finished) {
         const bool won = board.status() == BloomStatus::won;
         text.draw(698, 453, 31, won ? lime : gold, won ? "花圃能量充满！" : "交换次数用完了");
-        text.draw(698, 503, 18, muted, won ? "本关挑战已完成。" : "下次可以优先连成带标记的花芽。");
         skin.face(finishButton, Material::leaf);
         text.drawCentered(897, 586, 20, ink, "返回");
     } else {
@@ -195,11 +195,14 @@ BloomCircuitViewResult runBloomCircuitView(const std::filesystem::path& assetRoo
         sdl::snapshot(renderer, preview);
         return {};
     }
+    attachAudio(assetRoot, false);
+    playAudioMusicForWorld("chinesegarden");
     const auto start = SDL_GetTicks();
     std::uint64_t resultTime = 0;
     bool done = false;
     while (!done) {
         draw(renderer, text, board, selection);
+        pumpAudio();
         SDL_Event event{};
         while (SDL_PollEvent(&event)) {
             const bool finished = board.status() != BloomStatus::playing;

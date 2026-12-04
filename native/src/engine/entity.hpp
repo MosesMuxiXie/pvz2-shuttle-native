@@ -11,6 +11,14 @@ namespace pvz::engine {
 
 using EntityId = std::uint64_t;
 
+struct ZombieConditions {
+    double chill = 0;
+    double freeze = 0;
+    double stun = 0;
+
+    bool any() const { return chill > 0 || freeze > 0 || stun > 0; }
+};
+
 /// One runtime slot per `content::Action` of the plant type. `kind` mirrors
 /// `content::ActionKind` but is kept as a plain string so the engine does not
 /// depend on the rules-pack loader for its entity model.
@@ -22,13 +30,14 @@ struct ActionSlot {
     std::string trigger;        // none | instant | column | row | rect
     double damage = 0;
     double splash = 0;
-    double slow = 0;
+    ZombieConditions conditions;
     double radius = 0;          // explode radius in columns
     double triggerWidth = 0, triggerHeight = 0;
     int cooldownTicks = 0;
     int remainingTicks = 0;
     int initialTicks = 0;
     int pierce = 0;
+    EntityId lastConditionTarget = 0;
     /// The runner re-seeds `remainingTicks` once, on the plant's first tick, because
     /// `InitialMinCooldownTime` is only half the rule: when the sheet leaves it out the
     /// first cycle starts at `CooldownTimeMin` (see `action_runner.cpp`).
@@ -113,6 +122,7 @@ struct ZombieEntity {
     ZombieState state = ZombieState::walking;
     bool alive = true;
     std::uint64_t spawnTick = 0;
+    std::optional<std::size_t> waveIndex;
     std::uint64_t airborneUntil = 0;
     bool airborne(std::uint64_t tick) const { return tick < airborneUntil; }
     std::uint64_t deathTick = 0;
@@ -122,6 +132,7 @@ struct ZombieEntity {
     EntityId target = 0; // plant being eaten
     double slowUntilTick = 0;
     std::uint64_t frozenUntil = 0;
+    std::uint64_t stunnedUntil = 0;
     std::uint64_t bossRallyUntil = 0;
     std::uint64_t vulnerableUntil = 0;
     double physicalMultiplier = 1.0;
@@ -161,7 +172,8 @@ struct ShotEntity {
     int row = 0;
     double x = 0, damage = 0, speed = 0;
     int pierce = 0;
-    double splash = 0, slow = 0;
+    double splash = 0;
+    ZombieConditions conditions;
     EntityId owner = 0;
     std::string projectileType;
     std::string element;

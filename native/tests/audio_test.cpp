@@ -111,9 +111,11 @@ void testEventMap(const pvz::AudioCatalog& catalog) {
         {"sun_collected", "sun_collect"}, {"sun_spawned", "sfx_sun"},
         {"shot_fired", "sfx_shoot"}, {"shot_hit", "shoot_hit"},
         {"wave_spawn", "sfx_wave"},  {"zombie_died", "sfx_die"},
-        {"level_won", "victory"},    {"level_lost", "sfx_die"},
+        {"level_won", "victory"},    {"level_lost", "defeat"},
         {"mower_triggered", "sfx_wave"}, {"input_rejected", "sfx_error"},
         {"plant_fed", "plant_sprout"}, {"boss_died", "sfx_die"},
+        {"boss_stage", "sfx_boss_phase"}, {"fusion", "sfx_fusion"},
+        {"explosion", "sfx_explosion"},
     };
     for (const auto& expectation : expectations) {
         const pvz::GameEventSound* entry = nullptr;
@@ -130,7 +132,7 @@ void testEventMap(const pvz::AudioCatalog& catalog) {
     for (const auto& entry : events.gameEvents()) {
         if (entry.sound.empty()) continue;
         ++mapped;
-        check(catalog.find(entry.sound) != nullptr,
+        check(catalog.find(events.soundForEngineEvent(entry.event, &catalog)) != nullptr,
               "engine event `" + entry.event + "` plays `" + entry.sound +
                   "` which is not in the catalog");
     }
@@ -138,7 +140,7 @@ void testEventMap(const pvz::AudioCatalog& catalog) {
 
     const auto unwired = events.unwiredGameEvents();
     check(!unwired.empty(), "the unwired list must not be empty: the assets lack those samples");
-    for (const char* expected : {"plant_died", "explosion", "fusion"})
+    for (const char* expected : {"plant_died", "boss_unavailable"})
         check(std::find(unwired.begin(), unwired.end(), expected) != unwired.end(),
               std::string("`") + expected + "` should be listed as unwired");
     for (const auto& event : unwired)
@@ -162,6 +164,17 @@ void testEventMap(const pvz::AudioCatalog& catalog) {
         std::printf("music: %-20s -> %s (%s)\n", selection.world.c_str(), selection.track.c_str(),
                     selection.note.c_str());
     }
+    pvz::AudioCatalog packaged;
+    packaged.sounds.push_back(pvz::Sound{.name = "sky_loop"});
+    packaged.sounds.push_back(pvz::Sound{.name = "egypt_loop", .present = false});
+    packaged.sounds.push_back(pvz::Sound{.name = "egypt_intro"});
+    packaged.sounds.push_back(pvz::Sound{.name = "menu"});
+    check(pvz::selectMusic(packaged, events, "sky").track == "sky_loop",
+          "packaged world loops resolve by world ID");
+    check(pvz::selectMusic(packaged, events, "egypt").track == "egypt_intro",
+          "a missing loop falls through to a present intro");
+    check(pvz::selectMusic(packaged, events, "newworld").track == "menu",
+          "a missing world track falls back to the title theme");
 }
 
 /// ③ WAV: the header parser the catalog and the mixer both stand on.

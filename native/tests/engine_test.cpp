@@ -520,6 +520,157 @@ void testZombieSpeedFromPack(const Catalog& catalog) {
           "the zombie must move at its declared 0.125 columns per second");
 }
 
+bool hasEvent(const World& world, const std::string& type) {
+    return std::any_of(world.events().begin(), world.events().end(), [&type](const auto& event) {
+        return event.at("type") == type;
+    });
+}
+
+void testMainlinePacing(const Catalog& catalog) {
+    struct Sample {
+        std::string level;
+        int sun;
+        int opening;
+        int minimum;
+    };
+    for (const auto& sample : {Sample{"egypt_2", 100, 10, 14}, Sample{"egypt_6", 350, 12, 15},
+                               Sample{"frontyard_1", 150, 18, 17}}) {
+        const auto& level = catalog.levels.at(sample.level);
+        World active(catalog, level, 12);
+        // Isolate the intact-wave control from automatically moving minecarts.
+        World idle(catalog, level, 12, WorldOptions{.rail = false});
+        check(active.snapshot().sun == sample.sun, sample.level + " must open with its authored sun");
+        const auto opening = static_cast<std::uint64_t>(tickOffset(sample.opening));
+        const auto minimum = static_cast<std::uint64_t>(tickOffset(sample.minimum));
+        for (std::uint64_t tick = 1; tick < opening; ++tick) {
+            active.step();
+            idle.step();
+        }
+        check(active.zombies().empty(), sample.level + " must keep the first wave off the board during setup");
+        active.step();
+        idle.step();
+        check(hasEvent(active, "wave_spawn"), sample.level + " must spawn the first zombie on time");
+        const auto nextWave = [](const World& world, int index) {
+            for (const auto& event : world.events()) {
+                if (event.at("type") == "wave_spawn" && event.at("details").at("wave") == index)
+                    return event.at("tick").get<std::uint64_t>();
+            }
+            return std::uint64_t{};
+        };
+        const auto nominal = opening + static_cast<std::uint64_t>(tickOffset(level.waves[1].delay));
+        while (active.tick() < nominal) {
+            for (const auto& zombie : active.zombies()) {
+                if (zombie.alive && !zombie.airborne(active.tick())) active.damageZombie(zombie.id, 100000.0, true);
+            }
+            active.step();
+            idle.step();
+        }
+        check(nextWave(active, 1) == opening + minimum, sample.level + " must keep the minimum gap after a clear");
+        check(nextWave(idle, 1) == nominal, sample.level + " must use the authored delay while the wave is intact");
+        for (int step = 0; step < 240 * 60 && !active.finished(); ++step) {
+            for (const auto& zombie : active.zombies()) {
+                if (zombie.alive && !zombie.airborne(active.tick())) active.damageZombie(zombie.id, 100000.0, true);
+            }
+            active.step();
+        }
+        const auto last = nextWave(active, static_cast<int>(level.waves.size() - 1));
+        check(last > 0 && active.wave() == level.waves.size() && active.status() == "won",
+              sample.level + " must keep its final wave and normal clear condition");
+        const auto& events = active.events();
+        const auto final = std::count_if(events.begin(), events.end(), [](const auto& event) {
+            return event.at("type") == "wave_spawn" && event.at("details").at("final") == true;
+        });
+        check(static_cast<std::size_t>(final) == level.waves.back().zombies.size(),
+              sample.level + " must keep all final wave entries");
+    }
+}
+
+void testWavePacingCountsHealthAndArmor(const Catalog& catalog) {
+    auto level = catalog.levels.at("egypt_6");
+    level.id = "armored_wave_pacing";
+    World world(catalog, level, 12, WorldOptions{.rail = false});
+    world.advance(12);
+    check(world.zombies().size() == 1, "the first wave must contain a single armored walker");
+    const auto& walker = world.zombies().front();
+    check(walker.armorHp > 0, "the walker must have armor to wear down");
+    const auto id = walker.id;
+    const double total = walker.hp + walker.armorHp;
+    world.damageZombie(id, total * 0.35);
+    world.advance(15);
+    check(!hasEvent(world, "wave_advanced"), "the next wave must wait while more than 55% health remains");
+    world.damageZombie(id, total * 0.15);
+    world.step();
+    check(hasEvent(world, "wave_advanced") && world.zombieById(id)->alive,
+          "damage to the body or armor must advance the wave before the walker dies");
+}
+
+void testDeclaredProjectileCondition(const Catalog& catalog, const std::string& plant,
+                                     const std::string& projectile, double seconds) {
+    auto level = actionLawn(catalog, "projectile_condition");
+    level.waves.clear();
+    level.sun = 9999;
+    WorldOptions options;
+    options.elements = false;
+    World world(catalog, level, 12, options);
+    check(world.plant(plant, 0, 0).empty(), plant + " can be planted");
+    check(world.spawnZombieAt("gargantuar", 0, 4.55), "the target must survive the shot");
+    const auto id = world.zombies().back().id;
+    int frames = 0;
+    while (frames++ < 240 && !hasEvent(world, "shot_hit")) world.step();
+    check(hasEvent(world, "shot_hit"), plant + " must hit its target");
+    const auto fired = std::find_if(world.events().begin(), world.events().end(), [](const auto& event) {
+        return event.at("type") == "shot_fired";
+    });
+    check(fired != world.events().end() && fired->at("details").at("projectile") == projectile,
+          plant + " must fire the declared shot");
+    const double impact = world.zombieById(id)->x;
+    check(world.shovel(0, 0), "the source can be removed after impact");
+    for (long long step = 1; step < tickOffset(seconds); ++step) world.step();
+    check(world.zombieById(id)->x == impact, plant + " must stop all movement for its declared duration");
+    world.step();
+    check(world.zombieById(id)->x < impact, plant + " target must resume at the expiry tick");
+}
+
+void testDeclaredAreaCondition(const Catalog& catalog) {
+    auto level = actionLawn(catalog, "area_condition");
+    level.waves.clear();
+    level.sun = 9999;
+    World world(catalog, level, 12);
+    check(world.plant("puffball1", 2, 3).empty(), "puffball can be planted");
+    check(world.spawnZombieAt("basic", 0, 3.5), "a walker can spawn in the affected column");
+    const auto affected = world.zombies().back().id;
+    check(world.spawnZombieAt("basic", 0, 6.5), "a walker can spawn outside the affected column");
+    const auto unaffected = world.zombies().back().id;
+    for (int tick = 0; tick < 60; ++tick) world.step();
+    const double position = world.zombieById(affected)->x;
+    const double hp = world.zombieById(affected)->hp;
+    check(world.shovel(2, 3), "the source can be removed after the first pulse");
+    for (int tick = 0; tick < 179; ++tick) world.step();
+    check(world.zombieById(affected)->x == position && hp == world.zombieById(affected)->maxHp,
+          "the declared three-second column stun must stop movement without dealing damage");
+    check(world.zombieById(unaffected)->x < 6.0, "a walker outside the area must keep walking");
+    world.step();
+    check(world.zombieById(affected)->x < position, "the column stun must expire");
+}
+
+void testMatchedZombieStats(const Catalog& catalog) {
+    auto level = actionLawn(catalog, "matched_zombie_stats");
+    level.waves.clear();
+    level.sun = 9999;
+    World world(catalog, level, 12);
+    check(world.spawnZombieAt("atlantis_basic", 0, 8.0), "the named Atlantis walker can spawn");
+    const auto walker = world.zombies().back().id;
+    check(world.plant("wallnut", 1, 4).empty(), "wall-nut can be planted");
+    const auto wall = world.plantAt(1, 4)->id;
+    const auto hp = world.plantById(wall)->hp;
+    check(world.spawnZombieAt("newspaper", 1, 4.5), "the newspaper zombie can enter at contact");
+    for (int i = 0; i < 60; ++i) world.step();
+    check(std::abs(world.zombieById(walker)->x - 7.875) < 1e-9,
+          "the Atlantis walker must match the evidenced base speed");
+    check(std::abs(world.plantById(wall)->hp - (hp - 200.0)) < 1e-9,
+          "the newspaper zombie must deal 200 bite damage in a second");
+}
+
 void testPackActions(const Catalog& catalog) {
     // ---- sun: production follows the sun action's own cooldown -----------------------
     {
@@ -858,6 +1009,12 @@ int main(int argc, char** argv) {
         testGeometry(catalog);
         testDirector(catalog);
         testOverlappingWaveProgress();
+        testDeclaredProjectileCondition(catalog, "applemortar", "AppleMortarDefault", 0.75);
+        testDeclaredProjectileCondition(catalog, "iceweed", "IceweedPlantfoodDefault", 2.0);
+        testDeclaredAreaCondition(catalog);
+        testMatchedZombieStats(catalog);
+        testMainlinePacing(catalog);
+        testWavePacingCountsHealthAndArmor(catalog);
         testShotsAndEating(catalog);
         testVaultSkipsPlantAndMowerIsNotAPlantKill(catalog);
         testPackOnlyPlant(catalog);

@@ -28,6 +28,9 @@ class Director {
     /// Pops every spawn whose tick is `<= now`, in schedule order.
     std::vector<Spawn> takeDue(std::uint64_t tick);
     void retimeOpening(double seconds);
+    /// The completed wave whose remaining health can release the next group this tick.
+    std::optional<std::size_t> waveEligibleForAdvance(std::uint64_t tick, std::uint64_t minimumGap) const;
+    void advanceNextWave(std::uint64_t tick);
     bool allSpawned() const { return cursor_ >= schedule_.size(); }
     std::size_t waveCount() const { return waveCount_; }
     std::size_t spawnedWaves() const { return spawnedWaves_; }
@@ -38,6 +41,7 @@ class Director {
   private:
     std::vector<Spawn> schedule_;
     std::vector<std::size_t> remaining_; // per-wave outstanding spawns
+    std::vector<std::optional<std::uint64_t>> waveStarts_;
     std::size_t cursor_ = 0;
     std::size_t waveCount_ = 0;
     std::size_t spawnedWaves_ = 0;

@@ -140,6 +140,16 @@ LevelDefinition parseLevel(const fs::path& p) {
     l.sun = integer(j, "sun", p, 250);
     l.flags = integer(j, "flags", p, 1);
     l.seedBank = integer(j, "seed_bank", p, 6, 1, 64);
+    if (j.contains("wave_pacing")) {
+        const auto& pacing = j.at("wave_pacing");
+        object(pacing, p, "wave_pacing");
+        (void)required(pacing, "minimum_gap_seconds", p);
+        (void)required(pacing, "remaining_health_ratio", p);
+        const double gap = number(pacing, "minimum_gap_seconds", p, 0.0, true);
+        const double ratio = number(pacing, "remaining_health_ratio", p, 0.0);
+        if (ratio >= 1.0) fail(p, "wave_pacing remaining_health_ratio must be less than 1");
+        l.wavePacing = WavePacing{gap, ratio};
+    }
     if (j.contains("extra")) {
         object(j.at("extra"), p, "extra");
         l.extra = j.at("extra");

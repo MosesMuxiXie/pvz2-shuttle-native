@@ -29,6 +29,7 @@ bool isHeavy(const std::string& type) {
 Director::Director(const LevelDefinition& level, int rows, std::mt19937& rng) {
     waveCount_ = level.waves.size();
     remaining_.assign(waveCount_, 0);
+    if (level.wavePacing) waveStarts_.resize(waveCount_);
     schedule_.reserve(level.waves.size() * 8);
     double clock = 0;
     for (std::size_t w = 0; w < level.waves.size(); ++w) {
@@ -63,6 +64,11 @@ Director::Director(const LevelDefinition& level, int rows, std::mt19937& rng) {
         if (a.wave != b.wave) return a.wave < b.wave;
         return a.type < b.type;
     });
+    if (!waveStarts_.empty()) {
+        for (const auto& spawn : schedule_) {
+            if (!waveStarts_[spawn.wave]) waveStarts_[spawn.wave] = spawn.tick;
+        }
+    }
     if (schedule_.empty() && waveCount_ > 0) {
         // A level whose waves carry no zombies still counts as fully spawned.
         spawnedWaves_ = 0;
@@ -74,6 +80,33 @@ void Director::retimeOpening(double seconds) {
     const auto previous = schedule_.front().tick;
     const auto next = ticksOf(seconds);
     for (auto& spawn : schedule_) spawn.tick = next + (spawn.tick - previous);
+    for (auto& start : waveStarts_) {
+        if (start) *start = next + (*start - previous);
+    }
+}
+
+std::optional<std::size_t> Director::waveEligibleForAdvance(std::uint64_t tick,
+                                                           std::uint64_t minimumGap) const {
+    if (waveStarts_.empty() || allSpawned()) return std::nullopt;
+    const auto& next = schedule_[cursor_];
+    if (next.wave == 0 || next.wave != spawnedWaves_ || tick >= next.tick ||
+        waveStarts_[next.wave] != next.tick) return std::nullopt;
+    const auto previous = waveStarts_[next.wave - 1];
+    if (!previous || tick < *previous || tick - *previous < minimumGap) return std::nullopt;
+    // A future wave that already overlapped an earlier group keeps its original timing.
+    for (auto i = next.wave + 1; i < waveStarts_.size(); ++i) {
+        if (waveStarts_[i] && *waveStarts_[i] < next.tick) return std::nullopt;
+    }
+    return next.wave - 1;
+}
+
+void Director::advanceNextWave(std::uint64_t tick) {
+    const auto skipped = schedule_[cursor_].tick - tick;
+    const auto nextWave = schedule_[cursor_].wave;
+    for (auto i = cursor_; i < schedule_.size(); ++i) schedule_[i].tick -= skipped;
+    for (auto wave = nextWave; wave < waveStarts_.size(); ++wave) {
+        if (waveStarts_[wave]) *waveStarts_[wave] -= skipped;
+    }
 }
 
 std::vector<Spawn> Director::takeDue(std::uint64_t tick) {

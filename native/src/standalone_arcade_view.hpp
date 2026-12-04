@@ -3,6 +3,7 @@
 #include "standalone_arcade.hpp"
 
 #include <filesystem>
+#include <string>
 
 namespace pvz {
 
@@ -15,6 +16,7 @@ struct ArcadeViewResult {
 ArcadeViewResult runStandaloneArcadeView(const std::filesystem::path& assetRoot, ArcadeMode mode,
                                         std::uint32_t seed, int levelIndex,
                                         const std::filesystem::path& preview = {},
-                                        ArcadeModifiers modifiers = {});
+                                        ArcadeModifiers modifiers = {},
+                                        const std::string& musicWorld = {});
 
 } // namespace pvz

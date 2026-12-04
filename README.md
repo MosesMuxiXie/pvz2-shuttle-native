@@ -4,21 +4,21 @@ PvZ Shuttle Reimagined 是非官方 Windows 单机策略项目。当前主线是
 
 ## 下载与安装
 
-**当前原生发行版为 0.2.0 Windows 预览版**，支持 Windows 10／11 x64。[GitHub 发行页](https://github.com/MosesMuxiXie/pvz2-shuttle-reimagined/releases/tag/v0.2.0)
+**当前原生发行版为 0.2.1 Windows 预览版**，支持 Windows 10／11 x64。[GitHub 发行页](https://github.com/MosesMuxiXie/pvz2-shuttle-reimagined/releases/tag/v0.2.1)
 
 | 文件 | 使用方式 |
 | --- | --- |
-| `PvZ2SHUTTLE-Reimagined-Setup-0.2.0-win64.exe` | 按用户安装，通过开始菜单启动。 |
-| `PvZ2SHUTTLE-Reimagined-0.2.0-win64.zip` | 将整个压缩包解压到同一目录，运行 `PvZ2SHUTTLE.exe`。 |
+| `PvZ2SHUTTLE-Reimagined-Setup-0.2.1-win64.exe` | 按用户安装，通过开始菜单启动。 |
+| `PvZ2SHUTTLE-Reimagined-0.2.1-win64.zip` | 将整个压缩包解压到同一目录，运行 `PvZ2SHUTTLE.exe`。 |
 | `SHA256SUMS.txt` | 核对下载文件的 SHA-256。 |
 
-两个包都可离线启动，随包提供原创插画、运行数据和 Noto Sans CJK SC 字体。可通过 `PVZ_ASSET_ROOT` 接入带有 `ui/font_zh.ttc` 的本地素材树。普通存档位于 `%APPDATA%\LocalGames\ShuttlePC\progress.json`，卸载程序保留该目录。
+两个包都可离线启动。随包提供原创插画、30 首配乐与结算短曲、21 个音效、运行数据和 Noto Sans CJK SC 字体。可通过 `PVZ_ASSET_ROOT` 接入带有 `ui/font_zh.ttc` 的本地素材树。普通存档位于 `%APPDATA%\LocalGames\ShuttlePC\progress.json`，卸载程序保留该目录。
 
 ```powershell
-Get-FileHash .\PvZ2SHUTTLE-Reimagined-Setup-0.2.0-win64.exe -Algorithm SHA256
+Get-FileHash .\PvZ2SHUTTLE-Reimagined-Setup-0.2.1-win64.exe -Algorithm SHA256
 ```
 
-0.2.0 发布的是 Windows 原生版。早期 Python 版本及其 macOS 构建说明见 [历史发行页](https://github.com/MosesMuxiXie/pvz2-shuttle-reimagined/releases/tag/v26.10.1)。
+早期 Python 版本及其 macOS 构建说明见 [历史发行页](https://github.com/MosesMuxiXie/pvz2-shuttle-reimagined/releases/tag/v26.10.1)。
 
 ## 预览版内容
 
@@ -28,6 +28,16 @@ Get-FileHash .\PvZ2SHUTTLE-Reimagined-Setup-0.2.0-win64.exe -Algorithm SHA256
 - 校准普通豌豆的飞行速度，修正重复出弹、错误攻击配置、部分僵尸走速、啃咬、穿透与波次事件。
 
 玩法和开场资源、波次时序、射击间隔、个别伤害数值仍有差异。[发行说明](release_notes.md) · [战斗与难度审计](docs/reviews/2026-12-04-combat-balance.md) · [更新记录](CHANGELOG.md)
+
+## 导入安卓存档
+
+可选导入工具读取 Android `ppshuttle.dat`，将可识别的植物、等级、种子包和货币写入单独的新文件，并输出逐项审计。工具需要 Python 3.10+ 和单独取得的 pyvz2 RTON 解码器。从解压目录运行以下命令，用实际路径替换示例中的目录。
+
+```powershell
+python tools/import_android_save.py 'D:\Android export\ppshuttle.dat' --decoder-dir 'D:\pyvz2\OBBEdit\libraries' --output '.\android-progress.json' > '.\android-audit.json'
+.\PvZ2SHUTTLE.exe --audit-save .\android-progress.json
+.\PvZ2SHUTTLE.exe --game --content content --progress .\android-progress.json
+```
 
 ## 从源码构建
 

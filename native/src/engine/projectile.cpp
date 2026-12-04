@@ -60,6 +60,7 @@ void stepShots(World& world) {
             const double impactX = std::clamp(shot.x, std::max(low, zombie->x - shot.hitRadius),
                                              std::min(high, zombie->x + shot.hitRadius));
             world.strikeZombie(zombie->id, shot.damage, shot.element);
+            world.applyZombieConditions(*zombie, shot.conditions);
             // Presentation-only hook (T38 audio): name the hit so a sound can follow it.
             world.emitEffect("shot_hit",
                                  Json{{"shot", shot.id}, {"zombie", zombie->id},
@@ -77,14 +78,9 @@ void stepShots(World& world) {
                         if (!other.alive || other.airborne(world.tick()) || other.row != row) continue;
                         if (std::abs(other.x - centre) > reach) continue;
                         world.strikeZombie(other.id, damage, shot.element);
+                        world.applyZombieConditions(other, shot.conditions);
                     }
                 }
-            }
-            if (shot.slow > 0) {
-                // `shot.slow` is in *seconds* (chill/freeze durations come from the
-                // property sheet); `slowUntilTick` is a tick. Adding the seconds as if
-                // they were ticks made a 3s chill last 50ms.
-                world.applyZombieCondition(*zombie, "chill", shot.slow);
             }
             if (shot.pierce > 0) {
                 --shot.pierce;

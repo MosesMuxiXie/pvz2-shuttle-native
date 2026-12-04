@@ -81,7 +81,36 @@ first-level run. It is not a replay of an observed Android session.
 - Right-click / Escape: cancel the current tool. R: reset to start screen.
 - Window close / Alt+F4: exit. Battles do **not** write progress or grant rewards yet.
 
-## Safe old-save import
+## Android progress migration
+
+The converter reads SHUTTLE's plain RTON v1 `PlayerInfo` v9 profile. It uses Python 3
+and the separately downloaded [pyvz2 decoder](https://github.com/nineteendo/pyvz2).
+Point `--decoder-dir` at the directory containing `pyvz2rton.py` (usually
+`OBBEdit/libraries`), or set `PVZ2_PYVZ2_DIR`.
+
+```powershell
+python tools/import_android_save.py 'D:\Android export\ppshuttle.dat' --decoder-dir 'D:\pyvz2\OBBEdit\libraries' --output '.\android-progress.json' > '.\android-audit.json'
+.\PvZ2SHUTTLE.exe --audit-save '.\android-progress.json'
+.\PvZ2SHUTTLE.exe --game --content content --progress '.\android-progress.json'
+```
+
+Run the commands from the installed directory or use the executable in your local build.
+For an audit without creating progress, omit `--output`. The converter requires a new
+destination in an existing directory. It reads the original file once and reports its
+SHA-256 and the generated progress SHA-256. Each new import from the same inputs
+produces the same progress and audit bytes. The standard output contains the audit report.
+
+Plant ownership comes from the numeric plant roster, with levels and seed packets
+from verified upgrade records. Stored coins and gems transfer at face value. Level
+and packet caps in the PC client still apply. The report lists unresolved plant IDs,
+mastery, and map events. `--map-crosswalk <file>` accepts an optional local world/event
+identity table and checks each proposed Reimagined level against its original package.
+Map event IDs leave level completion and stars unresolved. The PC save starts with its
+ordinary defaults for keys, campaign records, and other unmapped data. In a source
+checkout the converter reads `native/generated/id_mapping.csv`, or you can supply the
+mapping generated for the corresponding data pack with `--plant-map <file>`.
+
+## Legacy Python save archive
 
 ```powershell
 .\build\native\Release\PvZ2SHUTTLE.exe --import-python-save 'D:\old game\save.json' 'D:\new profile\native.json'
@@ -94,8 +123,9 @@ source/destination/backup files are never replaced. Invalid JSON, unsupported ve
 invalid progress fields fail loudly, not by resetting progress. If final installation fails,
 the recovery backup is kept. Versionless legacy files are interpreted as Python v2. Unknown
 progress/settings/plant IDs are preserved, not discarded. Counters must be JSON integers;
-malformed string counters are intentionally rejected. This importer is not Android-save support
-and is not yet wired into playable progress/rewards. Always keep your own original backup.
+malformed string counters are intentionally rejected. The Python migration produces a
+versioned archive. Use the Android converter above to create playable progress from an
+Android RTON profile.
 
 ## Known gaps / deliberate non-parity
 

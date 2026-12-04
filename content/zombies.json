@@ -89,7 +89,7 @@
   "name_zh": "旗帜僵尸",
   "name_en": "Flag Zombie",
   "hp": 190,
-  "speed": 0.24,
+  "speed": 0.185,
   "eat_dps": 100.0,
   "armor": [],
   "behavior": "walk",
@@ -576,7 +576,7 @@
   "name_en": "Newspaper Zombie",
   "hp": 460,
   "speed": 0.22,
-  "eat_dps": 100.0,
+  "eat_dps": 200.0,
   "armor": [],
   "behavior": "walk",
   "art": "zombies/ModernNewspaperZOMBIE",
@@ -929,7 +929,7 @@
   "name_zh": "帮派旗帜僵尸",
   "name_en": "Gang Flag Zombie",
   "hp": 190,
-  "speed": 0.24,
+  "speed": 0.185,
   "eat_dps": 100.0,
   "armor": [],
   "behavior": "walk",
@@ -1596,6 +1596,7 @@
  },
  {
   "id": "atlantis_basic",
+  "speed": 0.125,
   "behavior": "walk",
   "family": "walk",
   "hp": 190,
@@ -1874,6 +1875,7 @@
  },
  {
   "id": "atlantis_land_basic",
+  "speed": 0.125,
   "behavior": "walk",
   "family": "walk",
   "hp": 190,
@@ -2532,6 +2534,7 @@
  },
  {
   "id": "cthulhu_jelly_fish",
+  "speed": 0.16,
   "behavior": "gargantuar",
   "family": "gargantuar",
   "hp": 2700,
@@ -2656,6 +2659,7 @@
  },
  {
   "id": "fat_dive",
+  "speed": 0.2,
   "behavior": "walk",
   "family": "walk",
   "hp": 320,
@@ -2936,6 +2940,7 @@
  },
  {
   "id": "giant_hermit_crab",
+  "speed": 0.16,
   "behavior": "gargantuar",
   "family": "gargantuar",
   "hp": 2700,
@@ -3348,6 +3353,7 @@
  },
  {
   "id": "lanternfish_rider",
+  "speed": 0.5,
   "behavior": "walk",
   "family": "walk",
   "hp": 190,
@@ -3476,6 +3482,7 @@
  },
  {
   "id": "poseidon_assistant",
+  "speed": 0.14,
   "behavior": "summon",
   "family": "summon",
   "hp": 550,
@@ -3530,6 +3537,7 @@
  },
  {
   "id": "priest",
+  "speed": 0.1,
   "behavior": "walk",
   "family": "walk",
   "hp": 400,
@@ -3653,6 +3661,7 @@
  },
  {
   "id": "seaurchinpitcher",
+  "speed": 0.12,
   "behavior": "walk",
   "family": "walk",
   "hp": 500,

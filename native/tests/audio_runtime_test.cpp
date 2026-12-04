@@ -29,8 +29,7 @@ void check(bool condition, const std::string& message) {
     if (!condition) throw std::runtime_error(message);
 }
 
-/// `(tick, type)` pairs that the table maps to a sound, computed independently of the runtime so
-/// the dedupe assertion cannot be satisfied by the same code that does the dedupe.
+/// Mapped `(tick, type)` pairs for the short manual-spawn test below, which has no wave events.
 std::set<std::pair<std::uint64_t, std::string>> mappedPairs(const nlohmann::json& events,
                                                             const EventMap& map) {
     std::set<std::pair<std::uint64_t, std::string>> pairs;
@@ -131,6 +130,21 @@ void testMutedAndHeadless(const fs::path& assets) {
     }
 }
 
+void testWaveCue() {
+    AudioRuntime runtime(AudioCatalog{}, AudioMode::headless);
+    const auto events = nlohmann::json::parse(R"([
+        {"tick": 40, "type": "wave_spawn", "details": {"wave": 1}},
+        {"tick": 90, "type": "wave_spawn", "details": {"wave": 1}},
+        {"tick": 100, "type": "wave_spawn", "details": {"wave": 2}},
+        {"tick": 101, "type": "wave_spawn", "details": {"wave": 1}},
+        {"tick": 0, "type": "level_start", "details": {}},
+        {"tick": 40, "type": "wave_spawn", "details": {"wave": 1}}
+    ])");
+    runtime.consume(events, 0);
+    check(runtime.counters().sfxRequests == 3, "each wave should sound once per battle");
+    check(runtime.counters().eventsDeduped == 2, "later groups of an announced wave must stay quiet");
+}
+
 void testRealBattle(const fs::path& assets, const fs::path& content, const fs::path& pack) {
     CatalogOptions options;
     if (!pack.empty()) options.contentPack = pack;
@@ -227,6 +241,7 @@ int wmain(int argc, wchar_t** argv) {
         const fs::path pack = argv[3];
         testDedupe(assets);
         testMutedAndHeadless(assets);
+        testWaveCue();
         testRealBattle(assets, content, pack);
         testAmbientSwitch(assets);
         printf("audio runtime tests passed\n");

@@ -328,9 +328,9 @@ void testProjectileElementReaction(const Catalog& source) {
         check(world.plant("wallnut", 1, 0).empty(), "ice shot owner must be plantable");
         check(world.spawnZombieAt("basic", 2, 5.0), "reaction needs a target");
         const auto id = world.zombies().front().id;
-        world.spawnShot(2, 5.0, 10, "", 0, 0, 0, world.plantAt(0, 0)->id);
+        world.spawnShot(2, 5.0, 10, "", 0, 0, {}, world.plantAt(0, 0)->id);
         world.step();
-        world.spawnShot(2, 5.0, 10, "", 0, 0, 0, world.plantAt(1, 0)->id);
+        world.spawnShot(2, 5.0, 10, "", 0, 0, {}, world.plantAt(1, 0)->id);
         world.step();
         const auto x = world.zombieById(id)->x;
         world.advance(1.0);

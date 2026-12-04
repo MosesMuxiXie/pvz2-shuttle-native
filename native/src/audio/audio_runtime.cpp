@@ -87,7 +87,7 @@ void AudioRuntime::start(const std::string& sound, float gain, int priority) {
 void AudioRuntime::playMusicForWorld(const std::string& world, bool intro) {
     if (catalog_.sounds.empty()) return;
     const MusicSelection selection = selectMusic(catalog_, events_, world, intro);
-    if (selection.track.empty()) return;
+    if (selection.track.empty() || selection.track == musicName_) return;
     musicName_ = selection.track;
     statusNote_ = selection.note;
     if (!enabled()) return;
@@ -105,7 +105,7 @@ bool AudioRuntime::previewMusic(const std::string& name) {
 }
 
 void AudioRuntime::playMenuMusic() {
-    if (catalog_.sounds.empty()) return;
+    if (catalog_.sounds.empty() || musicName_ == "menu") return;
     musicName_ = "menu";
     if (!enabled()) return;
     ++counters_.musicStarts;
@@ -191,14 +191,24 @@ std::size_t AudioRuntime::consume(const nlohmann::json& events, std::size_t curs
         }
         ++counters_.eventsSeen;
         const std::string name = type->get<std::string>();
-        const std::string sound = events_.soundForEngineEvent(name);
+        if (name == "level_start") announcedWaves_.clear();
+        const std::string sound = events_.soundForEngineEvent(name, &catalog_);
         if (sound.empty()) {
             ++counters_.eventsUnmapped;
             pushUnique(silentEvents_, name);
             continue;
         }
-        // A peashooter fires eight pellets in one tick; the mixer has eight voices for the whole
-        // screen, so the horn, the sun and the chomp all need theirs. First of a type wins.
+        const auto details = entry.find("details");
+        if (name == "wave_spawn" && details != entry.end() && details->is_object()) {
+            const auto wave = details->find("wave");
+            if (wave != details->end() && wave->is_number_integer()) {
+                if (!announcedWaves_.insert(wave->get<int>()).second) {
+                    ++counters_.eventsDeduped;
+                    continue;
+                }
+            }
+        }
+        // First of a type wins within a tick, leaving mixer voices for other cues.
         if (tickTypes_.count(name) != 0) {
             ++counters_.eventsDeduped;
             continue;

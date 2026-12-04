@@ -460,11 +460,12 @@ class World {
     void removePlant(EntityId id);
     void removeZombie(EntityId id);
     void explode(int row, double x, double radius, double damage, double splash,
-                 EntityId sourcePlant = 0);
+                 EntityId sourcePlant = 0, ZombieConditions conditions = {}, std::string_view shape = {});
     EntityId spawnShot(int row, double x, double damage, const std::string& projectileType,
-                       int pierce = 0, double splash = 0, double slow = 0, EntityId owner = 0);
+                       int pierce = 0, double splash = 0, ZombieConditions conditions = {}, EntityId owner = 0);
     EntityId spawnSun(double x, int row, int value, bool producedByPlant = false);
     void applyZombieCondition(ZombieEntity& zombie, std::string_view kind, double seconds);
+    void applyZombieConditions(ZombieEntity& zombie, const ZombieConditions& conditions);
     bool moldAt(int row, int col) const;
     void addSunToBank(int value);
     /// Presentation-only event (audio/visual hooks). Same stream as vent, exposed so the
@@ -792,6 +793,7 @@ class World {
     std::vector<RailCartEntity> carts_;
     std::size_t railMoved_ = 0, railHits_ = 0;
     Director director_;
+    std::vector<double> waveInitialHealth_;
     Json events_ = Json::array();
 };
 

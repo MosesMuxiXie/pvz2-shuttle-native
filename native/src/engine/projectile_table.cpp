@@ -49,6 +49,7 @@ ProjectileSpec parseSpec(const Json& json) {
     spec.pkg = stringOr(json, "pkg");
     spec.objclass = stringOr(json, "objclass");
     spec.trajectory = trajectoryOf(stringOr(json, "trajectory"));
+    spec.stunSeconds = numberOr(json, "stunDuration").value_or(0.0);
 
     if (const auto speed = json.find("speed"); speed != json.end() && speed->is_object()) {
         spec.speedCols = numberOr(*speed, "colsPerSec").value_or(0.0);

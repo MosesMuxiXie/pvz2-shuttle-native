@@ -125,7 +125,7 @@ void testVariantSelection() {
 
 void testUnknownIdFallsBackToConstants(const Catalog& catalog) {
     World world(catalog, lawn(catalog, "s59_unknown"));
-    const EntityId id = world.spawnShot(0, 1.5, 30.0, "NoSuchProjectile", 0, 0.0, 0.0, 0);
+    const EntityId id = world.spawnShot(0, 1.5, 30.0, "NoSuchProjectile", 0, 0.0, {}, 0);
     const ShotEntity* shot = shotById(world, id);
     check(shot != nullptr, "the shot must exist");
     check(std::abs(shot->speed - pvz::engine::tuning::kShotSpeedColsPerSec) < 1e-9,
@@ -137,7 +137,7 @@ void testUnknownIdFallsBackToConstants(const Catalog& catalog) {
     WorldOptions off;
     off.projectiles = false;
     World legacy(catalog, lawn(catalog, "s59_unknown_off"), 1, off);
-    const EntityId keeping = legacy.spawnShot(0, 1.5, 30.0, "PeaDefault", 0, 0.0, 0.0, 0);
+    const EntityId keeping = legacy.spawnShot(0, 1.5, 30.0, "PeaDefault", 0, 0.0, {}, 0);
     const ShotEntity* plain = shotById(legacy, keeping);
     check(plain != nullptr, "the legacy shot must exist");
     check(std::abs(plain->speed - pvz::engine::tuning::kShotSpeedColsPerSec) < 1e-9,
@@ -147,21 +147,21 @@ void testUnknownIdFallsBackToConstants(const Catalog& catalog) {
 
 void testTableIdReachesTheShot(const Catalog& catalog) {
     World world(catalog, lawn(catalog, "s59_pea"));
-    const EntityId id = world.spawnShot(0, 1.5, 30.0, "PeaDefault", 0, 0.0, 0.0, 0);
+    const EntityId id = world.spawnShot(0, 1.5, 30.0, "PeaDefault", 0, 0.0, {}, 0);
     const ShotEntity* shot = shotById(world, id);
     check(shot != nullptr, "the pea must exist");
     check(std::abs(shot->speed - 5.55) < 0.01, "the shot must fly at the table's 5.55, got " +
                                                    std::to_string(shot->speed));
 
     World fat(catalog, lawn(catalog, "s59_fat"));
-    const EntityId slice = fat.spawnShot(0, 1.5, 10.0, "AcidLemonSliceProjectile", 0, 0.0, 0.0, 0);
+    const EntityId slice = fat.spawnShot(0, 1.5, 10.0, "AcidLemonSliceProjectile", 0, 0.0, {}, 0);
     const ShotEntity* wide = shotById(fat, slice);
     check(wide != nullptr, "the slice must exist");
     check(std::abs(wide->hitRadius - 0.3333) < 0.001, "the fat shot carries the table's hit box, got " +
                                                           std::to_string(wide->hitRadius));
 
     World lob(catalog, lawn(catalog, "s59_lob"));
-    const EntityId cabbage = lob.spawnShot(0, 1.0, 40.0, "CabbageDefault", 0, 0.0, 0.0, 0);
+    const EntityId cabbage = lob.spawnShot(0, 1.0, 40.0, "CabbageDefault", 0, 0.0, {}, 0);
     const ShotEntity* arc = shotById(lob, cabbage);
     check(arc != nullptr, "the cabbage must exist");
     check(arc->lobbed, "CabbageDefault is an arc and must be marked lobbed");
@@ -214,7 +214,7 @@ void testPeaFlightMatchesTable(const Catalog& catalog) {
     dmg.mutableZombies().front().x = 3.0;
     dmg.mutableZombies().front().hp = 1000;
     dmg.mutableZombies().front().maxHp = 1000;
-    dmg.spawnShot(0, 2.0, 30.0, "PeaDefault", 0, 0.0, 0.0, 0);
+    dmg.spawnShot(0, 2.0, 30.0, "PeaDefault", 0, 0.0, {}, 0);
     for (int i = 0; i < 120 && dmg.zombieById(dummy)->hp >= 1000.0; ++i) dmg.step();
     const double dealt = 1000.0 - dmg.zombieById(dummy)->hp;
     check(std::abs(dealt - 30.0) < 0.001, "one pea deals the 30 damage it was spawned with, got " + std::to_string(dealt));
@@ -222,7 +222,7 @@ void testPeaFlightMatchesTable(const Catalog& catalog) {
 
 void testLobLandingZone(const Catalog& catalog) {
     World world(catalog, lawn(catalog, "s59_lobzone"), 9);
-    const EntityId shotId = world.spawnShot(1, 1.0, 40.0, "CabbageDefault", 0, 0.0, 0.0, 0);
+    const EntityId shotId = world.spawnShot(1, 1.0, 40.0, "CabbageDefault", 0, 0.0, {}, 0);
     const ShotEntity* shot = shotById(world, shotId);
     check(shot != nullptr, "the cabbage must exist");
     const double landX = shot->landX;
@@ -252,7 +252,7 @@ void testShotCrossesTargetsInFlightOrder(const Catalog& catalog) {
     check(world.spawnZombieAt("basic", 0, 3.0), "the farther target can spawn first");
     check(world.spawnZombieAt("basic", 0, 2.0), "the nearer target can spawn second");
     const double before = world.zombies().front().hp;
-    world.spawnShot(0, 1.0, 30.0, "PeaDefault", 0, 0.0, 0.0, 0);
+    world.spawnShot(0, 1.0, 30.0, "PeaDefault", 0, 0.0, {}, 0);
     world.mutableShots().back().speed = 120.0;
     pvz::engine::stepShots(world);
     check(world.zombies()[0].hp == before, "a non-piercing shot cannot pass through a nearer target");
@@ -264,7 +264,7 @@ void testPiercingShotOnlyHitsEachTargetOnce(const Catalog& catalog) {
     check(world.spawnZombieAt("basic", 0, 2.0), "the first target can spawn");
     check(world.spawnZombieAt("basic", 0, 3.0), "the second target can spawn");
     const double before = world.zombies().front().hp;
-    world.spawnShot(0, 1.8, 30.0, "PeaDefault", 1, 0.0, 0.0, 0);
+    world.spawnShot(0, 1.8, 30.0, "PeaDefault", 1, 0.0, {}, 0);
     for (int i = 0; i < 20; ++i) pvz::engine::stepShots(world);
     check(world.zombies()[0].hp == before - 30.0, "the first target must take one hit while the shot overlaps it");
     check(world.zombies()[1].hp == before - 30.0, "there must still be one hit left for the second target");

@@ -15,6 +15,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3_image/SDL_image.h>
 
+#include "currency_view.hpp"
 #include "dedicated_art.hpp"
 #include "portrait_atlas.hpp"
 #include "reimagined_ui.hpp"
@@ -511,11 +512,13 @@ void drawShop(SDL_Renderer* renderer, TextRenderer& text, reimagined::Skin& skin
     skin.band({18, 12, 1244, 58});
     reimagined::title(text, 43, 20, 32, "温室商店");
     const bool offline = shop.find("local_ice_charge") != nullptr;
-    std::string wallet = "金币 " + std::to_string(progress.coins) + "    宝石 " + std::to_string(progress.gems);
-    if (offline) wallet += "    薄荷币 " + std::to_string(progress.mints);
-    const float walletWidth = text.width(wallet, 19);
-    skin.face({1115 - walletWidth - 16, 24, walletWidth + 32, 36}, Material::recess);
-    reimagined::label(text, 1115 - walletWidth, 29, 19, reimagined::cream, wallet);
+    using reimagined::Currency;
+    if (offline)
+        reimagined::currencyRow(renderer, text, skin, 1128, 21, {{Currency::coins, progress.coins},
+            {Currency::diamonds, progress.gems}, {Currency::mints, progress.mints}});
+    else
+        reimagined::currencyRow(renderer, text, skin, 1128, 21,
+                                {{Currency::coins, progress.coins}, {Currency::diamonds, progress.gems}});
 
     const auto button = [&](const SDL_FRect& bounds, const std::string& label, Material material) {
         const bool hover = material != Material::locked && SDL_PointInRectFloat(&pointer, &bounds);

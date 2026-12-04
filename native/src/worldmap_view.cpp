@@ -205,7 +205,7 @@ WorldMapScreenResult runWorldMapScreen(const Catalog& catalog, const map::WorldM
     const auto vista = reimagined::optionalArt(renderer, content / "visuals/reimagined-map.png");
     WorldIllustrations illustrations(renderer, content / "visuals/world-carousel");
     attachAudio(options.assetRoot, headless);
-    playAudioMenuMusic();
+    playAudioMusicForWorld("map");
 
     auto slots = visibleWorlds(selector, result.worlds, 0.f);
     const auto hitWorld = [&](SDL_FPoint point) {
@@ -351,10 +351,9 @@ WorldMapScreenResult runWorldMapScreen(const Catalog& catalog, const map::WorldM
 
         const std::string title = clipText(text, worldName(world), 39, 600.f);
         reimagined::title(text, 640.f - text.width(title, 39) * .5f, 460, 39, title);
-        reimagined::centered(text, 640, 506, 18, muted, clipText(text, world.desc, 18, 680.f));
         const auto progressLabel = std::to_string(state.clearedLevels) + " / " + std::to_string(world.levels) +
             " 关   ·   难度 " + std::to_string(world.difficulty);
-        reimagined::centered(text, 640, 540, 19, reimagined::cream, progressLabel);
+        reimagined::centered(text, 640, 522, 19, reimagined::cream, progressLabel);
         const bool canEnter = state.state != WorldState::locked && firstLevels.contains(world.id);
         button(skin, text, kEnter, canEnter ? "进入世界" :
             state.state == WorldState::locked ? gateLabel(state) : "暂无关卡",

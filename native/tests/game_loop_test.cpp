@@ -383,8 +383,14 @@ void testPlantUpgrades(const Catalog& catalog) {
     check(world.plant("peashooter", 0, 1).empty() && world.sun() == startingSun - 75,
           "the regular world charges the authored price");
     check(world.spawnZombieAt("basic", 0, world.centerOf(8)), "create a target for the upgraded plant");
+    const auto firedDamage = [](const engine::World& battle) {
+        for (const auto& event : battle.events()) {
+            if (event.at("type") == "shot_fired") return event.at("details").at("damage").get<double>();
+        }
+        return 0.0;
+    };
     world.advance(2.0);
-    check(!world.shots().empty() && world.shots().front().damage == 35,
+    check(firedDamage(world) == 35,
           "the regular registry firing path uses upgraded damage");
     Progress baselineProfile;
     Progress discounted;
@@ -409,7 +415,7 @@ void testPlantUpgrades(const Catalog& catalog) {
           "the archived price and cooldown persist through rank 3, alongside 500 health");
     check(maxed.spawnZombieAt("basic", 0, maxed.centerOf(8)), "create a target at rank 3");
     maxed.advance(2.0);
-    check(!maxed.shots().empty() && maxed.shots().front().damage == 40,
+    check(firedDamage(maxed) == 40,
           "the regular registry fires 40 damage at the highest rank");
 }
 

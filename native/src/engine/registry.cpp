@@ -205,7 +205,7 @@ void familyShoot(World& world, EntityId id) {
     world.spawnShot(p->row, centre + spawnOffsetOf(action, tuning::kShotStartOffsetCols),
                     damageOf(world, *p, action, kShotDamage), type,
                     static_cast<int>(param(*p, catalog, "pierce", 0)), def ? def->raw.value("splash", 0.0) : 0.0,
-                    def ? def->raw.value("slow", 0.0) : 0.0, p->id);
+                    ZombieConditions{.chill = def ? def->raw.value("slow", 0.0) : 0.0}, p->id);
 }
 
 void familyLob(World& world, EntityId id) {
@@ -225,7 +225,7 @@ void familyLob(World& world, EntityId id) {
     const std::string type = action && action->projectile ? action->projectile->name : (def ? def->id : p->type);
     world.spawnShot(p->row, centre + spawnOffsetOf(action, tuning::kShotStartOffsetCols),
                     damageOf(world, *p, action, kLobDamage), type, 0,
-                    def ? def->raw.value("splash", kLobSplash) : kLobSplash, 0, p->id);
+                    def ? def->raw.value("splash", kLobSplash) : kLobSplash, {}, p->id);
 }
 
 void familyProduce(World& world, EntityId id) {

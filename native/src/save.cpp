@@ -237,13 +237,20 @@ Json migratePythonSave(const Json& legacy, std::int64_t now) {
             {"imported_at", now},
             {"progress", std::move(progress)}};
 }
-Json readNativeSave(const fs::path& path) {
+Json readSaveForAudit(const fs::path& path) {
     const auto j = parse(read(path), path);
     try {
-        validateNative(j);
+        check(j.is_object(), "top level must be an object");
+        if (j.contains("format"))
+            validateNative(j);
     } catch (const std::exception& e) {
         throw std::runtime_error(pathUtf8(path) + ": " + e.what());
     }
+    return j;
+}
+Json readNativeSave(const fs::path& path) {
+    auto j = readSaveForAudit(path);
+    check(j.contains("format"), pathUtf8(path) + ": not a native save");
     return j;
 }
 void importPythonSave(const fs::path& source, const fs::path& destination, std::int64_t now) {

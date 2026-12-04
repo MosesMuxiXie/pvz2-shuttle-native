@@ -110,41 +110,6 @@ std::string clipToWidth(TextRenderer& text, const std::string& value, int size, 
     return out + "…";
 }
 
-// Wraps by codepoint, not by space: the descriptions are Chinese and contain no spaces at all, so
-// a word wrapper would emit one over-long line and then clip it.
-std::vector<std::string> wrapText(TextRenderer& text, const std::string& value, int size,
-                                  float maxWidth, std::size_t maxLines) {
-    std::vector<std::string> lines;
-    if (value.empty() || maxLines == 0) return lines;
-    std::size_t start = 0;
-    while (start < value.size() && lines.size() < maxLines) {
-        std::size_t end = start;
-        std::size_t lastFit = start;
-        while (end < value.size()) {
-            const std::size_t next = utf8Step(value, end);
-            if (text.width(value.substr(start, next - start), size) > maxWidth) break;
-            lastFit = next;
-            end = next;
-        }
-        if (lastFit == start) lastFit = utf8Step(value, start);  // one glyph wider than the panel
-        lines.push_back(value.substr(start, lastFit - start));
-        start = lastFit;
-    }
-    if (start < value.size() && !lines.empty()) {
-        std::string& last = lines.back();
-        while (!last.empty() && text.width(last + "…", size) > maxWidth) {
-            std::size_t cut = last.size();
-            // Step back one codepoint: `cut` may sit inside a multi-byte sequence.
-            while (cut > 0 && (static_cast<unsigned char>(last[cut - 1]) & 0xC0) == 0x80) --cut;
-            if (cut > 0) --cut;
-            while (cut > 0 && (static_cast<unsigned char>(last[cut]) & 0xC0) == 0x80) --cut;
-            last = last.substr(0, cut);
-        }
-        last += "…";
-    }
-    return lines;
-}
-
 Json readJsonOrNull(const std::filesystem::path& file, std::string& note) {
     std::ifstream in(file, std::ios::binary);
     if (!in) {
@@ -1446,60 +1411,16 @@ AlmanacResult runAlmanac(const AlmanacData& data, const std::string& kind, int i
                               clipToWidth(text, almanacNameText(*current), 26, kDetailW - 48));
             y += 48;
             if (!showSources) {
-            if (current->name == current->id) {
-                text.draw(kDetailX + 24, y, 17, annotation, "名称：原表未收录中文");
-                y += 24;
-            }
             const auto worldName = worldNames.find(current->world);
-            if (current->world.empty()) {
-                text.draw(kDetailX + 24, y, 18, annotation, "世界：表内未标注");
-                y += 26;
-            } else if (worldName != worldNames.end()) {
-                text.draw(kDetailX + 24, y, 18, annotation, "世界：" + worldName->second);
+            if (worldName != worldNames.end()) {
+                text.draw(kDetailX + 24, y, 18, annotation, worldName->second);
                 y += 26;
             }
-            const std::string familyText =
-                current->family.empty() ? std::string("族/类型：无")
-                                        : "族/类型：" + current->family;
-            text.draw(kDetailX + 24, y, 18, annotation, clipToWidth(text, familyText, 18, kDetailW - 48));
-            y += 26;
-
-            // S8.3: the sun cost and the hit points used to be printed here as `阳光：表内无` /
-            // `生命：只有分级键 STAT_…`. Both are fact-sheet rows now, with Chinese labels and an
-            // em dash when the sheet has no value, so this block is only the level count.
-            // The table ships a count of referencing level packages, not a first level id.
-            const auto sourceLine = current->levels < 0 ? std::string("条目来源  本地植物名册")
-                : "出场关卡 " + std::to_string(current->levels) + " 关";
-            text.draw(kDetailX + 24, y, 18, annotation, sourceLine);
-            y += 30;
-
-            // S8.2: the prose ships with inline markers (`{KEYWORD}范围：{STAT}…`). Markers are
-            // deleted, the facts this panel already knows are substituted, and any sentence that
-            // still depends on a token nobody can fill is dropped — with the token counted rather
-            // than printed, because a brace on screen is the bug this task is fixing.
-            const std::string& bodyText = current->description;
-            const std::vector<std::string>& bodyUnknowns = textUnknowns;
-            if (bodyText.empty()) {
-                text.draw(kDetailX + 24, y, 17, annotation, current->levels < 0 ? "暂无独立说明"
-                                                   : "描述：原版只有模板标记，已全部删除");
-                y += 22;
-                if (!bodyUnknowns.empty())
-                    text.draw(kDetailX + 24, y, 15, annotation,
-                              "删掉的模板 " + std::to_string(bodyUnknowns.size()) + " 个");
-                y += 26;
-            } else {
-                text.draw(kDetailX + 24, y, 17, annotation, "描述");
-                y += 22;
-                for (const std::string& line : wrapText(text, bodyText, 17, kDetailW - 48, 6)) {
-                    text.draw(kDetailX + 24, y, 17, reimagined::walnutInk, line);
-                    y += 22;
-                }
-                if (!bodyUnknowns.empty())
-                    text.draw(kDetailX + 24, y, 14, annotation,
-                              "另有 " + std::to_string(bodyUnknowns.size()) + " 个模板标记已删除");
-                y += 24;
+            if (current->levels > 0) {
+                text.draw(kDetailX + 24, y, 18, annotation,
+                          "出场关卡 " + std::to_string(current->levels) + " 关");
+                y += 28;
             }
-
             // The stat sheet, only the rows the panel has room for. The label is the fact name as the
             // table spells it ("Armor", "Special", …) and the value is a localisation key; with the
             // table available it becomes 普通 / 沙包 …, without it the key is shown as before.
@@ -1519,7 +1440,7 @@ AlmanacResult runAlmanac(const AlmanacData& data, const std::string& kind, int i
                 text.draw(kDetailX + 24, 164, 20, annotation, "种子获取途径");
                 const auto found = seedSources.find(current->id);
                 if (found == seedSources.end()) {
-                    text.draw(kDetailX + 24, 205, 17, annotation, "本地奖励和商店表暂无可用条目。");
+                    text.draw(kDetailX + 24, 205, 17, annotation, "暂无获取途径");
                 } else {
                     constexpr std::size_t perPage = 7;
                     const auto& entries = found->second;

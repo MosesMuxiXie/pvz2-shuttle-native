@@ -412,10 +412,9 @@ std::string pinataName(const std::string& typeName,
 const std::map<std::string, std::string>& sheetWords() {
     static const std::map<std::string, std::string> kWords{
         {"coins", "金币"},          {"gems", "钻石"},        {"mints", "薄荷糖"},
-        {"usd", "美元"},            {"sku", "商城条目"},     {"item", "商品名"},
-        {"pinata", "彩罐"},         {"sprout", "幼苗"},
-        {"QuestRewardTablesProps", "任务奖励表"},
-        {"StoreProductProps", "商店商品表"},
+        {"usd", "美元"},
+        {"QuestRewardTablesProps", "任务奖励"},
+        {"StoreProductProps", "商店"},
     };
     return kWords;
 }
@@ -723,25 +722,12 @@ GardenResult runGarden(GardenData data, int index, const GardenOptions& options)
         skin.face({-15, -15, kWidth + 30, kHeight + 30}, Material::dark);
         skin.band({18, 8, kWidth - 36, 60});
         reimagined::title(text, 40, 13, 30, "花园");
-        text.draw(128, 22, 20, palette.muted,
-                  "掉落物 " + std::to_string(data.drops.size()) + " · 盆 " +
-                      std::to_string(potCount) + " · 已种 " + std::to_string(planted));
-        const std::string zenCounters = "Zen " + std::to_string(zenSheets) + "/4";
-        text.draw(kWidth - 40 - text.width(zenCounters, 20), 24, 20, palette.accent, zenCounters);
 
         // ---- the garden itself: a 4x3 grid of pots ------------------------------------------
         skin.frame({kGardenX, 88, kGardenW, 560}, Material::recess, 7);
-        text.draw(kGardenX + 20, 98, 22, palette.ink, "禅境花园");
-        // `· props · slotProps · bee · floatingText` were four sheet-table names in a row. One
-        // sentence says what the player is looking at; the sheet names stay in the JSON.
-        // The summary sat at y=108 and collided with the 22 px title; the panel has room, so the
-        // title keeps y=98 and the two summary lines move to 130 / 154 above the first pot row.
+        text.draw(kGardenX + 20, 98, 22, palette.ink, "盆栽");
         text.draw(kGardenX + 20, 130, 15, palette.accent,
-                  "可种 " + std::to_string(potCount) + " 盆 · 已种 " + std::to_string(planted) +
-                      " · 掉落 " + std::to_string(static_cast<int>(data.drops.size())));
-        text.draw(kGardenX + 20, 154, 16, palette.dim,
-                  "植物奖励表 " + std::to_string(data.zen.plantRewards) + " 张 · Zen " +
-                      std::to_string(zenSheets) + "/4");
+                  "已种 " + std::to_string(planted) + " / " + std::to_string(potCount));
         for (int i = 0; i < potCount; ++i) {
             const GardenPot& cell = data.pots[static_cast<std::size_t>(i)];
             const SDL_FRect rect{
@@ -773,17 +759,6 @@ GardenResult runGarden(GardenData data, int index, const GardenOptions& options)
             if (cell.harvestable)
                 text.draw(rect.x + 6, rect.y + rect.h - 20, 13, palette.accent, "可收获");
         }
-        const std::string potNote =
-            planted == 0
-                ? std::string("存档没有盆位种植记录：原版把种植状态放账号侧，这里如实留空")
-                : "存档记录 " + std::to_string(planted) + " 个盆位已种";
-        text.draw(kGardenX + 20, 566, 15, palette.dim, clip(text, potNote, 15, kGardenW - 40));
-        // A drive letter and a directory tree are not save information; the file name is.
-        text.draw(kGardenX + 20, 590, 14, palette.dim,
-                  clip(text, gardenSaveLabel(options.progressFile), 14, kGardenW - 40));
-        if (!data.note.empty())
-            text.draw(kGardenX + 20, 614, 14, palette.dim, clip(text, data.note, 14, kGardenW - 40));
-
         // ---- middle column: the drop list ----------------------------------------------------
         skin.frame({kListX, 88, kListW, 560}, Material::dark, 7);
         text.draw(kListX + 12, 100, 19, palette.ink, "掉落物 " + std::to_string(shown.total) + " 条");
@@ -837,9 +812,7 @@ GardenResult runGarden(GardenData data, int index, const GardenOptions& options)
                 const auto& id = cultivars[cultivar];
                 const auto& name = plantNames.at(id);
                 text.draw(kDetailX + 14, dy, 15, palette.accent, clip(text, "待种  " + name, 15, 244));
-            } else if (pot->plant.empty()) {
-                text.draw(kDetailX + 14, dy, 14, palette.dim, "存档没有记录这个盆位种了什么");
-            } else {
+            } else if (!pot->plant.empty()) {
                 text.draw(kDetailX + 14, dy, 15,
                           pot->harvestable ? palette.accent : palette.muted, words.harvest);
             }
@@ -874,40 +847,19 @@ GardenResult runGarden(GardenData data, int index, const GardenOptions& options)
             text.draw(kDetailX + 14, dy, 20, palette.ink,
                       clip(text, gardenDropName(*current, worldNames), 20, 244));
             dy += 30;
-            // `CollectableCostumeReward` used to sit right under the name; the title and the sources
-            // below already say what the drop is.
-            dy += 0;
-            text.draw(kDetailX + 14, dy, 15, palette.muted,
-                      current->title.empty() ? "标题：原版无文案" : "标题：" + current->title);
-            dy += 22;
-            if (!current->storeCategory.empty()) {
-                text.draw(kDetailX + 14, dy, 14, palette.dim,
-                          "品类：" + sheetWord(current->storeCategory, "采集品"));
-                dy += 20;
-            }
-            if (current->sale.matched) {
-                text.draw(kDetailX + 14, dy, 15, palette.muted,
-                          "商店匹配：" + sheetWord(current->sale.matchKind, "按名称"));
-                dy += 20;
-                text.draw(kDetailX + 14, dy, 15,
-                          current->sale.priced ? palette.accent : palette.warn,
-                          current->sale.priced
-                              ? "价格：" + current->sale.amount + " " +
-                                    sheetWord(current->sale.priceKind, "代币")
-                              : std::string("价格：原版未标价"));
-                dy += 22;
-            } else {
-                text.draw(kDetailX + 14, dy, 15, palette.dim, "商店：没有对应商品");
+            if (current->sale.priced) {
+                text.draw(kDetailX + 14, dy, 15, palette.accent,
+                          current->sale.amount + " " + sheetWord(current->sale.priceKind, "代币"));
                 dy += 22;
             }
             text.draw(kDetailX + 14, dy, 15, palette.muted, "掉落来源");
             dy += 22;
             if (current->sources.empty()) {
-                text.draw(kDetailX + 14, dy, 14, palette.dim, "原版没有登记来源");
+                text.draw(kDetailX + 14, dy, 14, palette.dim, "暂无来源");
             } else {
                 for (const GardenDropSource& source : current->sources) {
                     text.draw(kDetailX + 14, dy, 15, palette.ink,
-                              clip(text, sheetWord(source.table, "掉落表"), 15, 244));
+                              clip(text, sheetWord(source.table, "奖励"), 15, 244));
                     dy += 19;
                     for (const std::string& example : source.examples) {
                         if (dy > 600) break;
@@ -923,9 +875,6 @@ GardenResult runGarden(GardenData data, int index, const GardenOptions& options)
 
         text.draw(40, 664, 18, palette.muted,
                   "↑↓←→ 选盆（Tab 切到掉落物） · PgUp/PgDn 翻页 · Esc 退出");
-        if (!data.source.empty()) text.draw(40, 690, 15, palette.dim, gardenDataLabel());
-        if (!plantsNote.empty())
-            text.draw(40, 706, 14, palette.dim, "内容表：" + plantsNote);
 
         result.drops = shown.total;
         result.zen = zenSheets;

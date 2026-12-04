@@ -38,6 +38,23 @@ $dist = Join-Path $repo "dist/reimagined-$version"
 New-Item -ItemType Directory -Force -Path $fontCache, $stage, $dist | Out-Null
 
 Invoke-Checked $cmake @('--install', $build, '--config', 'Release', '--component', 'ShuttleRuntime', '--prefix', $stage)
+$assets = Join-Path $stage 'assets'
+$audio = Join-Path $assets 'audio'
+$worlds = Get-Content -LiteralPath (Join-Path $stage 'content/worlds.json') -Raw | ConvertFrom-Json
+$tracks = @($worlds | ForEach-Object { "$($_.id)_loop.ogg" }) +
+    @('menu.ogg', 'chinesegarden_map.ogg', 'victory.ogg', 'defeat.ogg')
+foreach ($track in $tracks) {
+    if (-not (Test-Path -LiteralPath (Join-Path $audio $track) -PathType Leaf)) {
+        throw "Missing bundled track $track"
+    }
+}
+$effects = Get-Content -LiteralPath (Join-Path $audio 'audio_report.json') -Raw | ConvertFrom-Json
+$audioAudit = Invoke-Checked (Join-Path $stage 'PvZ2SHUTTLE.exe') @('--audio-audit', $assets) | ConvertFrom-Json
+if ($audioAudit.bgm -ne $tracks.Count -or $audioAudit.sfx -ne $effects.Count -or
+    $audioAudit.decoded -ne $audioAudit.sounds -or $audioAudit.missing.Count -ne 0) {
+    throw 'Bundled audio audit failed.'
+}
+Write-Host "Bundled audio: $($audioAudit.bgm) tracks, $($audioAudit.sfx) effects"
 $fonts = Join-Path $stage 'assets/ui'
 $licenses = Join-Path $stage 'licenses'
 New-Item -ItemType Directory -Path $fonts, $licenses -Force | Out-Null

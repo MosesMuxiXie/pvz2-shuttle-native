@@ -220,15 +220,22 @@ std::filesystem::path executableDirectory() {
 
 std::filesystem::path locateAssetRoot(const std::filesystem::path& contentRoot) {
     std::vector<std::filesystem::path> candidates;
+    std::error_code ec;
     // 1) an explicit override wins and is used as the asset directory itself. The wide reader
     // matters: `getenv()` returns ANSI bytes on Windows, so a tree under a non-ASCII path would
     // otherwise be looked up under a mangled name (see `env_path.hpp`).
-    if (const std::filesystem::path override_ = pvz::envPath("PVZ_ASSET_ROOT");
-        !override_.empty())
-        candidates.emplace_back(override_);
+    if (const auto override_ = pvz::envPath("PVZ_ASSET_ROOT"); !override_.empty()) {
+        if (std::filesystem::is_regular_file(override_ / "lawn/frontyard.png", ec) ||
+            std::filesystem::is_regular_file(override_ / "ui/font_zh.ttc", ec))
+            return override_;
+    }
     // 2) the directory holding the executable, then its parent (exe next to `assets/`)
     const auto exeDir = executableDirectory();
     if (!exeDir.empty()) {
+        const auto bundled = exeDir / "assets";
+        if (std::filesystem::is_regular_file(bundled / "ui/font_zh.ttc", ec) &&
+            std::filesystem::is_regular_file(bundled / "audio/audio_report.json", ec))
+            return bundled;
         candidates.push_back(exeDir / "assets");
         candidates.push_back(exeDir);
     }
@@ -248,7 +255,6 @@ std::filesystem::path locateAssetRoot(const std::filesystem::path& contentRoot) 
         }
     }
     add(std::filesystem::current_path());
-    std::error_code ec;
     std::filesystem::path interfaceAssets;
     for (const auto& candidate : candidates) {
         if (std::filesystem::is_regular_file(candidate / "lawn" / "frontyard.png", ec))

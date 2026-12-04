@@ -4,6 +4,10 @@
  "index": 1,
  "title": "Your House - Chapter 1 - Day 1",
  "sun": 150,
+ "wave_pacing": {
+  "minimum_gap_seconds": 17,
+  "remaining_health_ratio": 0.5
+ },
  "deck": [
   "sunflower",
   "peashooter",

@@ -1,4 +1,5 @@
 #include "standalone_arcade_view.hpp"
+#include "audio/audio_runtime.hpp"
 
 #include "projectile_art.hpp"
 #include "reimagined_ui.hpp"
@@ -16,7 +17,6 @@ namespace {
 struct Theme {
     const char* title;
     const char* objective;
-    const char* help;
     const char* score;
     const char* budget;
     SDL_Color page;
@@ -26,13 +26,13 @@ struct Theme {
 
 const Theme& themeFor(ArcadeMode mode) {
     static constexpr std::array themes{
-        Theme{"巡灯急令", "及时击中红色故障灯，避开蓝色巡灯。", "故障灯亮起后需快速击中。",
+        Theme{"巡灯急令", "击中红灯，避开蓝灯",
               "排除故障", "容错余量", {20, 29, 55, 255}, {31, 47, 72, 255}, {255, 157, 127, 255}},
-        Theme{"釉片接力", "翻开两块釉片，找到相同的纹样。", "猜错的釉片会翻回背面。",
+        Theme{"釉片接力", "配对相同纹样",
               "配成纹样", "剩余尝试", {52, 26, 56, 255}, {65, 37, 72, 255}, {247, 181, 245, 255}},
-        Theme{"折线弹廊", "选一条发射路线，用滚球清空障碍。", "金线处转向，双环需撞两次。",
+        Theme{"折线弹廊", "滚球在金线处转向 · 双环需撞两次",
               "击破护层", "剩余滚球", {17, 43, 41, 255}, {27, 62, 56, 255}, {168, 237, 167, 255}},
-        Theme{"风标测距", "根据横风修正射程，引导信号弹落在靶上。", "横风以格为单位改变落点。",
+        Theme{"风标测距", "预留横风偏移，命中风标",
               "点亮风标", "剩余信号弹", {49, 33, 25, 255}, {70, 52, 40, 255}, {254, 211, 135, 255}},
     };
     return themes[static_cast<std::size_t>(mode)];
@@ -197,9 +197,10 @@ void draw(SDL_Renderer* renderer, TextRenderer& text, ArcadeMode mode, const Arc
     const bool shoreline = modifiers.tide && mode == ArcadeMode::bank;
     sdl::beginFrame(renderer);
     fill(renderer, {0, 0, 1280, 720}, theme.page);
-    fill(renderer, {0, 0, 1280, 7}, theme.accent);
-    reimagined::title(text, 58, 42, 44, theme.title);
-    text.draw(62, 101, 22, muted, theme.objective);
+    reimagined::glow(renderer, 830, 157, 770, 480, reimagined::mix(theme.accent, theme.page, .57f));
+    skin.band({40, 27, 1199, 104});
+    reimagined::title(text, 65, 41, 40, theme.title);
+    text.draw(69, 91, 19, reimagined::cream, theme.objective);
     skin.frame({40, 154, 856, 520}, Material::dark, 8);
     fill(renderer, {51, 165, 834, 499}, theme.panel);
     if (mode == ArcadeMode::bank || mode == ArcadeMode::signal) {
@@ -289,7 +290,6 @@ void draw(SDL_Renderer* renderer, TextRenderer& text, ArcadeMode mode, const Arc
         skin.button(actionButton, won ? Material::leaf : Material::bronze, false);
         text.drawCentered(1073, 561, 20, cream, "返回");
     } else {
-        text.draw(934, 457, 15, muted, theme.help);
         text.draw(934, 502, 16, muted, "方向键选格 · 回车 / 空格操作");
         if (!started) {
             skin.button(actionButton, Material::leaf, false);
@@ -314,7 +314,8 @@ void savePreview(SDL_Renderer* renderer, const std::filesystem::path& path) {
 
 ArcadeViewResult runStandaloneArcadeView(const std::filesystem::path& assetRoot, ArcadeMode mode,
                                         std::uint32_t seed, int levelIndex,
-                                        const std::filesystem::path& preview, ArcadeModifiers modifiers) {
+                                        const std::filesystem::path& preview, ArcadeModifiers modifiers,
+                                        const std::string& musicWorld) {
     sdl::Display display(!preview.empty(), themeFor(mode).title);
     auto* renderer = display.renderer.get();
     TextRenderer text(renderer, assetRoot / "ui/font_zh.ttc");
@@ -331,6 +332,8 @@ ArcadeViewResult runStandaloneArcadeView(const std::filesystem::path& assetRoot,
         return {};
     }
 
+    attachAudio(assetRoot, false);
+    playAudioMusicForWorld(musicWorld);
     bool running = true;
     Uint64 last = SDL_GetTicks();
     Uint64 fractional = 0;
@@ -378,6 +381,7 @@ ArcadeViewResult runStandaloneArcadeView(const std::filesystem::path& assetRoot,
             }
         }
         if (!running) break;
+        pumpAudio();
         const auto now = SDL_GetTicks();
         if (started) {
             fractional += std::min<Uint64>(now - last, 100) * ArcadeRound::ticksPerSecond;

@@ -565,17 +565,14 @@ Json renderDailyHeadless(const DailyModel& model, const DailyOptions& options) {
         skin.face({-15, -15, DailyLayout::kWidth + 30, DailyLayout::kHeight + 30}, Material::dark);
         skin.band({18, 8, DailyLayout::kWidth - 36, 60});
         reimagined::title(text, 40, 13, 30, "每日挑战");
-        // S8-local: the header names the calendar day the verdicts were made for, so a closed row
-        // can never be mistaken for a remote decision the client cannot see.
-        const std::string calendar = view.date.empty() ? std::string("本地日历未知")
-                                                       : ("本地日历 " + view.date);
+        const std::string calendar = view.date.empty() ? std::string() : view.date + " · ";
         text.draw(196, 26, 18, palette.muted,
-                  calendar + " · 可参与 " + std::to_string(active) + " 项 · 可领 " +
+                  calendar + "可参与 " + std::to_string(active) + " 项 · 可领 " +
                       std::to_string(claimable) + " 项");
         text.draw(40, 88, 16, palette.muted, "名称");
         text.draw(660, 88, 16, palette.muted, "目标");
         text.draw(920, 88, 16, palette.muted, "奖励");
-        text.draw(1120, 88, 16, palette.muted, "本地状态");
+        text.draw(1120, 88, 16, palette.muted, "状态");
 
         for (int i = 0; i < range.count; ++i) {
             const int index = range.first + i;
@@ -596,12 +593,12 @@ Json renderDailyHeadless(const DailyModel& model, const DailyOptions& options) {
             if (row.targetType == "BeatXAdventureLevelsQuestData") goal = "赢得冒险关卡";
             else if (row.targetType == "PlantSeedInZenGardenQuestData") goal = "在花园里种一盆";
             else if (row.targetType == "SeedPacketsCollectedQuestData") goal = "获得种子包";
-            else if (row.id == kGift) goal = "在商店领本地补给";
-            else if (row.id == kCompleteDaily) goal = "领取全部本地日常奖励";
+            else if (row.id == kGift) goal = "领取商店补给";
+            else if (row.id == kCompleteDaily) goal = "领取全部日常奖励";
             else if (row.id == kOfflineEpisode) {
                 if (const auto* stage = findOfflineTrial(state.launchTrial))
                     goal = "第 " + std::to_string(state.current + 1) + " 关 · " + stage->title;
-            } else if (!state.tracked) goal = "原版活动";
+            } else if (!state.tracked) goal.clear();
             text.draw(660, y + 10, 16, palette.muted, clipColumn(text, goal, 16, 244.0f));
             text.draw(920, y + 10, 16, available && row.payable ? palette.accent : palette.muted,
                       clipColumn(text, row.reward, 16, 184.0f));
@@ -620,7 +617,9 @@ Json renderDailyHeadless(const DailyModel& model, const DailyOptions& options) {
             const auto& focus = view.rows[static_cast<std::size_t>(selected)];
             const auto state = dailyStatus(view, focus, progress);
             std::string hint;
-            if (!focus.open) hint = focus.reason;
+            if (!focus.open) {
+                if (!view.date.empty()) hint = focus.reason;
+            }
             else if (!state.tracked) hint = unavailableReason(focus);
             else if (const auto* trial = findOfflineTrial(state.launchTrial)) hint = trial->rule;
             else if (focus.targetType == "SeedPacketsCollectedQuestData") hint = "选关页标有「种子包」的关卡可掉落";

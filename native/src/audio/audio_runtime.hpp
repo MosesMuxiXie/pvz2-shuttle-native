@@ -138,6 +138,7 @@ class AudioRuntime {
     std::uint64_t lastTick_ = 0;
     bool tickOpen_ = false;
     std::set<std::string> tickTypes_;
+    std::set<int> announcedWaves_;
     int volume_ = 100;
     int musicVolume_ = 100;
     int sfxVolume_ = 100;

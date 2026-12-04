@@ -629,6 +629,17 @@ desktop **38**，三项 ledger 一致，`[ok] content, build, tests and parity a
 | 2026-12-03T12:10:15Z | `shop` | `f5f438a7a568266c6162510dd379aaca00a62d84efa02008c14ebccd253d9782` | `73234381257b982ec727593074b61cfca2c00b3a5973a4945e788682b600c9f0` | 统一温室插画、地图节点、选关栏和商店陈列 |
 | 2026-12-03T15:30:26Z | `worldmap-screen` | `6ad6312a83a395021a3d97ac35a08f6d7003d108654b8c8d696c576b2fc50ff3` | `6c9eadb77a58b8f72042fd7f85225b58cdf59aba1c1427314ec878994971a995` | 世界地图改为可拖动的原创世界模型轮播 |
 | 2026-12-04T00:45:21Z | `level-select` | `532a4d7590ca6732fc4ae63449c57857196b0f2d6a892c798613190e9849bb27` | `5104aeb7959452cb0b8e76a486713f9608a1e3d5c7c314c92d3edab2cb9fd5a2` | 选关改为原创地形节点路线 |
+| 2026-12-04T10:52:10Z | `menu` | `5271e2d28a5be64b8bdf278b72aabbc2cde201a07deed25f42657d9a3b903e32` | `9239b4bd29b6ace7f06614f14ad47f9d05c129085fd82d7dd94d0b7e60109608` | 统一钱包与战斗状态条，精简地图、商店、花园和活动页面文案 |
+| 2026-12-04T10:52:10Z | `worldmap-screen` | `6c9eadb77a58b8f72042fd7f85225b58cdf59aba1c1427314ec878994971a995` | `658c39e14540572a1b8478fa88f864dc9df377d2f6ff75187f1c74cde9fe822e` | 统一钱包与战斗状态条，精简地图、商店、花园和活动页面文案 |
+| 2026-12-04T10:52:10Z | `shop` | `73234381257b982ec727593074b61cfca2c00b3a5973a4945e788682b600c9f0` | `caec5d19cd914265f2a76b66b0385015e1a65fb5e06a3e58c2249aad91ed4149` | 统一钱包与战斗状态条，精简地图、商店、花园和活动页面文案 |
+| 2026-12-04T10:52:10Z | `garden` | `02cf869c794382824c72bcf588b8643b25b21fb1df991cf34b99038c1b5a72fa` | `1265277e0c1b82701e21a757c2ed7ea0243f265b64f75c9b7c5cc1ce0a152c57` | 统一钱包与战斗状态条，精简地图、商店、花园和活动页面文案 |
+| 2026-12-04T10:52:10Z | `achievements` | `6df70e1d740b4430464e0f9b93a78a8220e7a0ef8a8c9d7d71ad2d64d51ae24e` | `73e71d703c89f0673dc4b5059f13d18b1f2555a9606a768d290594bbce6fe721` | 统一钱包与战斗状态条，精简地图、商店、花园和活动页面文案 |
+| 2026-12-04T10:52:10Z | `daily` | `3352e24df0830974e2644d2bf5bffb6e5d03bc4f5a3c2cf200292927c66d1196` | `12cbbe0417612d916623329028d02e3f9c83cee96dbcbb6b982e107c990ee957` | 统一钱包与战斗状态条，精简地图、商店、花园和活动页面文案 |
+| 2026-12-04T10:52:10Z | `battle-pirate_1` | `01047c3767dad39393da149769388db701fc903889202fbf4a2ccf1b38365a12` | `160ad978b471c4b274ca2eb62ccf9659031478da9ea5ecb425da1d4d577359ca` | 统一钱包与战斗状态条，精简地图、商店、花园和活动页面文案 |
+| 2026-12-04T10:52:10Z | `battle-egypt_1` | `4cc431ce4b67de28a86efe70dc24fce04f3c8b52de32010f44ad49650b5261e3` | `c8c63b778eb9c926d703dd581cc7d6154410470673eb32b793d8a40eb79f8cb9` | 统一钱包与战斗状态条，精简地图、商店、花园和活动页面文案 |
+| 2026-12-04T10:52:10Z | `battle-beach-six` | `8f70430f9ed497084c9d102feb04bb41832fc6be329e4968d6d9532be357f891` | `5481191c9ebe2110702c10f90a095886c3f6f12dfc8213a088c28b8dfcb26da6` | 统一钱包与战斗状态条，精简地图、商店、花园和活动页面文案 |
+| 2026-12-04T10:56:45Z | `almanac` | `9284c9d3c6cc876acf4ad534ee553c238f9085f35ee54335697c44d412846733` | `64d8b317b4110cec2da0891c2622867c04fcc34e21649736b443ebea4fcdabc2` | 图鉴仅保留数值、状态和可操作入口 |
+| 2026-12-04T10:56:45Z | `almanac-zombies` | `b7c75c8e4f2daf0e48c880bd8fbbfc08347b19cf3bc2c54698bb020c2a5c994c` | `495af0c62b0164554ac51d10170bbc034c3e01bb432e843eb8710c800814a11e` | 图鉴仅保留数值、状态和可操作入口 |
 
 
 ## 冒烟基线变更记录
@@ -646,3 +657,8 @@ desktop **38**，三项 ledger 一致，`[ok] content, build, tests and parity a
 | 2026-12-04T02:44:20Z | `world carnival` | `0x55b8af2d920cc0c0` | `0xa4fad277eaaf040c` | Pack-backed zombies now inherit missing movement and bite values |
 | 2026-12-04T02:44:20Z | `frontyard_1 script` | `0x0f2b4ec936b51bc3` | `0xf927eeacfb8a7db6` | Single-pea attacks and contact bites change the damage budget. Staggered plants and mines clear 11 enemies with the same 10-kill gate |
 | 2026-12-04T02:44:21Z | `beach_23 win` | `0x111ad11ce196c958` | `0x24c0454c7763f5b8` | Calibrated single-pea shots change the victory time while the replay still wins |
+| 2026-12-04T10:55:33Z | `world chinesegarden` | `0xd87393720a1d71a5` | `0x5d5ea726c03c23a2` | 前院开场节奏、波次推进与明确对照的僵尸速度调整 |
+| 2026-12-04T10:55:33Z | `world frontyard` | `0x0abd5eace4e1bd55` | `0xa87cd18c82237925` | 前院开场节奏、波次推进与明确对照的僵尸速度调整 |
+| 2026-12-04T10:55:33Z | `world memorytour` | `0x18cef11ac3dc5bb1` | `0xcb8c0d15fa1bd76d` | 前院开场节奏、波次推进与明确对照的僵尸速度调整 |
+| 2026-12-04T10:55:33Z | `frontyard_1 5x9` | `0x5ae9046e3d2e0528` | `0xa0b16c37167db31c` | 前院开场节奏、波次推进与明确对照的僵尸速度调整 |
+| 2026-12-04T10:55:33Z | `frontyard_1 6x10` | `0x1937dc728a709752` | `0x9f1a076d04c19a6e` | 前院开场节奏、波次推进与明确对照的僵尸速度调整 |

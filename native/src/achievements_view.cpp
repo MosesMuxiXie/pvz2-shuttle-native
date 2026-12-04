@@ -418,12 +418,10 @@ Json renderAchievementsHeadless(const AchievementsModel& model, const Achievemen
         skin.face({-15, -15, AchievementsLayout::kWidth + 30, AchievementsLayout::kHeight + 30}, Material::dark);
         skin.band({18, 8, AchievementsLayout::kWidth - 36, 60});
         reimagined::title(text, 40, 13, 30, "成就");
-        text.draw(132, 26, 20, palette.muted,
-                  "已解锁 " + std::to_string(earned) + " 项 · 本地可验证 " +
-                      std::to_string(view.localDone) + " 项");
+        text.draw(132, 26, 20, palette.muted, "已解锁 " + std::to_string(earned) + " 项");
         text.draw(40, 88, 16, palette.muted, "名称");
-        text.draw(780, 88, 16, palette.muted, "本地进度");
-        text.draw(1120, 88, 16, palette.muted, "本地判定");
+        text.draw(780, 88, 16, palette.muted, "进度");
+        text.draw(1120, 88, 16, palette.muted, "状态");
 
         for (int i = 0; i < range.count; ++i) {
             const int index = range.first + i;
@@ -435,20 +433,15 @@ Json renderAchievementsHeadless(const AchievementsModel& model, const Achievemen
             skin.tile(rect, isSelected ? Material::bronze : Material::dark, 2);
 
             text.draw(rect.x + 16, y + 8, 20, palette.ink, row.title);
-            // The save's answer. A known rule always carries a number (`current/target`, or
-            // `current（目标未知）` when the tree ships no level count for that world); an unknown
-            // rule says so in words rather than leaving a dash that reads like "zero".
             if (row.local.known) {
                 const std::string counted =
                     row.local.target > 0
                         ? std::to_string(row.local.current) + "/" + std::to_string(row.local.target)
-                        : std::to_string(row.local.current) + "（目标未知）";
+                        : std::to_string(row.local.current);
                 text.draw(780, y + 10, 18, row.local.done ? palette.accent : palette.ink, counted);
-            } else {
-                text.draw(780, y + 10, 18, palette.muted, "本地无法验证");
             }
             const std::string badge = row.local.known ? (row.local.done ? "已完成" : "未完成")
-                                                      : "无法验证";
+                                                      : "暂无进度";
             const SDL_Color badgeColor = row.local.known ? palette.accent : palette.warn;
             const float w = text.width(badge, 16) + 20.0f;
             const SDL_FRect badgeRect{1216.0f - w, y + 7, w, 26.0f};
@@ -459,12 +452,10 @@ Json renderAchievementsHeadless(const AchievementsModel& model, const Achievemen
         text.draw(40, 676, 18, palette.muted,
                   "第 " + std::to_string(range.page + 1) + "/" + std::to_string(range.pages) +
                   " 页 · PgUp/PgDn 翻页 · ↑↓ 或点击选择 · Esc 返回");
-        // S8-local: the note says what the save cannot answer and why, instead of handing the
-        // question to a remote authority. The reason is the selected row's own description.
         const AchievementRow& focus = view.rows[static_cast<std::size_t>(
             std::clamp(selected, 0, static_cast<int>(view.rows.size()) - 1))];
-        const std::string note = focus.local.known ? focus.local.rule : focus.local.unknown;
-        text.draw(40.0f, 638, 17, palette.muted, clippedNote(text, note));
+        const std::string& objective = focus.description.empty() ? focus.local.rule : focus.description;
+        if (!objective.empty()) text.draw(40, 638, 17, palette.muted, clippedNote(text, objective));
 
         if (!options.snapshot.empty()) saveSnapshot(renderer, options.snapshot);
         sdl::present(renderer, "present achievements");

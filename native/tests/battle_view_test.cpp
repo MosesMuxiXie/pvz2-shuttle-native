@@ -207,6 +207,50 @@ static void checkWideDeck(pvz::Catalog& catalog, const fs::path& root, const fs:
     }
 }
 
+static void checkSkySunDescent(const pvz::Catalog& catalog, const fs::path& root,
+                               const fs::path& assets) {
+    pvz::engine::World world(catalog, catalog.levels.at("frontyard_1"), 1);
+    while (world.suns().empty() && world.tick() < 600 && !world.finished()) world.step();
+    if (world.suns().empty() || world.suns().front().row != -1)
+        throw std::runtime_error("the sky sun fixture did not spawn a sun");
+
+    pvz::PlayScriptOptions play;
+    play.assetRoot = assets;
+    const pvz::engine::Script script;
+    std::array<fs::path, 4> frames;
+    constexpr std::array ages{0, 35, 125, 175};
+    for (std::size_t i = 0; i < frames.size(); ++i) {
+        frames[i] = root / ("sky-sun-" + std::to_string(ages[i]) + ".png");
+        play.seconds = static_cast<double>(world.tick() + ages[i]) * pvz::engine::World::stepSeconds;
+        play.snapshot = frames[i];
+        const auto stats = pvz::runPlayScript(catalog, "frontyard_1", script, play);
+        if (stats.value("suns", 0) != 1)
+            throw std::runtime_error("each descent frame must contain one live sky sun");
+    }
+
+    const pvz::sdl::Context context(true);
+    std::array<float, 4> centerY{};
+    for (std::size_t i = 0; i < frames.size(); ++i) {
+        pvz::sdl::Surface frame(IMG_Load(pvz::pathUtf8(frames[i]).c_str()), SDL_DestroySurface);
+        pvz::sdl::require(bool(frame), "read sky sun frame");
+        int pixels = 0;
+        int totalY = 0;
+        for (int y = 111; y < 655; y += 2)
+            for (int x = 175; x < 1210; x += 2) {
+                Uint8 r = 0, g = 0, b = 0, a = 0;
+                pvz::sdl::require(SDL_ReadSurfacePixel(frame.get(), x, y, &r, &g, &b, &a), "sample sky sun frame");
+                if (r != 255 || g != 211 || b != 66) continue;
+                totalY += y;
+                ++pixels;
+            }
+        if (pixels < 60) throw std::runtime_error("the fallback sky sun is not visible");
+        centerY[i] = static_cast<float>(totalY) / static_cast<float>(pixels);
+    }
+    if (centerY[1] <= centerY[0] + 20 || centerY[2] <= centerY[1] + 20 ||
+        std::abs(centerY[3] - centerY[2]) >= 3)
+        throw std::runtime_error("sky sun must fall over battle ticks and settle on the lawn");
+}
+
 static void checkRiftBattleFrame(pvz::Catalog& catalog, const fs::path& root, const fs::path& assets) {
     auto& level = catalog.levels.at("mausoleum_40");
     level.waves.clear();
@@ -312,6 +356,7 @@ int main(int argc, char** argv) {
         pvz::runBattlePreview(catalog, interfaceAssets, true, proceduralFrame);
         if (fs::file_size(proceduralFrame) <= 1000)
             throw std::runtime_error("the interface-only battle did not render a frame");
+        checkSkySunDescent(catalog, root, interfaceAssets);
 
         // ---- S4.0: `--play-script` drives the same kernel end to end and captures a frame. ----
         const auto repo = fs::path(argv[1]).parent_path();
