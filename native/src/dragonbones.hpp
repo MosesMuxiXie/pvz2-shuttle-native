@@ -1,8 +1,8 @@
 #pragma once
 // Minimal DragonBones 5.5 reader and evaluator for the baked actor atlases under assets/db.
 // It covers what the shipped models actually use: bone transforms, per-bone translate/rotate/
-// scale timelines, slot display/colour timelines and trimmed texture atlases. Meshes, IK,
-// constraints, bones' inherit* flags and event timelines are parsed past but not simulated.
+// scale timelines, slot display, transparency, draw order and trimmed texture atlases.
+// Mesh deformation, IK, general constraints and action events need their own evaluator.
 #include <filesystem>
 #include <map>
 #include <string>
@@ -28,6 +28,7 @@ Point apply(const Matrix& matrix, Point point);
 struct Display {
     std::string name, path;
     Transform transform;
+    Point pivot{0.5f, 0.5f};
 };
 struct Slot {
     std::string name, boneName;
@@ -40,6 +41,8 @@ struct Bone {
     std::string name, parentName;
     int parent = -1;
     Transform transform;
+    bool inheritScale = true;
+    bool inheritRotation = true;
 };
 struct Bounds {
     float x = 0, y = 0, width = 0, height = 0;
@@ -70,6 +73,8 @@ struct Animation {
     int duration = 0;
     std::vector<BoneTimeline> bones;
     std::vector<SlotTimeline> slots;
+    std::vector<std::pair<int, std::vector<std::size_t>>> drawOrder;
+    std::map<std::string, int> eventFrames; // first frame of each named event
 };
 struct Armature {
     std::string name;
@@ -96,6 +101,7 @@ struct Model {
     Armature armature;
     std::map<std::string, Armature> armatures;
     Atlas atlas;
+    bool unassembledAtlas = false;
 
     const Armature* findArmature(const std::string& name) const;
     const Animation* findAnimation(const std::string& animation) const;
@@ -107,9 +113,18 @@ struct Pose {
     std::vector<Matrix> slots;  // world matrix of every slot (bone * display transform)
     std::vector<int> display;   // resolved display index per slot, -1 when hidden
     std::vector<float> alpha;   // resolved alpha multiplier per slot
+    std::vector<std::size_t> drawOrder; // slot indexes from back to front
     int indexOfBone(const Armature& armature, const std::string& name) const;
 };
+struct PoseBlend {
+    std::string animation;
+    float seconds = 0;
+    float weight = 0; // contribution of this clip on top of the base pose
+    bool loop = true;
+};
 Pose evaluate(const Model& model, const Armature& armature, const std::string& animation, float seconds);
+Pose evaluate(const Model& model, const Armature& armature, const std::string& animation,
+              float seconds, const PoseBlend& blend);
 inline Pose evaluate(const Model& model, const std::string& animation, float seconds) {
     return evaluate(model, model.armature, animation, seconds);
 }

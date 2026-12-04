@@ -13,7 +13,7 @@
 | OBB Wwise 音轨（21 首） | PopCap / EA / SHUTTLE | 从 OBB 提取，版权归原权利人 |
 | PvZ2 Fandom 维基曲目（19 首） | PopCap / EA；维基页面由社区整理 | 版权归原权利人 |
 
-发行包（Releases 中的 exe/zip）**包含上述素材**，其再分发可能不符合 EA 的服务条款。
+历史 Python 发行包使用了上述素材。0.2.0 原生预览包包含运行所需的衍生数据、项目原创插画与开放字体。完整追加美术和音频从用户的本地素材目录读取。
 详见 `docs/LEGAL.md`。
 
 ## 2. 运行时与工具（未随仓库分发，仅构建/运行时依赖）
@@ -40,11 +40,12 @@
 | nlohmann/json | 3.12.0 | MIT，源码归档 `LICENSE.MIT` |
 | SDL | 3.2.28 | zlib，源码归档 `LICENSE.txt` |
 | SDL_image | 3.2.4 | zlib，源码归档 `LICENSE.txt` |
+| FreeType | 2.13.3 | FreeType License，见发行包 `licenses/FreeType.txt` |
+| Noto Sans CJK SC Regular | 原生发行字体 | SIL Open Font License 1.1，见发行包 `licenses/NotoSansCJK-OFL.txt` |
 | stb_image（随 SDL_image 的解码器） | 上述 SDL_image 源码内固定副本 | 头文件末尾提供 MIT / Public Domain 双选许可 |
 | stb_vorbis（Ogg Vorbis 解码器，`native/third_party/stb_vorbis.c`） | 1.25 | 文件头与文件尾声明 Public Domain（ALTERNATIVE A = MIT，ALTERNATIVE B = Public Domain，二选一） |
 | minimp3（MP3 解码器，`native/third_party/minimp3.h`、`minimp3_ex.h`） | master（2026-11-24 取回；来源 https://github.com/lieff/minimp3 ，上游文件 SHA-256 记在两个文件的头注释里） | CC0 1.0 Universal / Public Domain，见同目录 `minimp3.LICENSE` |
 
 原生构建通过 CMake 下载固定 SHA-256 的源码归档，未修改依赖源码；SDL 与 SDL_image 静态链接。
 `native/third_party/stb_vorbis.c`（v1.25，Public Domain/MIT 备选）与 `native/third_party/minimp3.h`、`minimp3_ex.h`（CC0 1.0，来源 https://github.com/lieff/minimp3 ）是仅有的随仓库分发的第三方源码（vendored）；两个解码器的文件顶部都加了来源与 SHA-256 注释，解码实现本身未改动。
-正式原生发行包尚未制作；打包时还须随包保留实际使用版本的许可证及其内嵌第三方组件声明。
-这不改变前文游戏素材的权利归属，也不代表已完成素材授权核验。
+原生发行包在 `licenses/` 中提供适用的运行时依赖和字体许可。游戏资料的权利归属见第 1 节。

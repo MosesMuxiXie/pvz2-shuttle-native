@@ -1,6 +1,6 @@
 {
  "counts": {
-  "agree": 1380,
+  "agree": 1379,
   "clientOnly": 14438,
   "clientWorlds": 26,
   "entities": 12,
@@ -1199,7 +1199,7 @@
    ]
   },
   {
-   "agree": 42,
+   "agree": 41,
    "clientField": "cost",
    "clientOnly": 365,
    "entity": "plants",

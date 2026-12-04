@@ -4,34 +4,84 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace pvz::engine {
 
-/// One action a boss stage runs.
-///
-/// The sheets carry 34 boss action classes (`counts.actionClassesUsed` in
-/// `native/generated/bosses_from_pack.json`). Only the shapes that state a column window
-/// - `FireMinColumn` + `FireMaxColumn` - can be executed by this kernel today, so the
-/// parser flags those and keeps every other action's fields verbatim for the unwired
-/// report. Nothing here throws on an unknown class: a boss with an unwired action still
-/// plays its stages.
+enum class BossSkill {
+    none, summon, laneAttack, freezeRow,
+    supply, gridDrop, sandbag, resonator, ray, seal, glacier,
+    walk, dive, leap, flare, fan, gust, burst, rally, orb, undertow, dinosaur
+};
+
+enum class BossPhase { idle, arrival, transition, windup, impact, recovery, interrupted };
+std::string_view bossPhaseName(BossPhase phase);
+inline constexpr std::string_view kArtilleryBoss = "zombossmech_modern1";
+inline constexpr std::string_view kRiftBoss = "zombossmech_egypt_rift";
+
+struct RiftBatteryState {
+    bool active = false;
+    bool cleared = false;
+    int gems = 0, goldCoins = 0, silverCoins = 0, sprouts = 0;
+};
+
+struct BossActionTiming {
+    int impactTicks = 8;
+    int recoveryTicks = 16;
+};
+
+struct BossGridDrop {
+    std::string type;
+    int count = 0;
+};
+
+struct BossBoardProfile {
+    std::vector<std::pair<int, int>> fixedCells;
+    std::vector<BossGridDrop> gridDrops;
+    std::vector<int> excludedRows;
+    std::string sourceId;
+    int countMin = 1, countMax = 1;
+    int rowOffset = 0;
+    double seconds = 0.0;
+    double strength = 0.0;
+    double verticalChance = 0.0;
+    double targetPlantChance = 0.0;
+    double castDamageScale = 1.0;
+    bool displacePlants = false;
+};
+
+/// One stage action, with declared payload and timing for the supported skill shapes.
 struct BossStageAction {
     std::string type; // e.g. ZombossFireActionDefinition
     std::string alias;
     std::string rtid;
-    /// True when the fields carry `FireMinColumn` and `FireMaxColumn`, i.e. the action
-    /// burns a rectangle of the lawn. 58 of the shipped 105 fire-named actions qualify;
-    /// the rest (`ZombossDarkFireBreath`, `ZombossDarkLobFireballs`,
-    /// `ZombossEightiesFireSpeakerRay`) describe breath/imp effects with no column window
-    /// and stay unwired on purpose.
+    /// The rectangular rocket volley has a dedicated timer and collision path.
+    /// Other actions may use the same column fields to place a persistent object.
     bool fire = false;
     int fireMinColumn = 0;
     int fireMaxColumn = -1; // inclusive; -1 means "to the last column"
     int fireRowRange = 1;   // rows covered, centred on the boss row
     double fireSpeed = 0;   // FireRocketSpeed, informational
     double fireHitTime = 0; // FireRocketHitTime, informational
+    int fireRocketMin = 1, fireRocketMax = 1;
+    double firePlantWeight = 1, fireTileWeight = 1, fireRailWeight = 1, fireEmptyWeight = 1;
+    BossSkill skill = BossSkill::none;
+    std::vector<std::string> zombieTypes;
+    std::vector<double> zombieWeights;
+    int summonMin = 1, summonMax = 1;
+    int summonPointsMin = 0, summonPointsMax = 0;
+    int minColumn = -1, maxColumn = -1;
+    int minRow = -1, maxRow = -1;
+    int columnOffset = 0;
+    double castSeconds = 0.0, intervalSeconds = 0.0, fallSeconds = 0.0;
+    double interruptDamage = 0.0;
+    double selectionWeight = 1.0;
+    int repeatMin = 0, repeatMax = 0;
+    BossBoardProfile board;
     Json fields;            // untouched sheet fields
+    bool wired() const { return fire || skill != BossSkill::none; }
+    BossActionTiming playbackTiming() const;
 };
 
 struct BossStage {
@@ -43,7 +93,7 @@ struct BossStage {
     double animRate = 1;
     std::vector<BossStageAction> actions;
     std::size_t fireActions() const;
-    std::size_t unwiredActions() const { return actions.size() - fireActions(); }
+    std::size_t unwiredActions() const;
 };
 
 struct BossSpawnPoint {
@@ -54,8 +104,13 @@ struct BossSpawnPoint {
     int deathColumn = 0;
 };
 
-/// One boss the property sheets declare (50 shipped; 49 with at least one stage -
-/// `zombossmech_egypt_rift` has an empty `stages` array and is therefore unusable).
+struct BossPlacement {
+    std::string package;
+    BossSpawnPoint spawn;
+};
+
+/// One boss definition. The imported table holds 50 definitions, 49 with stages.
+/// The Rift module's authored schedule is attached at encounter selection.
 struct BossDefinition {
     std::string id;
     std::string className;
@@ -67,6 +122,7 @@ struct BossDefinition {
     int stageCount = 0;
     std::vector<BossStage> stages;
     BossSpawnPoint spawn;
+    std::vector<BossPlacement> placements;
     bool usable() const { return !stages.empty(); }
     double totalHitPoints() const;
     /// True when the sheet says this boss belongs to `name` - either as its primary
@@ -92,9 +148,8 @@ class BossTable {
 
     const BossDefinition* find(const std::string& id) const;
     /// Deterministic pick for a world: the boss that claims it, preferring the one whose
-    /// primary `world` matches, then the fewest stages, then the lexicographic id. 24 of
-    /// the 26 shipped worlds have at least one candidate; `frontyard` and `muji` have none,
-    /// which is why four boss-marked levels report `boss_unavailable` instead of guessing.
+    /// primary `world` matches, then the fewest stages, then the lexicographic id. Used
+    /// when a package-specific placement is unavailable.
     const BossDefinition* forWorld(const std::string& world) const;
     std::size_t candidatesForWorld(const std::string& world) const;
     const std::vector<BossDefinition>& bosses() const { return bosses_; }
@@ -112,6 +167,7 @@ struct BossSelection {
     };
     Kind kind = Kind::none;
     const BossDefinition* boss = nullptr;
+    const BossSpawnPoint* placement = nullptr;
     std::string zombieType; // set for `gargantuar`
     std::string marker;     // raw value of the level's boss marker, "" when absent
     std::size_t candidates = 0;
@@ -123,10 +179,9 @@ struct BossSelection {
 /// Rule, in order:
 ///  1. `level.extra["boss_zombie"]` (or `extra["boss"]` when that is a string) names the
 ///     marker. No marker -> `Kind::none` and the world says nothing about bosses.
-///  2. A marker other than `zomboss` is a **zombie type** (`gargantuar` on 3 levels): the
-///     level gets a normal gargantuar that only carries the boss flag.
-///  3. `zomboss` -> the table's pick for `level.world` (see `BossTable::forWorld`). No
-///     candidate -> `Kind::none`, and the world records `boss_unavailable`.
+///  2. A named boss uses its staged table, and an ordinary zombie marker keeps the boss flag.
+///  3. A generic `zomboss` marker uses the exact level package placement, falling back to the
+///     world's representative when historical or hand-authored levels have no placement.
 BossSelection selectBoss(const Catalog& catalog, const LevelDefinition& level, const BossTable& table);
 std::string_view bossSelectionKindName(BossSelection::Kind kind);
 

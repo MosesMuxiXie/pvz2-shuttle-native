@@ -172,6 +172,7 @@ struct GardenOptions {
     /// Optional save with the planting state; `main.cpp` has no flag for it, so the headless
     /// entry point reads `PVZ_PROGRESS` instead.
     std::filesystem::path progressFile;
+    Progress* session = nullptr;
     /// Optional frame capture; `.png` writes PNG, anything else BMP.
     std::filesystem::path snapshot;
     /// >0 renders this many frames headlessly and returns; 0 runs the interactive window.
@@ -203,7 +204,7 @@ struct GardenResult {
 Json gardenJson(int drops, int zen, int pots);
 
 /// Draws the screen; `index` is the initial cursor, clamped.
-GardenResult runGarden(const GardenData& data, int index, const GardenOptions& options);
+GardenResult runGarden(GardenData data, int index, const GardenOptions& options);
 
 /// The one call `main.cpp` needs: load, draw `frames` frames into `snapshot`, return the CLI JSON.
 Json renderGardenHeadless(const std::filesystem::path& contentRoot, int frames,

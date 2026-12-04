@@ -80,6 +80,8 @@ struct AlmanacEntry {
 struct AlmanacData {
     std::vector<AlmanacEntry> plants;
     std::vector<AlmanacEntry> zombies;
+    /// Catalog identities outside the imported plant almanac.
+    std::vector<AlmanacEntry> localPlants;
     /// The `metagame.json` that was read, so a screenshot can be traced to a table.
     std::filesystem::path source;
     /// What could not be read (empty when everything was). Never an exception for a missing
@@ -91,7 +93,7 @@ struct AlmanacData {
     /// much of the original text could not be restored. Empty when every marker was a layout cue.
     std::vector<std::string> textUnknowns;
 
-    /// `kind == "zombie"` selects `zombies`, anything else `plants`.
+    /// `kind == "localplant"` selects the additional local catalog identities.
     const std::vector<AlmanacEntry>& entries(const std::string& kind) const;
 };
 
@@ -132,6 +134,7 @@ struct AlmanacOptions {
     std::filesystem::path assetRoot;
     /// Which save reveals entries. Empty reads the built-in default: nothing is revealed.
     std::filesystem::path progressFile;
+    Progress* session = nullptr;
     /// Optional frame capture; `.png` writes PNG, anything else BMP.
     std::filesystem::path snapshot;
     /// >0 renders this many frames headlessly and returns; 0 runs the interactive window.
@@ -156,7 +159,7 @@ struct AlmanacResult {
 /// place so the CLI and the tests cannot drift apart.
 Json almanacJson(const std::string& kind, int index, int total);
 
-/// Draws the screen. `index` is the initial cursor, clamped; `kind` is `plant` or `zombie`.
+/// Draws the screen. `index` is the initial cursor, clamped to `plant`, `zombie`, or `localplant`.
 AlmanacResult runAlmanac(const AlmanacData& data, const std::string& kind, int index,
                          const AlmanacOptions& options);
 
@@ -166,7 +169,7 @@ AlmanacResult runAlmanac(const AlmanacData& data, const std::string& kind, int i
 Json renderAlmanacHeadless(const std::filesystem::path& contentRoot, const std::string& kind,
                            int index, int frames, const std::filesystem::path& snapshot,
                            const std::filesystem::path& progressFile = {},
-                           const std::filesystem::path& assetRoot = {});
+                           const std::filesystem::path& assetRoot = {}, Progress* session = nullptr);
 
 /// Font/artwork root used when a caller does not pass one: `PVZ_ASSET_ROOT`, then `assets/` next to
 /// the content directory, then `<workspace>/PvZ2SHUTTLE/assets`.

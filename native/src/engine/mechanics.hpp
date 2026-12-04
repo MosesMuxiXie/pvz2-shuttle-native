@@ -11,15 +11,16 @@
 // T88 wired the Events module's two documented kinds (tide changes and frost winds), the
 // board-grid mask (as data - its codes carry no documented meaning) and the one mutator that
 // states a rule (`maxSunOverride`). What is still *named and counted* rather than silently
-// dropped: `spawners.spider`, the `fish` creature entries, the mutator challenge wrappers
+// dropped: the `fish` creature entries, the mutator challenge wrappers
 // (`LevelTimer`, `KillZombies1`...), and any row whose wave the sheet left empty. A level that
 // quietly lost its tide is indistinguishable from a level that never had one, which is why the
 // counts exist.
-// The special spawners (`spawners.grid/portal/storm/ground/dino/beach/fish`) are wired since T66.
+// Special spawners include airborne arrivals, which descend with the level's named zombie.
 #pragma once
 #include <cstddef>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -85,11 +86,6 @@ enum class SpawnerKind { grid, portal, storm, spider, ground, dino, beach, fish 
 
 /// `SpawnerKind::grid` -> "spawners.grid", the key the report and `--run-level` print.
 const char* spawnerKindName(SpawnerKind kind);
-/// The kinds this kernel actually spawns for. `spider` is absent on purpose: carnival's
-/// `spiderCount` rows name no enemy, and neither the 55 content zombies nor the 1127 pack
-/// zombies contain a spider, so there is nothing to place on the lawn.
-bool spawnerKindIsWired(SpawnerKind kind);
-
 /// One `zombies[]` / `fishes[]` entry of a spawner row.
 struct SpawnerZombie {
     std::string type;
@@ -120,6 +116,8 @@ struct SpawnerRow {
     /// `spiderCount` / `beach.zombieCount`; 0 when the kind counts its own `zombies` entries.
     int count = 0;
     std::vector<SpawnerZombie> zombies;
+    double fallSeconds = 0.0;
+    std::string waveStartMessage;
 
     bool scheduled() const { return wave > 0; }
 };
@@ -173,15 +171,40 @@ struct EventsSpec {
     bool empty() const { return tide.empty() && frost.empty(); }
 };
 
-/// `LevelMutator*` objects. Only one shape says what it does to the game: `maxSunOverride` caps
-/// the sun bank. The `LevelMutatorModuleProperties` rows are mission wrappers (`LevelTimer`,
-/// `KillZombies1`, `PlantsLost2`...) - challenge objectives, not global modifiers - so they stay
-/// counted as unknown instead of being read as a multiplier the sheet never gave.
+struct MutatorObjective {
+    std::string kind;
+    int value = 0;
+    int seconds = 0;
+    bool required = false;
+    std::vector<std::string> filters;
+};
+
+struct PlantFamilyFactor {
+    std::string family;
+    double damage = 1, condition = 1;
+};
+
+/// Direct sun caps and the subset of the first standalone profile linked from the global
+/// table and this package's local objectives.
 struct MutatorSpec {
     /// `LevelMutatorMaxSunProps.maxSunOverride`: the bank may not hold more than this. 0 = no cap.
     int maxSun = 0;
     /// Rows that are challenge wrappers rather than a modifier (counted, not applied).
     int challengeRows = 0;
+    bool withProfile = false;
+    int startSunDelta = 0;
+    int profileSunCap = 0;
+    int seedSlots = 0;
+    int firstWaveSeconds = 0;
+    int mowerRefills = 0;
+    std::optional<int> startingFood;
+    double initialSkySun = 0.0;
+    double skySunInterval = 0.0;
+    std::vector<std::pair<int, int>> moldCells;
+    std::vector<GridItemPlacement> gridItems;
+    std::vector<PlantFamilyFactor> familyFactors;
+    std::vector<MutatorObjective> objectives;
+    std::vector<std::string> unapplied;
     bool empty() const { return maxSun == 0 && challengeRows == 0; }
 };
 

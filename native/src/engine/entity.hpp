@@ -3,6 +3,7 @@
 #include "projectile_table.hpp" // Trajectory carried by every shot
 #include "vase.hpp"             // VaseContent: what a vasebreaker vase holds
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -44,12 +45,15 @@ struct PlantEntity {
     double hp = 0, maxHp = 0;
     std::uint64_t born = 0;
     bool alive = true;
+    std::uint64_t frozenUntil = 0;
     double actionTimer = 0; // JSON-driven families only (plants without a rules-pack action list)
     std::vector<ActionSlot> slots;
     /// S5.7 plant food: ticks left in the buff window (0 == not fed) and whether the sheet's
     /// `plantfood` action still has to play once. Kept on the plant, not in `ActionSlot`,
     /// because the buff applies to every action the plant has, not just the plant-food one.
     int plantFoodTicks = 0;
+    std::uint64_t chilledUntil = 0;
+    std::uint64_t wetUntil = 0;
     bool plantFoodArmed = false;
     /// S5.13 `protectThePlant`: the level fails the moment this plant dies. Set on the plants a
     /// protect mission places, never on anything the player bought.
@@ -59,6 +63,7 @@ struct PlantEntity {
     /// protect sheet, and are the ones a zombie eats first - see `World::plantAt` and
     /// `World::protectStackAt`.
     int stackDepth = 0;
+    std::optional<std::uint64_t> damagePulse;
 };
 
 /// S5.13 grid items: what a level puts on a cell that is not a plant - a gravestone, a puddle, a
@@ -95,6 +100,7 @@ struct ZombieEntity {
     std::string family; // walk | jump | steal | summon | gargantuar | fly
     int row = 0;
     double x = 0; // column coordinate of the zombie's front edge
+    double spawnColumn = 0;
     double hp = 0, maxHp = 0;
     double armorHp = 0, armorMaxHp = 0;
     /// S5.11: the armor stack in the sheet's stored order (see ArmorTable::zombieArmorLayers —
@@ -107,10 +113,20 @@ struct ZombieEntity {
     ZombieState state = ZombieState::walking;
     bool alive = true;
     std::uint64_t spawnTick = 0;
+    std::uint64_t airborneUntil = 0;
+    bool airborne(std::uint64_t tick) const { return tick < airborneUntil; }
     std::uint64_t deathTick = 0;
     std::uint64_t nextSpecialTick = 0; // family-specific cooldown (summon / smash / steal)
+    std::uint64_t rangedImpactTick = 0;
+    int rangedTargetColumn = -1;
     EntityId target = 0; // plant being eaten
     double slowUntilTick = 0;
+    std::uint64_t frozenUntil = 0;
+    std::uint64_t bossRallyUntil = 0;
+    std::uint64_t vulnerableUntil = 0;
+    double physicalMultiplier = 1.0;
+    std::uint64_t elementReactionReady = 0;
+    std::vector<std::pair<std::string, std::uint64_t>> elements;
     /// S5.8 boss runtime. `bossStages > 0` marks a staged mechanic boss: it does not walk,
     /// eat or trigger mowers, and its hit points advance through the sheet's stage list.
     /// `isBoss` alone marks the `gargantuar`-marker levels, where the boss is an ordinary
@@ -118,9 +134,26 @@ struct ZombieEntity {
     bool isBoss = false;
     int stageIndex = 0;
     int bossStages = 0;
+    EntityId bossOwner = 0;
     double bossHp = 0, bossMaxHp = 0;
     int bossIdleTicks = 0;
     int bossStunTicks = 0;
+    std::size_t bossActionCursor = 0; // 1-based most recently selected action
+    int bossRepeatsLeft = 0;
+    std::size_t bossPendingAction = 0; // 1-based stage action index while casting
+    std::uint64_t bossImpactTick = 0;
+    double bossCastDamage = 0.0;
+    std::vector<std::pair<int, int>> bossTargets;
+    // The same action survives contact and recovery so a view can attach mid-cast.
+    std::size_t bossPlayedAction = 0;
+    std::uint64_t bossStageStartTick = 0, bossStageReadyTick = 0;
+    std::uint64_t bossCastStartTick = 0, bossRecoveryStartTick = 0, bossRecoveryEndTick = 0;
+    std::uint64_t bossRocketFlightTicks = 0;
+    bool bossCastInterrupted = false;
+    int bossMoveFromRow = 0;
+    double bossMoveFromColumn = 0.0;
+    std::uint64_t bossMoveStartTick = 0, bossMoveEndTick = 0;
+    std::optional<std::uint64_t> damagePulse;
 };
 
 struct ShotEntity {
@@ -131,6 +164,7 @@ struct ShotEntity {
     double splash = 0, slow = 0;
     EntityId owner = 0;
     std::string projectileType;
+    std::string element;
     bool alive = true;
 
     // S5.9: the numbers below come from native/generated/projectiles_from_pack.json, resolved by
@@ -140,8 +174,10 @@ struct ShotEntity {
     double hitRadius = 0.25;   // tuning::kShotHitRadius = CollisionRect mode (358/596 rows)
     double splashRadius = 0.6; // columns a neighbour-row splash reaches
     double splashDamage = 0;   // <= 0 falls back to damage * tuning::kSplashNeighbourFactor
+    double launchX = 0;        // x at release, retained if the firing plant leaves the board
     double landX = 0;          // arc/drop: the column the shot returns to the ground at
     bool lobbed = false;       // arc/drop: only the landing zone can be hit
+    std::vector<EntityId> hitZombies;
 };
 
 struct SunEntity {
@@ -156,6 +192,8 @@ struct MowerEntity {
     int row = 0;
     double x = -0.5;
     int state = 0; // 0 ready, 1 moving, 2 spent
+    int refills = 0;
+    std::uint64_t repairUntil = 0;
 };
 
 /// A2 (S3): one minecart. The cart is not a `PlantEntity` and not a `GridItemEntity`: it carries a
@@ -190,6 +228,7 @@ struct PlantView {
     /// C55: 0 for the plant at the bottom of a cell, 1+ for the ones the protect sheet stacked on
     /// it. The renderer offsets by it so a stack of seven (`lostcity_45`) is seven visible plants.
     int stackDepth = 0;
+    std::optional<std::uint64_t> damagePulse;
 };
 struct ZombieView {
     EntityId id;
@@ -197,6 +236,12 @@ struct ZombieView {
     int row;
     double x, hp, maxHp, armor;
     bool eating;
+    std::optional<std::uint64_t> damagePulse;
+    std::uint64_t deathTick = 0;
+    double airborneProgress = 0.0;
+    std::vector<std::string> elements;
+    bool frozen = false;
+    bool visible = true;
 };
 struct ShotView {
     EntityId id;

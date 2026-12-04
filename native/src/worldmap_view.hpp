@@ -23,6 +23,8 @@ struct WorldMapScreenOptions {
     std::filesystem::path assetRoot;
     /// Optional save: stars/keys and per-level stars decide which worlds are open.
     std::filesystem::path progressFile;
+    /// Preserve the selected world when backing out of its levels.
+    std::string initialWorld;
     /// Optional frame capture; `.png` writes PNG, anything else BMP (same rule as `--play-script`).
     std::filesystem::path snapshot;
     /// >0 renders this many frames headlessly and returns; 0 runs the interactive window.
@@ -59,6 +61,8 @@ struct WorldMapScreenResult {
     /// Worlds every level of which is cleared (the same number as `completed`, named for the JSON:
     /// `clearedWorlds`).
     int clearedWorlds = 0;
+    /// Adjacencies in the ordered world list. Retained for CLI audit compatibility.
+    int routeLinks = 0;
     MetagameCounts metagame;
 };
 

@@ -72,6 +72,7 @@ class AudioRuntime {
     void playMusicForWorld(const std::string& world, bool intro = false);
     /// The main menu track (`menu`), looped.
     void playMenuMusic();
+    bool previewMusic(const std::string& name);
     /// One UI click; the caller decides when a click really happened.
     void playClick();
     void stopMusic();

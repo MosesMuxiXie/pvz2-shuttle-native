@@ -2,23 +2,32 @@
 
 #include "game_loop.hpp"
 
+#include "battle_setup.hpp"
+#include "bloom_circuit.hpp"
 #include "engine/replay.hpp"
 #include "engine/tuning.hpp"
 #include "flow.hpp"
+#include "rewards.hpp"
+#include "standalone_arcade.hpp"
 #include "worldmap.hpp"
 
 #include <algorithm>
 #include <chrono>
 #include <iostream>
 #include <map>
+#include <set>
 #include <stdexcept>
 #include <system_error>
 #include <vector>
 
 #ifdef PVZ_ENABLE_DESKTOP
+#include "art_index.hpp"
 #include "battle_view.hpp"
+#include "bloom_circuit_view.hpp"
 #include "level_select_view.hpp"
 #include "menu_view.hpp"
+#include "sdl_support.hpp"
+#include "standalone_arcade_view.hpp"
 #include "worldmap_view.hpp"
 #endif
 
@@ -106,12 +115,42 @@ std::string continueLevelId(const Catalog& catalog, const Progress& progress) {
 }
 
 BattleOutcome autoPlayLevel(const Catalog& catalog, const std::string& levelId, double seconds,
-                            std::uint32_t seed, std::string* status) {
+                            std::uint32_t seed, std::string* status, const Progress* progress) {
     const auto found = catalog.levels.find(levelId);
     if (found == catalog.levels.end()) {
         throw std::runtime_error("game loop: the catalog ships no level named " + levelId);
     }
-    engine::World world(catalog, found->second, seed);
+    if (const auto arcade = standaloneArcadeRoute(levelId)) {
+        ArcadeRound round(arcade->mode, seed, found->second.index, arcade->modifiers);
+        const auto limit = ticksOf(seconds > 0 ? std::min(seconds, 3600.0) : 0.0);
+        while (round.status() == ArcadeStatus::playing && round.tick() < limit) {
+            if (round.tick() % 10 == 0) {
+                if (const auto move = round.assistedMove()) (void)round.choose(*move);
+            }
+            round.step();
+        }
+        BattleOutcome outcome;
+        outcome.tick = round.tick();
+        outcome.won = round.status() == ArcadeStatus::won;
+        if (status != nullptr) *status = arcadeStatusName(round.status());
+        return outcome;
+    }
+    if (isBloomCircuitLevel(levelId)) {
+        BloomCircuit board(seed, found->second.index, bloomFrostGoal(levelId));
+        BattleOutcome outcome;
+        const auto limit = seconds > 0.0 ? ticksOf(seconds) : 0;
+        const auto turnTicks = ticksOf(1.0);
+        while (board.status() == BloomStatus::playing && outcome.tick + turnTicks <= limit) {
+            const auto move = board.hint();
+            if (!move || !board.play(*move)) break;
+            outcome.tick += turnTicks;
+        }
+        outcome.won = board.status() == BloomStatus::won;
+        if (status != nullptr) *status = bloomStatusName(board.status());
+        return outcome;
+    }
+    engine::World world(catalog, found->second, seed,
+                        progress == nullptr ? engine::WorldOptions{} : playerBattleOptions(*progress));
     const engine::Snapshot board = world.snapshot();
     // The same opening the interactive demo plays (battle_view.cpp's `autoPlay`): one sunflower and
     // one peashooter in the top row, then a sweep every 30 ticks that banks the sun and refills the
@@ -119,6 +158,7 @@ BattleOutcome autoPlayLevel(const Catalog& catalog, const std::string& levelId, 
     // deterministic battle, not a good one.
     (void)world.plant("sunflower", 0, 0);
     (void)world.plant("peashooter", 0, 1);
+    (void)world.startLastStand();
     const std::uint64_t limit = ticksOf(seconds);
     for (std::uint64_t i = 0; i < limit && !world.finished(); ++i) {
         if (i % 30 == 0) {
@@ -156,21 +196,85 @@ GameAttempt playBattle(const Catalog& catalog, Progress& progress, const std::fi
                        const std::string& levelId, const GameLoopOptions& options) {
     GameAttempt attempt;
     attempt.level = levelId;
+    const auto arcade = standaloneArcadeRoute(levelId);
+    const bool puzzle = !arcade && isBloomCircuitLevel(levelId);
+    RewardGain rewards;
+    std::set<std::string> gardenBoostsUsed;
 #ifndef PVZ_ENABLE_DESKTOP
     // The audit build has no window: the headless battle below never touches the asset tree.
     (void)assetRoot;
 #endif
     if (options.verbose) {
-        emit(Json{{"screen", "battle"}, {"level", levelId}, {"started", true}});
+        Json line{{"screen", "battle"}, {"level", levelId}, {"started", true}};
+        if (arcade) {
+            line["mode"] = arcadeModeName(arcade->mode);
+            const auto& rules = arcade->modifiers;
+            line["arcadeModifiers"] = Json::array();
+            if (rules.rail) line["arcadeModifiers"].push_back("rail");
+            if (rules.conveyor) line["arcadeModifiers"].push_back("conveyor");
+            if (rules.tide) line["arcadeModifiers"].push_back("tide");
+            if (rules.protect) line["arcadeModifiers"].push_back("protecttheplant");
+            if (rules.deathExplosion) line["arcadeModifiers"].push_back("deathexplosion");
+        }
+        else if (puzzle) {
+            line["mode"] = "bloom_circuit";
+            if (const int frost = bloomFrostGoal(levelId); frost > 0) line["frostGoal"] = frost;
+        }
+        emit(line);
     }
 #ifdef PVZ_ENABLE_DESKTOP
-    if (!options.headless && options.frames <= 0) {
+    const bool windowed = !options.headless && options.frames <= 0;
+    if (arcade && windowed && options.autoPlaySeconds <= 0 && !options.abandonBattle) {
+        const auto& level = catalog.levels.at(levelId);
+        const auto root = assetRoot.empty() ? locateAssetRoot(level.file.parent_path().parent_path()) : assetRoot;
+        const auto result = runStandaloneArcadeView(root, arcade->mode, options.seed, level.index, {}, arcade->modifiers);
+        attempt.status = arcadeStatusName(result.status);
+        attempt.outcome.won = result.status == ArcadeStatus::won;
+        attempt.outcome.tick = result.ticks;
+        attempt.quit = result.quit;
+    } else if (puzzle && windowed && options.autoPlaySeconds <= 0 && !options.abandonBattle) {
+        const auto& level = catalog.levels.at(levelId);
+        auto root = assetRoot;
+        if (root.empty()) root = locateAssetRoot(level.file.parent_path().parent_path());
+        const auto result = runBloomCircuitView(root, options.seed, level.index, {}, bloomFrostGoal(levelId));
+        attempt.status = bloomStatusName(result.status);
+        attempt.outcome.won = result.status == BloomStatus::won;
+        attempt.outcome.tick = result.ticks;
+        attempt.quit = result.quit;
+    } else if (!arcade && !puzzle && windowed) {
         BattleRunOptions run;
         run.assetRoot = assetRoot;
         run.seed = options.seed;
         run.headless = false;
         run.autoPlaySeconds = options.autoPlaySeconds;
-        const BattleRunResult result = runBattleLevel(catalog, levelId, run);
+        run.preferences = progress.battle;
+        run.world = playerBattleOptions(progress, options.autoPlaySeconds <= 0);
+        run.equippedCostumes = progress.equippedCostumes;
+        run.chooseDeck = options.autoPlaySeconds <= 0;
+        if (options.autoPlaySeconds <= 0) {
+            SettlementOptions settlement;
+            settlement.keysUnlocked = keysUnlocked(progress);
+            run.settlement = settlement;
+            run.items = progress.battleItems;
+            run.consumeItem = [&](const std::string& id) {
+                Progress updated = progress;
+                const auto item = updated.battleItems.find(id);
+                if (item == updated.battleItems.end() || item->second <= 0) return false;
+                if (--item->second == 0) updated.battleItems.erase(item);
+                try {
+                    if (!progressPath.empty()) saveProgress(progressPath, updated, nowSeconds());
+                } catch (const std::exception&) {
+                    return false;
+                }
+                progress = std::move(updated);
+                return true;
+            };
+        }
+        run.ownedPlants = progress.unlockedPlants;
+        run.ownedPlants.insert(run.ownedPlants.end(), progress.seeds.begin(), progress.seeds.end());
+        BattleRunResult result = runBattleLevel(catalog, levelId, run);
+        rewards = std::move(result.rewards);
+        gardenBoostsUsed = std::move(result.gardenBoostsUsed);
         attempt.status = result.status;
         attempt.outcome = result.attempt;
         attempt.quit = result.quit;
@@ -189,13 +293,28 @@ GameAttempt playBattle(const Catalog& catalog, Progress& progress, const std::fi
             attempt.status = "playing";
         } else {
             std::string status;
-            attempt.outcome = autoPlayLevel(catalog, levelId, seconds, options.seed, &status);
+            attempt.outcome = autoPlayLevel(catalog, levelId, seconds, options.seed, &status, &progress);
             attempt.status = status;
         }
     }
     if (!attempt.quit && (attempt.status == "won" || attempt.status == "lost")) {
-        attempt.stars = settleAttempt(progressPath, progress, starTable, levelId, attempt.outcome,
+        Progress updated = progress;
+        const auto& world = catalog.levels.at(levelId).world;
+        const bool manualPlay = options.autoPlaySeconds <= 0 && !options.headless && options.frames <= 0;
+        const auto date = manualPlay ? localToday() : std::string{};
+        if (!rewards.empty()) (void)applyRewards(updated, rewards, date);
+        for (const auto& plant : gardenBoostsUsed) {
+            const auto boost = updated.gardenBoosts.find(plant);
+            if (boost != updated.gardenBoosts.end() && --boost->second <= 0)
+                updated.gardenBoosts.erase(boost);
+        }
+        if (attempt.outcome.won && !date.empty() && catalog.worlds.contains(world)) {
+            auto& wins = updated.daily[date].adventureWins;
+            wins = std::min(5, wins + 1);
+        }
+        attempt.stars = settleAttempt(progressPath, updated, starTable, levelId, attempt.outcome,
                                       nowSeconds());
+        progress = std::move(updated);
         attempt.saved = true;
         // A won battle is the only way out of a battle screen, so the next "continue" is this level
         // plus one. That is the flow's own rule (`pickNextLevel`), reused rather than re-derived.
@@ -335,6 +454,7 @@ void windowLoop(const Catalog& catalog, Progress& progress, const std::filesyste
     while (running) {
         MenuOptions menu;
         menu.assetRoot = assetRoot;
+        menu.contentRoot = contentRoot;
         menu.progressFile = progressPath;
         menu.frames = 0;
         const MenuResult picked = runMainMenu(catalog, progress, menu);
@@ -353,19 +473,23 @@ void windowLoop(const Catalog& catalog, Progress& progress, const std::filesyste
                 WorldMapScreenOptions screen;
                 screen.assetRoot = assetRoot;
                 screen.progressFile = progressPath;
-                screen.frames = 0;
-                const WorldMapScreenResult world = runWorldMapScreen(catalog, map, screen);
-                result.screens.push_back("worldmap");
-                if (world.enteredWorld.empty()) continue;  // Esc: back to the menu
-                LevelSelectOptions list;
-                list.assetRoot = assetRoot;
-                list.worldId = world.enteredWorld;
-                list.progressFile = progressPath;
-                list.frames = 0;
-                const LevelSelectResult chosen = runLevelSelect(catalog, progress, list);
-                result.screens.push_back("levelselect");
-                level = chosen.selectedLevel;
-                if (level.empty()) continue;  // Esc from the list: back to the menu
+                while (true) {
+                    const WorldMapScreenResult world = runWorldMapScreen(catalog, map, screen);
+                    result.screens.push_back("worldmap");
+                    if (world.enteredWorld.empty()) break;
+                    LevelSelectOptions list;
+                    list.assetRoot = assetRoot;
+                    list.worldId = world.enteredWorld;
+                    list.progressFile = progressPath;
+                    const LevelSelectResult chosen = runLevelSelect(catalog, progress, list);
+                    result.screens.push_back("levelselect");
+                    if (chosen.backToMap) {
+                        screen.initialWorld = world.enteredWorld;
+                        continue;
+                    }
+                    level = chosen.selectedLevel;
+                    break;
+                }
                 break;
             }
             default:
@@ -388,6 +512,9 @@ GameLoopResult playGame(const std::filesystem::path& contentRoot,
                         const std::filesystem::path& assetRoot, const GameLoopOptions& options) {
     GameLoopResult result;
     const Catalog catalog = loadCatalog(contentRoot);
+    if (!options.level.empty() && !catalog.levels.contains(options.level)) {
+        throw std::runtime_error("game loop: the catalog ships no level named " + options.level);
+    }
     const StarTable starTable = loadStarTable(contentRoot / "stars.json");
     Progress progress;
     if (!progressPath.empty()) {
@@ -433,6 +560,12 @@ GameLoopResult playGame(const std::filesystem::path& contentRoot,
     }
 #ifdef PVZ_ENABLE_DESKTOP
     if (!options.headless && options.frames <= 0) {
+        sdl::ScreenSession window;
+        if (!options.level.empty()) {
+            result.screens.push_back("battle");
+            result.attempts.push_back(
+                playBattle(catalog, progress, progressPath, assetRoot, starTable, options.level, options));
+        }
         windowLoop(catalog, progress, contentRoot, progressPath, assetRoot, starTable, options, result);
     } else {
         walkScreens(catalog, progress, progressPath, assetRoot, starTable, options, result);

@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <iostream>
+#include <map>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -344,7 +345,8 @@ void testUnmodelledKinds(const Catalog& catalog) {
         "gems have a save field since T77 and must not be reported unmodelled");
   check(unmodelledOf(gain, "mower") == 0,
         "lawn mowers have a save field since T77 and must not be reported unmodelled");
-  check(unmodelledOf(gain, "sprout") > 0, "sprouts have no save field and must be reported");
+  check(unmodelledOf(gain, "sprout") == 0 && gain.sprouts == 12,
+        "the five-kill sprout drops are delivered to the garden");
   check(unmodelledOf(gain, "sun") == 0,
         "the whack sun rows belong to the whack minigame, not to a normal level");
   // The reported kinds stay sorted, so a CLI reader can diff two runs.
@@ -409,6 +411,7 @@ void testGemMowerLand(const Catalog& catalog) {
   check(delta.gems == 6, "the delta reports the gems, got " + std::to_string(delta.gems));
   check(progress.mowers == 10, "the save holds the mowers, got " + std::to_string(progress.mowers));
   check(delta.mowers == 10, "the delta reports the mowers, got " + std::to_string(delta.mowers));
+  check(progress.sprouts == 12 && delta.sprouts == 12, "the garden receives all twelve sprouts");
 
   Json summary = Json::object();
   addRewardReceipt(summary, delta, table);
@@ -844,6 +847,46 @@ void testLandingReceiptIsConditional() {
         "a second settle adds no key, got " + repeat.dump());
 }
 
+void testRiftBatteryPaysOnlyOnClear(const Catalog& catalog) {
+  auto level = wonLevel(catalog, "mausoleum_40");
+  engine::WorldOptions options;
+  options.mechanics = false;
+  engine::World world(catalog, level, 104, options);
+  const auto flushMinions = [&world] {
+    for (const auto& enemy : world.zombies()) {
+      if (!enemy.isBoss && enemy.alive) world.removeZombie(enemy.id);
+    }
+  };
+  for (int tick = 0; tick <= 60 * 61; ++tick) {
+    world.step();
+    flushMinions();
+  }
+  const RewardTable empty;
+  const auto pending = settleRewards(empty, world, level.world, "pkg_0576");
+  check(pending.empty(), "battery deposits must stay pending while the boss survives");
+  std::map<std::string, int> deposits;
+  for (const auto& event : world.events()) {
+    if (event.at("type") == "rift_battery_charge") ++deposits[event.at("details").at("drop").get<std::string>()];
+  }
+  check(deposits.size() == 4, "the default Rift must earn all four battery reward types in 61 seconds");
+  for (int phase = 0; phase < 5; ++phase) {
+    const auto stage = world.bossStates().front();
+    world.damageZombie(stage.id, stage.hp + 1);
+  }
+  for (int tick = 0; tick < 600 && !world.finished(); ++tick) {
+    world.step();
+    flushMinions();
+  }
+  const auto paid = settleRewards(empty, world, level.world, "pkg_0576");
+  check(world.status() == "won" && paid.coins == 100 * deposits.at("GoldCoin") + 10 * deposits.at("SilverCoin") &&
+        paid.gems == deposits.at("Gem") && paid.sprouts == deposits.at("Sprout"),
+        "a Rift clear must settle each battery deposit in its own currency");
+  Progress save;
+  const auto granted = applyRewards(save, paid);
+  check(granted.coins == paid.coins && granted.gems == paid.gems && granted.sprouts == paid.sprouts,
+        "Rift coins, gems and sprouts must reach the existing save");
+}
+
 }  // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -877,6 +920,7 @@ int wmain(int argc, wchar_t** argv) {
     testOldSaveLandsAndRoundTrips(fs::path(argv[2]));
     testReportShape();
     testLandingReceiptIsConditional();
+    testRiftBatteryPaysOnlyOnClear(catalog);
 
     std::cout << "rewards tests passed\n";
     return 0;

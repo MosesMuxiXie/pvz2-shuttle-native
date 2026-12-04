@@ -3,17 +3,23 @@
 #include "achievements_view.hpp"
 #include "almanac_view.hpp"
 #include "audio/audio_runtime.hpp"
+#include "battle_view.hpp"
 #include "daily_view.hpp"
+#include "offline_trials.hpp"
 #include "engine/plantfood.hpp"  // engine::generatedDir() for the metagame table
 #include "garden_view.hpp"
 #include "news.hpp"
+#include "reimagined_ui.hpp"
 #include "sdl_support.hpp"
 #include "settings_view.hpp"
 #include "shop_view.hpp"
 #include "text.hpp"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
+#include <cmath>
+#include <ctime>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -31,16 +37,15 @@ SDL_Color rgb(int r, int g, int b, int a = 255) {
 }
 
 struct Palette {
-    SDL_Color page = rgb(16, 24, 30);
-    SDL_Color panel = rgb(26, 37, 45);
-    SDL_Color item = rgb(34, 47, 56);
-    SDL_Color itemSelected = rgb(52, 82, 66);
-    SDL_Color itemDisabled = rgb(28, 32, 37);
-    SDL_Color ink = rgb(238, 238, 226);
-    SDL_Color muted = rgb(150, 164, 168);
-    SDL_Color accent = rgb(150, 216, 96);
-    SDL_Color warn = rgb(226, 168, 96);
+    SDL_Color page = rgb(15, 33, 37);
+    SDL_Color muted = rgb(208, 213, 193);
 };
+
+SDL_FRect menuItemRect(int index) {
+    if (index < 2) return {58, 296 + index * 76.0f, 374, 62};
+    if (index == 9) return {1122, 652, 120, 38};
+    return {58 + (index - 2) * 168.0f, 568, 156, 64};
+}
 
 // One menu entry. `enabled` is decided once, from the save, so the picture and the JSON cannot
 // disagree about whether "continue" was clickable.
@@ -55,57 +60,62 @@ void fill(SDL_Renderer* renderer, const SDL_FRect& rect, SDL_Color color) {
     sdl::require(SDL_RenderFillRect(renderer, &rect), "fill rectangle");
 }
 
-void border(SDL_Renderer* renderer, const SDL_FRect& rect, SDL_Color color) {
-    sdl::require(SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a), "set draw color");
-    sdl::require(SDL_RenderRect(renderer, &rect), "draw rectangle");
-}
-
-bool artExists(const std::filesystem::path& file) {
-    std::error_code error;
-    return std::filesystem::is_regular_file(file, error);
-}
-
-// Paints `texture` into `dst`; a missing texture draws nothing, which is how every artwork below
-// degrades to the flat palette instead of failing the screen.
-void drawArt(SDL_Renderer* renderer, SDL_Texture* texture, const SDL_FRect& dst) {
-    if (texture == nullptr) return;
-    sdl::require(SDL_RenderTexture(renderer, texture, nullptr, &dst), "draw artwork");
-}
-
-// Centre-cropped cover: the whole frame is filled and whatever hangs over is clipped. `bias` 0
-// hangs the crop on the top edge, 1 on the bottom — the world thumbnails want the lower half.
-void drawCover(SDL_Renderer* renderer, SDL_Texture* texture, float bias) {
-    if (texture == nullptr) return;
-    float w = 0.0f, h = 0.0f;
-    sdl::require(SDL_GetTextureSize(texture, &w, &h), "measure artwork");
-    if (w <= 0.0f || h <= 0.0f) return;
-    const float scale = std::max(kWidth / w, kHeight / h);
-    const float dw = w * scale, dh = h * scale;
-    drawArt(renderer, texture, SDL_FRect{(kWidth - dw) / 2.0f, (kHeight - dh) * bias, dw, dh});
-}
-
-// Nine-slice: the four corners keep their pixels and the edges and centre stretch, so one 128x128
-// panel becomes any rectangle without smearing its border.
-void drawNineSlice(SDL_Renderer* renderer, SDL_Texture* texture, const SDL_FRect& dst,
-                   float slice) {
-    if (texture == nullptr) {
-        fill(renderer, dst, rgb(24, 36, 42, 230));
-        return;
-    }
-    float w = 0.0f, h = 0.0f;
-    sdl::require(SDL_GetTextureSize(texture, &w, &h), "measure panel artwork");
-    const float s = std::min({slice, w / 3.0f, h / 3.0f});
-    const float dx[4] = {dst.x, dst.x + s, dst.x + dst.w - s, dst.x + dst.w};
-    const float dy[4] = {dst.y, dst.y + s, dst.y + dst.h - s, dst.y + dst.h};
-    const float sx[4] = {0.0f, s, w - s, w};
-    const float sy[4] = {0.0f, s, h - s, h};
-    for (int row = 0; row < 3; ++row) {
-        for (int col = 0; col < 3; ++col) {
-            const SDL_FRect src{sx[col], sy[row], sx[col + 1] - sx[col], sy[row + 1] - sy[row]};
-            const SDL_FRect patch{dx[col], dy[row], dx[col + 1] - dx[col], dy[row + 1] - dy[row]};
-            if (patch.w <= 0.0f || patch.h <= 0.0f) continue;
-            sdl::require(SDL_RenderTexture(renderer, texture, &src, &patch), "draw panel patch");
+void navigationSymbol(SDL_Renderer* renderer, int index, float x, float y) {
+    const auto line = [&](std::initializer_list<SDL_FPoint> points) {
+        std::array<SDL_FPoint, 12> scaled{}, shadow{};
+        int count = 0;
+        for (const auto& point : points) {
+            scaled[count] = {x + point.x, y + point.y};
+            shadow[count++] = {x + point.x, y + point.y + 1.5f};
         }
+        sdl::require(SDL_SetRenderDrawColor(renderer, 36, 26, 18, 255), "shade menu icon");
+        sdl::require(SDL_RenderLines(renderer, shadow.data(), count), "shade menu icon");
+        sdl::require(SDL_SetRenderDrawColor(renderer, 255, 219, 147, 255), "light menu icon");
+        sdl::require(SDL_RenderLines(renderer, scaled.data(), count), "draw menu icon");
+    };
+    switch (index) {
+        case 2:
+            line({{0, 3}, {7, 2}, {12, 5}, {17, 2}, {24, 3}, {24, 18}, {17, 17}, {12, 20},
+                  {7, 17}, {0, 18}, {0, 3}});
+            line({{12, 5}, {12, 20}});
+            break;
+        case 3:
+            line({{4, 9}, {20, 9}, {17, 19}, {7, 19}, {4, 9}});
+            line({{12, 9}, {12, 4}, {18, 0}, {18, 5}, {12, 7}, {6, 4}, {6, 0}, {12, 4}});
+            break;
+        case 4:
+            line({{5, 1}, {19, 1}, {19, 8}, {15, 12}, {9, 12}, {5, 8}, {5, 1}});
+            line({{5, 4}, {1, 4}, {1, 7}, {5, 10}});
+            line({{19, 4}, {23, 4}, {23, 7}, {19, 10}});
+            line({{12, 12}, {12, 18}, {6, 18}, {18, 18}});
+            break;
+        case 5:
+            line({{2, 4}, {22, 4}, {22, 19}, {2, 19}, {2, 4}});
+            line({{2, 8}, {22, 8}});
+            line({{7, 1}, {7, 6}});
+            line({{17, 1}, {17, 6}});
+            line({{8, 14}, {11, 17}, {17, 12}});
+            break;
+        case 6:
+            line({{3, 4}, {22, 4}});
+            line({{3, 10}, {22, 10}});
+            line({{3, 16}, {22, 16}});
+            line({{9, 1}, {9, 7}});
+            line({{16, 7}, {16, 13}});
+            line({{11, 13}, {11, 19}});
+            break;
+        case 7:
+            line({{1, 8}, {23, 8}, {19, 19}, {5, 19}, {1, 8}});
+            line({{6, 8}, {12, 1}, {18, 8}});
+            line({{9, 11}, {10, 16}});
+            line({{15, 11}, {14, 16}});
+            break;
+        case 8:
+            line({{3, 2}, {21, 2}, {21, 18}, {3, 18}, {3, 2}});
+            line({{8, 7}, {17, 7}});
+            line({{8, 11}, {17, 11}});
+            line({{8, 15}, {14, 15}});
+            break;
     }
 }
 
@@ -152,7 +162,6 @@ void saveScreenSnapshot(SDL_Renderer* renderer, const std::filesystem::path& pat
 
 MenuResult runMainMenu(const Catalog& catalog, const Progress& progress,
                        const MenuOptions& options) {
-    (void)catalog;  // the menu is about the save, not the content: nothing here reads a level
     const auto fontFile = options.assetRoot / "ui/font_zh.ttc";
     if (!std::filesystem::is_regular_file(fontFile))
         throw std::runtime_error(pathUtf8(fontFile) + ": cannot open the Chinese font");
@@ -167,10 +176,6 @@ MenuResult runMainMenu(const Catalog& catalog, const Progress& progress,
     result.keys = progress.keys;
     result.cleared = progress.clearedLevels();
 
-    // Nine entries, fixed order: the two that walk into the game first, then the browsable tables,
-    // then the shop and the settings, then the way out. `items` is a vector rather than an array
-    // because the count is a UI decision that changed twice (three -> eight -> nine); every loop
-    // below already keys off `items.size()`.
     const std::vector<Item> items{
         {"继续游戏", MenuChoice::continueGame, hasAttempt},
         {"世界地图", MenuChoice::worldMap, true},
@@ -186,20 +191,15 @@ MenuResult runMainMenu(const Catalog& catalog, const Progress& progress,
     result.items = static_cast<int>(items.size());
 
     const bool headless = options.frames > 0;
-    sdl::Display display(headless, "PvZ 2 SHUTTLE - Main menu");
+    sdl::Display display(headless, "SHUTTLE Reimagined");
     auto* renderer = display.renderer.get();
     TextRenderer text(renderer, fontFile);
     const Palette palette;
-    // Artwork is optional: the repository ships it, but a bare checkout (or a fixture tree) must
-    // still draw a usable menu, so every load below is guarded and an empty handle means "skip it".
-    const std::filesystem::path artRoot = options.assetRoot;
-    sdl::Texture backdrop{nullptr, SDL_DestroyTexture};
-    if (artExists(artRoot / "ui" / "bg_home.jpg")) backdrop = sdl::texture(renderer, artRoot / "ui" / "bg_home.jpg");
-    sdl::Texture panel{nullptr, SDL_DestroyTexture};
-    if (artExists(artRoot / "ui" / "panel.png")) panel = sdl::texture(renderer, artRoot / "ui" / "panel.png");
-    sdl::Texture seed{nullptr, SDL_DestroyTexture};
-    if (artExists(artRoot / "ui" / "seedpacket.png"))
-        seed = sdl::texture(renderer, artRoot / "ui" / "seedpacket.png");
+    reimagined::Skin skin(renderer);
+    auto content = options.contentRoot;
+    if (content.empty() && !catalog.levels.empty())
+        content = catalog.levels.begin()->second.file.parent_path().parent_path();
+    const auto backdrop = reimagined::optionalArt(renderer, content / "visuals/reimagined-home.png");
     // The menu is what the game sounds like before anything happens: one looping theme and a click
     // per cursor move. `headless` keeps a screenshot run away from the sound card entirely.
     attachAudio(options.assetRoot, headless);
@@ -214,40 +214,39 @@ MenuResult runMainMenu(const Catalog& catalog, const Progress& progress,
     }
     MenuChoice choice = items[static_cast<std::size_t>(selected)].choice;
 
-    constexpr float kItemX = 400.0f;
-    constexpr float kItemW = 480.0f;
-    // Ten rows: 132 + 9*52 + 44 = 644, clear of the footer at 648. The three-row layout used
-    // 88 px boxes at 112 px steps; the boxes shrank three times as the meta screens, the shop
-    // and the local announcements landed.
-    constexpr float kItemH = 44.0f;
-    constexpr float kItemY = 132.0f;
-    constexpr float kItemStep = 52.0f;
-
     bool running = true;
     int frame = 0;
+    int mouseDown = -1;
+    std::vector<float> focus(items.size(), 0.f);
+    Uint64 previousFrame = SDL_GetTicks();
     while (running) {
         const int selectionBefore = selected;
         bool clicked = false;
+        bool quit = false;
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
-                choice = MenuChoice::quit;
+                quit = true;
                 running = false;
+            } else if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
+                mouseDown = -1;
             } else if (event.type == SDL_EVENT_KEY_DOWN) {
                 switch (event.key.key) {
                     case SDLK_ESCAPE:
-                        choice = MenuChoice::quit;
+                        quit = true;
                         running = false;
                         break;
+                    case SDLK_RIGHT:
                     case SDLK_DOWN:
                         selected = step(items, selected, +1);
                         break;
+                    case SDLK_LEFT:
                     case SDLK_UP:
                         selected = step(items, selected, -1);
                         break;
                     case SDLK_RETURN:
                     case SDLK_KP_ENTER:
-                        if (items[static_cast<std::size_t>(selected)].enabled) {
+                        if (!event.key.repeat && items[static_cast<std::size_t>(selected)].enabled) {
                             choice = items[static_cast<std::size_t>(selected)].choice;
                             running = false;
                         }
@@ -255,16 +254,27 @@ MenuResult runMainMenu(const Catalog& catalog, const Progress& progress,
                     default:
                         break;
                 }
-            } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+            } else if ((event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP) &&
+                       event.button.button == SDL_BUTTON_LEFT) {
+                if (!SDL_ConvertEventToRenderCoordinates(renderer, &event)) continue;
+                const SDL_FPoint point{event.button.x, event.button.y};
+                int hit = -1;
                 for (std::size_t i = 0; i < items.size(); ++i) {
-                    const SDL_FRect rect{kItemX, kItemY + static_cast<float>(i) * kItemStep, kItemW,
-                                         kItemH};
-                    if (event.button.x >= rect.x && event.button.x <= rect.x + rect.w &&
-                        event.button.y >= rect.y && event.button.y <= rect.y + rect.h &&
-                        items[i].enabled) {
-                        selected = static_cast<int>(i);
-                        clicked = true;
+                    const SDL_FRect bounds = menuItemRect(static_cast<int>(i));
+                    if (items[i].enabled && SDL_PointInRectFloat(&point, &bounds)) {
+                        hit = static_cast<int>(i);
+                        break;
                     }
+                }
+                if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                    mouseDown = hit;
+                } else {
+                    if (hit >= 0 && hit == mouseDown) {
+                        selected = hit;
+                        clicked = true;
+                        running = false;
+                    }
+                    mouseDown = -1;
                 }
             }
         }
@@ -273,87 +283,82 @@ MenuResult runMainMenu(const Catalog& catalog, const Progress& progress,
         if (clicked || selected != selectionBefore) playAudioClick();
         pumpAudio();
 
-        // The cursor's choice is the state, so a headless run reports what Enter would have done.
-        choice = items[static_cast<std::size_t>(selected)].choice;
+        choice = quit ? MenuChoice::quit : items[static_cast<std::size_t>(selected)].choice;
 
-        // Backdrop first, then a scrim: the home art is a photograph and a bare white caption on it
-        // is unreadable. Both are optional, so a checkout without artwork still gets a plain panel.
+        const SDL_FPoint pointer = reimagined::pointer(renderer, headless);
+        const Uint64 now = SDL_GetTicks();
+        const float change = headless || frame == 0 ? 1.f
+            : 1.f - std::exp(-static_cast<float>(now - previousFrame) / 67.f);
+        previousFrame = now;
+        sdl::beginFrame(renderer);
         sdl::require(SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND), "blend mode");
-        if (backdrop) {
-            drawCover(renderer, backdrop.get(), 0.0f);
-            fill(renderer, SDL_FRect{0, 0, kWidth, kHeight}, rgb(8, 14, 18, 168));
-        } else {
-            fill(renderer, SDL_FRect{0, 0, kWidth, kHeight}, palette.page);
-        }
+        fill(renderer, {0, 0, kWidth, kHeight}, palette.page);
+        reimagined::cover(renderer, backdrop.get(), {0, 0, kWidth, kHeight});
+        reimagined::wash(renderer, {0, 0, 780, kHeight}, rgb(8, 22, 25, 231), rgb(8, 22, 25, 0),
+                        rgb(12, 25, 25, 232), rgb(12, 25, 25, 0));
+        reimagined::wash(renderer, {0, 456, kWidth, 264}, rgb(12, 23, 21, 0), rgb(12, 23, 21, 0),
+                        rgb(13, 23, 20, 222), rgb(13, 23, 20, 209));
+        using reimagined::Material;
+        skin.frame({24, 541, 1232, 165}, Material::recess, 9);
+        reimagined::title(text, 53, 122, 84, "SHUTTLE");
+        reimagined::wash(renderer, {59, 211, 312, 2}, rgb(228, 172, 91, 235), rgb(228, 172, 91, 0),
+                        rgb(228, 172, 91, 235), rgb(228, 172, 91, 0));
+        reimagined::label(text, 60, 219, 28, reimagined::brass, "REIMAGINED");
 
-        fill(renderer, SDL_FRect{0, 0, kWidth, 76}, rgb(12, 20, 24, 232));
-        fill(renderer, SDL_FRect{0, 76, kWidth, 2}, palette.accent);
-        text.draw(40, 16, 32, palette.ink, "植物大战僵尸 2 · SHUTTLE 复刻");
-        text.draw(40, 50, 16, palette.muted, "S4 主菜单 · 回车确认 · Esc 退出");
-
-        const std::string stats = "★ " + std::to_string(result.stars) + "　钥匙 " +
-                                  std::to_string(result.keys) + "　已通关 " +
-                                  std::to_string(result.cleared) + " 关";
-        text.draw(kWidth - 40 - text.width(stats, 22), 26, 22, palette.accent, stats);
-
-        // One panel behind all ten rows: the rows themselves are cards inside it, which is what
-        // gives the column an edge instead of a row of floating slabs.
-        drawNineSlice(renderer, panel.get(),
-                      SDL_FRect{kItemX - 40.0f, kItemY - 28.0f, kItemW + 80.0f,
-                                static_cast<float>(items.size()) * kItemStep + 40.0f},
-                      28.0f);
+        const std::string stats = "星星 " + std::to_string(result.stars) + "   钥匙 " +
+                                  std::to_string(result.keys) + "   已通关 " +
+                                  std::to_string(result.cleared);
+        const float statsWidth = text.width(stats, 18);
+        skin.frame({1218 - statsWidth - 23, 25, statsWidth + 45, 47}, Material::recess, 5);
+        reimagined::label(text, 1218 - statsWidth, 36, 18, reimagined::cream, stats);
 
         for (std::size_t i = 0; i < items.size(); ++i) {
-            const SDL_FRect rect{kItemX, kItemY + static_cast<float>(i) * kItemStep, kItemW, kItemH};
-            const bool isSelected = static_cast<int>(i) == selected;
-            SDL_Color background = items[i].enabled ? palette.item : palette.itemDisabled;
-            if (isSelected) {
-                // Brighter than `itemSelected` alone: with the 6-pixel bar gone from the row's
-                // interior, the row itself has to carry the "this one" weight.
-                background = items[i].enabled ? rgb(66, 104, 80) : palette.item;
+            SDL_FRect bounds = menuItemRect(static_cast<int>(i));
+            const bool current = static_cast<int>(i) == selected;
+            const bool hover = items[i].enabled && SDL_PointInRectFloat(&pointer, &bounds);
+            const bool down = hover && mouseDown == static_cast<int>(i);
+            focus[i] = std::lerp(focus[i], current || hover ? 1.f : 0.f, change);
+            if (focus[i] > .03f) {
+                reimagined::glow(renderer, bounds.x + bounds.w * .5f, bounds.y + bounds.h * .5f,
+                                 bounds.w * .70f, bounds.h * .92f,
+                                 rgb(238, 174, 101, static_cast<int>(126 * focus[i])));
             }
-            fill(renderer, SDL_FRect{rect.x, rect.y, rect.w, rect.h}, rgb(background.r, background.g,
-                                                                         background.b, 236));
-            if (isSelected) {
-                border(renderer, rect, palette.accent);
-                // The cursor is a 6-pixel bar flush with the row's own left edge, plus a lighter
-                // row: the old 6x6 dot floated inside the row and read as a broken icon. The bar
-                // lives inside the row, so no row loses horizontal space and the labels cannot
-                // shift as the cursor moves.
-                fill(renderer, SDL_FRect{rect.x, rect.y, 6.0f, rect.h}, palette.accent);
-                // The seed packet marks the cursor: the same artwork the battle seed bank uses, so
-                // "this is the row Enter acts on" reads without a legend.
-                drawArt(renderer, seed.get(),
-                        SDL_FRect{rect.x - 52.0f, rect.y + 4.0f, 40.0f, 36.0f});
+            const Material material = !items[i].enabled ? Material::locked :
+                i == 9 ? Material::bronze :
+                current ? Material::leaf : i < 2 ? Material::violet : Material::dark;
+            skin.button(bounds, material, hover, down);
+            if (down) bounds.y += 2;
+            const int size = i < 2 ? 27 : 20;
+            const SDL_Color color = items[i].enabled ? reimagined::cream : palette.muted;
+            if (i >= 2 && i < 9) {
+                navigationSymbol(renderer, static_cast<int>(i), bounds.x + bounds.w * .5f - 12, bounds.y + 9);
+                reimagined::centered(text, bounds.x + bounds.w * .5f, bounds.y + 30, size, color, items[i].label);
+            } else if (i == 9) {
+                reimagined::centered(text, bounds.x + bounds.w * .5f, bounds.y + 5, size, color, items[i].label);
+            } else {
+                reimagined::label(text, bounds.x + 20, bounds.y + 12, size, color, items[i].label);
             }
-
-            const SDL_Color inkColor = items[i].enabled ? palette.ink : palette.muted;
-            // One baseline for every row: the label sits on the same x/y whatever the row state, so
-            // the ten lines read as a column rather than a staircase.
-            text.draw(rect.x + 32, rect.y + 16, 26, inkColor, items[i].label);
-            if (!items[i].enabled) {
-                // Says *why* it cannot be picked: a greyed-out "continue" with no reason reads as
-                // a bug rather than as "you have not played yet". Right-aligned so it never collides
-                // with the label, whatever the label's width.
-                const std::string reason = "没有可继续的存档";
-                text.draw(rect.x + rect.w - 18 - text.width(reason, 16), rect.y + 20, 16, palette.warn,
-                          reason);
+            if (i < 2 && items[i].enabled) {
+                const float right = bounds.x + bounds.w - 27;
+                const float middle = bounds.y + bounds.h * .5f;
+                const SDL_FPoint arrow[]{{right - 10, middle - 8}, {right, middle}, {right - 10, middle + 8}};
+                sdl::require(SDL_SetRenderDrawColor(renderer, 255, 226, 157, 255), "color menu arrow");
+                sdl::require(SDL_RenderLines(renderer, arrow, 3), "draw menu arrow");
+            } else if (!items[i].enabled) {
+                const std::string reason = "暂无存档";
+                text.draw(bounds.x + bounds.w - 20 - text.width(reason, 16), bounds.y + 20, 16,
+                          palette.muted, reason);
             }
         }
 
-        fill(renderer, SDL_FRect{0, 660, kWidth, 60}, rgb(10, 17, 21, 210));
-        text.draw(40, 672, 18, palette.muted, "↑↓ 选择 · 回车确认 · Esc 退出");
-        if (!options.progressFile.empty()) {
-            text.draw(40, 696, 16, palette.muted, "存档：" + pathUtf8(options.progressFile));
-        }
-
+        text.draw(58, 658, 16, palette.muted, "方向键选择    Enter 确认    Esc 退出");
+        const auto bounds = menuItemRect(selected);
         result.selected = selected;
-        result.selectedRect = ScreenRect{kItemX, kItemY + static_cast<float>(selected) * kItemStep,
-                                         kItemW, kItemH};
+        result.selectedRect = ScreenRect{bounds.x, bounds.y, bounds.w, bounds.h};
         result.choice = choice;
 
         if (!options.snapshot.empty()) saveScreenSnapshot(renderer, options.snapshot);
-        sdl::require(SDL_RenderPresent(renderer), "present main menu");
+        sdl::present(renderer, "present main menu");
         ++frame;
         if (headless && frame >= options.frames) break;
         if (!headless) SDL_Delay(16);
@@ -388,11 +393,17 @@ bool openMetaScreen(MenuChoice choice, const std::filesystem::path& contentRoot,
                     const std::filesystem::path& progressPath, Progress& progress) {
     switch (choice) {
         case MenuChoice::almanac:
-            renderAlmanacHeadless(contentRoot, "plant", 0, 0, {}, progressPath, assetRoot);
+            renderAlmanacHeadless(contentRoot, "plant", 0, 0, {}, progressPath, assetRoot, &progress);
             return true;
-        case MenuChoice::garden:
-            renderGardenHeadless(contentRoot, 0, {}, assetRoot);
+        case MenuChoice::garden: {
+            GardenOptions screen;
+            screen.contentRoot = contentRoot;
+            screen.assetRoot = assetRoot;
+            screen.progressFile = progressPath;
+            screen.session = &progress;
+            (void)runGarden(loadGarden(contentRoot), 0, screen);
             return true;
+        }
         case MenuChoice::achievements: {
             const std::filesystem::path table = metagameTable(contentRoot);
             std::error_code error;
@@ -403,6 +414,7 @@ bool openMetaScreen(MenuChoice choice, const std::filesystem::path& contentRoot,
             screen.assetRoot = assetRoot;
             screen.progressFile = progressPath;
             screen.metagame = table;
+            screen.session = &progress;
             (void)meta::renderAchievementsHeadless(model, screen);
             return true;
         }
@@ -414,26 +426,52 @@ bool openMetaScreen(MenuChoice choice, const std::filesystem::path& contentRoot,
                                                : meta::DailyModel::loadShipped();
             meta::DailyOptions screen;
             screen.assetRoot = assetRoot;
-            (void)meta::renderDailyHeadless(model, screen);
+            screen.progressFile = progressPath;
+            screen.session = &progress;
+            screen.allowTrials = true;
+            while (true) {
+                const Json action = meta::renderDailyHeadless(model, screen);
+                screen.selectedId = action.value("returnToRow", std::string());
+                if (action.value("shop", false)) {
+                    (void)openMetaScreen(MenuChoice::shop, contentRoot, assetRoot, progressPath, progress);
+                    continue;
+                }
+                if (!action.contains("trial")) break;
+                const auto id = action.at("trial").get<std::string>();
+                const auto day = action.at("trialDate").get<std::string>();
+                const auto* trial = findOfflineTrial(id);
+                if (trial == nullptr) break;
+                Catalog catalog = loadCatalog(contentRoot);
+                catalog.levels.emplace(id, makeOfflineTrial(*trial, day, contentRoot));
+                BattleRunOptions battle;
+                battle.assetRoot = assetRoot;
+                battle.preferences = progress.battle;
+                const auto result = runBattleLevel(catalog, id, battle);
+                if (result.quit) continue;
+                Progress updated = progress;
+                if (recordOfflineTrialWin(updated, id, day, result.attempt)) {
+                    if (!progressPath.empty()) saveProgress(progressPath, updated, std::time(nullptr));
+                    progress = std::move(updated);
+                }
+            }
             return true;
         }
         case MenuChoice::shop: {
-            // The shop can write the save; re-read it afterwards so the next menu frame shows the
-            // new balance instead of the stale one.
+            // Shop transactions update the active profile and its save together.
             ShopScreenOptions screen;
             screen.contentRoot = contentRoot;
             screen.progressFile = progressPath;
             screen.assetRoot = assetRoot;
-            const Json receipt = runShop(screen);
-            if (!progressPath.empty() && receipt.contains("lastResult") &&
-                !receipt["lastResult"].is_null()) {
-                progress = loadProgress(progressPath);
-            }
+            screen.session = &progress;
+            (void)runShop(screen);
             return true;
         }
         case MenuChoice::news: {
             const std::filesystem::path table = news::locateAnnouncements(contentRoot);
-            news::renderNewsHeadless(table.empty() ? contentRoot : table, 0, {});
+            news::NewsOptions screen;
+            screen.assetRoot = assetRoot;
+            screen.frames = 0;
+            (void)news::renderNewsHeadless(news::loadNews(table.empty() ? contentRoot : table), screen);
             return true;
         }
         case MenuChoice::settings: {
@@ -441,9 +479,12 @@ bool openMetaScreen(MenuChoice choice, const std::filesystem::path& contentRoot,
             // values the player hears are the ones that get stored.
             SettingsOptions screen;
             screen.assetRoot = assetRoot;
+            screen.contentRoot = contentRoot;
             screen.state.audio = progress.audio;
+            screen.battle = progress.battle;
             const SettingsResult adjusted = runSettingsScreen(screen);
             progress.audio = adjusted.state.audio;
+            progress.battle = adjusted.battle;
             if (!progressPath.empty()) {
                 const auto now = std::chrono::duration_cast<std::chrono::seconds>(
                                      std::chrono::system_clock::now().time_since_epoch())

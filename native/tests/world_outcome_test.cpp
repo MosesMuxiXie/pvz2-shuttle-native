@@ -85,6 +85,109 @@ void testUnknownZombieTypeIsRejected(const pvz::Catalog& catalog) {
     check(world.spawnedZombies() == 0, "a refused spawn must not move the counter");
 }
 
+pvz::engine::WorldOptions challengeOptions() {
+    pvz::engine::WorldOptions options;
+    options.mechanics = false;
+    options.laneVariants = true;
+    return options;
+}
+
+void testCourierDeliversOnlyOnce(const pvz::Catalog& catalog) {
+    auto level = singleZombieLevel();
+    level.id = "frontyard_143";
+    level.waves.front().delay = 120;
+    pvz::engine::World world(catalog, level, 3, challengeOptions());
+    check(world.railCarts().size() == 1, "the rail relay must provide a cart even without a baked track");
+    const auto cart = world.railCarts().front();
+    check(world.plantOnCart("wallnut", cart.row, cart.col).empty(), "a live plant can ride the relay cart");
+    world.advance(45);
+    int delivered = 0;
+    for (const auto& event : world.events())
+        if (event.at("type") == "courier_delivery") ++delivered;
+    check(delivered == 1, "the planted cart must deliver exactly one supply shipment");
+}
+
+void testDuelWinsOnCombatScore(const pvz::Catalog& catalog) {
+    auto level = singleZombieLevel();
+    level.id = "egypt_9";
+    auto later = level.waves.front();
+    later.delay = 300;
+    level.waves.push_back(later);
+    pvz::engine::World world(catalog, level, 4, challengeOptions());
+    world.advance(2.2);
+    const auto first = world.zombies().front().id;
+    world.damageZombie(first, 100000, true);
+    world.step();
+    check(world.status() == "won" && world.spawnedZombies() == 1,
+          "the duel must end at its score target while later campaign waves are still pending");
+}
+
+void testBonusDefenseLosesOnCrossing(const pvz::Catalog& catalog) {
+    auto level = singleZombieLevel();
+    level.id = "pirate_16";
+    level.waves.front().delay = 120;
+    pvz::engine::World world(catalog, level, 3, challengeOptions());
+    check(world.spawnZombieAt("basic", 0, 2.1), "the line fixture needs a live attacker");
+    const auto id = world.zombies().front().id;
+    world.step();
+    world.zombieById(id)->x = 1.8;
+    world.step();
+    check(world.status() == "lost" && world.leakedZombies() == 0,
+          "crossing the guard line must lose before reaching a mower or the house");
+}
+
+void testDuelCountdownStartsAfterPreparation(const pvz::Catalog& catalog) {
+    auto level = singleZombieLevel();
+    level.id = "egypt_8";
+    level.waves.front().delay = 300;
+    pvz::engine::World world(catalog, level, 5, challengeOptions());
+    world.advance(120);
+    check(world.waitingForLastStand() && !world.finished(), "setup cannot spend the duel time budget");
+    check(world.startLastStand(), "the prepared duel must start");
+    world.advance(179);
+    check(!world.finished(), "duel time is measured from the start signal");
+    world.advance(2);
+    check(world.status() == "lost", "an empty score loses at the duel deadline");
+}
+
+void testMarkedCellsHaveTheirOwnWinCondition(const pvz::Catalog& catalog) {
+    for (const bool nursery : {false, true}) {
+        auto level = singleZombieLevel();
+        level.id = nursery ? "pirate_5" : "future_67";
+        level.waves.clear();
+        pvz::engine::World world(catalog, level, 3, challengeOptions());
+        world.step();
+        check(world.status() == "playing", "a clear field is insufficient while the plots are empty");
+        check(world.challengeCells().size() == 3, "three local plots must be marked");
+        const std::vector<std::string> plants{"sunflower", "peashooter", "wallnut"};
+        for (std::size_t i = 0; i < plants.size(); ++i) {
+            const auto [row, col] = world.challengeCells()[i];
+            check(world.plant(plants[i], row, col).empty(), "a marked plot must accept a seed");
+        }
+        world.step();
+        if (nursery) {
+            check(world.status() == "playing", "new plantings still need time to take root");
+            world.advance(8.0);
+        }
+        check(world.status() == "won", "all three guarded or rooted plots must complete the level");
+    }
+}
+
+void testTinyEnemiesAlterMovementAndHealth(const pvz::Catalog& catalog) {
+    auto level = singleZombieLevel();
+    level.id = "frontyard_162";
+    pvz::engine::World standard(catalog, level, 3);
+    pvz::engine::World scaled(catalog, level, 3, challengeOptions());
+    check(standard.spawnZombie("basic", 1) && scaled.spawnZombie("basic", 1),
+          "both arenas accept the same baseline enemy");
+    check(scaled.zombies().front().hp < standard.zombies().front().hp,
+          "smaller enemies have lower actual health");
+    standard.step();
+    scaled.step();
+    check(scaled.zombies().front().x < standard.zombies().front().x,
+          "smaller enemies advance faster");
+}
+
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -100,6 +203,12 @@ int wmain(int argc, wchar_t** argv) {
         testUnwiredCountsFamiliesNotFrames(catalog);
         testRemovalIsNotAKill(catalog);
         testUnknownZombieTypeIsRejected(catalog);
+        testCourierDeliversOnlyOnce(catalog);
+        testDuelWinsOnCombatScore(catalog);
+        testBonusDefenseLosesOnCrossing(catalog);
+        testDuelCountdownStartsAfterPreparation(catalog);
+        testMarkedCellsHaveTheirOwnWinCondition(catalog);
+        testTinyEnemiesAlterMovementAndHealth(catalog);
         std::printf("world outcome tests passed\n");
         return 0;
     } catch (const std::exception& error) {

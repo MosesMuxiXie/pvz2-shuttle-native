@@ -1,7 +1,9 @@
 #pragma once
+#include "challenge_rules.hpp"
 #include "../catalog.hpp"
 #include "boss.hpp"
 #include "director.hpp"
+#include "elements.hpp"
 #include "entity.hpp"
 #include "fusion.hpp"
 #include "mechanics.hpp"
@@ -9,6 +11,7 @@
 #include "rail.hpp"
 #include "tuning.hpp"
 #include "vase.hpp"
+#include <array>
 #include <map>
 #include <random>
 #include <set>
@@ -16,6 +19,9 @@
 #include <vector>
 
 namespace pvz::engine {
+
+struct LaneVariant;
+struct LevelPlantFood;
 
 /// Which original mechanics this world runs.
 ///
@@ -41,9 +47,10 @@ struct WorldOptions {
     /// `extra` and a rail level without its carts is not the level. Off means no cart is laid, no
     /// `rail_*` event is emitted and no `rail` key appears in `--run-level`.
     bool rail = true;
-    /// S5.8 (next task) drives elements; declared here so the call site does not have to
-    /// change again when that lands.
+    /// Use the authored elemental reactions for plant attacks.
     bool elements = false;
+    /// Apply the per-level Last Stand, Invisighoul and death explosion rules.
+    bool laneVariants = false;
     /// A1 (T80): the vasebreaker arcade. On by default. The mode itself is chosen by the level's own
     /// `extra.vasebreaker` flag, so switching this off replays such a level as an ordinary seed-bank
     /// level - which is what the reverse probe and a pre-A1 baseline comparison need.
@@ -56,6 +63,17 @@ struct WorldOptions {
     /// `--set-plant-level` byte-identical. The sheet's own cap is applied at construction, so a save
     /// asking for level 99 cannot walk off the ladder once per shot.
     std::map<std::string, int> plantLevels;
+    /// A positive tray capacity enables the player's collecting and feeding interactions.
+    int plantFoodCapacity = 0;
+    int startingPlantFood = 0;
+    std::set<std::string> gardenBoosts;
+};
+
+struct PlantFoodPickup {
+    EntityId id = 0;
+    int row = 0;
+    double x = 0;
+    std::uint64_t expires = 0;
 };
 
 /// What a feed does to one plant, as the view needs to read it.
@@ -78,6 +96,20 @@ struct BossState {
     double maxHp = 0;
     int idleTicks = 0;
     int stunTicks = 0;
+    int row = 0;
+    double column = 0.0;
+    std::uint64_t castRemainingTicks = 0;
+    std::string castAction;
+    int targetRow = -1;
+    int targetColumn = -1;
+    std::vector<std::pair<int, int>> targets;
+    BossPhase phase = BossPhase::idle;
+    std::uint64_t phaseElapsedTicks = 0, phaseTotalTicks = 0;
+    std::uint64_t actionElapsedTicks = 0, actionTotalTicks = 0;
+    double renderRow = 0.0, renderColumn = 0.0;
+    bool canInterrupt = false;
+    std::uint64_t rocketFlightTicks = 0, rocketFlightElapsedTicks = 0;
+    bool rocketInFlight = false;
 };
 
 /// The engine kernel: geometry, entity pool, economy, win/lose and hashing.
@@ -124,13 +156,23 @@ class World {
     /// The plants currently under the effect, for the view.
     std::vector<PlantFoodState> plantFoodStates() const;
     const PlantFoodTable* plantFoodTable() const { return plantFood_; }
+    const std::vector<PlantFoodPickup>& plantFoodPickups() const { return plantFoodPickups_; }
+    int plantFoodCapacity() const;
+    int plantFoodCharges() const { return plantFoodCharges_; }
+    bool plantFoodPurchaseSuppressed() const;
+    bool collectPlantFood(EntityId id);
+    bool usePlantFood(EntityId id);
+    bool gardenBoostReady(const std::string& type) const;
+    const std::set<std::string>& gardenBoostsUsed() const { return gardenBoostsUsed_; }
+    bool canUseBattleItem(const std::string& item, EntityId id);
+    bool useBattleItem(const std::string& item, EntityId id);
 
     // ---- fusion (S5.7) ----------------------------------------------------
     /// Fuse two plants standing on the same or adjacent cells. The pair is looked up in the
     /// sheet's 85 recipes; on a hit both plants are removed and `result` is built on the
-    /// first one's cell. The result's cost is charged without a balance check - fusion is a
-    /// combination, not a purchase - and the `fusion` event records what happened.
-    bool tryFuse(EntityId a, EntityId b);
+    /// first one's cell. With `requireSun`, reject before spending when the result's cost exceeds
+    /// the bank. Scripted replays can still reproduce their historical behavior.
+    bool tryFuse(EntityId a, EntityId b, bool requireSun = false);
     /// Fusion count, the other half of the S5.7 hashed state.
     std::size_t fusions() const { return fusions_; }
     const FusionTable* fusionTable() const { return fusion_; }
@@ -150,12 +192,13 @@ class World {
     /// Stage actions the sheet declares but the kernel does not implement (breath, imp
     /// throws, speaker rays). Counted once per activation, never thrown.
     std::size_t bossActionUnwired() const { return bossActionUnwired_; }
-    /// Boss levels whose marker resolved to nothing (4 of the 68 `zomboss` levels name a
-    /// world the sheet has no boss for). Counted, and recorded as a `boss_unavailable` event.
+    /// Unresolved encounter markers, also reported as `boss_unavailable` events.
     std::size_t bossUnavailable() const { return bossUnavailable_; }
     const BossTable* bossTable() const { return bossTable_; }
     /// Live staged bosses, for the view.
     std::vector<BossState> bossStates() const;
+    bool riftEncounter() const { return bossDefinition_ != nullptr && bossDefinition_->id == kRiftBoss; }
+    const RiftBatteryState& riftBattery() const { return riftBattery_; }
 
     // ---- level mechanics (S5.13) ------------------------------------------
     /// The row this level resolved to, or null when the level has no mechanics at all (which the
@@ -164,7 +207,9 @@ class World {
     const LevelMechanicsTable* mechanicsTable() const { return mechanicsTable_; }
     /// True when the level's cards come off a conveyor belt instead of a seed bank: planting
     /// costs no sun and there is no recharge, but a card must be in the belt's hand.
-    bool conveyorLevel() const { return mechanics_ != nullptr && mechanics_->hasConveyor(); }
+    bool conveyorLevel() const {
+        return mechanics_ != nullptr && mechanics_->hasConveyor() && !vaseBossWithSeedBank();
+    }
     /// The cards currently on the belt, oldest first. Taken by `plant()`.
     const std::vector<std::string>& conveyorCards() const { return conveyorCards_; }
     /// Grid items standing on the lawn (gravestones, puddles). Not plants: they block a cell and
@@ -242,6 +287,11 @@ class World {
     int frostWinds() const { return static_cast<int>(frostWaves_.size()); }
     /// `LevelMutatorMaxSunProps.maxSunOverride`; 0 means the level does not cap the bank.
     int sunCap() const { return sunCap_; }
+    bool nightMode() const;
+    int seedSlotsOverride() const;
+    int sunGoal() const { return sunGoal_; }
+    int collectedSuns() const { return collectedSuns_; }
+    std::uint64_t sunDeadline() const { return sunDeadline_; }
     /// The board mask of `BoardGridMapProps.Values` as the level declared it. The sheet gives the
     /// codes no meaning, so this is data: `boardGridMarkedCells()` counts the cells whose code is
     /// not 0, and nothing in the kernel turns a code into "planting is refused here".
@@ -258,6 +308,7 @@ class World {
     /// True when this level opened as a vasebreaker board: no seed bank, no sky sun, no wave
     /// director, and a lawn full of vases.
     bool vasebreaker() const { return vasebreaker_; }
+    bool vaseBossWithSeedBank() const;
     /// Vases still standing. A broken one leaves the list on the next `reap()`.
     const std::vector<VaseEntity>& vases() const { return vases_; }
     const VaseEntity* vaseAt(int row, int col) const;
@@ -373,6 +424,19 @@ class World {
     Snapshot snapshot() const;
     std::uint64_t hash() const;
     bool finished() const { return status_ != "playing"; }
+    bool waitingForLastStand() const { return lastStandWaiting_; }
+    bool startLastStand();
+    bool tideMode() const;
+    bool waterlogged(int col) const;
+    bool pumpTideColumn(int col);
+    std::uint64_t tidePumpReadyTick() const { return tidePumpReadyTick_; }
+    int columnGoal() const { return columnGoal_; }
+    int columnRelays() const { return static_cast<int>(chargedColumns_.size()); }
+    bool columnCharged(int col) const { return chargedColumns_.contains(col); }
+    ChallengeProgress challengeProgress() const;
+    const std::vector<std::pair<int, int>>& challengeCells() const { return challengeCells_; }
+    double outsizeScale() const;
+    static constexpr double guardLineColumn = 2.0;
 
     // ---- services used by behaviors / action runner / director ------------
     bool inBounds(int row, int col) const;
@@ -391,12 +455,17 @@ class World {
     // score: with an unconditional increment a 26-world smoke showed
     // `killed == mowerKills` everywhere, i.e. nothing died to a plant.
     void damageZombie(EntityId id, double amount, bool ignoreArmor = false, bool countsAsKill = true);
+    void strikeZombie(EntityId id, double amount, std::string_view element);
+    void plantStrikeZombie(EntityId id, double amount, EntityId sourcePlant);
     void removePlant(EntityId id);
     void removeZombie(EntityId id);
-    void explode(int row, double x, double radius, double damage, double splash);
+    void explode(int row, double x, double radius, double damage, double splash,
+                 EntityId sourcePlant = 0);
     EntityId spawnShot(int row, double x, double damage, const std::string& projectileType,
                        int pierce = 0, double splash = 0, double slow = 0, EntityId owner = 0);
-    EntityId spawnSun(double x, int row, int value);
+    EntityId spawnSun(double x, int row, int value, bool producedByPlant = false);
+    void applyZombieCondition(ZombieEntity& zombie, std::string_view kind, double seconds);
+    bool moldAt(int row, int col) const;
     void addSunToBank(int value);
     /// Presentation-only event (audio/visual hooks). Same stream as vent, exposed so the
     /// projectile step can report a hit without making vent public. Never hashed.
@@ -416,6 +485,8 @@ class World {
     /// The level this battle fights `type` at, after the sheet's own cap. 1 when nothing asked for
     /// a level, which is every run without `--set-plant-level`.
     int plantLevel(const std::string& type) const;
+    int plantSunCost(const std::string& type) const;
+    double plantPacketCooldown(const std::string& type) const;
     /// What the request actually became: `plant type -> clamped level`, only entries above 1.
     /// `--run-level` prints exactly this and nothing else, so a plain run keeps its old key set.
     const std::map<std::string, int>& plantLevelsApplied() const { return plantLevelsApplied_; }
@@ -425,6 +496,10 @@ class World {
     double levelDamage(const std::string& type, double current) const;
 
   private:
+    void dropPlantFood(int row, double x, bool scheduled = false);
+    void dropWavePlantFood(int wave);
+    void applyGardenBoost(const PlantEntity& plant);
+
     /// A spawn requested from inside the zombie loop, replayed after the loop ends.
     struct PendingSpawn {
         std::string type;
@@ -450,12 +525,22 @@ class World {
     void tickSkySun();
     void tickPlants();
     void tickZombies();
+    bool tickRangedZombie(ZombieEntity& zombie);
     void tickShots();
     void tickSuns();
     void tickMowers();
     void tickWaves();
     void reap();
     void resolveOutcome();
+    const MutatorSpec* activeMutatorProfile() const;
+    void configureMutatorProfile();
+    const PlantFamilyFactor* mutatorFactor(const std::string& plant) const;
+    bool finishMutatorObjectives();
+    void configureChallenges();
+    void tickChallenges();
+    void supplyCourierCart();
+    bool resolveChallengeOutcome();
+    void resolveDeathExplosions();
 
     // ---- rail carts (S3/A2) ------------------------------------------------
     /// Lay this level's carts. Reads the generated table first (empty today) and falls back to
@@ -476,7 +561,8 @@ class World {
     /// Fire everything whose delay has elapsed. Runs once per step, after `tickWaves`.
     void tickSpawners();
     /// Put one spawner arrival in the queue at `delaySeconds` from now.
-    void queueSpawnerZombie(SpawnerKind kind, const std::string& type, int row, double x, double delaySeconds);
+    void queueSpawnerZombie(const std::string& kind, const std::string& type, int row, double x,
+                           double delaySeconds, double fallSeconds = 0.0);
     /// The row a spawner row lands on: the pinned one when the sheet gave it, otherwise a draw
     /// from the spawner's own generator (never the wave RNG - a storm must not reshuffle the
     /// wave schedule of the level it happens in).
@@ -490,11 +576,20 @@ class World {
     // ---- boss (S5.8) ------------------------------------------------------
     /// Spawn the resolved boss once the whole wave schedule has been handed to the spawner.
     void trySpawnBoss();
+    const BossDefinition* bossDefinitionFor(const ZombieEntity& zombie) const;
     /// Enter the current stage: set the idle/stun timers and play that stage's fire
     /// windows. Called on spawn and again on every stage change.
     void activateBossStage(ZombieEntity& zombie);
     /// One tick of a staged boss: count down idle/stun, then fire whatever window is due.
     void tickBoss(ZombieEntity& zombie);
+    void startRiftBattery();
+    void tickRiftBattery();
+    std::size_t chooseBossAction(ZombieEntity& zombie, const BossStage& stage);
+    int sampleBossIdle(const BossStage& stage);
+    void finishBossCast(ZombieEntity& zombie, const BossStageAction& action, bool interrupted);
+    void resolveBossSkill(ZombieEntity& zombie, const BossStageAction& action);
+    void prepareBossTargets(ZombieEntity& zombie, const BossStageAction& action);
+    int resolveBossBoardSkill(ZombieEntity& zombie, const BossStageAction& action);
     /// Damage routed from `damageZombie`: only the current stage's hitPoints matter, and a
     /// single hit never skips a stage (overflow is dropped rather than carried).
     void damageBoss(ZombieEntity& zombie, double amount, bool countsAsKill);
@@ -551,6 +646,11 @@ class World {
     /// Null while the mechanic is switched off. The tables themselves are process-wide, so a
     /// thousand test worlds still parse the generated JSON exactly once.
     const PlantFoodTable* plantFood_ = nullptr;
+    const LevelPlantFood* levelFood_ = nullptr;
+    std::size_t levelFoodWave_ = 0;
+    std::vector<PlantFoodPickup> plantFoodPickups_;
+    int plantFoodCharges_ = 0;
+    std::set<std::string> gardenBoostsUsed_;
     const FusionTable* fusion_ = nullptr;
     std::size_t fusions_ = 0;
     /// Resolved once in the constructor so a level that names no boss costs nothing, and a
@@ -559,9 +659,30 @@ class World {
     BossSelection bossPick_;
     const BossDefinition* bossDefinition_ = nullptr;
     bool bossSpawned_ = false;
+    std::mt19937 bossRng_;
+    std::minstd_rand riftBatteryRng_;
+    RiftBatteryState riftBattery_;
+    std::array<std::uint64_t, 4> riftChargeTicks_{};
     std::size_t bossActionUnwired_ = 0, bossUnavailable_ = 0;
     /// S5.9: null when options_.projectiles is off, so spawnShot falls back to the old constants.
     const ProjectileTable* projectiles_ = nullptr;
+    const ElementRules* elementRules_ = nullptr;
+    const LaneVariant* laneVariant_ = nullptr;
+    ChallengeMode challenge_ = ChallengeMode::none;
+    int challengeTarget_ = 0;
+    int challengeCompleted_ = 0;
+    std::uint64_t challengeDuration_ = 0;
+    std::set<EntityId> guardsAhead_;
+    std::vector<std::pair<int, int>> challengeCells_;
+    std::map<std::pair<int, int>, std::pair<EntityId, std::uint64_t>> rooting_;
+    std::set<int> chargedColumns_;
+    int columnGoal_ = 0;
+    int drainedTideColumn_ = -1;
+    std::uint64_t tideDrainedUntil_ = 0;
+    std::uint64_t tidePumpReadyTick_ = 0;
+    bool lastStandWaiting_ = false;
+    std::uint64_t combatStartTick_ = 0;
+    std::vector<std::pair<int, double>> deathExplosions_;
     /// Ids already named in a `projectile_unknown` / `projectile_variant_fallback` event: one plant
     /// fires dozens of shots a minute, and a per-shot event buries the ones that matter.
     std::set<std::string> notedProjectiles_;
@@ -576,6 +697,12 @@ class World {
     std::map<std::string, int> mechanicUnknown_;
     std::size_t initialPlantsLaid_ = 0;
     int protectedPlants_ = 0;
+    bool mutatorMeasure_ = false;
+    int mutatorPeakPlants_ = 0;
+    int mutatorProducedSun_ = 0;
+    double mutatorFarthestDistance_ = 0;
+    std::uint64_t mutatorScore_ = 0;
+    std::map<std::string, int> mutatorConditions_;
     int protectFailures_ = 0;
     int unplacedProtectedPlants_ = 0;
     /// C55: what the sheet asked for, and whether the board had to be clamped to what it holds.
@@ -594,14 +721,14 @@ class World {
     /// paused/replayed tick cannot deal the same stones twice.
     int gravestonesServedWave_ = -1;
 
-    /// T66: one queued spawner arrival. Kept in `dueTick` order so the step loop only ever looks
-    /// at the head; `kind` is the `spawners.<kind>` name the run reports.
+    /// One queued spawner arrival. `kind` names its source in the run tally.
     struct QueuedSpawner {
         std::uint64_t dueTick = 0;
         std::string kind;
         std::string type;
         int row = 0;
         double x = 0.0;
+        std::uint64_t fallTicks = 0;
     };
     std::vector<QueuedSpawner> spawnerQueue_;
     /// Arrivals each wired kind actually produced, keyed like `mechanicUnknown`.
@@ -624,6 +751,10 @@ class World {
     int eventsServedWave_ = 0;
     /// Non-zero when the level's `maxSunOverride` caps the bank; every sun gain clamps to it.
     int sunCap_ = 0;
+    bool skySunEnabled_ = true;
+    int sunGoal_ = 0;
+    int collectedSuns_ = 0;
+    std::uint64_t sunDeadline_ = 0;
     /// The loaded board mask. Kept as data (see `boardGridMarked`).
     std::vector<std::vector<int>> boardGridCells_;
     int boardGridMarked_ = 0;

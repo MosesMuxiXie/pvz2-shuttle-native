@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 
@@ -122,7 +123,11 @@ void buildGrants(const Json& payload, ShopItem& item) {
       const std::string name = value.is_string() ? value.get<std::string>() : std::string();
       const auto raw = payload.find("value");
       const bool shaped = raw == payload.end() || raw->is_boolean() || raw->is_number();
-      if (!name.empty() && isSwitchSetting(name) && shaped) {
+      const auto amount = payload.find("amount");
+      if (item.offline && (name == "mints" || name == "sprouts") &&
+          amount != payload.end() && amount->is_number_integer() && *amount > 0 && *amount <= 999) {
+        item.grants.push_back({name == "mints" ? GrantKind::mints : GrantKind::sprouts, {}, *amount});
+      } else if (!name.empty() && isSwitchSetting(name) && shaped) {
         Grant grant{GrantKind::setting, name, Json()};
         // A switch with no explicit value means "on"; `{"setting":"muted","value":false}` means
         // off, and a number keeps its own value so `volume` survives intact.
@@ -172,20 +177,24 @@ const char* grantKindName(GrantKind kind) {
     case GrantKind::gems: return "gems";
     case GrantKind::plantfood_slots: return "plantfood_slots";
     case GrantKind::plantfood_refresh: return "plantfood_refresh";
+    case GrantKind::mints: return "mints";
+    case GrantKind::sprouts: return "sprouts";
+    case GrantKind::seed_packets: return "seed_packets";
+    case GrantKind::battle_item: return "battle_item";
     case GrantKind::setting: return "setting";
   }
   return "unknown";
 }
 
 Shop Shop::load(const std::filesystem::path& contentDir,
-                const std::filesystem::path& unlockFile) {
+                const std::filesystem::path& unlockFile, bool offline) {
   const std::filesystem::path shopPath = contentDir / "shop.json";
   return parse(readFile(shopPath), shopPath.string(), readFile(unlockFile),
-               unlockFile.string());
+               unlockFile.string(), offline);
 }
 
 Shop Shop::parse(const std::string& shopText, const std::string& shopOrigin,
-                 const std::string& unlockText, const std::string& unlockOrigin) {
+                 const std::string& unlockText, const std::string& unlockOrigin, bool offline) {
   const Json shop = parseJson(shopText, shopOrigin);
   const Json unlocks = parseJson(unlockText, unlockOrigin);
 
@@ -232,6 +241,11 @@ Shop Shop::parse(const std::string& shopText, const std::string& shopOrigin,
     item.itemType = text(entry, "item_type", shopOrigin);
     item.currency = text(entry, "currency", shopOrigin);
     item.price = number(entry, "price", shopOrigin);
+    item.offline = offline;
+    if (offline && (item.currency == "gem" || item.currency == "mint")) {
+      const char* key = item.currency == "gem" ? "price_gems" : "price_mints";
+      item.walletPrice = number(entry, key, shopOrigin, 0);
+    }
     item.implemented = flag(entry, "implemented");
     item.oneTime = flag(entry, "one_time");
     if (const auto payload = entry.find("payload");
@@ -292,7 +306,8 @@ Shop Shop::parse(const std::string& shopText, const std::string& shopOrigin,
       ++out.unmodelledCurrency_;
     }
     if (spendable && item.implemented && item.payloadModelled &&
-        item.unlock != UnlockKind::stars && item.unlock != UnlockKind::unknown) {
+        (item.unlock != UnlockKind::stars || offline) && item.unlock != UnlockKind::unknown &&
+        (!offline || (item.currency != "gem" && item.currency != "mint") || item.walletPrice > 0)) {
       ++out.buyable_;
     }
     if (freebie && item.price != 0) {
@@ -307,6 +322,61 @@ Shop Shop::parse(const std::string& shopText, const std::string& shopOrigin,
     out.items_.push_back(std::move(item));
   }
   out.missingRows_ = missing;
+  if (offline) {
+    const auto importedRows = out.items_.size();
+    const auto add = [&out](const char* id, const char* name, const char* type, const char* currency,
+                            int price, Grant grant, const char* costumePlant = "") {
+      if (out.index_.contains(id)) return;
+      ShopItem item;
+      item.id = id;
+      item.nameZh = name;
+      item.category = "items";
+      item.tab = "items";
+      item.itemType = type;
+      item.currency = currency;
+      item.price = price;
+      item.walletPrice = price;
+      item.offline = true;
+      item.costumePlant = costumePlant;
+      item.oneTime = !item.costumePlant.empty();
+      item.implemented = true;
+      item.payloadModelled = true;
+      item.payloadValue = grant.text;
+      item.grants.push_back(std::move(grant));
+      ++out.byCategory_[item.category];
+      ++out.byUnlockCategory_["local"];
+      ++out.byUnlock_[UnlockKind::none];
+      ++out.byCurrency_[item.currency];
+      ++out.buyable_;
+      out.index_.emplace(item.id, out.items_.size());
+      out.items_.push_back(std::move(item));
+    };
+    add("local_ice_charge", "凝冰补给 · 1 次", "battle_item", "coin", 180,
+        {GrantKind::battle_item, "ice_charge", 1});
+    add("local_gust_charge", "风推补给 · 1 次", "battle_item", "coin", 160,
+        {GrantKind::battle_item, "gust_charge", 1});
+    add("local_shock_charge", "电击补给 · 1 次", "battle_item", "coin", 250,
+        {GrantKind::battle_item, "shock_charge", 1});
+    add("local_peashooter_packets", "豌豆射手碎片 · 10 枚", "pinata", "gem", 3,
+        {GrantKind::seed_packets, "peashooter", 10});
+    add("local_sunflower_packets", "向日葵碎片 · 10 枚", "pinata", "gem", 3,
+        {GrantKind::seed_packets, "sunflower", 10});
+    add("local_wallnut_packets", "坚果碎片 · 10 枚", "pinata", "mint", 1,
+        {GrantKind::seed_packets, "wallnut", 10});
+    add("local_glasshouse_sprouts", "温室嫩芽 · 3 份", "sprout", "coin", 300,
+        {GrantKind::sprouts, {}, 3});
+    add("local_glasshouse_mint", "温室兑换券 · 1 份", "mint", "gem", 3,
+        {GrantKind::mints, {}, 1});
+    add("local_costume_dew", "露珠徽章 · 豌豆射手", "costume", "gem", 3,
+        {GrantKind::costume, "local_dew", {}}, "peashooter");
+    add("local_costume_amber", "琥珀徽章 · 向日葵", "costume", "gem", 3,
+        {GrantKind::costume, "local_amber", {}}, "sunflower");
+    add("local_costume_moss", "苔纹徽章 · 坚果", "costume", "gem", 3,
+        {GrantKind::costume, "local_moss", {}}, "wallnut");
+    std::rotate(out.items_.begin(), out.items_.begin() + importedRows, out.items_.end());
+    for (std::size_t index = 0; index < out.items_.size(); ++index)
+      out.index_.at(out.items_[index].id) = index;
+  }
   return out;
 }
 
@@ -320,79 +390,98 @@ bool owns(const Progress& progress, const std::string& itemId) {
          progress.purchases.end();
 }
 
-BuyResult purchase(const Shop& shop, const std::string& itemId, Progress& progress) {
+std::string purchaseRefusal(const ShopItem& item, const Progress& progress) {
+  if (item.oneTime && owns(progress, item.id)) return "already owned";
+  if (!item.implemented) return "not implemented in this client";
+  if (item.unlock == UnlockKind::stars && (!item.offline || progress.totalStars() < item.unlockStars)) {
+    return "star-gated: needs " + std::to_string(item.unlockStars) + " stars";
+  }
+  if (item.unlock == UnlockKind::unknown) return "unlock kind is unknown for this row";
+  const bool gem = item.currency == "gem";
+  const bool mint = item.currency == "mint";
+  const bool coin = item.currency == "coin";
+  if (!gem && !mint && !coin && item.currency != "free") {
+    return "currency " + item.currency + " is not modelled yet";
+  }
+  if (coin && item.price <= 0) return "item has no coin price";
+  if (!item.payloadModelled) {
+    if (item.undeliverable.empty()) return "row grants nothing this client models";
+    std::string named;
+    for (const auto& key : item.undeliverable) {
+      if (!named.empty()) named += ", ";
+      named += key;
+    }
+    return "payload " + named + " is not modelled yet";
+  }
+  if (item.offline && (gem || mint) && item.walletPrice <= 0) return "item has no wallet price";
+  const int cost = coin ? item.price : item.offline && (gem || mint) ? item.walletPrice : 0;
+  const int held = item.offline && gem ? progress.gems : item.offline && mint ? progress.mints : progress.coins;
+  if (held < cost) {
+    const char* unit = item.offline && gem ? "gems" : item.offline && mint ? "mints" : "coins";
+    return std::string("not enough ") + unit + " (need " + std::to_string(cost) + ", have " +
+           std::to_string(held) + ")";
+  }
+  if (item.offline) {
+    for (const auto& grant : item.grants) {
+      const int amount = static_cast<int>(std::llround(grant.number()));
+      int remaining = std::numeric_limits<int>::max();
+      const auto count = [&](const auto& inventory) {
+        const auto entry = inventory.find(grant.text);
+        return entry == inventory.end() ? 0 : entry->second;
+      };
+      switch (grant.kind) {
+        case GrantKind::coins: remaining -= progress.coins - (coin ? cost : 0); break;
+        case GrantKind::gems: remaining -= progress.gems - (gem ? cost : 0); break;
+        case GrantKind::mints: remaining = 1000000 - progress.mints + (mint ? cost : 0); break;
+        case GrantKind::sprouts: remaining = 1000000 - progress.sprouts; break;
+        case GrantKind::battle_item: remaining = 999 - count(progress.battleItems); break;
+        case GrantKind::seed_packets: remaining = 1000000 - count(progress.seedPackets); break;
+        default: continue;
+      }
+      if (amount > remaining) return "inventory is full";
+    }
+  }
+  return {};
+}
+
+bool equipShopCostume(const ShopItem& item, Progress& progress) {
+  if (item.costumePlant.empty() || item.grants.size() != 1 || item.grants.front().kind != GrantKind::costume)
+    return false;
+  const std::string& costume = item.grants.front().text;
+  if (std::find(progress.costumes.begin(), progress.costumes.end(), costume) == progress.costumes.end())
+    return false;
+  auto equipped = progress.equippedCostumes.find(item.costumePlant);
+  if (equipped != progress.equippedCostumes.end() && equipped->second == costume)
+    progress.equippedCostumes.erase(equipped);
+  else
+    progress.equippedCostumes[item.costumePlant] = costume;
+  return true;
+}
+
+BuyResult purchase(const Shop& shop, const std::string& itemId, Progress& progress, const std::string& day) {
   BuyResult result;
   result.itemId = itemId;
   const ShopItem* item = shop.find(itemId);
-  if (item == nullptr) {
+  if (!item) {
     result.reason = "unknown item " + itemId;
     return result;
   }
-  // `one_time` rows are the only ones ownership can block. Repeatable rows are not "already
-  // owned" by definition (the field was parsed but unread before this fix).
-  if (item->oneTime && owns(progress, itemId)) {
-    result.reason = "already owned";
-    return result;
-  }
-  if (!item->implemented) {
-    result.reason = "not implemented in this client";
-    return result;
-  }
-  if (item->unlock == UnlockKind::stars) {
-    result.reason = "star-gated: needs " + std::to_string(item->unlockStars) + " stars";
-    return result;
-  }
-  if (item->unlock == UnlockKind::unknown) {
-    result.reason = "unlock kind is unknown for this row";
-    return result;
-  }
-  int cost = 0;
-  std::string freeCurrency;
-  if (item->currency == "free") {
-    cost = 0;
-  } else if (item->currency == "coin") {
-    if (item->price <= 0) {
-      result.reason = "item has no coin price";
-      return result;
-    }
-    cost = item->price;
-  } else if (item->currency == "gem" || item->currency == "mint") {
-    // Free claim. The client has no store to buy gems or mints with, so charging for these rows
-    // would be a price nobody can pay; the original currency rides along in the receipt so the
-    // screen can say "free (was N gems)" instead of pretending the row was always free.
-    cost = 0;
-    freeCurrency = item->currency;
-  } else {
-    // Progress tracks coins only. Saying so beats handing out rows no one can settle.
-    result.reason = "currency " + item->currency + " is not modelled yet";
-    return result;
-  }
-  // Currency comes first: a row we cannot even pay for must say so. Only once the price is
-  // payable does "we would take your coins and deliver nothing" become the honest refusal.
-  if (!item->payloadModelled) {
-    if (item->undeliverable.empty()) {
-      result.reason = "row grants nothing this client models";
-    } else {
-      std::string named;
-      for (const std::string& key : item->undeliverable) {
-        if (!named.empty()) named += ", ";
-        named += key;
-      }
-      // Naming every unknown key matters for bundles: `{seed_pack, coins}` is refused for the
-      // seed pack, and the player should see which half is missing instead of a vague "no".
-      result.reason = "payload " + named + " is not modelled yet";
-    }
-    return result;
-  }
-  if (progress.coins < cost) {
-    result.reason = "not enough coins (need " + std::to_string(cost) + ", have " +
-                    std::to_string(progress.coins) + ")";
-    return result;
-  }
+  result.reason = purchaseRefusal(*item, progress);
+  if (!result.reason.empty()) return result;
 
-  progress.coins -= cost;
-  result.coinsSpent = cost;
-  result.freeByCurrency = freeCurrency;
+  if (item->currency == "coin") {
+    result.coinsSpent = item->price;
+    progress.coins -= result.coinsSpent;
+  } else if (item->currency == "gem" || item->currency == "mint") {
+    if (!item->offline) result.freeByCurrency = item->currency;
+    else if (item->currency == "gem") {
+      result.gemsSpent = item->walletPrice;
+      progress.gems -= result.gemsSpent;
+    } else {
+      result.mintsSpent = item->walletPrice;
+      progress.mints -= result.mintsSpent;
+    }
+  }
   if (!owns(progress, itemId)) {
     progress.purchases.push_back(itemId);
     std::sort(progress.purchases.begin(), progress.purchases.end());
@@ -434,6 +523,25 @@ BuyResult purchase(const Shop& shop, const std::string& itemId, Progress& progre
       case GrantKind::plantfood_refresh:
         progress.plantfoodRefresh = true;
         break;
+      case GrantKind::mints:
+        progress.mints += grant.value.get<int>();
+        break;
+      case GrantKind::sprouts:
+        progress.sprouts += grant.value.get<int>();
+        break;
+      case GrantKind::battle_item:
+        progress.battleItems[grant.text] += grant.value.get<int>();
+        break;
+      case GrantKind::seed_packets: {
+        const int packets = grant.value.get<int>();
+        progress.seedPacketsReceived = std::min(1000000, lifetimeSeedPackets(progress) + packets);
+        progress.seedPackets[grant.text] += packets;
+        if (validCalendarDay(day)) {
+          auto& earned = progress.daily[day].seedPacketsEarned;
+          earned = std::min(1000000, earned + packets);
+        }
+        break;
+      }
       case GrantKind::setting:
         progress.settings[grant.text] = grant.value;
         break;

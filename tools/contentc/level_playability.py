@@ -80,7 +80,7 @@ DEFAULT_LEVELS = ROOT / "content" / "levels"
 DEFAULT_OUT = ROOT / "native" / "generated" / "level_playability.json"
 
 FORMAT = "pvz2-shuttle/level-playability@1"
-GENERATED = "2026-11-26"
+GENERATED = "2026-12-01"
 
 # R04, quoted by the report and asserted by the tests.
 CRITERION = "playable = 没有任何 data-only 机制 且 没有 blocked 玩法（minigame_rules 判 false 的 kind）"
@@ -218,50 +218,58 @@ MECHANISMS = [
         "id": "spawners.spider",
         "cn": "蜘蛛雨刷怪",
         "declared": "level_mechanics.levels.<id>.spawners.spider",
-        "wired": False,
-        "source": "native/src/engine/mechanics.cpp:488 spawnerKindIsWired 明确返回 false（两张僵尸表都没有蜘蛛）；world.cpp:141 记为 mechanic_unknown",
+        "wired": True,
+        "source": "native/src/engine/mechanics.cpp:288 解析指定敌人与落点；native/src/engine/world.cpp 运行空投",
     },
     {
         "id": "events.tide",
         "cn": "涨潮事件",
         "declared": "level_mechanics.levels.<id>.events.tide",
-        "wired": False,
-        "source": "native/src/engine/mechanics.cpp:373 把整个 events 记成未知；native/src 无 tide 读取点",
+        "wired": True,
+        "source": "native/src/engine/mechanics.cpp:388 读取排期；native/src/engine/world.cpp:512 applyWaveEvents，无排期的事件仍记录为未知",
     },
     {
         "id": "events.frost",
         "cn": "冰风事件",
         "declared": "level_mechanics.levels.<id>.events.frost",
-        "wired": False,
-        "source": "native/src/engine/mechanics.cpp:373 把整个 events 记成未知；native/src 无 frost 读取点",
+        "wired": True,
+        "source": "native/src/engine/mechanics.cpp:425 读取排期；native/src/engine/world.cpp:512 applyWaveEvents，无排期的事件仍记录为未知",
     },
     {
         "id": "events.strength",
-        "cn": "风力强度",
+        "cn": "潮汐排期汇总",
         "declared": "level_mechanics.levels.<id>.events.strength",
-        "wired": False,
-        "source": "native/src/engine/mechanics.cpp:373 把整个 events 记成未知；native/src 无 strength 读取点",
+        "wired": True,
+        "classification": "derived",
+        "source": "tools/contentc/mechanics.py _event_strength 汇总潮位列的绝对值；实际排期由 tide 和 frost 执行",
+    },
+    {
+        "id": "mutators.maxSun",
+        "cn": "阳光储量上限",
+        "declared": "level_mechanics.levels.<id>.mutators[].maxSunOverride",
+        "wired": True,
+        "source": "native/src/engine/mechanics.cpp:490 readMutators；native/src/engine/world.cpp:176 应用上限",
     },
     {
         "id": "mutators",
         "cn": "关卡变体表（挑战/筛子）",
         "declared": "level_mechanics.levels.<id>.mutators",
         "wired": False,
-        "source": "native/src/engine/mechanics.cpp:375 记成未知；native/src 无 mutator 读取点",
+        "source": "native/src/engine/mechanics.cpp:504 通用挑战和骰子配置仍记为未知",
     },
     {
         "id": "boardGrid",
-        "cn": "棋盘网格覆盖（限制可种植格）",
+        "cn": "棋盘网格覆盖",
         "declared": "level_mechanics.levels.<id>.boardGrid",
-        "wired": False,
-        "source": "native/src/engine/mechanics.cpp:378 记成未知；native/src 无 boardGrid 读取点",
+        "wired": True,
+        "source": "native/src/engine/world.cpp:563 保存并暴露格子标记；标记的特定玩法限制另行核验",
     },
     {
         "id": "night",
         "cn": "夜战（无天降阳光）",
         "declared": "content/levels/<id>.json extra.night == true",
-        "wired": False,
-        "source": "native/src/engine/world.cpp:355 tickSkySun 只在砸罐子关被跳过（352 行），night 没有任何读取点",
+        "wired": True,
+        "source": "native/src/engine/world.cpp World::nightMode 关闭天降阳光并保留植物产光",
     },
 ]
 
@@ -280,20 +288,42 @@ ENGINE_KCOVERED = [
     "spawners.grid",
     "spawners.portal",
     "spawners.storm",
+    "spawners.spider",
     "spawners.ground",
     "spawners.dino",
     "spawners.beach",
     "spawners.fish",
+    "events.tide",
+    "events.frost",
+    "boardGrid",
+    "mutators.maxSun",
 ]
 
-# R05: does `native/src` implement the game mode itself?  Only four of the twenty kinds have
-# a reader; the rest are complete in data and play as ordinary seed-bank levels today.
+# R05: whether the desktop can apply the mode's gameplay.
 MINIGAME_ENGINE = {
     "vasebreaker": ("native/src/engine/world.cpp:89 vaseLevel + :156 layVases"),
     "rail": ("native/src/engine/world.cpp:162 extra.rail + rail.cpp:104 RailTable"),
     "conveyor": ("native/src/engine/world.cpp:825 dealConveyor（传送带即该变体）"),
     "protecttheplant": ("native/src/engine/world.cpp:760,1512 requiredSurvivors（保护任务即该变体）"),
+    "laststand": "native/src/engine/lane_variants.hpp + world.cpp：固定预算，布防后开战，砸罐关优先",
+    "invisighoul": "native/src/engine/lane_variants.hpp + battle_view.cpp：敌人可见和选中规则",
+    "deathexplosion": "native/src/engine/lane_variants.hpp + world.cpp：分类结算爆炸伤害",
+    "beghouled": "native/src/bloom_circuit.cpp + game_loop.cpp：温室连线、步数和成绩结算",
+    "whackazombie": "native/src/standalone_arcade.cpp：巡灯急令，以时限和误触计数",
+    "camel": "native/src/standalone_arcade.cpp：釉片接力，连续配对并结算翻牌次数",
+    "bowling": "native/src/standalone_arcade.cpp：折线弹廊，弹道反弹和多次命中",
+    "cannon": "native/src/standalone_arcade.cpp：风标测距，按横风修正落点",
+    "tide": "native/src/engine/world.cpp + battle_view.cpp：潮区减速与可交互水泵",
+    "column": "native/src/engine/world.cpp + battle_view.cpp：同列布阵触发叶绿素接力",
+    "cowboy": "native/src/engine/world.cpp：装载植物并完成轨道运送",
+    "joust": "native/src/engine/world.cpp：从开战起计时，按击败目标数结算",
+    "bonuschallenge": "native/src/engine/world.cpp：警戒防守，越线失败",
+    "bigtrouble": "native/src/engine/world.cpp + battle_view.cpp：不同体型改变移动速度和生命值",
+    "seeingstars": "native/src/engine/world.cpp：星灯阵，守住原创标记格",
+    "sproutplanting": "native/src/engine/world.cpp：育苗场，连续占据标记格以扎根",
 }
+
+LOCAL_RULES_WITHOUT_SOURCE_PARAMETERS = {"invisighoul", "column"}
 
 SPAWNER_KINDS = ("gravestone", "jittered", "grid", "portal", "storm", "ground", "dino", "beach", "fish")
 
@@ -352,8 +382,11 @@ def declared_mechanics(row: dict | None, extra: dict) -> list[str]:
                 found.add("events.frost")
             if events.get("strength") is not None:
                 found.add("events.strength")
-        if row.get("mutators"):
-            found.add("mutators")
+        for mutator in row.get("mutators") or []:
+            if isinstance(mutator, dict) and "maxSunOverride" in mutator:
+                found.add("mutators.maxSun")
+            elif isinstance(mutator, dict) and "mutatorTables" in mutator:
+                found.add("mutators")
         if row.get("boardGrid"):
             found.add("boardGrid")
     if extra.get("boss") or extra.get("boss_zombie"):
@@ -404,29 +437,69 @@ def build(mech_path: Path, mini_path: Path, rules_path: Path, vase_path: Path,
     blocked_both = 0
     any_blocker = 0
     playable_in_engine = 0
+    package_conflicts = []
+    rail_tag_only = []
+    rail_flag_only = []
+    standalone_overlaps = []
+    standalone_order = ("whackazombie", "camel", "bowling", "cannon", "beghouled")
+    arcade_composition = {
+        "bowling": {"rail", "conveyor", "tide", "protecttheplant"},
+        "cannon": {"rail", "deathexplosion"},
+    }
 
     for level_id in sorted(flags):
         extra = flags[level_id]
         row = mech_levels.get(level_id)
+        mini = mini_levels.get(level_id) or {}
+        kind_tags = mini.get("kinds") or []
+        client_package = extra.get("package")
+        source_package = ((row or {}).get("source") or {}).get("package")
+        if not client_package or not source_package or not source_package.startswith(client_package + "_"):
+            package_conflicts.append(level_id)
+        if "rail" in kind_tags and extra.get("rail") is not True:
+            rail_props = ((mini.get("params") or {}).get("rail") or {}).get("RailcartProperties") or []
+            rail_tag_only.append({"level": level_id, "trackOnly": any(
+                isinstance(prop, dict) and prop.get("Rails") and prop.get("Railcarts") == []
+                for prop in rail_props
+            )})
+        if extra.get("rail") is True and "rail" not in kind_tags:
+            rail_flag_only.append(level_id)
+        selected_arcade = next((kind for kind in standalone_order if kind in kind_tags), None)
+        if selected_arcade and len(kind_tags) > 1:
+            other_tags = [kind for kind in kind_tags if kind != selected_arcade]
+            composition = arcade_composition.get(selected_arcade, set())
+            standalone_overlaps.append({
+                "level": level_id, "selected": selected_arcade, "otherTags": other_tags,
+                "composedTags": [kind for kind in other_tags if kind in composition],
+                "uncomposedTags": [kind for kind in other_tags if kind not in composition],
+            })
 
         mechanics = []
         for kind in declared_mechanics(row, extra):
             spec = MECH_BY_ID[kind]
-            mechanics.append({
+            entry = {
                 "kind": kind,
                 "wired": bool(spec["wired"]),
                 "source": spec["source"],
-            })
+            }
+            if spec.get("classification"):
+                entry["classification"] = spec["classification"]
+            if kind == "mutators" and isinstance((row or {}).get("mutatorProfile"), dict):
+                profile = row["mutatorProfile"]
+                entry["remaining"] = profile.get("unapplied", [])
+                entry["wired"] = not entry["remaining"]
+                entry["source"] = "native/src/engine/world.cpp configureMutatorProfile / finishMutatorObjectives"
+            mechanics.append(entry)
             mech_hist[kind] += 1
 
         minigames = []
         engine_gaps = []
-        for kind in (mini_levels.get(level_id) or {}).get("kinds") or []:
+        for kind in kind_tags:
             known = kind in minigame_playable
             implemented = kind in MINIGAME_ENGINE
             minigames.append({
                 "kind": kind,
-                "playable": bool(minigame_playable.get(kind, False)),
+                "playable": bool(minigame_playable.get(kind, False) or kind in LOCAL_RULES_WITHOUT_SOURCE_PARAMETERS),
                 "engineImplemented": implemented,
                 "source": MINIGAME_ENGINE.get(kind, "native/src 无该玩法的读取点"),
             })
@@ -476,6 +549,7 @@ def build(mech_path: Path, mini_path: Path, rules_path: Path, vase_path: Path,
         levels[level_id] = {
             "level": level_id,
             "world": world_of(level_id),
+            "package": source_package,
             "mechanics": mechanics,
             "minigames": minigames,
             "playable": level_playable,
@@ -530,6 +604,13 @@ def build(mech_path: Path, mini_path: Path, rules_path: Path, vase_path: Path,
         "minigameEngine": {kind: {"implemented": True, "source": src}
                            for kind, src in MINIGAME_ENGINE.items()},
         "counts": counts,
+        "routeAudit": {
+            "packagesChecked": len(flags),
+            "packageConflicts": package_conflicts,
+            "railTagOnly": rail_tag_only,
+            "railFlagOnly": rail_flag_only,
+            "standaloneOverlaps": standalone_overlaps,
+        },
         "singleBlockerLevels": solo[:50],
         "levels": levels,
     }
@@ -588,8 +669,11 @@ def check(table: dict, path: Path) -> list[str]:
             spec = MECH_BY_ID.get(mech["kind"])
             if spec is None:
                 problems.append(f"{level_id}: unknown mechanic {mech['kind']!r}")
-            elif bool(mech["wired"]) != bool(spec["wired"]):
-                problems.append(f"{level_id}: {mech['kind']} wired flag disagrees with the registry")
+            else:
+                profile_coverage = mech["kind"] == "mutators" and isinstance(mech.get("remaining"), list)
+                expected_wired = not mech["remaining"] if profile_coverage else bool(spec["wired"])
+                if bool(mech["wired"]) != expected_wired:
+                    problems.append(f"{level_id}: {mech['kind']} wired flag disagrees with the registry")
             if not mech.get("source"):
                 problems.append(f"{level_id}: {mech['kind']} has no source")
         for mini in row.get("minigames") or []:

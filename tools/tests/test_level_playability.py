@@ -41,7 +41,8 @@ EXPECTED_MECHANICS = {
     "initialGridItems": 466,
     "initialPlants": 249,
     "minecarts": 190,
-    "mutators": 21,
+    "mutators": 13,
+    "mutators.maxSun": 8,
     "night": 187,
     "protectThePlant": 286,
     "rail": 192,
@@ -63,15 +64,7 @@ EXPECTED_SPAWNERS = {
 }
 
 EXPECTED_BLOCKERS = {
-    "boardGrid": 49,
-    "events.frost": 64,
-    "events.strength": 60,
-    "events.tide": 60,
-    "minigame:column": 8,
-    "minigame:invisighoul": 8,
-    "mutators": 21,
-    "night": 187,
-    "spawners.spider": 118,
+    "mutators": 1,
 }
 
 
@@ -97,24 +90,24 @@ class ShippedLedgerTests(unittest.TestCase):
                     "mechanisms", "minigameEngine", "counts", "singleBlockerLevels", "levels"):
             self.assertIn(key, self.table)
         self.assertEqual(self.table["format"], "pvz2-shuttle/level-playability@1")
-        self.assertEqual(self.table["generated"], "2026-11-26")
+        self.assertEqual(self.table["generated"], "2026-12-01")
         self.assertIn("data-only", self.table["criterion"])
         self.assertEqual(len(self.levels), 1809)
 
     def test_counts_reconcile_to_the_row_set(self) -> None:
         counts = self.counts
         self.assertEqual(counts["levels"], 1809)
-        self.assertEqual(counts["playable"], 1340)
+        self.assertEqual(counts["playable"], 1808)
         # blockedDataOnly / blockedMinigame are inclusive; blockedBoth is their overlap.
-        self.assertEqual(counts["blockedDataOnly"], 454)
-        self.assertEqual(counts["blockedMinigame"], 16)
-        self.assertEqual(counts["blockedBoth"], 1)
+        self.assertEqual(counts["blockedDataOnly"], 1)
+        self.assertEqual(counts["blockedMinigame"], 0)
+        self.assertEqual(counts["blockedBoth"], 0)
         self.assertEqual(counts["blockedDataOnly"] + counts["blockedMinigame"]
                          - counts["blockedBoth"], counts["levelsWithAnyBlocker"])
         self.assertEqual(counts["playable"] + counts["levelsWithAnyBlocker"], counts["levels"])
         playable = sum(1 for row in self.levels.values() if row["playable"])
         self.assertEqual(playable, counts["playable"])
-        self.assertEqual(counts["levelsWithAnyBlocker"], 469)
+        self.assertEqual(counts["levelsWithAnyBlocker"], 1)
         self.assertEqual(counts["blockerKindTotal"], sum(counts["blockersByKind"].values()))
         blocks = sum(len(row["blockers"]) for row in self.levels.values())
         self.assertEqual(blocks, counts["blockerKindTotal"])
@@ -163,57 +156,72 @@ class ShippedLedgerTests(unittest.TestCase):
                 self.assertNotIn("conveyor", row["blockers"])
         self.assertTrue(self.counts["mechanicsByKind"]["conveyor"]["wired"])
 
-    def test_column_and_invisighoul_levels_are_blocked(self) -> None:
-        blocked = {kind: [] for kind in ("column", "invisighoul")}
-        for level, row in self.levels.items():
+    def test_column_and_invisighoul_use_local_rules(self) -> None:
+        supported = Counter()
+        for row in self.levels.values():
             for mini in row["minigames"]:
-                if mini["kind"] in blocked and not mini["playable"]:
-                    blocked[mini["kind"]].append(level)
-        self.assertEqual(len(blocked["column"]), 8)
-        self.assertEqual(len(blocked["invisighoul"]), 8)
-        for kind, ids in blocked.items():
-            for level in ids:
-                row = self.levels[level]
-                with self.subTest(level=level):
-                    self.assertFalse(row["playable"])
-                    self.assertIn("minigame:" + kind, row["blockers"])
-        self.assertEqual(self.counts["blockersByKind"]["minigame:column"], 8)
-        self.assertEqual(self.counts["blockersByKind"]["minigame:invisighoul"], 8)
+                if mini["kind"] in ("column", "invisighoul"):
+                    self.assertTrue(mini["playable"] and mini["engineImplemented"], msg=row["level"])
+                    supported[mini["kind"]] += 1
+        self.assertEqual(supported, {"column": 8, "invisighoul": 8})
 
-    def test_one_level_is_blocked_by_both_halves(self) -> None:
+    def test_blockers_match_mechanics_and_minigame_overlap(self) -> None:
         both = [row["level"] for row in self.levels.values()
                 if any(not b.startswith("minigame:") for b in row["blockers"])
                 and any(b.startswith("minigame:") for b in row["blockers"])]
-        self.assertEqual(len(both), 1)
-        self.assertEqual(self.counts["blockedBoth"], 1)
+        self.assertEqual(len(both), self.counts["blockedBoth"])
 
     def test_blockers_by_kind_matches_the_measured_histogram(self) -> None:
         self.assertEqual(self.counts["blockersByKind"], EXPECTED_BLOCKERS)
         recomputed = Counter(b for row in self.levels.values() for b in row["blockers"])
         self.assertEqual(dict(sorted(recomputed.items())), EXPECTED_BLOCKERS)
 
-    def test_night_is_a_data_only_mechanic(self) -> None:
+    def test_night_has_an_active_sky_rule(self) -> None:
         night = [row for row in self.levels.values()
                  if any(m["kind"] == "night" for m in row["mechanics"])]
         self.assertEqual(len(night), 187)
         for row in night:
             entry = next(m for m in row["mechanics"] if m["kind"] == "night")
-            self.assertFalse(entry["wired"])
-            self.assertIn("world.cpp:355", entry["source"])
-            self.assertIn("night", row["blockers"])
+            self.assertTrue(entry["wired"])
+            self.assertIn("World::nightMode", entry["source"])
+            self.assertNotIn("night", row["blockers"])
+
+    def test_validation_distinguishes_derived_metrics_and_partial_mutators(self) -> None:
+        strength = [m for row in self.levels.values() for m in row["mechanics"] if m["kind"] == "events.strength"]
+        self.assertEqual(len(strength), 60)
+        self.assertTrue(all(m["wired"] and m["classification"] == "derived" for m in strength))
+        mutators = [m for row in self.levels.values() for m in row["mechanics"] if m["kind"] == "mutators"]
+        self.assertEqual(len(mutators), 13)
+        self.assertEqual(sum(bool(m["remaining"]) for m in mutators), 1)
+        self.assertEqual(self.levels["mausoleum_40"]["blockers"], ["mutators"])
+        self.assertTrue(all(m["wired"] == (not m["remaining"]) for m in mutators))
+
+    def test_package_join_and_route_exceptions(self) -> None:
+        audit = self.table["routeAudit"]
+        self.assertEqual(audit["packagesChecked"], 1809)
+        self.assertEqual(audit["packageConflicts"], [])
+        self.assertEqual(len({row["package"] for row in self.levels.values()}), 1809)
+        self.assertEqual(len(audit["standaloneOverlaps"]), 12)
+        for overlap in audit["standaloneOverlaps"]:
+            self.assertEqual(overlap["composedTags"], overlap["otherTags"], overlap["level"])
+            self.assertEqual(overlap["uncomposedTags"], [], overlap["level"])
+        self.assertEqual(audit["railFlagOnly"], ["cowboy_41", "cowboy_42", "kongfu_44"])
+        self.assertEqual(len(audit["railTagOnly"]), 7)
+        self.assertEqual([entry["level"] for entry in audit["railTagOnly"] if entry["trackOnly"]],
+                         ["egypt_46", "frontyard_98"])
 
     def test_registry_agrees_with_the_engine_kcovered_list(self) -> None:
         covered = self.table["engineKcovered"]
-        self.assertEqual(len(covered), 13)
+        self.assertEqual(len(covered), 18)
         for kind in covered:
             spec = level_playability.MECH_BY_ID[kind]
             self.assertTrue(spec["wired"], msg=kind)
         spider = level_playability.MECH_BY_ID["spawners.spider"]
-        self.assertFalse(spider["wired"])
-        self.assertIn("mechanics.cpp:488", spider["source"])
-        self.assertEqual(self.counts["wiredKinds"], 18)
-        self.assertEqual(self.counts["dataOnlyKinds"], 7)
-        self.assertEqual(self.counts["mechanicKinds"], 25)
+        self.assertTrue(spider["wired"])
+        self.assertIn("mechanics.cpp:288", spider["source"])
+        self.assertEqual(self.counts["wiredKinds"], 25)
+        self.assertEqual(self.counts["dataOnlyKinds"], 1)
+        self.assertEqual(self.counts["mechanicKinds"], 26)
 
     def test_boss_rail_vasebreaker_and_flag_suppression_are_wired(self) -> None:
         for kind, levels in (("boss", 71), ("rail", 192), ("vasebreaker", 47),
@@ -236,7 +244,8 @@ class ShippedLedgerTests(unittest.TestCase):
 
     def test_minigame_rows_say_whether_the_engine_implements_the_mode(self) -> None:
         implemented = set(self.table["minigameEngine"])
-        self.assertEqual(implemented, {"vasebreaker", "rail", "conveyor", "protecttheplant"})
+        self.assertEqual(implemented, set(self.counts["minigamesByKind"]))
+        self.assertEqual(len(implemented), 20)
         for level, row in self.levels.items():
             for mini in row["minigames"]:
                 with self.subTest(level=level, kind=mini["kind"]):
@@ -245,13 +254,11 @@ class ShippedLedgerTests(unittest.TestCase):
                     self.assertEqual(mini["kind"] in row["minigameEngineGaps"],
                                      not mini["engineImplemented"])
         gap_kinds = self.counts["minigameEngineGapsByKind"]
-        self.assertEqual(len(gap_kinds), 16)
-        self.assertEqual(gap_kinds["laststand"], 73)
-        self.assertEqual(gap_kinds["tide"], 77)
-        self.assertEqual(self.counts["levelsWithEngineGap"], 232)
+        self.assertEqual(gap_kinds, {})
+        self.assertEqual(self.counts["levelsWithEngineGap"], 0)
 
     def test_playable_in_engine_is_stricter_than_playable(self) -> None:
-        self.assertEqual(self.counts["playableInEngine"], 1225)
+        self.assertEqual(self.counts["playableInEngine"], 1808)
         for level, row in self.levels.items():
             with self.subTest(level=level):
                 if row["playableInEngine"]:
@@ -262,15 +269,15 @@ class ShippedLedgerTests(unittest.TestCase):
 
     def test_single_blocker_list_is_capped_sorted_and_consistent(self) -> None:
         rows = self.table["singleBlockerLevels"]
-        self.assertEqual(len(rows), 50)
-        self.assertEqual(self.counts["levelsWithSingleBlocker"], 373)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(self.counts["levelsWithSingleBlocker"], 1)
         keys = [(row["blocker"], row["level"]) for row in rows]
         self.assertEqual(keys, sorted(keys))
         for row in rows:
             with self.subTest(level=row["level"]):
                 self.assertEqual(self.levels[row["level"]]["blockers"], [row["blocker"]])
         singles = [r for r in self.levels.values() if len(r["blockers"]) == 1]
-        self.assertEqual(len(singles), 373)
+        self.assertEqual(len(singles), 1)
 
     def test_render_is_compact_sorted_and_lf_only(self) -> None:
         blob = level_playability.render(self.table)

@@ -3,8 +3,11 @@
 #include "engine/replay.hpp"
 #include "engine/world.hpp"
 #include "progress.hpp"
+#include "rewards.hpp"
 #include <cstdint>
 #include <filesystem>
+#include <functional>
+#include <set>
 
 namespace pvz {
 // Interactive battle preview over the real kernel (`engine::World`): seed bank, planting,
@@ -25,6 +28,7 @@ struct PlayScriptOptions {
     /// Empty means no frame is captured (the kernel still runs the whole script).
     std::filesystem::path snapshot;
     double seconds = 30.0;
+    bool laneVariants = false;
 };
 
 /// `engine::summarize()` plus the interaction counters above.
@@ -41,12 +45,22 @@ struct BattleRunOptions {
     /// suns collected as they land) until the level finishes or this many seconds elapse.
     /// 0 keeps the battle interactive: it returns when the player settles the result or quits.
     double autoPlaySeconds = 0.0;
+    BattlePreferences preferences;
+    engine::WorldOptions world;
+    std::map<std::string, int> items;
+    std::map<std::string, std::string> equippedCostumes;
+    std::function<bool(const std::string&)> consumeItem;
+    bool chooseDeck = false;
+    std::vector<std::string> ownedPlants;
+    std::optional<SettlementOptions> settlement;
 };
 
 struct BattleRunResult {
     std::string levelId;
     std::string status;          ///< playing / won / lost
+    RewardGain rewards;
     pvz::BattleOutcome attempt;  ///< the same value `recordBattle` folds into the save
+    std::set<std::string> gardenBoostsUsed;
     bool quit = false;           ///< the window was closed instead of the level finishing
 };
 

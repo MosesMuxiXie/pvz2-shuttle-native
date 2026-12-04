@@ -1,6 +1,6 @@
 #pragma once
 
-// The level list for one world: the screen between the world map and a battle.
+// The route for one world, between the world selector and a battle.
 //
 // It reads `catalog.levels`, filters by `worldId`, and shows the same three things the save
 // knows about a level — its position in the world, how many stars it earned, whether it has been
@@ -23,7 +23,7 @@ struct LevelSelectOptions {
     /// Which world's levels to list. Unknown ids produce an empty list, not an exception: a stale
     /// save or a typo in a launcher argument should show "no levels" rather than kill the client.
     std::string worldId;
-    /// Which save the rows are read from; also printed in the footer (the screen never writes it).
+    /// Save associated with the screen. Progress is supplied separately by the caller.
     std::filesystem::path progressFile;
     /// Optional frame capture; `.png` writes PNG, anything else BMP.
     std::filesystem::path snapshot;
@@ -38,6 +38,7 @@ struct LevelSelectRow {
     int stars = 0;
     bool cleared = false;
     std::string title;
+    bool dropsSeedPackets = false;
 };
 
 struct LevelSelectResult {
@@ -50,6 +51,7 @@ struct LevelSelectResult {
     /// player pressed Esc (no level chosen) or the world has no levels at all.
     int selected = 0;
     std::string selectedLevel;
+    bool backToMap = false;
     /// The gameplay chips of `selectedLevel` (A7): `砸罐子`, `铁轨×2`, `+1` … Empty when the level has
     /// no badges or when the generated tables are missing — in both cases the screen simply has no
     /// badge line, which is why an empty vector is not an error.

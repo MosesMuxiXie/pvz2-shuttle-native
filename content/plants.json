@@ -1,15 +1,24 @@
 [
  {
   "id": "peashooter",
+  "projectile_speed": 8.0,
+  "extra": {
+   "shots": 1
+  },
   "name_zh": "豌豆射手",
   "name_en": "Peashooter",
-  "cost": 100,
+  "cost": 75,
   "cooldown": 5,
   "hp": 300,
   "family": "Peashooter",
   "art": "plants/PeashooterPLANT",
   "behavior": "shoot",
-  "damage": 30,
+  "damage": 25,
+  "damageByLevel": [
+   25,
+   35,
+   40
+  ],
   "interval": 1.35,
   "projectile": "pea",
   "rows": [
@@ -136,6 +145,7 @@
  },
  {
   "id": "repeater",
+  "action_profile": "repeater1",
   "name_zh": "双重射手",
   "name_en": "Repeater",
   "cost": 175,

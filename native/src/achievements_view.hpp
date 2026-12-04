@@ -124,6 +124,7 @@ struct AchievementsOptions {
     std::filesystem::path assetRoot;
     /// Optional save; without it every derivable row reads 0.
     std::filesystem::path progressFile;
+    const Progress* session = nullptr;
     /// Optional frame capture: `.png` writes PNG, anything else BMP (the same rule as `--menu`).
     std::filesystem::path snapshot;
     /// >0 renders this many frames headlessly and returns; 0 runs the interactive window.

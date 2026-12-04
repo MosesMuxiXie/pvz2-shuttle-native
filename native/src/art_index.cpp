@@ -204,10 +204,7 @@ ArtResolution resolveArt(const std::filesystem::path& assetRoot, const ShuttleAr
     return resolution;
 }
 
-namespace {
-/// S7: a zip has to run without a source checkout, so the exe's own directory is a candidate
-/// (and `PVZ_ASSET_ROOT` lets a launcher point at a shared asset tree).
-std::filesystem::path executableDir() {
+std::filesystem::path executableDirectory() {
 #ifdef _WIN32
     wchar_t buffer[32768];
     const DWORD length = GetModuleFileNameW(nullptr, buffer, static_cast<DWORD>(std::size(buffer)));
@@ -220,7 +217,6 @@ std::filesystem::path executableDir() {
     return ec ? std::filesystem::path{} : self.parent_path();
 #endif
 }
-} // namespace
 
 std::filesystem::path locateAssetRoot(const std::filesystem::path& contentRoot) {
     std::vector<std::filesystem::path> candidates;
@@ -231,7 +227,7 @@ std::filesystem::path locateAssetRoot(const std::filesystem::path& contentRoot) 
         !override_.empty())
         candidates.emplace_back(override_);
     // 2) the directory holding the executable, then its parent (exe next to `assets/`)
-    const auto exeDir = executableDir();
+    const auto exeDir = executableDirectory();
     if (!exeDir.empty()) {
         candidates.push_back(exeDir / "assets");
         candidates.push_back(exeDir);
@@ -253,10 +249,14 @@ std::filesystem::path locateAssetRoot(const std::filesystem::path& contentRoot) 
     }
     add(std::filesystem::current_path());
     std::error_code ec;
-    for (const auto& candidate : candidates)
+    std::filesystem::path interfaceAssets;
+    for (const auto& candidate : candidates) {
         if (std::filesystem::is_regular_file(candidate / "lawn" / "frontyard.png", ec))
             return candidate;
-    return {};
+        if (interfaceAssets.empty() && std::filesystem::is_regular_file(candidate / "ui" / "font_zh.ttc", ec))
+            interfaceAssets = candidate;
+    }
+    return interfaceAssets;
 }
 
 namespace {

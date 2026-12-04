@@ -45,6 +45,7 @@ private:
     std::vector<std::uint8_t> pixels_;
     int penX_ = 1, penY_ = 1, rowHeight_ = 0;
     int faceIndex_ = 0;
+    int facePixelSize_ = -1;
     std::map<std::pair<int, std::uint32_t>, Glyph> glyphs_;
     std::map<int, float> ascents_;
     std::map<int, float> heights_;

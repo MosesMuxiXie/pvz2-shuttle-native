@@ -20,7 +20,7 @@
   },
   {
    "cols": 9,
-   "hash": "0xef47716305ff3577",
+   "hash": "0xa4fad277eaaf040c",
    "killed": 0,
    "leaked": 0,
    "level": "carnival_1",
@@ -30,7 +30,7 @@
    "removed": 0,
    "rows": 5,
    "seconds": 120,
-   "spawned": 14,
+   "spawned": 20,
    "status": "playing",
    "tick": 7200,
    "unwiredPlants": 0,
@@ -380,7 +380,7 @@
   },
   {
    "cols": 9,
-   "hash": "0xfd54b327a0d872f2",
+   "hash": "0x98b46554404c9db4",
    "killed": 6,
    "leaked": 0,
    "level": "pirate_1",
@@ -416,7 +416,7 @@
   },
   {
    "cols": 9,
-   "hash": "0xad143cf31b41dfe7",
+   "hash": "0x3a45205d74d921dc",
    "killed": 0,
    "leaked": 0,
    "level": "renai_1",
@@ -426,9 +426,9 @@
    "removed": 0,
    "rows": 5,
    "seconds": 120,
-   "spawned": 5,
+   "spawned": 8,
    "status": "lost",
-   "tick": 3364,
+   "tick": 3617,
    "unwiredPlants": 0,
    "unwiredZombies": 0
   },
@@ -506,11 +506,11 @@
   },
   {
    "cols": 9,
-   "hash": "0x0a4329d753fa4dc5",
-   "killed": 15,
+   "hash": "0xf927eeacfb8a7db6",
+   "killed": 11,
    "leaked": 1,
    "level": "frontyard_1",
-   "mowerKills": 13,
+   "mowerKills": 14,
    "name": "frontyard_1 script",
    "rejectedSpawns": 0,
    "removed": 0,
@@ -518,14 +518,14 @@
    "seconds": 300,
    "spawned": 33,
    "status": "lost",
-   "tick": 9220,
+   "tick": 9274,
    "unwiredPlants": 0,
    "unwiredZombies": 0
   },
   {
    "cols": 9,
-   "hash": "0x38273800004e7ad8",
-   "killed": 0,
+   "hash": "0xf933c7fcffae6916",
+   "killed": 2,
    "leaked": 1,
    "level": "frontyard_6",
    "mowerKills": 16,
@@ -560,7 +560,7 @@
   },
   {
    "cols": 9,
-   "hash": "0xa47bd864b1d332bf",
+   "hash": "0x24c0454c7763f5b8",
    "killed": 2,
    "leaked": 0,
    "level": "beach_23",
@@ -572,7 +572,7 @@
    "seconds": 400,
    "spawned": 2,
    "status": "won",
-   "tick": 1597,
+   "tick": 1742,
    "unwiredPlants": 0,
    "unwiredZombies": 0
   }

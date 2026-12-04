@@ -549,3 +549,100 @@ desktop **38**，三项 ledger 一致，`[ok] content, build, tests and parity a
 | audit | 40 |
 | python | 1020 |
 | desktop | 57 |
+
+
+## 截图基线变更记录
+
+| 时间（UTC） | 场景 | 旧 sha256 | 新 sha256 | 原因 |
+| --- | --- | --- | --- | --- |
+| 2026-11-30T01:20:22Z | `menu` | `ab2bc122ad6ed50d8d4f52f6b8b90479f9a349b6471ec49e6ed7d309171245c4` | `0c8c87bf4536e17ba30bcf1a1c80709b006d858da26074f4b6feef5422b7ce0b` | 修复字体尺寸切换与角色透明图集的绘制，整理战斗卡组和设置提示，固定每日挑战的截图日期 |
+| 2026-11-30T01:20:22Z | `worldmap-screen` | `fb4104224537305b8a6056602cd3cd0245c67c4a97313a77430ab991b49ad711` | `ecdea5bdc26ebd4055319b2bdbc665bcdff1fe03c5e48643ec4a00c26b613fcc` | 修复字体尺寸切换与角色透明图集的绘制，整理战斗卡组和设置提示，固定每日挑战的截图日期 |
+| 2026-11-30T01:20:22Z | `level-select` | `a71f6e9782948316e8e004a1b7cd182fd42966dd8c3b5a73486c95bd14a6c25d` | `e3fe3ad9cba31935d94ee52a8a99de6f1f2161e40aacb4bf6061151ece6ae687` | 修复字体尺寸切换与角色透明图集的绘制，整理战斗卡组和设置提示，固定每日挑战的截图日期 |
+| 2026-11-30T01:20:22Z | `almanac` | `8b7aa75444aec39eba4d7dda55c3034b3188efc9e2fdd9202ffc84273f864fb6` | `5aff8e57d8166c910226a21bdf648fb6d4ff21a4c38fe180ed5702c6721bdcdb` | 修复字体尺寸切换与角色透明图集的绘制，整理战斗卡组和设置提示，固定每日挑战的截图日期 |
+| 2026-11-30T01:20:22Z | `garden` | `0e994f679d2d562fdac732f1d731a96b69f15ce2c7d301a45558dcb463df7d97` | `bf1a50c8e060e4eccfe1674c433dfbd10bea594d98a3d9ba9f5f1765be79b614` | 修复字体尺寸切换与角色透明图集的绘制，整理战斗卡组和设置提示，固定每日挑战的截图日期 |
+| 2026-11-30T01:20:22Z | `achievements` | `c7101b6ee996009a4ebb95186b366ccecd963dcb48cc90ff07be538fc5f77aa5` | `4bc9e7a2bd7d876da700f50e6a4034dd9c5302d02f552eca5c725de882e587ab` | 修复字体尺寸切换与角色透明图集的绘制，整理战斗卡组和设置提示，固定每日挑战的截图日期 |
+| 2026-11-30T01:20:22Z | `daily` | `540b04216f7d73eb847da20396e2c54d7cd102e058a8eedd273c8eb5200300c3` | `d44f21f086d4cae1687b5b9067d372450a085dec492c4f2fb23ef5a241c72dd8` | 修复字体尺寸切换与角色透明图集的绘制，整理战斗卡组和设置提示，固定每日挑战的截图日期 |
+| 2026-11-30T01:20:22Z | `settings` | `f23ddae20cb2d82dfc93ab40cda4ace6f2e4ad31db2b21c8578b546b0730dc04` | `ffd2d5b0f4b10fde9349e40f299c4b67202c3393da0c2f21b3587dab5875cdc8` | 修复字体尺寸切换与角色透明图集的绘制，整理战斗卡组和设置提示，固定每日挑战的截图日期 |
+| 2026-11-30T01:20:22Z | `news` | `b1a0db30f2bcd825d4650491674d48d1f3ff96add3b86bd6f1d81917a6c61f42` | `e516b558292eb9e8a66abca91fa6dd3497524e3318ffff8e5058d3bf53eb0cfe` | 修复字体尺寸切换与角色透明图集的绘制，整理战斗卡组和设置提示，固定每日挑战的截图日期 |
+| 2026-11-30T01:20:22Z | `battle-pirate_1` | `83782a974352f3409ffcd3d2e769d5a4cbfdf8e0ab2405d7113473e721924bc0` | `17efb6fc779f15e497908e4d755835bfe7e3cea530b9f3c0e4db956fee857326` | 修复字体尺寸切换与角色透明图集的绘制，整理战斗卡组和设置提示，固定每日挑战的截图日期 |
+| 2026-11-30T01:20:22Z | `battle-egypt_1` | `125012ba5b72b268eb4dba58f92c370f3f5a7941977d2f6c478902a85a94c52e` | `a51813f1446c7b3cea20e2e1cf7ffeeed6f7c78159df6fc137a705d15ccf186b` | 修复字体尺寸切换与角色透明图集的绘制，整理战斗卡组和设置提示，固定每日挑战的截图日期 |
+| 2026-11-30T02:19:02Z | `battle-pirate_1` | `17efb6fc779f15e497908e4d755835bfe7e3cea530b9f3c0e4db956fee857326` | `0e13a9df43fece38afb9438ea5de33b09316c175ba7f56b6b38b0d00087c30b8` | 接入原创码头、清扫车和缺图角色素材并增加战斗动作反馈 |
+| 2026-11-30T02:19:02Z | `battle-egypt_1` | `a51813f1446c7b3cea20e2e1cf7ffeeed6f7c78159df6fc137a705d15ccf186b` | `1e167311f7b09e355f7d47fdac0ddf831d6521496269981d6366c26841169cdb` | 接入原创码头、清扫车和缺图角色素材并增加战斗动作反馈 |
+| 2026-11-30T03:33:25Z | `almanac` | `5aff8e57d8166c910226a21bdf648fb6d4ff21a4c38fe180ed5702c6721bdcdb` | `4967625f277bbdf0d8cd99e595f90870ed61e18a2bd7813eaf1177ae6530fffe` | 按骨骼轴心对齐裁切和透明度，修正战斗朝向并绘制原创专属立绘 |
+| 2026-11-30T03:33:25Z | `battle-pirate_1` | `0e13a9df43fece38afb9438ea5de33b09316c175ba7f56b6b38b0d00087c30b8` | `ab93d29e7c01f5dfbe6c0c3690673070b972197ece56db2a86da312cd3418184` | 按骨骼轴心对齐裁切和透明度，修正战斗朝向并绘制原创专属立绘 |
+| 2026-11-30T03:33:25Z | `battle-egypt_1` | `1e167311f7b09e355f7d47fdac0ddf831d6521496269981d6366c26841169cdb` | `ac23069e7085f78914f150a6485a4fc9258ef0fbcbc814b1b52d8a197fed7c0e` | 按骨骼轴心对齐裁切和透明度，修正战斗朝向并绘制原创专属立绘 |
+| 2026-11-30T10:09:57Z | `almanac` | `4967625f277bbdf0d8cd99e595f90870ed61e18a2bd7813eaf1177ae6530fffe` | `b412e4c5c601ee92013c5bddc169f30d99986e6bcd320552d43f038b6d9580d5` | 图鉴新增原创像素分类插画，成就页显示单局事件与离线目标，每日挑战页显示真实进度和领奖状态 |
+| 2026-11-30T10:09:57Z | `achievements` | `4bc9e7a2bd7d876da700f50e6a4034dd9c5302d02f552eca5c725de882e587ab` | `27728bdf9bc164eb032fb9e9f424e72ad54ee032c5935fbd36fa7078c5a78e14` | 图鉴新增原创像素分类插画，成就页显示单局事件与离线目标，每日挑战页显示真实进度和领奖状态 |
+| 2026-11-30T10:09:57Z | `daily` | `d44f21f086d4cae1687b5b9067d372450a085dec492c4f2fb23ef5a241c72dd8` | `6647d679f2703b2620e1eac1e681b84145e9451daaaf14387af37608deab72c6` | 图鉴新增原创像素分类插画，成就页显示单局事件与离线目标，每日挑战页显示真实进度和领奖状态 |
+| 2026-11-30T10:59:04Z | `achievements` | `27728bdf9bc164eb032fb9e9f424e72ad54ee032c5935fbd36fa7078c5a78e14` | `13ca9d235a2bb9b9aecdb3d9cabcad603eb209fdb58698ee78fddd930a5f99ef` | 新增花园成就、周主题与种植日常、战斗设置和试听，并统一显示 75 阳光 |
+| 2026-11-30T10:59:04Z | `daily` | `6647d679f2703b2620e1eac1e681b84145e9451daaaf14387af37608deab72c6` | `70fdcf2e93a46027c0e2950834361c887877d5ebfb2faab13f89f93b82371476` | 新增花园成就、周主题与种植日常、战斗设置和试听，并统一显示 75 阳光 |
+| 2026-11-30T10:59:04Z | `settings` | `ffd2d5b0f4b10fde9349e40f299c4b67202c3393da0c2f21b3587dab5875cdc8` | `38581d15e8c75b14981ec3ba35a98a510193b963172466ec143f9d7372f6283a` | 新增花园成就、周主题与种植日常、战斗设置和试听，并统一显示 75 阳光 |
+| 2026-11-30T10:59:04Z | `battle-pirate_1` | `ab93d29e7c01f5dfbe6c0c3690673070b972197ece56db2a86da312cd3418184` | `424677ef8629678395c6379687657527199b5e05cd33658737a0f1dc5b7ca93e` | 新增花园成就、周主题与种植日常、战斗设置和试听，并统一显示 75 阳光 |
+| 2026-11-30T10:59:04Z | `battle-egypt_1` | `ac23069e7085f78914f150a6485a4fc9258ef0fbcbc814b1b52d8a197fed7c0e` | `95967ce84ffc4d7dc9d064b41e1c60ae40f2a3e052f6479228874d5145d044ab` | 新增花园成就、周主题与种植日常、战斗设置和试听，并统一显示 75 阳光 |
+| 2026-11-30T11:26:14Z | `almanac` | `b412e4c5c601ee92013c5bddc169f30d99986e6bcd320552d43f038b6d9580d5` | `15baf05a34f0891ad2ebbdaa0da0eca67b135cc25d3d567c9501de9ba3366823` | 图鉴新增三套专属原创立绘，成就显示战斗判定和补给目标，日常显示真实种子包与商店补给进度 |
+| 2026-11-30T11:26:14Z | `achievements` | `13ca9d235a2bb9b9aecdb3d9cabcad603eb209fdb58698ee78fddd930a5f99ef` | `5baee9abb661f1d654d412cd1866d256dd4a4e76c486ef9b7932f0726fe3bb52` | 图鉴新增三套专属原创立绘，成就显示战斗判定和补给目标，日常显示真实种子包与商店补给进度 |
+| 2026-11-30T11:26:14Z | `daily` | `70fdcf2e93a46027c0e2950834361c887877d5ebfb2faab13f89f93b82371476` | `ba03fb7952d8d9825f5efd041be560b1c8899fcbf4918c13f3ca7d6676121e06` | 图鉴新增三套专属原创立绘，成就显示战斗判定和补给目标，日常显示真实种子包与商店补给进度 |
+| 2026-11-30T15:25:52Z | `menu` | `0c8c87bf4536e17ba30bcf1a1c80709b006d858da26074f4b6feef5422b7ce0b` | `f9ba8b2ab54d90eedb3b99d0bea23f3e779b650164f04d813c29f52812aa009f` | SHUTTLE Reimagined 的主菜单、货架和图鉴插画，统一界面对齐与战斗角色尺寸。 |
+| 2026-11-30T15:25:52Z | `worldmap-screen` | `ecdea5bdc26ebd4055319b2bdbc665bcdff1fe03c5e48643ec4a00c26b613fcc` | `306b936f8f99e493438fb90351acb76d8d92ec27a2e7410747a4094317d85b64` | SHUTTLE Reimagined 的主菜单、货架和图鉴插画，统一界面对齐与战斗角色尺寸。 |
+| 2026-11-30T15:25:52Z | `level-select` | `e3fe3ad9cba31935d94ee52a8a99de6f1f2161e40aacb4bf6061151ece6ae687` | `c325fd6145d693bee555e0157dd7f070ecce28c847ded43a49980cee72a7030c` | SHUTTLE Reimagined 的主菜单、货架和图鉴插画，统一界面对齐与战斗角色尺寸。 |
+| 2026-11-30T15:25:52Z | `almanac` | `15baf05a34f0891ad2ebbdaa0da0eca67b135cc25d3d567c9501de9ba3366823` | `b95f9495561535bcb0fb180bfbe64abd9a5eaa50c814c692e3f2aa7f09c1fb09` | SHUTTLE Reimagined 的主菜单、货架和图鉴插画，统一界面对齐与战斗角色尺寸。 |
+| 2026-11-30T15:25:52Z | `almanac-zombies` | `(new)` | `c3de9f27d59e12d2e3944bf6955d4493b4ba12f511a87720477103503780307e` | SHUTTLE Reimagined 的主菜单、货架和图鉴插画，统一界面对齐与战斗角色尺寸。 |
+| 2026-11-30T15:25:52Z | `shop` | `(new)` | `bc84c142a9b70d625b4f0396513ec802d06514f33903da79070003bafcb5284e` | SHUTTLE Reimagined 的主菜单、货架和图鉴插画，统一界面对齐与战斗角色尺寸。 |
+| 2026-11-30T15:25:52Z | `settings` | `38581d15e8c75b14981ec3ba35a98a510193b963172466ec143f9d7372f6283a` | `19cbd1983c4d0076b97177eed2d91c02ced2ab7fc699448105b0c1e6d06fa439` | SHUTTLE Reimagined 的主菜单、货架和图鉴插画，统一界面对齐与战斗角色尺寸。 |
+| 2026-11-30T15:25:52Z | `battle-pirate_1` | `424677ef8629678395c6379687657527199b5e05cd33658737a0f1dc5b7ca93e` | `e22c4752e0e5ad5fe23484ce97eb2e371b65bc2933b01dc46f0103e673363a76` | SHUTTLE Reimagined 的主菜单、货架和图鉴插画，统一界面对齐与战斗角色尺寸。 |
+| 2026-11-30T15:25:52Z | `battle-egypt_1` | `95967ce84ffc4d7dc9d064b41e1c60ae40f2a3e052f6479228874d5145d044ab` | `8972829823d44b91fc207ad4d6883f2b608c7afa0955348e7e460b6c78269ea0` | SHUTTLE Reimagined 的主菜单、货架和图鉴插画，统一界面对齐与战斗角色尺寸。 |
+| 2026-11-30T15:29:55Z | `shop` | `bc84c142a9b70d625b4f0396513ec802d06514f33903da79070003bafcb5284e` | `2abeaf88cff985abcebd91fbaa712cec08a8d0a0feaf4e7c6ccbf5a9577b6463` | 商店增加鼠标返回入口，六行海岸采用原创底图并保留完整棋盘。 |
+| 2026-11-30T15:29:55Z | `battle-beach-six` | `(new)` | `b8418276b69d7c9445f15ea771fd433966dc1c7d98101544e26f2aba109af8ae` | 商店增加鼠标返回入口，六行海岸采用原创底图并保留完整棋盘。 |
+| 2026-12-01T00:29:29Z | `menu` | `f9ba8b2ab54d90eedb3b99d0bea23f3e779b650164f04d813c29f52812aa009f` | `989a3bfd4ba971183a10b44549c4dafb40dc8fcc7e0d20ebcb64646ed00909d8` | Reimagined 界面材质更新，加入木框、釉面和下沉槽，调整图鉴陈列与地图文字间距。 |
+| 2026-12-01T00:29:29Z | `worldmap-screen` | `306b936f8f99e493438fb90351acb76d8d92ec27a2e7410747a4094317d85b64` | `473a7b28fdcc8df811aecdc806d9fa828512c31f6f360bb3f1eab4f00a6f2ea3` | Reimagined 界面材质更新，加入木框、釉面和下沉槽，调整图鉴陈列与地图文字间距。 |
+| 2026-12-01T00:29:29Z | `level-select` | `c325fd6145d693bee555e0157dd7f070ecce28c847ded43a49980cee72a7030c` | `2087cae53317542fab8c018cdec912a7944d18e61c835752a2d6d4ea90df1134` | Reimagined 界面材质更新，加入木框、釉面和下沉槽，调整图鉴陈列与地图文字间距。 |
+| 2026-12-01T00:29:29Z | `almanac` | `b95f9495561535bcb0fb180bfbe64abd9a5eaa50c814c692e3f2aa7f09c1fb09` | `717daaece43b07c53eaef63fd562d7630c3d21c04cb3211955f35ce89230f992` | Reimagined 界面材质更新，加入木框、釉面和下沉槽，调整图鉴陈列与地图文字间距。 |
+| 2026-12-01T00:29:29Z | `almanac-zombies` | `c3de9f27d59e12d2e3944bf6955d4493b4ba12f511a87720477103503780307e` | `4c1e02fd236b09aef47fc81accf9253e7da92f10bfb5526ec8a5aee84b8ce33f` | Reimagined 界面材质更新，加入木框、釉面和下沉槽，调整图鉴陈列与地图文字间距。 |
+| 2026-12-01T00:29:29Z | `shop` | `2abeaf88cff985abcebd91fbaa712cec08a8d0a0feaf4e7c6ccbf5a9577b6463` | `f5f438a7a568266c6162510dd379aaca00a62d84efa02008c14ebccd253d9782` | Reimagined 界面材质更新，加入木框、釉面和下沉槽，调整图鉴陈列与地图文字间距。 |
+| 2026-12-01T00:29:29Z | `garden` | `bf1a50c8e060e4eccfe1674c433dfbd10bea594d98a3d9ba9f5f1765be79b614` | `02cf869c794382824c72bcf588b8643b25b21fb1df991cf34b99038c1b5a72fa` | Reimagined 界面材质更新，加入木框、釉面和下沉槽，调整图鉴陈列与地图文字间距。 |
+| 2026-12-01T00:29:29Z | `achievements` | `5baee9abb661f1d654d412cd1866d256dd4a4e76c486ef9b7932f0726fe3bb52` | `cd5024f5b1c56642e2d6c0fc4b80a36754c429fd3ba9bfc18bcdb4c01eb3fcb1` | Reimagined 界面材质更新，加入木框、釉面和下沉槽，调整图鉴陈列与地图文字间距。 |
+| 2026-12-01T00:29:29Z | `daily` | `ba03fb7952d8d9825f5efd041be560b1c8899fcbf4918c13f3ca7d6676121e06` | `d72997ef0f542172506503b2cf33f77bb378cd41e89c16d03545d4c015a3b129` | Reimagined 界面材质更新，加入木框、釉面和下沉槽，调整图鉴陈列与地图文字间距。 |
+| 2026-12-01T00:29:29Z | `settings` | `19cbd1983c4d0076b97177eed2d91c02ced2ab7fc699448105b0c1e6d06fa439` | `ffe2c77fcfe81749b144527e5ee33bb3c8c9866166bb5c01f24cc2d22ee23138` | Reimagined 界面材质更新，加入木框、釉面和下沉槽，调整图鉴陈列与地图文字间距。 |
+| 2026-12-01T00:29:29Z | `news` | `e516b558292eb9e8a66abca91fa6dd3497524e3318ffff8e5058d3bf53eb0cfe` | `0ebed6ced01f6a454d93af9cdb31c34f6cfb629c464b756af43140aa4ecccd92` | Reimagined 界面材质更新，加入木框、釉面和下沉槽，调整图鉴陈列与地图文字间距。 |
+| 2026-12-01T00:29:29Z | `battle-pirate_1` | `e22c4752e0e5ad5fe23484ce97eb2e371b65bc2933b01dc46f0103e673363a76` | `629dadb055557376c862f6984d2a5af56a17144a68625c556f0b1209ba4f5ce8` | Reimagined 界面材质更新，加入木框、釉面和下沉槽，调整图鉴陈列与地图文字间距。 |
+| 2026-12-01T00:29:29Z | `battle-egypt_1` | `8972829823d44b91fc207ad4d6883f2b608c7afa0955348e7e460b6c78269ea0` | `4cc431ce4b67de28a86efe70dc24fce04f3c8b52de32010f44ad49650b5261e3` | Reimagined 界面材质更新，加入木框、釉面和下沉槽，调整图鉴陈列与地图文字间距。 |
+| 2026-12-01T00:29:29Z | `battle-beach-six` | `b8418276b69d7c9445f15ea771fd433966dc1c7d98101544e26f2aba109af8ae` | `41665327678b90ff0971621f93603947dd4531ded1bee790fa339ebc23fd8c67` | Reimagined 界面材质更新，加入木框、釉面和下沉槽，调整图鉴陈列与地图文字间距。 |
+| 2026-12-01T06:13:31Z | `achievements` | `cd5024f5b1c56642e2d6c0fc4b80a36754c429fd3ba9bfc18bcdb4c01eb3fcb1` | `6df70e1d740b4430464e0f9b93a78a8220e7a0ef8a8c9d7d71ad2d64d51ae24e` | Local achievement ledger, daily episodes and music preview |
+| 2026-12-01T06:13:31Z | `daily` | `d72997ef0f542172506503b2cf33f77bb378cd41e89c16d03545d4c015a3b129` | `3352e24df0830974e2644d2bf5bffb6e5d03bc4f5a3c2cf200292927c66d1196` | Local achievement ledger, daily episodes and music preview |
+| 2026-12-01T06:13:31Z | `settings` | `ffe2c77fcfe81749b144527e5ee33bb3c8c9866166bb5c01f24cc2d22ee23138` | `0dea25c45367398380e010b6ebbc754bb849ece1e43b90afbe3b17044b4b2e27` | Local achievement ledger, daily episodes and music preview |
+| 2026-12-02T05:43:47Z | `almanac` | `717daaece43b07c53eaef63fd562d7630c3d21c04cb3211955f35ce89230f992` | `f7d995c82de04b9ae9a0c527cf7a33c0568f396f577ef2144d282686c8353375` | 图鉴新增本地植物页并采用逐条原创插画，战场预置角色更新为对应的 Reimagined 立绘 |
+| 2026-12-02T05:43:47Z | `almanac-zombies` | `4c1e02fd236b09aef47fc81accf9253e7da92f10bfb5526ec8a5aee84b8ce33f` | `e93d96d2cd0f9a92c3ce2a999db8876b00de3a346d458ac5e5737d4f5b8e9987` | 图鉴新增本地植物页并采用逐条原创插画，战场预置角色更新为对应的 Reimagined 立绘 |
+| 2026-12-02T05:43:47Z | `battle-pirate_1` | `629dadb055557376c862f6984d2a5af56a17144a68625c556f0b1209ba4f5ce8` | `a7e2e332da15b89a3ea4269aa99fe3be1c21d361670ed1c125602baa616160f1` | 图鉴新增本地植物页并采用逐条原创插画，战场预置角色更新为对应的 Reimagined 立绘 |
+| 2026-12-02T05:43:47Z | `battle-beach-six` | `41665327678b90ff0971621f93603947dd4531ded1bee790fa339ebc23fd8c67` | `9cc9beead3ecf27ed65c0ae92b34151cb5716768f477b5586570a057bd0754f9` | 图鉴新增本地植物页并采用逐条原创插画，战场预置角色更新为对应的 Reimagined 立绘 |
+| 2026-12-02T11:19:11Z | `worldmap-screen` | `473a7b28fdcc8df811aecdc806d9fa828512c31f6f360bb3f1eab4f00a6f2ea3` | `2c1de43e3a3bfb68d2c3c463bd4bc7566dfeff10a8f4a7afa8276d4e2d304522` | Reviewed route-map navigation, almanac filters and world-anchored battle illustration motion. |
+| 2026-12-02T11:19:11Z | `almanac` | `f7d995c82de04b9ae9a0c527cf7a33c0568f396f577ef2144d282686c8353375` | `5a9d9fe566a7a7a8f3bd25a41519f8fc02f5ddd2d272f5e566abf3dc3c4053fd` | Reviewed route-map navigation, almanac filters and world-anchored battle illustration motion. |
+| 2026-12-02T11:19:11Z | `almanac-zombies` | `e93d96d2cd0f9a92c3ce2a999db8876b00de3a346d458ac5e5737d4f5b8e9987` | `4cd7c089695992c8e76041c9b4552177bdd321fefb3cd3e72db56a307f5e7700` | Reviewed route-map navigation, almanac filters and world-anchored battle illustration motion. |
+| 2026-12-02T11:19:11Z | `battle-pirate_1` | `a7e2e332da15b89a3ea4269aa99fe3be1c21d361670ed1c125602baa616160f1` | `3b9417b2ad6b88634b0e51aed245fae7398538ff2d9de877501a9ad2e1486317` | Reviewed route-map navigation, almanac filters and world-anchored battle illustration motion. |
+| 2026-12-02T11:19:11Z | `battle-beach-six` | `9cc9beead3ecf27ed65c0ae92b34151cb5716768f477b5586570a057bd0754f9` | `cde56be012250f5d7ae24cd15f7dc5cb532cfbb3a103bdbadc9ee04ab4701638` | Reviewed route-map navigation, almanac filters and world-anchored battle illustration motion. |
+| 2026-12-03T07:18:02Z | `almanac` | `5a9d9fe566a7a7a8f3bd25a41519f8fc02f5ddd2d272f5e566abf3dc3c4053fd` | `9284c9d3c6cc876acf4ad534ee553c238f9085f35ee54335697c44d412846733` | Reviewed supported pose transitions and segmented fallback actor motion. |
+| 2026-12-03T07:18:02Z | `almanac-zombies` | `4cd7c089695992c8e76041c9b4552177bdd321fefb3cd3e72db56a307f5e7700` | `b7c75c8e4f2daf0e48c880bd8fbbfc08347b19cf3bc2c54698bb020c2a5c994c` | Reviewed supported pose transitions and segmented fallback actor motion. |
+| 2026-12-03T07:18:02Z | `battle-pirate_1` | `3b9417b2ad6b88634b0e51aed245fae7398538ff2d9de877501a9ad2e1486317` | `01047c3767dad39393da149769388db701fc903889202fbf4a2ccf1b38365a12` | Reviewed supported pose transitions and segmented fallback actor motion. |
+| 2026-12-03T07:18:02Z | `battle-beach-six` | `cde56be012250f5d7ae24cd15f7dc5cb532cfbb3a103bdbadc9ee04ab4701638` | `8f70430f9ed497084c9d102feb04bb41832fc6be329e4968d6d9532be357f891` | Reviewed supported pose transitions and segmented fallback actor motion. |
+| 2026-12-03T12:10:15Z | `menu` | `989a3bfd4ba971183a10b44549c4dafb40dc8fcc7e0d20ebcb64646ed00909d8` | `5271e2d28a5be64b8bdf278b72aabbc2cde201a07deed25f42657d9a3b903e32` | 统一温室插画、地图节点、选关栏和商店陈列 |
+| 2026-12-03T12:10:15Z | `worldmap-screen` | `2c1de43e3a3bfb68d2c3c463bd4bc7566dfeff10a8f4a7afa8276d4e2d304522` | `6ad6312a83a395021a3d97ac35a08f6d7003d108654b8c8d696c576b2fc50ff3` | 统一温室插画、地图节点、选关栏和商店陈列 |
+| 2026-12-03T12:10:15Z | `level-select` | `2087cae53317542fab8c018cdec912a7944d18e61c835752a2d6d4ea90df1134` | `532a4d7590ca6732fc4ae63449c57857196b0f2d6a892c798613190e9849bb27` | 统一温室插画、地图节点、选关栏和商店陈列 |
+| 2026-12-03T12:10:15Z | `shop` | `f5f438a7a568266c6162510dd379aaca00a62d84efa02008c14ebccd253d9782` | `73234381257b982ec727593074b61cfca2c00b3a5973a4945e788682b600c9f0` | 统一温室插画、地图节点、选关栏和商店陈列 |
+| 2026-12-03T15:30:26Z | `worldmap-screen` | `6ad6312a83a395021a3d97ac35a08f6d7003d108654b8c8d696c576b2fc50ff3` | `6c9eadb77a58b8f72042fd7f85225b58cdf59aba1c1427314ec878994971a995` | 世界地图改为可拖动的原创世界模型轮播 |
+| 2026-12-04T00:45:21Z | `level-select` | `532a4d7590ca6732fc4ae63449c57857196b0f2d6a892c798613190e9849bb27` | `5104aeb7959452cb0b8e76a486713f9608a1e3d5c7c314c92d3edab2cb9fd5a2` | 选关改为原创地形节点路线 |
+
+
+## 冒烟基线变更记录
+
+| 时间（UTC） | 场景 | 旧 hash | 新 hash | 原因 |
+| --- | --- | --- | --- | --- |
+| 2026-11-30T10:57:04Z | `frontyard_1 script` | `0x0a4329d753fa4dc5` | `0x768105f9f34e93ed` | 本地豌豆射手统一扣 75 阳光，更新两条脚本的真实余额和战斗轨迹 |
+| 2026-11-30T10:57:04Z | `beach_23 win` | `0xa47bd864b1d332bf` | `0xe89102c4b1b9e6f3` | 本地豌豆射手统一扣 75 阳光，更新两条脚本的真实余额和战斗轨迹 |
+| 2026-12-01T06:14:10Z | `world carnival` | `0xef47716305ff3577` | `0x55b8af2d920cc0c0` | Play six scheduled spider airdrops on carnival_1 |
+| 2026-12-02T11:19:03Z | `frontyard_1 script` | `0x768105f9f34e93ed` | `0x0f2b4ec936b51bc3` | Peashooter base damage now matches the 25-point authored growth profile; both fixtures exercise peashooter. |
+| 2026-12-02T11:19:03Z | `beach_23 win` | `0xe89102c4b1b9e6f3` | `0x111ad11ce196c958` | Peashooter base damage now matches the 25-point authored growth profile; both fixtures exercise peashooter. |
+| 2026-12-04T02:44:19Z | `world pirate` | `0xfd54b327a0d872f2` | `0x98b46554404c9db4` | Contact-based bite targeting and swept projectile hit order change the battle trace |
+| 2026-12-04T02:44:19Z | `world renai` | `0xad143cf31b41dfe7` | `0x3a45205d74d921dc` | Contact-based bite targeting and swept projectile hit order change the battle trace |
+| 2026-12-04T02:44:19Z | `frontyard_6 5x9` | `0x38273800004e7ad8` | `0xf933c7fcffae6916` | Contact-based bite targeting and swept projectile hit order change the battle trace |
+| 2026-12-04T02:44:20Z | `world carnival` | `0x55b8af2d920cc0c0` | `0xa4fad277eaaf040c` | Pack-backed zombies now inherit missing movement and bite values |
+| 2026-12-04T02:44:20Z | `frontyard_1 script` | `0x0f2b4ec936b51bc3` | `0xf927eeacfb8a7db6` | Single-pea attacks and contact bites change the damage budget. Staggered plants and mines clear 11 enemies with the same 10-kill gate |
+| 2026-12-04T02:44:21Z | `beach_23 win` | `0x111ad11ce196c958` | `0x24c0454c7763f5b8` | Calibrated single-pea shots change the victory time while the replay still wins |

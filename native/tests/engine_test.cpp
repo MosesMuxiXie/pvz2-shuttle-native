@@ -98,6 +98,22 @@ void testDirector(const Catalog& catalog) {
     check(empty * 20 < levels, "at most 5% of levels may have no zombies at all");
 }
 
+void testOverlappingWaveProgress() {
+    LevelDefinition level;
+    level.waves.resize(2);
+    level.waves[0].delay = 1.0;
+    level.waves[0].flag = true;
+    level.waves[0].zombies = {ZombieSpawn{"basic", 0}, ZombieSpawn{"basic", 0}};
+    level.waves[1].delay = 0.1;
+    level.waves[1].zombies = {ZombieSpawn{"basic", 0}};
+    std::mt19937 rng(1);
+    Director director(level, 5, rng);
+    check(director.takeDue(66).size() == 2, "the two overlapping waves should have each spawned a zombie");
+    check(director.spawnedWaves() == 0, "wave two cannot advance progress past an unfinished wave one");
+    check(director.takeDue(director.lastTick()).size() == 1, "wave one's last spawn must still arrive");
+    check(director.spawnedWaves() == 2 && director.allSpawned(), "both waves are now complete");
+}
+
 void testTwentySixWorlds(const Catalog& catalog, const fs::path& tempRoot) {
     std::set<std::string> worlds;
     std::map<std::string, const LevelDefinition*> first;
@@ -220,6 +236,7 @@ void testEffectEventsAreEmitted(const Catalog& catalog) {
     World world(catalog, catalog.levels.at("frontyard_1"), 11);
     check(world.plant("sunflower", 0, 0).empty(), "sunflower can be planted");
     check(world.plant("peashooter", 1, 1).empty(), "peashooter can be planted");
+    const auto shooter = world.plants().back().id;
     check(world.spawnZombie("basic", 1), "a basic zombie can enter row 1");
 
     int shotsFired = 0;
@@ -229,7 +246,11 @@ void testEffectEventsAreEmitted(const Catalog& catalog) {
         world.advance(1.0 / 60.0);
         for (const auto& event : world.events()) {
             const std::string type = event.value("type", std::string{});
-            if (type == "shot_fired") ++shotsFired;
+            if (type == "shot_fired") {
+                ++shotsFired;
+                check(event.at("details").value("owner", decltype(world.plants().back().id){}) == shooter,
+                      "a shot must identify the actor that fired it");
+            }
             if (type == "shot_hit") ++shotHits;
             if (type == "sun_spawned") ++suns;
         }
@@ -435,6 +456,70 @@ LevelDefinition actionLawn(const Catalog& catalog, const std::string& id) {
     return level;
 }
 
+void testSecondaryShotIsNotAutonomous(const Catalog& catalog) {
+    auto level = actionLawn(catalog, "secondary_shot_is_not_autonomous");
+    level.waves.clear();
+    level.sun = 9999;
+    World world(catalog, level, 12);
+    check(world.plant("repeater", 0, 0).empty(), "repeater can be planted");
+    check(world.spawnZombieAt("basic", 0, 8.5), "a target can enter the repeater's row");
+    for (int i = 0; i < 60; ++i) world.step();
+    int regularShots = 0;
+    for (const auto& event : world.events()) {
+        if (event.at("type") != "shot_fired") continue;
+        check(event.at("details").at("projectile") == "PeaDefault",
+              "repeater must fire its own normal projectile: " + event.at("details").dump());
+        ++regularShots;
+    }
+    check(regularShots == 2, "repeater must keep its two regular projectiles");
+}
+
+void testPlantProjectileBaseDamage(const Catalog& catalog) {
+    auto level = actionLawn(catalog, "plant_projectile_base_damage");
+    level.waves.clear();
+    level.sun = 9999;
+    World world(catalog, level, 12);
+    check(world.plant("primalpeashooter", 0, 0).empty(), "primal peashooter can be planted");
+    check(world.spawnZombieAt("basic", 0, 6.0), "a target can enter the primal peashooter's row");
+    const auto zombie = world.zombies().back().id;
+    const double hp = world.zombieById(zombie)->hp;
+    for (int i = 0; i < 75; ++i) world.step();
+    check(world.zombieById(zombie)->hp == hp - 50.0,
+          "the unconfigured attack must deal the projectile's 50 damage in one hit");
+}
+
+void testZombieBiteContact(const Catalog& catalog) {
+    auto level = actionLawn(catalog, "zombie_bite_contact");
+    level.waves.clear();
+    level.sun = 9999;
+    World world(catalog, level, 12);
+    check(world.plant("wallnut", 0, 3).empty(), "a rear wall-nut can be planted");
+    check(world.plant("sunflower", 0, 4).empty(), "a front sunflower can be planted");
+    check(world.spawnZombieAt("basic", 0, 4.9), "a zombie can approach the sunflower");
+    const auto front = world.plantAt(0, 4)->id;
+    const auto rear = world.plantAt(0, 3)->id;
+    const auto zombie = world.zombies().back().id;
+    const double speed = world.zombieById(zombie)->speed;
+    world.step();
+    check(std::abs(world.zombieById(zombie)->x - (4.9 - speed * World::stepSeconds)) < 1e-9,
+          "a walking zombie must approach within bite contact before stopping");
+    for (int i = 0; i < 60; ++i) world.step();
+    check(world.zombieById(zombie)->target == front, "the zombie must bite the nearest wall of plants");
+    check(world.plantById(front)->hp < world.plantById(front)->maxHp, "the front plant takes bite damage");
+    check(world.plantById(rear)->hp == world.plantById(rear)->maxHp, "the rear plant is protected until contact");
+}
+
+void testZombieSpeedFromPack(const Catalog& catalog) {
+    auto level = actionLawn(catalog, "zombie_speed_from_pack");
+    level.waves.clear();
+    World world(catalog, level, 12);
+    check(world.spawnZombieAt("atlantis", 0, 8.0), "the pack-backed atlantis zombie can spawn");
+    const auto zombie = world.zombies().back().id;
+    for (int i = 0; i < 60; ++i) world.step();
+    check(std::abs(world.zombieById(zombie)->x - 7.875) < 1e-9,
+          "the zombie must move at its declared 0.125 columns per second");
+}
+
 void testPackActions(const Catalog& catalog) {
     // ---- sun: production follows the sun action's own cooldown -----------------------
     {
@@ -485,8 +570,8 @@ void testPackActions(const Catalog& catalog) {
             for (const auto& shot : world.shots()) {
                 if (shot.id <= seen) continue;
                 seen = shot.id;
-                // The sheet declares the shot twice; one tick is one volley either way.
-                if (!volleys.empty() && volleys.back() == static_cast<long long>(world.tick())) continue;
+                check(volleys.empty() || volleys.back() != static_cast<long long>(world.tick()),
+                      "one normal peashooter cycle must fire one visible pea and deal one hit's damage");
                 volleys.push_back(static_cast<long long>(world.tick()));
                 shotDamage = shot.damage;
             }
@@ -504,9 +589,10 @@ void testPackActions(const Catalog& catalog) {
                                                " must be the CooldownTimeMin/Max midpoint " +
                                                std::to_string((low + high) / 2));
         }
-        // No Damage in the sheet: content damage (30) has to beat the 20 fallback.
-        check(shotDamage > 29.9 && shotDamage < 30.1,
-              "a pack shot without Damage must use the content damage 30, got " + std::to_string(shotDamage));
+        // With no Damage in the action row, the authored plant value must beat the generic fallback.
+        const double damage = catalog.plants.at("peashooter").damage;
+        check(std::abs(shotDamage - damage) < 1e-9,
+              "a pack shot without Damage must use the authored plant value, got " + std::to_string(shotDamage));
     }
 
     // ---- explode: RectTriggerRange gates the blast and DieAfterExplode clears it -----
@@ -771,6 +857,7 @@ int main(int argc, char** argv) {
         testDeterminism(catalog);
         testGeometry(catalog);
         testDirector(catalog);
+        testOverlappingWaveProgress();
         testShotsAndEating(catalog);
         testVaultSkipsPlantAndMowerIsNotAPlantKill(catalog);
         testPackOnlyPlant(catalog);
@@ -779,6 +866,10 @@ int main(int argc, char** argv) {
         testSnapshotContract(catalog);
         testArmorLayers(catalog);
         testPackActions(catalog);
+        testSecondaryShotIsNotAutonomous(catalog);
+        testPlantProjectileBaseDamage(catalog);
+        testZombieBiteContact(catalog);
+        testZombieSpeedFromPack(catalog);
         testFamilyNumbers(catalog);
         testTwentySixWorlds(catalog, temp);
         std::cout << "engine tests passed\n";

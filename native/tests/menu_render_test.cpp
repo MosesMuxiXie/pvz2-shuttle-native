@@ -98,7 +98,18 @@ int main(int argc, char** argv) {
         options.frames = 2;
         options.snapshot = root / "menu-fresh.png";
         const pvz::Progress fresh;
+        SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
+        check(SDL_InitSubSystem(SDL_INIT_AUDIO), "initialize the audio device before opening a screen");
+        SDL_AudioSpec format{SDL_AUDIO_F32, 2, 48000};
+        SDL_AudioStream* stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
+                                                            &format, nullptr, nullptr);
+        check(stream != nullptr, "open a stream owned by a different subsystem");
         const pvz::MenuResult freshResult = pvz::runMainMenu(catalog, fresh, options);
+        check(SDL_WasInit(SDL_INIT_AUDIO) != 0, "closing the menu must preserve the session audio stream");
+        const int queued = SDL_GetAudioStreamQueued(stream);
+        SDL_DestroyAudioStream(stream);
+        SDL_QuitSubSystem(SDL_INIT_AUDIO);
+        check(queued >= 0, "the mixer can still query its stream after changing screens");
         // Ten rows since the meta screens, the shop and the local announcements landed: 继续游戏 /
         // 世界地图 / 图鉴 / 花园 / 成就 / 每日挑战 / 设置 / 商店 / 公告 / 退出. The count is asserted
         // rather than derived from the view because a row silently disappearing is exactly the

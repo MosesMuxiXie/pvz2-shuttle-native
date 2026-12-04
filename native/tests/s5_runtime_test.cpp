@@ -106,8 +106,8 @@ void testPlantFoodFallback(const Catalog& catalog) {
     const std::vector<Volley> volleys = perTick(raw);
     check(volleys.size() >= 3, "an unfed peashooter must fire steadily, saw " + std::to_string(volleys.size()));
     for (const auto& volley : volleys) {
-        check(std::abs(volley.damage - 30.0) < 1e-9,
-              "unfed peashooter damage must be content's 30, got " + std::to_string(volley.damage));
+        check(std::abs(volley.damage - 25.0) < 1e-9,
+              "unfed peashooter damage must be 25, got " + std::to_string(volley.damage));
         check(volley.foodTicks == 0, "no plant-food window may be active before a feed");
     }
     for (std::size_t i = 1; i < volleys.size(); ++i) {
@@ -134,9 +134,9 @@ void testPlantFoodFallback(const Catalog& catalog) {
     for (const auto& volley : after) {
         if (volley.foodTicks > 0) {
             fedTicks.push_back(volley.tick);
-            check(std::abs(volley.damage - 60.0) < 1e-9,
-                  "a fed peashooter hits for +100% (60), got " + std::to_string(volley.damage));
-        } else if (std::abs(volley.damage - 30.0) < 1e-9) {
+            check(std::abs(volley.damage - 50.0) < 1e-9,
+                  "a fed peashooter hits for +100% (50), got " + std::to_string(volley.damage));
+        } else if (std::abs(volley.damage - 25.0) < 1e-9) {
             sawRestoredDamage = true;
         }
     }
@@ -314,6 +314,175 @@ void testOptionsOffKeepsHash(const Catalog& catalog) {
     check(fused.hash() != beforeFusion, "a fusion must be part of the hash");
 }
 
+void testProjectileElementReaction(const Catalog& source) {
+    auto catalog = source;
+    catalog.plants.at("sunflower").raw["element"] = "water";
+    catalog.plants.at("wallnut").raw["element"] = "ice";
+    auto level = lawn(catalog, "s5_element_reaction", 500);
+    level.waves.clear();
+    for (const bool enabled : {false, true}) {
+        WorldOptions options;
+        options.elements = enabled;
+        World world(catalog, level, 81, options);
+        check(world.plant("sunflower", 0, 0).empty(), "water shot owner must be plantable");
+        check(world.plant("wallnut", 1, 0).empty(), "ice shot owner must be plantable");
+        check(world.spawnZombieAt("basic", 2, 5.0), "reaction needs a target");
+        const auto id = world.zombies().front().id;
+        world.spawnShot(2, 5.0, 10, "", 0, 0, 0, world.plantAt(0, 0)->id);
+        world.step();
+        world.spawnShot(2, 5.0, 10, "", 0, 0, 0, world.plantAt(1, 0)->id);
+        world.step();
+        const auto x = world.zombieById(id)->x;
+        world.advance(1.0);
+        const auto frozen = world.zombieById(id)->x == x;
+        check(frozen == enabled, "water and ice freeze a target only when elements are enabled");
+        const auto& events = world.events();
+        check(std::any_of(events.begin(), events.end(), [](const auto& event) {
+                  return event.value("type", std::string{}) == "element_reaction";
+              }) == enabled, "a reaction must be published for the view");
+        if (enabled) {
+            world.advance(0.6);
+            check(world.zombieById(id)->x < x, "movement must resume after the freeze expires");
+        }
+    }
+}
+
+void testElementCooldownAndConduction(const Catalog& catalog) {
+    const auto level = lawn(catalog, "s5_element_cadence", 500);
+    WorldOptions options;
+    options.elements = true;
+    World world(catalog, level, 11, options);
+    check(world.spawnZombieAt("basic", 2, 5.2), "spawn an elemental target");
+    const auto id = world.zombies().back().id;
+    const auto hp = [&world](EntityId target) { return world.zombieById(target)->hp; };
+    world.strikeZombie(id, 1, "water");
+    const double wet = hp(id);
+    world.strikeZombie(id, 20, "fire");
+    check(wet - hp(id) == 30, "fire into water uses the directional 1.5 multiplier");
+    const double first = hp(id);
+    world.strikeZombie(id, 20, "water");
+    check(first - hp(id) == 20, "the same target cannot react twice immediately");
+    world.advance(2.0);
+    world.strikeZombie(id, 10, "water");
+    check(first - hp(id) == 40, "the target can react after two seconds");
+
+    World conduction(catalog, level, 11, options);
+    for (const int row : {2, 1, 3})
+        check(conduction.spawnZombieAt("basic", row, 5.2), "spawn a neighbor for conduction");
+    const auto source = conduction.zombies()[0].id;
+    const auto wetNeighbor = conduction.zombies()[1].id;
+    const auto dryNeighbor = conduction.zombies()[2].id;
+    conduction.strikeZombie(source, 1, "water");
+    conduction.strikeZombie(wetNeighbor, 1, "water");
+    const double initialWet = conduction.zombieById(wetNeighbor)->hp;
+    const double initialDry = conduction.zombieById(dryNeighbor)->hp;
+    conduction.strikeZombie(source, 20, "thunder");
+    check(conduction.zombieById(wetNeighbor)->hp == initialWet - 20 &&
+              conduction.zombieById(dryNeighbor)->hp == initialDry,
+          "electrical reactions reach wet neighbors and spare dry ones");
+}
+
+void testNamedRangedAttacks(const Catalog& packed) {
+    Catalog catalog = packed;
+    catalog.rules.reset();
+    auto level = lawn(catalog, "s5_ranged_attack", 500);
+    level.deck = {"wallnut"};
+    for (const auto& [type, expected] : std::map<std::string, double>{
+             {"zombotany_wintermelon", 80}, {"zombotany_reed", 15},
+             {"zombotany_draftodil", 20}, {"zombotany_lotusshooter", 20}}) {
+        World world(catalog, level, 17);
+        check(world.plant("wallnut", 2, 1).empty(), "place a durable ranged attack target");
+        check(world.spawnZombieAt(type, 2, 5.0), "the normal local catalog can spawn " + type);
+        const auto* plant = world.plantAt(2, 1);
+        const double before = plant->hp;
+        world.advance(2.05);
+        check(world.plantAt(2, 1)->hp == before, type + " telegraphs before damage");
+        world.advance(1.30);
+        check(world.plantAt(2, 1)->hp == before - expected, type + " deals its distinct ranged damage");
+    }
+}
+
+void testSupportPlants(const Catalog& catalog) {
+    WorldOptions options;
+    options.elements = true;
+    World heal(catalog, lawn(catalog, "s5_support_heal", 1800), 63, options);
+    check(heal.plant("aloes", 2, 1).empty() && heal.plant("wallnut", 2, 2).empty(),
+          "support plants should be selectable from the content roster");
+    check(heal.spawnZombieAt("basic", 0, 7.5), "keep the healing board active");
+    const auto ally = heal.plantAt(2, 2)->id;
+    heal.damagePlant(ally, 100);
+    const double damaged = heal.plantById(ally)->hp;
+    heal.advance(3.1);
+    check(heal.plantById(ally)->hp == damaged + 75, "aloe heals a damaged ally one cell ahead");
+
+    World magnet(catalog, lawn(catalog, "s5_support_magnet", 1800), 65, options);
+    check(magnet.plant("magnetshroom1", 2, 2).empty(), "magnet should be plantable");
+    check(magnet.spawnZombieAt("basic", 2, 4.8), "magnet needs a nearby enemy");
+    auto* enemy = magnet.zombieById(magnet.zombies().front().id);
+    enemy->armorLayers = {ArmorLayerState{"probe", kArmorMetallic, "", 80, 80}};
+    enemy->armorHp = enemy->armorMaxHp = 80;
+    const double body = enemy->hp;
+    const auto target = enemy->id;
+    magnet.plantAt(2, 2)->actionTimer = 8;
+    magnet.step();
+    check(magnet.zombieById(target)->armorHp == 0 && magnet.zombieById(target)->hp == body,
+          "magnet removes the first live metal layer without hurting the body");
+
+    World pulse(catalog, lawn(catalog, "s5_support_pulse", 1800), 66, options);
+    check(pulse.plant("phatbeet1", 2, 2).empty(), "sound pulse plant should be plantable");
+    check(pulse.spawnZombieAt("basic", 1, 3.1) && pulse.spawnZombieAt("basic", 0, 3.1),
+          "pulse needs in-range and out-of-range enemies");
+    const auto near = pulse.zombies()[0].id;
+    const auto far = pulse.zombies()[1].id;
+    const double initial = pulse.zombieById(near)->hp;
+    pulse.advance(2.1);
+    check(pulse.zombieById(near)->hp < initial && pulse.zombieById(far)->hp == initial,
+          "pulse damages adjacent lanes and leaves the distant lane alone");
+}
+
+void testTideAndColumn(const Catalog& catalog) {
+    WorldOptions options;
+    options.laneVariants = true;
+    options.mechanics = false;
+    auto beach = catalog.levels.at("beach_1");
+    beach.sun = 500;
+    beach.waves = {{600.0, false, {{"basic", 0, {}}}}};
+    Catalog local = catalog;
+    local.rules.reset();
+    World tide(local, beach, 1, options);
+    check(tide.tideMode() && tide.tideColumn() == 5 && tide.waterlogged(5) && !tide.waterlogged(4),
+          "the tide's starting boundary waterlogs the right side");
+    const auto dryReason = tide.plant("sunflower", 0, 3);
+    const auto wetReason = tide.plant("peashooter", 0, 5);
+    check(dryReason.empty() && wetReason.empty(),
+          "both dry and wet lanes accept plants: " + dryReason + " / " + wetReason);
+    tide.advance(1.0);
+    check(tide.plantAt(0, 5)->actionTimer < tide.plantAt(0, 3)->actionTimer * 0.6,
+          "submersion slows real plant activity");
+    check(!tide.pumpTideColumn(4) && tide.pumpTideColumn(5) && !tide.waterlogged(5) && tide.waterlogged(6),
+          "a pump temporarily drains its selected wet column");
+    check(!tide.pumpTideColumn(6) && tide.tidePumpReadyTick() > tide.tick(), "the pump has a common recharge");
+    tide.advance(9.0);
+    check(tide.waterlogged(5), "drainage ends and wet conditions return");
+
+    auto relay = catalog.levels.at("carnival_24");
+    relay.deck = {"sunflower", "peashooter", "wallnut", "iceburg", "twinsunflower", "repeater"};
+    relay.sun = 1500;
+    relay.waves.clear();
+    for (const bool complete : {false, true}) {
+        World field(local, relay, 1, options);
+        check(field.columnGoal() == 2 && field.columnRelays() == 0, "the relay challenge has a two-column objective");
+        for (int i = 0; i < (complete ? 6 : 5); ++i)
+            check(field.plant(relay.deck[static_cast<std::size_t>(i)], i % 3, i / 3 + 1).empty(),
+                  "plant a relay member");
+        field.step();
+        check(field.columnRelays() == (complete ? 2 : 1) && field.columnCharged(1),
+              "three different rows energize the relay");
+        check(field.plantFoodStates().size() == (complete ? 6u : 3u), "completed relays supply a free Food pulse");
+        check(field.status() == (complete ? "won" : "lost"), "clearing the waves still requires the relays");
+    }
+}
+
 } // namespace
 
 #ifdef _WIN32
@@ -336,6 +505,11 @@ int main(int argc, char** argv) {
         testFusionPairApplies(catalog);
         testFusionRejectsNonPair(catalog);
         testOptionsOffKeepsHash(catalog);
+        testProjectileElementReaction(catalog);
+        testElementCooldownAndConduction(catalog);
+        testNamedRangedAttacks(catalog);
+        testSupportPlants(catalog);
+        testTideAndColumn(catalog);
         std::cout << "s5 runtime tests passed\n";
         return 0;
     } catch (const std::exception& error) {

@@ -1,30 +1,26 @@
-# PvZ 2: SHUTTLE — PC 移植版 v26.10.1（完整版）
+# PvZ Shuttle Reimagined 0.2.0 · Windows 预览版
 
-非官方粉丝复刻，**与 EA / PopCap / SHUTTLE 制作组无隶属关系**。
-包含完整 26 世界 / 1809 关 / 147 植物 / 55 僵尸 / 85 融合 / 26 Boss 三阶段 / 585 商品 / 花园 2.0。
+这一版发布 C++20 / SDL3 原生客户端，参考数据包版本为 **460.9**。
 
-## 安装包
+## 下载
 
-| 文件 | 平台 | 说明 |
-| --- | --- | --- |
-| `PvZ2SHUTTLE-Setup-26.10.1.exe` | Windows 10/11 x64 | Inno Setup 安装程序（按用户安装，无需管理员） |
-| `PvZ2SHUTTLE-26.10.1-Windows-portable.zip` | Windows 10/11 x64 | 免安装解压运行 |
-| `PvZ2SHUTTLE-26.10.1-macOS-universal.zip` | macOS 11+ Intel / Apple Silicon | 内含 `Install PvZ2SHUTTLE.command` 安装脚本；未签名，首次右键打开 |
+| 文件 | 说明 |
+| --- | --- |
+| `PvZ2SHUTTLE-Reimagined-Setup-0.2.0-win64.exe` | Windows 10／11 x64 安装包，按用户安装。 |
+| `PvZ2SHUTTLE-Reimagined-0.2.0-win64.zip` | Windows 10／11 x64 便携包，完整解压后启动。 |
+| `SHA256SUMS.txt` | 两个下载文件的 SHA-256。 |
 
-## 本轮更新
+预览包包含项目原创插画、所需运行数据和 Noto Sans CJK SC 字体。额外美术和音频可通过本地素材目录接入。游戏进度单独保存于 `%APPDATA%\LocalGames\ShuttlePC\progress.json`。
 
-- OBB 音频还原：21 首真实 SHUTTLE 音乐（Wwise BNK → WEM → vgmstream → OGG），接入对应世界与启动器。
-- 世界地图重制：电影感轮播（夜空星点、中央岛、8 辣椒难度、关卡气泡、钥匙解锁、字母列、圆点分页）。
-- 商店重绘：奶白大卡 + 彩色标题条 + 立绘 + 蓝色价格条，585 件商品 4 类分页。
-- 图鉴重绘：深蓝种子包网格 + 阳光价签 + 绿色标题详情条。
-- 修复打包后动态导入失败，加入 `crash.log` 与 `--selftest`。
+## 本次更新
 
-## 校验
+- 世界轮播、路线式选关、选卡衔接，以及商店和图鉴界面更新。
+- 增加独立玩法，完善首领动作、离线成就、每日挑战和本地进度。
+- 普通豌豆改为单发，弹速校准为约每秒 8 格。修复双重射手的攻击配置、缺省弹丸伤害和穿透重复命中。
+- 修复部分僵尸走速、近距离啃咬和同一模拟步内的波次事件。
 
-见 `SHA256SUMS.txt`。
+## 已知差异
 
-## 版权
+安卓对照中仍有开场阳光、波次触发、个别攻速及伤害差异。部分独立关卡采用 Reimagined 的玩法设计。当前为 Windows 预览版。
 
-《植物大战僵尸 2》© PopCap Games / Electronic Arts；SHUTTLE 模组版权归其作者。
-发行包包含原版权素材，仅限已合法拥有该模组的用户个人使用；请勿商用或公开再分发。
-详见仓库 `NOTICE.md` 与 `docs/LEGAL.md`。
+[逐项审计](https://github.com/MosesMuxiXie/pvz2-shuttle-reimagined/blob/v0.2.0/docs/reviews/2026-12-04-combat-balance.md) · [许可证与鸣谢](https://github.com/MosesMuxiXie/pvz2-shuttle-reimagined/blob/v0.2.0/NOTICE.md)

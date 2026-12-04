@@ -47,14 +47,14 @@ std::string readVariable(const char* name) {
 
 /// The roots worth trying, most specific first. `contentRoot` wins; the process environment and the
 /// current directory only get a vote when the caller passed nothing.
-std::vector<fs::path> candidates(const std::string& contentRoot) {
+std::vector<fs::path> candidates(const fs::path& root) {
     std::vector<fs::path> out;
 
-    if (!contentRoot.empty()) {
-        const fs::path root(contentRoot);
+    if (!root.empty()) {
         out.push_back(root / kFileName);
         out.push_back(root / "generated" / kFileName);
         out.push_back(root / "native" / "generated" / kFileName);
+        out.push_back(root / ".." / "generated" / kFileName);
         out.push_back(root / ".." / "native" / "generated" / kFileName);
         out.push_back(root / ".." / ".." / "native" / "generated" / kFileName);
         // A caller that hands over the generated directory itself hits the first candidate.
@@ -86,27 +86,32 @@ std::string textFrom(const Json& object, const char* key) {
     return found->get<std::string>();
 }
 
+std::string utf8(const fs::path& path) {
+    const auto text = path.u8string();
+    return std::string(text.begin(), text.end());
+}
+
 /// Parse one file into `into`. Returns false with `error` set when the payload is not a table.
 bool parseInto(const fs::path& file, Strings& into) {
     std::ifstream input(file, std::ios::binary);
     if (!input) {
-        into.error = "cannot open " + file.string();
+        into.error = "cannot open " + utf8(file);
         return false;
     }
     Json document;
     try {
         input >> document;
     } catch (const std::exception& problem) {
-        into.error = std::string("not valid JSON in ") + file.string() + ": " + problem.what();
+        into.error = std::string("not valid JSON in ") + utf8(file) + ": " + problem.what();
         return false;
     }
     if (!document.is_object()) {
-        into.error = file.string() + ": the root is not an object";
+        into.error = utf8(file) + ": the root is not an object";
         return false;
     }
     const auto strings = document.find("strings");
     if (strings == document.end() || !strings->is_object()) {
-        into.error = file.string() + ": `strings` is missing or not an object";
+        into.error = utf8(file) + ": `strings` is missing or not an object";
         return false;
     }
 
@@ -118,7 +123,7 @@ bool parseInto(const fs::path& file, Strings& into) {
         row.en = textFrom(entry.value(), "en");
         into.rows.emplace_hint(into.rows.end(), entry.key(), std::move(row));
     }
-    into.source = file.string();
+    into.source = utf8(file);
     return true;
 }
 
@@ -138,7 +143,7 @@ const Entry* Strings::find(const std::string& key) const {
     return found == rows.end() ? nullptr : &found->second;
 }
 
-Strings load(const std::string& contentRoot) {
+Strings load(const fs::path& contentRoot) {
     Strings strings;
     const std::vector<fs::path> probes = candidates(contentRoot);
     std::string firstFailure;
@@ -154,7 +159,7 @@ Strings load(const std::string& contentRoot) {
     strings.error = firstFailure.empty()
                         ? std::string("no ") + kFileName + " under " +
                               (contentRoot.empty() ? std::string("the working directory")
-                                                   : contentRoot)
+                                                   : utf8(contentRoot))
                         : firstFailure;
     return strings;
 }

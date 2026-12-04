@@ -1,6 +1,7 @@
 #include "rewards.hpp"
 
 #include <algorithm>
+#include <limits>
 #include <cmath>
 #include <cstdint>
 #include <fstream>
@@ -284,7 +285,7 @@ std::vector<const SeedDropRow*> RewardTable::seedRowsForPackage(std::string_view
 }
 
 bool RewardGain::empty() const {
-    return coins == 0 && keys == 0 && gems == 0 && mowers == 0 && xp == 0 && seeds.empty() &&
+    return coins == 0 && keys == 0 && gems == 0 && mowers == 0 && sprouts == 0 && xp == 0 && seeds.empty() &&
            trophies.empty() && !presentTableMissing && unmodelled.empty();
 }
 
@@ -293,7 +294,7 @@ Json RewardGain::json() const {
     for (const RewardUnknown& unknown : unmodelled) {
         kinds.push_back(Json{{"kind", unknown.kind}, {"count", unknown.count}});
     }
-    return Json{{"coins", coins},
+    Json out{{"coins", coins},
                 {"keys", keys},
                 {"gems", gems},
                 {"mowers", mowers},
@@ -305,6 +306,8 @@ Json RewardGain::json() const {
                 {"presentTableMissing", presentTableMissing},
                 {"presentCoins", presentCoins},
                 {"unmodelled", std::move(kinds)}};
+    if (sprouts) out["sprouts"] = sprouts;
+    return out;
 }
 
 RewardGain settleRewards(const RewardTable& table, engine::World& world,
@@ -313,9 +316,16 @@ RewardGain settleRewards(const RewardTable& table, engine::World& world,
     RewardGain gain;
     const std::uint64_t kills = world.killedZombies();
     std::map<std::string, int> unmodelled;
+    const bool rift = world.riftEncounter();
+    if (rift && world.status() == "won" && world.riftBattery().cleared) {
+        const auto& battery = world.riftBattery();
+        gain.coins = 100 * battery.goldCoins + 10 * battery.silverCoins;
+        gain.gems = battery.gems;
+        gain.sprouts = battery.sprouts;
+    }
 
     for (const LootRow& row : table.loot) {
-        if (!row.appliesTo(options.lootKey)) continue;
+        if (rift || !row.appliesTo(options.lootKey)) continue;
         // The `whack` sun rows are on a seconds clock in a minigame the kernel does not run;
         // they are counted as unmodelled below rather than converted to kills.
         if (row.periodInSeconds) {
@@ -327,11 +337,8 @@ RewardGain settleRewards(const RewardTable& table, engine::World& world,
 
         const std::uint64_t drops = kills / static_cast<std::uint64_t>(std::max(1, row.period));
         if (drops == 0) continue;
-        // Kinds the save can hold: two currencies (`coins`, `keys`) and two item counts
-        // (`gems`, `mowers`). Sprouts and the whack sun still have nowhere to go, so one row
-        // that fires is counted once rather than converted into coins.
         const bool landable = row.kind == "coin" || row.kind == "key" || row.kind == "gem" ||
-                              row.kind == "mower";
+                              row.kind == "mower" || row.kind == "sprout";
         if (!landable) {
             ++unmodelled[row.kind];
             continue;
@@ -349,6 +356,8 @@ RewardGain settleRewards(const RewardTable& table, engine::World& world,
                 gain.keys += value;
             } else if (row.kind == "gem") {
                 gain.gems += value;
+            } else if (row.kind == "sprout") {
+                gain.sprouts += value;
             } else {
                 gain.mowers += value;
             }
@@ -426,11 +435,12 @@ RewardGain settleRewards(const RewardTable& table, engine::World& world,
     return gain;
 }
 
-RewardDelta applyRewards(Progress& progress, const RewardGain& gain) {
+RewardDelta applyRewards(Progress& progress, const RewardGain& gain, const std::string& day) {
     const int coinsBefore = progress.coins;
     const int keysBefore = progress.keys;
     const int gemsBefore = progress.gems;
     const int mowersBefore = progress.mowers;
+    const int sproutsBefore = progress.sprouts;
     const int xpBefore = progress.xp;
     const std::size_t seedsBefore = progress.seeds.size();
     const std::size_t trophiesBefore = progress.trophies.size();
@@ -439,7 +449,28 @@ RewardDelta applyRewards(Progress& progress, const RewardGain& gain) {
     progress.keys += gain.keys;
     progress.gems += gain.gems;
     progress.mowers += gain.mowers;
+    if (gain.sprouts > 0 && progress.sprouts < 1000000) {
+        progress.sprouts += std::min(gain.sprouts, 1000000 - progress.sprouts);
+    }
     progress.xp += gain.xp;
+    constexpr int packetCap = 1000000;
+    const int receivedBefore = gain.seeds.empty() ? 0 : lifetimeSeedPackets(progress);
+    int received = 0;
+    for (const auto& id : gain.seeds) {
+        if (id.empty()) continue;
+        auto& packets = progress.seedPackets[id];
+        if (packets < packetCap) {
+            ++packets;
+            received = std::min(packetCap, received + 1);
+        }
+    }
+    if (received > 0) {
+        progress.seedPacketsReceived = std::min(packetCap, receivedBefore + received);
+        if (validCalendarDay(day)) {
+            auto& total = progress.daily[day].seedPacketsEarned;
+            total = std::min(packetCap, total + received);
+        }
+    }
     progress.seeds.insert(progress.seeds.end(), gain.seeds.begin(), gain.seeds.end());
     std::sort(progress.seeds.begin(), progress.seeds.end());
     progress.seeds.erase(std::unique(progress.seeds.begin(), progress.seeds.end()),
@@ -454,16 +485,31 @@ RewardDelta applyRewards(Progress& progress, const RewardGain& gain) {
     delta.keys = progress.keys - keysBefore;
     delta.gems = progress.gems - gemsBefore;
     delta.mowers = progress.mowers - mowersBefore;
+    delta.sprouts = progress.sprouts - sproutsBefore;
     delta.xp = progress.xp - xpBefore;
     delta.plants = static_cast<int>(progress.seeds.size() - seedsBefore);
     delta.trophies = static_cast<int>(progress.trophies.size() - trophiesBefore);
     return delta;
 }
 
+bool claimDailySupply(Progress& progress, const std::string& day) {
+    constexpr int bonus = 100;
+    if (!validCalendarDay(day) || progress.coins > std::numeric_limits<int>::max() - bonus) return false;
+    auto& ledger = progress.daily[day];
+    if (ledger.supplyCollected) return false;
+    RewardGain supply;
+    supply.coins = bonus;
+    supply.seeds = {day.back() % 2 == 0 ? "sunflower" : "peashooter"};
+    (void)applyRewards(progress, supply, day);
+    ledger.supplyCollected = true;
+    return true;
+}
+
 void addRewardReceipt(Json& summary, const RewardDelta& gained, const RewardTable& table) {
     summary["gemsGained"] = gained.gems;
     summary["xpGained"] = gained.xp;
     summary["mowersGained"] = gained.mowers;
+    if (gained.sprouts) summary["sproutsGained"] = gained.sprouts;
     summary["trophiesGained"] = gained.trophies;
     summary["plantsGained"] = gained.plants;
     Json unlanded = Json::array();

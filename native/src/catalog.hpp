@@ -78,8 +78,7 @@ struct CatalogOptions {
     /// until the id mapping exists. A pack that fails to load never stops the
     /// catalog: the JSON numbers are used and `rulesNote` says why.
     std::optional<std::filesystem::path> contentPack;
-    /// Optional `board_sizes.json`. When absent, or for a world it does not list,
-    /// levels keep their own rows/cols (5x9 by default).
+    /// Overrides the local generated board_sizes.json. Levels with their own geometry win.
     std::optional<std::filesystem::path> boardSizes;
 };
 struct Catalog {
@@ -95,6 +94,7 @@ struct Catalog {
     std::map<std::string, BoardSize> boards;
     /// One line describing what happened to the requested geometry file.
     std::string boardsNote;
+    const content::PlantType* plantActionProfile(const std::string& type) const;
     CatalogSummary summary() const;
 };
 std::string pathUtf8(const std::filesystem::path& path);

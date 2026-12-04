@@ -751,6 +751,45 @@ void testRejections() {
   check(threw, "an unlock table without items must be rejected");
 }
 
+void testOfflinePurchases() {
+  const auto shop = Shop::load(gContent, gUnlock, true);
+  Progress progress;
+  progress.coins = 800;
+  progress.gems = 6;
+  const std::string day = "2026-12-01";
+  auto buy = purchase(shop, "local_peashooter_packets", progress, day);
+  check(buy.ok && buy.gemsSpent == 3 && progress.gems == 3 &&
+            progress.seedPackets.at("peashooter") == 10 && progress.daily.at(day).seedPacketsEarned == 10,
+        "paid seed packets update the inventory and daily ledger");
+  buy = purchase(shop, "local_glasshouse_mint", progress, day);
+  check(buy.ok && buy.gemsSpent == 3 && progress.gems == 0 && progress.mints == 1,
+        "a gem trade grants a mint without a free claim");
+  buy = purchase(shop, "local_wallnut_packets", progress, day);
+  check(buy.ok && buy.mintsSpent == 1 && progress.mints == 0 && progress.seedPackets.at("wallnut") == 10,
+        "a mint purchase spends the correct wallet");
+  const auto before = progressToJson(progress);
+  buy = purchase(shop, "local_costume_dew", progress, day);
+  check(!buy.ok && buy.reason.starts_with("not enough gems") && progressToJson(progress) == before,
+        "a rejected gem purchase leaves the save unchanged");
+  check(purchase(shop, "local_ice_charge", progress, day).ok && progress.battleItems.at("ice_charge") == 1,
+        "battle item purchases write to their consumable inventory");
+  check(purchase(shop, "local_glasshouse_sprouts", progress, day).ok && progress.sprouts == 3,
+        "garden sprouts reach their separate inventory");
+  progress.gems = 3;
+  const auto& costume = pick(shop, "local_costume_dew");
+  check(!equipShopCostume(costume, progress), "an unowned badge cannot be equipped");
+  check(purchase(shop, costume.id, progress, day).ok && equipShopCostume(costume, progress) &&
+            progress.equippedCostumes.at("peashooter") == "local_dew", "a purchased badge can be equipped");
+  const auto file = gTemp / "offline-shop.json";
+  saveProgress(file, progress, 123);
+  auto restored = loadProgress(file);
+  check(restored.battleItems.at("ice_charge") == 1 && restored.sprouts == 3 &&
+            restored.equippedCostumes.at("peashooter") == "local_dew",
+        "shop inventory and equipment survive a save");
+  check(equipShopCostume(costume, restored) && restored.equippedCostumes.empty(),
+        "an equipped badge can be removed");
+}
+
 void run() {
   testCatalogueCounts();
   testKnownRows();
@@ -777,7 +816,8 @@ void run() {
   testRoundTripThroughSave();
   testUntabulatedRowIsRefused();
   testRejections();
-  std::cout << "shop tests passed (" << 25 << " sections)\n";
+  testOfflinePurchases();
+  std::cout << "shop tests passed (" << 26 << " sections)\n";
 }
 
 }  // namespace

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <numeric>
 #include <stdexcept>
 namespace pvz::db {
 namespace {
@@ -51,12 +52,10 @@ void readKeys(Keys& keys, const Json& frames, Channel channel) {
         out.start = start;
         out.duration = integer(frame, "duration", 0);
         start += out.duration;
-        if (const auto easing = frame.find("tweenEasing"); easing != frame.end() && easing->is_number()) {
-            const float value = easing->get<float>();
-            out.step = value == 0.0f;
-        }
+        out.step = number(frame, "tweenEasing", -2.0f) == -2.0f;
         if (const auto curve = frame.find("curve"); curve != frame.end() && curve->is_array() && curve->size() == 4) {
             out.curve = true;
+            out.step = false;
             out.curveX1 = (*curve)[0].get<float>();
             out.curveY1 = (*curve)[1].get<float>();
             out.curveX2 = (*curve)[2].get<float>();
@@ -138,11 +137,70 @@ int boneIndex(const std::map<std::string, int>& lookup, const std::string& name)
     const auto it = lookup.find(name);
     return it == lookup.end() ? -1 : it->second;
 }
+
+std::vector<std::size_t> drawOrderOf(const Json& offsets, std::size_t slots) {
+    if (!offsets.is_array() || offsets.empty() || offsets.size() % 2 != 0) return {};
+    std::vector<std::size_t> order(slots, slots);
+    std::vector<bool> moved(slots, false);
+    for (std::size_t i = 0; i < offsets.size(); i += 2) {
+        if (!offsets[i].is_number_integer() || !offsets[i + 1].is_number_integer()) return {};
+        const auto slot = offsets[i].get<int>();
+        const auto destination = static_cast<std::int64_t>(slot) + offsets[i + 1].get<int>();
+        if (slot < 0 || static_cast<std::size_t>(slot) >= slots || destination < 0 ||
+            static_cast<std::size_t>(destination) >= slots) return {};
+        const auto index = static_cast<std::size_t>(slot);
+        auto& target = order[static_cast<std::size_t>(destination)];
+        if (moved[index] || target != slots) return {};
+        moved[index] = true;
+        target = index;
+    }
+    std::size_t next = 0;
+    for (auto& index : order) {
+        if (index != slots) continue;
+        while (moved[next]) ++next;
+        index = next++;
+    }
+    return order;
+}
+
 void readAnimation(Animation& out, const Json& json, const std::map<std::string, int>& bones,
                    const std::map<std::string, int>& slots, float armatureFrameRate) {
     out.name = json.value("name", std::string{});
     out.frameRate = number(json, "frameRate", armatureFrameRate);
     out.duration = integer(json, "duration", 0);
+    if (const auto frames = json.find("frame"); frames != json.end() && frames->is_array()) {
+        int start = 0;
+        for (const auto& key : *frames) {
+            if (!key.is_object()) continue;
+            const auto remember = [&](const Json& value) {
+                if (value.is_string() && !value.get_ref<const std::string&>().empty())
+                    out.eventFrames.try_emplace(value.get_ref<const std::string&>(), start);
+            };
+            if (const auto event = key.find("event"); event != key.end()) remember(*event);
+            if (const auto events = key.find("events"); events != key.end() && events->is_array()) {
+                for (const auto& event : *events) {
+                    if (event.is_object()) {
+                        if (const auto name = event.find("name"); name != event.end()) remember(*name);
+                    } else {
+                        remember(event);
+                    }
+                }
+            }
+            start += std::max(0, integer(key, "duration", 0));
+        }
+    }
+    if (const auto layer = json.find("zOrder"); layer != json.end() && layer->is_object()) {
+        if (const auto frames = layer->find("frame"); frames != layer->end() && frames->is_array()) {
+            int start = 0;
+            for (const auto& key : *frames) {
+                if (!key.is_object()) continue;
+                const auto offsets = key.find("zOrder");
+                out.drawOrder.emplace_back(start, offsets == key.end() ?
+                    std::vector<std::size_t>{} : drawOrderOf(*offsets, slots.size()));
+                start += std::max(1, integer(key, "duration", 1));
+            }
+        }
+    }
     if (const auto list = json.find("bone"); list != json.end()) {
         for (const auto& entry : *list) {
             BoneTimeline timeline;
@@ -182,7 +240,7 @@ void readAnimation(Animation& out, const Json& json, const std::map<std::string,
                 for (const auto& frame : *frames) {
                     float alphaValue = -1.0f;
                     if (const auto value = frame.find("value"); value != frame.end() && value->is_object())
-                        alphaValue = number(*value, "aM", -1.0f) / 255.0f;
+                        alphaValue = number(*value, "aM", -1.0f) / 100.0f;
                     timeline.alpha.emplace_back(start, alphaValue);
                     start += integer(frame, "duration", 0);
                 }
@@ -209,6 +267,8 @@ Armature readArmature(const Json& json, float skeletonFrameRate) {
             Bone bone;
             bone.name = entry.value("name", std::string{});
             bone.parentName = entry.value("parent", std::string{});
+            bone.inheritScale = entry.value("inheritScale", true);
+            bone.inheritRotation = entry.value("inheritRotation", true);
             if (const auto transform = entry.find("transform"); transform != entry.end())
                 bone.transform = readTransform(*transform);
             bones[bone.name] = static_cast<int>(out.bones.size());
@@ -226,7 +286,7 @@ Armature readArmature(const Json& json, float skeletonFrameRate) {
             slot.bone = boneIndex(bones, slot.boneName);
             slot.displayIndex = integer(entry, "displayIndex", 0);
             if (const auto color = entry.find("color"); color != entry.end())
-                slot.alpha = number(*color, "aM", 255.0f);
+                slot.alpha = number(*color, "aM", 100.0f) * 2.55f;
             slots[slot.name] = static_cast<int>(out.slots.size());
             out.slots.push_back(std::move(slot));
         }
@@ -251,6 +311,8 @@ Armature readArmature(const Json& json, float skeletonFrameRate) {
                     display.path = displayJson.value("path", std::string{});
                     if (const auto transform = displayJson.find("transform"); transform != displayJson.end())
                         display.transform = readTransform(*transform);
+                    if (const auto pivot = displayJson.find("pivot"); pivot != displayJson.end())
+                        display.pivot = {number(*pivot, "x", 0.0f), number(*pivot, "y", 0.0f)};
                     slot.displays.push_back(std::move(display));
                 }
             }
@@ -322,6 +384,25 @@ Point apply(const Matrix& matrix, Point point) {
     return {matrix.a * point.x + matrix.c * point.y + matrix.tx,
             matrix.b * point.x + matrix.d * point.y + matrix.ty};
 }
+static Matrix composeBone(const Matrix& parent, const Matrix& local, const Bone& bone) {
+    if (bone.inheritScale && bone.inheritRotation) return parent * local;
+
+    const float angle = std::atan2(parent.b, parent.a);
+    const float c = std::cos(angle), s = std::sin(angle);
+    Matrix rotation{c, s, -s, c, 0, 0};
+    Matrix linear;
+    if (bone.inheritScale) {
+        const Matrix inverseRotation{c, -s, s, c, 0, 0};
+        linear = inverseRotation * parent;
+    } else if (bone.inheritRotation) {
+        linear = rotation;
+    }
+    const auto origin = apply(parent, {local.tx, local.ty});
+    Matrix result = linear * local;
+    result.tx = origin.x;
+    result.ty = origin.y;
+    return result;
+}
 const Armature* Model::findArmature(const std::string& name) const {
     const auto it = armatures.find(name);
     return it == armatures.end() ? nullptr : &it->second;
@@ -338,13 +419,12 @@ Model loadModel(const std::filesystem::path& directory, const std::string& prefe
     model.root = directory;
     const auto skeleton = readJson(directory / "skeleton.json");
     model.atlas = readAtlas(readJson(directory / "atlas.json"));
+    model.armature.name = preferredArmature;
     if (std::filesystem::is_regular_file(directory / "meta.json")) {
         const auto meta = readJson(directory / "meta.json");
         model.key = meta.value("key", std::string{});
         if (preferredArmature.empty())
             model.armature.name = meta.value("armature", std::string{});
-        else
-            model.armature.name = preferredArmature;
     }
     const float skeletonFrameRate = number(skeleton, "frameRate", 24.0f);
     const auto list = skeleton.find("armature");
@@ -364,6 +444,13 @@ Model loadModel(const std::filesystem::path& directory, const std::string& prefe
     }
     if (model.armature.name.empty())
         throw std::runtime_error(pathUtf8(directory) + ": empty armature");
+    // These export previews put every atlas part at the same origin and have no body rig.
+    model.unassembledAtlas = model.key.starts_with("shuttle_") && model.armature.bones.size() == 1 &&
+                             std::all_of(model.armature.slots.begin(), model.armature.slots.end(), [](const Slot& slot) {
+                                 return std::all_of(slot.displays.begin(), slot.displays.end(), [](const Display& display) {
+                                     return display.transform.x == 0 && display.transform.y == 0;
+                                 });
+                             });
     if (!model.atlas.image.empty() && std::filesystem::is_regular_file(directory / model.atlas.image))
         model.texture = directory / model.atlas.image;
     else if (std::filesystem::is_regular_file(directory / "texture.png"))
@@ -385,35 +472,49 @@ int Pose::indexOfBone(const Armature& armature, const std::string& name) const {
             return static_cast<int>(i);
     return -1;
 }
-Pose evaluate(const Model& model, const Armature& armature, const std::string& animationName, float seconds) {
-    (void)model;
+namespace {
+struct LocalPose {
+    std::vector<Transform> bones;
     Pose pose;
-    const auto& bones = armature.bones;
-    std::vector<Transform> local(bones.size());
-    for (std::size_t i = 0; i < bones.size(); ++i)
-        local[i] = bones[i].transform;
+};
+
+const Animation* baseAnimation(const Armature& armature, const std::string& name) {
+    const auto* animation = findAnimation(armature, name);
+    if (animation == nullptr)
+        animation = findAnimation(armature, armature.defaultAnimation);
+    if (animation == nullptr && !armature.animations.empty())
+        animation = &armature.animations.begin()->second;
+    return animation;
+}
+
+LocalPose sampleLocal(const Armature& armature, const Animation* animation, float seconds, bool loop) {
+    LocalPose local;
+    local.bones.reserve(armature.bones.size());
+    for (const auto& bone : armature.bones)
+        local.bones.push_back(bone.transform);
+    auto& pose = local.pose;
     pose.display.resize(armature.slots.size(), -1);
     pose.alpha.resize(armature.slots.size(), 1.0f);
     for (std::size_t i = 0; i < armature.slots.size(); ++i) {
         pose.display[i] = armature.slots[i].displayIndex;
         pose.alpha[i] = armature.slots[i].alpha / 255.0f;
     }
-    const Animation* animation = findAnimation(armature, animationName);
-    if (animation == nullptr)
-        animation = findAnimation(armature, armature.defaultAnimation);
-    if (animation == nullptr && !armature.animations.empty())
-        animation = &armature.animations.begin()->second;
     if (animation != nullptr) {
         const float frameRate = animation->frameRate > 0 ? animation->frameRate : armature.frameRate;
         float frame = seconds * frameRate;
         if (animation->duration > 0) {
-            frame = std::fmod(frame, static_cast<float>(animation->duration));
-            if (frame < 0)
-                frame += static_cast<float>(animation->duration);
+            const float duration = static_cast<float>(animation->duration);
+            if (loop) {
+                frame = std::fmod(frame, duration);
+                if (frame < 0)
+                    frame += duration;
+            } else {
+                frame = std::clamp(frame, 0.f, duration);
+            }
         }
         for (const auto& timeline : animation->bones) {
             const auto index = static_cast<std::size_t>(timeline.bone);
-            Transform& transform = local[index];
+            Transform& transform = local.bones[index];
             if (timeline.translate.present) {
                 const Sampled value = sample(timeline.translate, frame);
                 transform.x += value.x;
@@ -422,6 +523,7 @@ Pose evaluate(const Model& model, const Armature& armature, const std::string& a
             if (timeline.rotate.present) {
                 const Sampled value = sample(timeline.rotate, frame);
                 transform.rotation += value.rotation;
+                transform.skewX += value.rotation;
             }
             if (timeline.scale.present) {
                 const Sampled value = sample(timeline.scale, frame);
@@ -445,7 +547,21 @@ Pose evaluate(const Model& model, const Armature& armature, const std::string& a
             if (alphaValue >= 0.0f)
                 pose.alpha[index] *= alphaValue;
         }
+        for (const auto& [start, order] : animation->drawOrder) {
+            if (frame < static_cast<float>(start)) break;
+            pose.drawOrder = order;
+        }
     }
+    if (pose.drawOrder.empty()) {
+        pose.drawOrder.resize(armature.slots.size());
+        std::iota(pose.drawOrder.begin(), pose.drawOrder.end(), std::size_t{});
+    }
+    return local;
+}
+
+Pose composePose(const Armature& armature, LocalPose local) {
+    auto& pose = local.pose;
+    const auto& bones = armature.bones;
     std::vector<int> depth(bones.size(), 0);
     for (std::size_t i = 0; i < bones.size(); ++i) {
         int current = static_cast<int>(i), steps = 0;
@@ -465,10 +581,10 @@ Pose evaluate(const Model& model, const Armature& armature, const std::string& a
                      [&depth](std::size_t left, std::size_t right) { return depth[left] < depth[right]; });
     pose.bones.assign(bones.size(), Matrix{});
     for (const auto index : order) {
-        const Matrix localMatrix = matrixOf(local[index]);
+        const Matrix localMatrix = matrixOf(local.bones[index]);
         const int parent = bones[index].parent;
         if (parent >= 0 && static_cast<std::size_t>(parent) < pose.bones.size() && parent != static_cast<int>(index))
-            pose.bones[index] = pose.bones[static_cast<std::size_t>(parent)] * localMatrix;
+            pose.bones[index] = composeBone(pose.bones[static_cast<std::size_t>(parent)], localMatrix, bones[index]);
         else
             pose.bones[index] = localMatrix;
     }
@@ -484,6 +600,53 @@ Pose evaluate(const Model& model, const Armature& armature, const std::string& a
         else
             pose.slots[i] = base;
     }
-    return pose;
+    return std::move(pose);
+}
+
+void blendLocal(LocalPose& base, LocalPose target, float weight) {
+    const auto angle = [weight](float from, float to) {
+        return from + std::remainder(to - from, 360.f) * weight;
+    };
+    for (std::size_t i = 0; i < base.bones.size(); ++i) {
+        auto& from = base.bones[i];
+        const auto& to = target.bones[i];
+        from.x = std::lerp(from.x, to.x, weight);
+        from.y = std::lerp(from.y, to.y, weight);
+        from.rotation = angle(from.rotation, to.rotation);
+        from.skewX = angle(from.skewX, to.skewX);
+        from.skewY = angle(from.skewY, to.skewY);
+        from.scaleX = std::lerp(from.scaleX, to.scaleX, weight);
+        from.scaleY = std::lerp(from.scaleY, to.scaleY, weight);
+    }
+    for (std::size_t i = 0; i < base.pose.display.size(); ++i) {
+        const bool baseVisible = base.pose.display[i] >= 0;
+        const bool targetVisible = target.pose.display[i] >= 0;
+        base.pose.alpha[i] = std::lerp(baseVisible ? base.pose.alpha[i] : 0.f,
+                                      targetVisible ? target.pose.alpha[i] : 0.f, weight);
+        // A slot contributes at most one sprite, even when the clips key different displays.
+        if (targetVisible && (!baseVisible || weight >= .5f))
+            base.pose.display[i] = target.pose.display[i];
+    }
+    if (weight >= .5f)
+        base.pose.drawOrder = std::move(target.pose.drawOrder);
+}
+} // namespace
+
+Pose evaluate(const Model&, const Armature& armature, const std::string& animation, float seconds) {
+    return composePose(armature, sampleLocal(armature, baseAnimation(armature, animation), seconds, true));
+}
+
+Pose evaluate(const Model& model, const Armature& armature, const std::string& animation,
+              float seconds, const PoseBlend& blend) {
+    const auto* target = findAnimation(armature, blend.animation);
+    if (target == nullptr || !(blend.weight > 0))
+        return evaluate(model, armature, animation, seconds);
+
+    auto incoming = sampleLocal(armature, target, blend.seconds, blend.loop);
+    if (blend.weight >= 1.f)
+        return composePose(armature, std::move(incoming));
+    auto local = sampleLocal(armature, baseAnimation(armature, animation), seconds, true);
+    blendLocal(local, std::move(incoming), blend.weight);
+    return composePose(armature, std::move(local));
 }
 } // namespace pvz::db

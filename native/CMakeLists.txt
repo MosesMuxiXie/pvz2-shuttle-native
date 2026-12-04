@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(PvZ2SHUTTLE VERSION 0.1.0 LANGUAGES CXX)
+project(PvZ2SHUTTLE VERSION 0.2.0 LANGUAGES CXX)
 
 # S7: static CRT so the shipped exe needs no vc_redist on the target machine. Every
 # dependency here is built from source in this tree (SDL3 static, SDL3_image static,
@@ -79,6 +79,7 @@ add_library(pvz_engine
     src/engine/world.cpp
     src/engine/director.cpp
     src/engine/action_runner.cpp
+    src/engine/elements.cpp
     src/engine/projectile.cpp
     src/engine/projectile_table.cpp
     src/engine/armor.cpp
@@ -115,10 +116,11 @@ target_link_libraries(pvz_progress PUBLIC pvz_catalog pvz_engine)
 # dependency is a file rather than another target.
 add_library(pvz_shop src/shop.cpp)
 target_link_libraries(pvz_shop PUBLIC pvz_progress)
+pvz_warnings(pvz_shop)
 # T46: the S4 loop as a library — pick the level a save points at, play it, fold the result back.
 # P0: the game loop (menu -> map -> level -> battle -> settle -> save). It is SDL-free; the windowed
 # branch is compiled out behind PVZ_ENABLE_DESKTOP, so `game_loop_test` runs in the audit build.
-add_library(pvz_game_loop src/game_loop.cpp)
+add_library(pvz_game_loop src/game_loop.cpp src/bloom_circuit.cpp src/standalone_arcade.cpp)
 target_link_libraries(pvz_game_loop PUBLIC pvz_flow pvz_progress pvz_catalog pvz_engine)
 pvz_warnings(pvz_game_loop)
 
@@ -127,6 +129,7 @@ pvz_warnings(pvz_game_loop)
 # interactive path never opened a window. `pvz_launcher` does not depend on `pvz_game_loop`, so this
 # is not a cycle.
 if(PVZ_ENABLE_DESKTOP)
+    target_sources(pvz_game_loop PRIVATE src/bloom_circuit_view.cpp src/standalone_arcade_view.cpp)
     target_compile_definitions(pvz_game_loop PRIVATE PVZ_ENABLE_DESKTOP=1)
     target_link_libraries(pvz_game_loop PUBLIC pvz_launcher)
 endif()
@@ -493,7 +496,7 @@ if(PVZ_ENABLE_DESKTOP)
 # S7: the install tree is exactly what `tools/package.ps1` zips, so it has to be a tree
 # that runs on a machine with no source checkout next to it. Assets come from the
 # workspace root (`PvZ2SHUTTLE/assets`), generated JSON is runtime data and ships too.
-install(TARGETS PvZ2SHUTTLE RUNTIME DESTINATION .)
+install(TARGETS PvZ2SHUTTLE RUNTIME DESTINATION . COMPONENT ShuttleRuntime)
 # The artwork tree is 4.6 GB of extracted OBB art. It is not part of the repository and it
 # is not shipped inside the zip: `PVZ_ASSET_ROOT` (or an `assets/` folder next to the exe) is
 # how a packaged build finds it. `tools/package.ps1 -IncludeAssets` creates that folder as a
@@ -521,16 +524,22 @@ endif()
 # `elseif(BUILD_TESTING)` below) then ran in the audit build as well, where SDL has no target, and
 # CMake aborted with "Flow control statements are not properly nested". The desktop branch now
 # closes right after its test block, which is where the `elseif` expects it.
-install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/generated/" DESTINATION generated FILES_MATCHING PATTERN "*.json")
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/generated/" DESTINATION generated
+    COMPONENT ShuttleRuntime FILES_MATCHING PATTERN "*.json")
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/generated/content.pack"
+    DESTINATION generated COMPONENT ShuttleRuntime)
 # content/ is the data half of the runtime (levels, plants, projectiles, every generated
 # table's inputs). The exe takes it as a CLI argument, so the packaged tree keeps it in a
 # `content/` folder next to the exe and the launcher's default resolves it relative to
 # the install root.
-install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../content/" DESTINATION content)
-install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../NOTICE.md" DESTINATION . OPTIONAL)
-install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../CHANGELOG.md" DESTINATION . OPTIONAL)
-install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../docs/PROGRESS.md" DESTINATION . RENAME PROGRESS.md OPTIONAL)
-install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../README.md" DESTINATION . OPTIONAL)
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../content/" DESTINATION content
+    COMPONENT ShuttleRuntime PATTERN "levels_before_*" EXCLUDE PATTERN "levels_legacy" EXCLUDE)
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../LICENSE" "${CMAKE_CURRENT_SOURCE_DIR}/../NOTICE.md"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../CHANGELOG.md" "${CMAKE_CURRENT_SOURCE_DIR}/../README.md"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../release_notes.md"
+    DESTINATION . COMPONENT ShuttleRuntime)
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../docs/PROGRESS.md"
+    DESTINATION . RENAME PROGRESS.md COMPONENT ShuttleRuntime OPTIONAL)
     # T38: the SDL3 device is the only part of the audio pipeline that needs SDL. It is added to
     # the shared audio target here, so the audit build keeps the stub from audio_backend_null.cpp.
     target_sources(pvz_audio_core PRIVATE src/audio/audio_backend.cpp)

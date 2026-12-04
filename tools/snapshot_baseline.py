@@ -59,13 +59,13 @@ DEFAULT_EXE = "build/desktop-gate/Release/PvZ2SHUTTLE.exe"
 ASSETS = "../../PvZ2SHUTTLE/assets"
 
 #: scene -> (argv after the executable, note). The snapshot path is appended by `argv_with_out`,
-#: never baked in here: eleven scenes take it as the value of `--snapshot`, while `--battle-snapshot`
+#: never baked in here: most scenes take it as the value of `--snapshot`, while `--battle-snapshot`
 #: takes it as a plain third operand (its middle argument is the asset root, and it rejects a sixth
 #: token with `invalid battle preview arguments`).
 SCENES: "dict[str, tuple[list[str], str]]" = {
     "menu": (
         ["--menu", "content", "--assets", ASSETS, "--frames", "3"],
-        "S4 主菜单一帧；菜单项从 3 项增到 8 项后 rect 位置整体变化",
+        "Reimagined 温室主菜单，空存档选中世界地图",
     ),
     "worldmap-screen": (
         ["--worldmap-screen", "content", "--assets", ASSETS, "--frames", "3"],
@@ -83,6 +83,14 @@ SCENES: "dict[str, tuple[list[str], str]]" = {
         ["--almanac", "content", "--assets", ASSETS, "--frames", "3"],
         "图鉴植物页首屏",
     ),
+    "almanac-zombies": (
+        ["--almanac", "content", "--kind", "zombie", "--assets", ASSETS, "--frames", "3"],
+        "图鉴敌人页首屏，含独立机械插画",
+    ),
+    "shop": (
+        ["--shop-screen", "content", "--page", "2", "--assets", ASSETS, "--frames", "2"],
+        "温室商店宝石页的货架、详情与原价",
+    ),
     "garden": (
         ["--garden", "content", "--assets", ASSETS, "--frames", "3"],
         "花园场景；植物列表来自存档",
@@ -92,8 +100,8 @@ SCENES: "dict[str, tuple[list[str], str]]" = {
         "成就页第 0 页；metagame.json 缺失时用 shipped 模型",
     ),
     "daily": (
-        ["--daily", "content", "--assets", ASSETS, "--frames", "3"],
-        "每日挑战页第 0 页",
+        ["--daily", "content", "--assets", ASSETS, "--frames", "3", "--date", "2026-11-29"],
+        "每日挑战页第 0 页，固定本地日历日期",
     ),
     "settings": (
         ["--settings", "content", "--assets", ASSETS, "--frames", "3"],
@@ -114,6 +122,11 @@ SCENES: "dict[str, tuple[list[str], str]]" = {
     "battle-egypt_1": (
         ["--play-script", "content", "egypt_1", "--seconds", "2", "--assets", ASSETS],
         "埃及首关第 2 秒：石板舞台与实测棋盘矩形（188,124,884,496）",
+    ),
+    "battle-beach-six": (
+        ["--play-script", "content", "beach_10", "--boards", "native/generated/board_sizes.json",
+         "--seconds", "55", "--assets", ASSETS],
+        "原创海岸棋盘六行矿车关，含植物、敌人和轨道推车",
     ),
 }
 

@@ -11,6 +11,7 @@
 // assertions below are also the CLI's contract.
 
 #include "almanac_view.hpp"
+#include "portrait_atlas.hpp"
 #include "progress.hpp"
 
 #include <SDL3/SDL.h>
@@ -23,6 +24,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -107,6 +109,23 @@ int main(int argc, char** argv) {
               "metagame.json must resolve next to the content tree, looked at " +
                   pvz::pathUtf8(tablePath));
         const pvz::AlmanacData table = pvz::loadAlmanac(content);
+        const auto& localPlants = table.entries("localplant");
+        std::set<std::string> plantIds;
+        for (const auto& entry : table.plants) plantIds.insert(entry.id);
+        std::ifstream rosterInput(content / "plants.json");
+        check(static_cast<bool>(rosterInput), "the local plant roster must be present");
+        std::set<std::string> supplementalIds;
+        for (const auto& row : pvz::Json::parse(rosterInput)) {
+            const auto id = row.at("id").get<std::string>();
+            if (!plantIds.contains(id)) supplementalIds.insert(id);
+        }
+        for (const auto& entry : localPlants) {
+            check(supplementalIds.erase(entry.id) == 1, "the supplemental shelf has an unexpected or duplicate " + entry.id);
+            check(entry.kind == "plant" && entry.levels == -1 && !entry.name.empty(),
+                  "supplemental entries use local names without fabricated appearance counts");
+        }
+        check(supplementalIds.empty(), "the supplemental shelf includes every local-only plant");
+        check(findEntry(localPlants, "wallnut") != nullptr, "the local shelf exposes the existing Wall-nut entry");
         check(table.plants.size() == 167,
               "the almanac has 167 plant rows, screen loaded " + std::to_string(table.plants.size()));
         check(table.zombies.size() == 428,
@@ -457,6 +476,44 @@ int main(int argc, char** argv) {
               "the portrait frame must be a real picture, got " +
                   std::to_string(fs::file_size(root / "almanac-portraits.png")) + " bytes");
 
+        portraitOptions.snapshot.clear();
+        const auto localArt = pvz::runAlmanac(table, "localplant", 0, portraitOptions);
+        check(localArt.kind == "localplant" && localArt.json.at("entrySource") == "local_roster",
+              "the local tab retains its source and CLI route");
+        check(localArt.json.at("selectedPortraitSource") != "missing",
+              "the local tab draws the actual identity it displays");
+        const auto& coverage = localArt.json.at("portraitCoverage");
+        for (const auto* category : {"plant", "zombie", "localplant"}) {
+            const auto& art = coverage.at(category);
+            check(art.at("missing") == 0 && art.at("rigFallback") == 0,
+                  std::string(category) + " uses renderable per-ID art across the whole shelf");
+            const int visible = art.at("dedicatedMotion").get<int>() + art.at("dedicated").get<int>() +
+                                art.at("variant").get<int>();
+            check(art.at("total") == visible, "renderable sources account for all portraits");
+        }
+        {
+            const auto testContent = root / "transparent-atlas";
+            const auto directory = testContent / "visuals/reimagined";
+            fs::create_directories(directory);
+            std::ofstream file(directory / "portraits.json");
+            file << R"({"version":1,"sheetSize":16,"portraits":{"plant:blank":{"sheet":0,"rect":[0,0,8,8],"foot":4},"plant:ink":{"sheet":0,"rect":[8,8,8,8],"foot":4,"artwork":"dedicated"}}})";
+            file.close();
+            pvz::sdl::Display display(true, "portrait regression");
+            pvz::sdl::Surface sheet(SDL_CreateSurface(16, 16, SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface);
+            check(bool(sheet), "create the synthetic test sheet");
+            check(SDL_FillSurfaceRect(sheet.get(), nullptr, SDL_MapSurfaceRGBA(sheet.get(), 0, 0, 0, 0)),
+                  "clear the synthetic sheet to transparent");
+            const SDL_Rect ink{9, 9, 4, 4};
+            check(SDL_FillSurfaceRect(sheet.get(), &ink, SDL_MapSurfaceRGBA(sheet.get(), 240, 190, 90, 255)),
+                  "paint pixels in the control crop");
+            check(IMG_SavePNG(sheet.get(), pvz::pathUtf8(directory / "portraits-00.png").c_str()),
+                  "write the synthetic sheet in the test directory");
+            pvz::PortraitAtlas atlas(display.renderer.get(), testContent);
+            check(!atlas.available(true, "blank"), "a transparent crop is missing even on a valid atlas page");
+            check(atlas.artwork(true, "ink") == pvz::AtlasArtwork::dedicated,
+                  "an opaque crop on that page remains available with its own classification");
+        }
+
         // ---- 14. the panels speak the player's words, not the sheet's -------------------------
         // The complaint that opened this pass was `{KEYWORD}` on screen; the same objection applies
         // to `suncost · MISSING INFO`, `peashooter · plant` and an asset path under a portrait. What
@@ -476,7 +533,7 @@ int main(int argc, char** argv) {
                 if (fact.label == label) return fact.value;
             return std::string("(missing)");
         };
-        check(factValue("阳光") == "100",
+        check(factValue("阳光") == "75",
               "the sun cost must be the content number, got " + factValue("阳光"));
         check(factValue("冷却") == "快",
               "the recharge grade must be 快, got " + factValue("冷却") + " (rows=" +

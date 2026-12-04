@@ -129,14 +129,9 @@ void testTableShape() {
           "levels with a beach tide, got " + std::to_string(table.withSpawners(pvz::engine::SpawnerKind::beach)));
     check(table.withSpawners(pvz::engine::SpawnerKind::fish) == 26,
           "levels with fish, got " + std::to_string(table.withSpawners(pvz::engine::SpawnerKind::fish)));
-    // 446 levels still carry something the kernel cannot honour: the modules it never modelled
-    // (tide strength, mutators, board grids) plus the spawner rows whose wave or zombie type the
-    // sheet does not name. Wiring the generators took this from 868 to 446 instead of hiding them.
-    // T88 took this from 446 to 293: the tide (60), the frost wind (64), the board mask (49) and
-    // the eight sun caps stopped being gaps, and the challenge wrappers (13) and the spider rains
-    // (118) - plus the two long-standing partials, `initialGridItems.unresolved` and
-    // `spawners.gravestone.unpositioned` - are what is left.
-    check(table.withUnknown() == 293, "levels with an unwired mechanic, got " + std::to_string(table.withUnknown()));
+    check(table.withSpawners(pvz::engine::SpawnerKind::spider) == 118,
+          "levels with a spider rain, got " + std::to_string(table.withSpawners(pvz::engine::SpawnerKind::spider)));
+    check(table.withUnknown() == 183, "levels with an unwired mechanic, got " + std::to_string(table.withUnknown()));
     check(table.withEvents() == 123, "levels with an Events module, got " + std::to_string(table.withEvents()));
     check(table.withBoardGrid() == 49, "levels with a board mask, got " + std::to_string(table.withBoardGrid()));
     check(table.withSunCap() == 8, "levels with a sun cap, got " + std::to_string(table.withSunCap()));
@@ -629,8 +624,8 @@ void testUnknownMechanicsAreCounted(const Catalog& catalog) {
         check(world.mechanicUnknownKinds() == unknown.size(), "the kind count must match the map");
         check(world.mechanicUnknownInstances() == 0, "no instances left on a wired tide level");
         check(pvz::engine::mechanicTierFor("events.tide") == MechanicTier::covered, "the tide is wired");
-        check(pvz::engine::mechanicTierFor("spawners.spider") == MechanicTier::unknown,
-              "a spider rain is still unwired: no spider exists in content or the pack");
+        check(pvz::engine::mechanicTierFor("spawners.spider") == MechanicTier::covered,
+              "the named airdrop zombie is implemented");
         for (int step = 0; step < 60; ++step) world.step();
         check(world.status() == "playing", "a wired mechanic must not stop the level");
     }
@@ -871,10 +866,216 @@ void testWiringLeavesOnlyTheDocumentedGaps(const Catalog& catalog) {
     check(wrapper.mechanicUnknown().count("mutators") == 1,
           "a challenge wrapper is not a modifier and must stay counted");
     World spider(catalog, catalog.levels.at("carnival_1"), 94);
-    check(spider.mechanicUnknown().count("spawners.spider") > 0,
-          "a spider rain has no zombie to place and must stay counted");
+    check(spider.mechanicUnknown().count("spawners.spider") == 0,
+          "a spider rain carries a zombie type and must run");
     World mask(catalog, catalog.levels.at("beach_94"), 95);
     check(mask.mechanicUnknown().count("boardGrid") == 0, "a carried mask is not a gap");
+}
+
+void testSpiderRainDropsTheNamedZombies(const Catalog& catalog) {
+    auto level = catalog.levels.at("chinesegarden_52");
+    level.waves.resize(3);
+    for (auto& wave : level.waves) {
+        wave.delay = 0.0;
+        wave.zombies.clear();
+    }
+    World world(catalog, level, 75);
+    world.advance(0.5);
+    check(world.zombies().size() == 3, "the first three-member group should descend together");
+    for (const auto& zombie : world.snapshot().zombies) {
+        check(zombie.airborneProgress > 0.0 && zombie.airborneProgress < 1.0,
+              "the snapshot must show all three still descending");
+    }
+    world.advance(1.5);
+    const auto count = world.spawnerSpawned().find("spawners.spider");
+    check(count != world.spawnerSpawned().end() && count->second == 3,
+          "wave 3 must drop exactly three zombies");
+    check(countEvents(world, "airdrop_landed") == 3, "all three zombies must land after the fall time");
+    check(world.status() == "playing", "scheduled airdrops must keep the level active");
+    for (const auto& zombie : world.zombies()) {
+        check(zombie.type == "chinesegarden_imp", "spider rain must preserve the source ZombieType");
+        check(zombie.x > 5.0 && zombie.x < 7.0, "the landing must be inside columns 5 through 6");
+    }
+}
+
+void testLastStandWaitsForThePlayer(const Catalog& catalog) {
+    auto level = catalog.levels.at("carnival_31");
+    level.sun = 0;
+    level.deck.clear();
+    level.waves.resize(1);
+    level.waves.front().delay = 0.5;
+    level.waves.front().zombies.resize(1);
+    level.waves.front().zombies.front().type = "basic";
+    pvz::engine::WorldOptions options;
+    options.laneVariants = true;
+    options.mechanics = false;
+    options.plantFoodCapacity = 3;
+    World world(catalog, level, 97, options);
+    check(world.waitingForLastStand(), "the original mode must open in planning");
+    check(world.sun() == 2200 && world.plantFoodCharges() == 1, "planning must use the original supply");
+    check(world.plant("wallnut", 0, 0).empty() && world.plant("wallnut", 1, 0).empty(),
+          "planning should permit building multiple copies before starting");
+    world.advance(70.0);
+    check(world.wave() == 0 && world.zombies().empty() && world.suns().empty(),
+          "no waves or sky sun may arrive during planning");
+    check(world.startLastStand() && !world.startLastStand(), "confirm starts the battle only once");
+    world.advance(0.4);
+    check(world.wave() == 0, "the first wave timer must start at confirmation");
+    world.advance(0.2);
+    check(world.wave() == 1 && world.zombies().size() == 1, "the first wave must arrive after confirmation");
+    world.mutableZombies().front().speed = 0.0;
+    world.advance(30.0);
+    check(world.suns().empty(), "the Last Stand level without a sun dropper must produce no sky sun");
+    world.damageZombie(world.zombies().front().id, 99999.0);
+    world.advance(1.0);
+    check(world.status() == "won", "Last Stand ends when the declared waves have been cleared");
+}
+
+void testInvisighoulRevealsDamage(const Catalog& catalog) {
+    pvz::engine::WorldOptions options;
+    options.laneVariants = true;
+    options.mechanics = false;
+    World world(catalog, clearedWaves(catalog, "frontyard_44"), 98, options);
+    check(world.spawnZombieAt("basic", 2, 5.0), "the hidden zombie must spawn");
+    check(!world.snapshot().zombies.front().visible, "the walking zombie should begin hidden");
+    const auto id = world.zombies().front().id;
+    world.damageZombie(id, 1.0);
+    check(world.snapshot().zombies.front().visible, "taking damage must reveal the zombie");
+    world.advance(1.1);
+    check(!world.snapshot().zombies.front().visible, "the reveal should expire");
+}
+
+void testDeathExplosionUsesTheLevelProfile(const Catalog& catalog) {
+    auto level = clearedWaves(catalog, "lunarrainbowmarket_35");
+    level.sun = 500;
+    level.deck.clear();
+    pvz::engine::WorldOptions options;
+    options.laneVariants = true;
+    options.mechanics = false;
+    World world(catalog, level, 99, options);
+    check(world.plant("wallnut", 2, 4).empty(), "the blast must have a plant target");
+    const auto hp = world.plantAt(2, 4)->hp;
+    check(world.spawnZombieAt("basic", 2, 4.5), "the zombie at the blast centre must spawn");
+    check(world.spawnZombieAt("basic", 3, 5.5), "the zombie on a neighbouring tile must spawn");
+    const auto source = world.zombies().front().id;
+    const auto nearby = world.zombies().back().id;
+    const auto nearbyHp = world.zombies().back().hp;
+    world.damageZombie(source, 99999.0);
+    world.step();
+    check(world.plantAt(2, 4)->hp == hp - 25.0, "the blast must use the level's plant damage");
+    check(world.zombieById(nearby)->hp == nearbyHp - 100.0, "the blast must use the level's zombie damage");
+    check(countEvents(world, "zombie_death_explosion") == 1, "one death must explode exactly once");
+}
+
+void testNightControlsSkySunOnly(const Catalog& catalog) {
+    auto level = clearedWaves(catalog, "frontyard_1");
+    level.extra["night"] = true;
+    level.deck = {"sunflower"};
+    level.sun = 300;
+    level.waves = {{600.0, false, {{"basic", 0, {}}}}};
+    for (const bool enable : {false, true}) {
+        pvz::engine::WorldOptions options;
+        options.laneVariants = enable;
+        options.mechanics = false;
+        World world(catalog, level, 91, options);
+        check(world.nightMode() == enable, "normal game options recognize the night flag");
+        check(world.plant("sunflower", 1, 1).empty(), "night leaves player plants available");
+        world.advance(40.0);
+        int sky = 0;
+        int produced = 0;
+        for (const auto& entry : world.events()) {
+            if (entry.at("type") != "sun_spawned") continue;
+            if (entry.at("details").at("row") < 0) ++sky;
+            else ++produced;
+        }
+        check((sky > 0) == !enable && produced > 0, "night suppresses sky sun while plants still supply it");
+    }
+}
+
+void testStandaloneMutatorProfile(const Catalog& catalog) {
+    auto level = clearedWaves(catalog, "dark_49");
+    level.sun = 250;
+    level.waves = {{60.0, false, {{"basic", 0, {}}}}, {600.0, false, {{"basic", 0, {}}}}};
+    const auto* data = pvz::engine::LevelMechanicsTable::shared().find(level.id);
+    check(data != nullptr && data->mutators.withProfile && data->mutators.startSunDelta == 100 &&
+              data->mutators.seedSlots == 6 && data->mutators.profileSunCap == 2000,
+          "load opening values from a resolved external row");
+    pvz::engine::WorldOptions options;
+    options.laneVariants = true;
+    World profile(catalog, level, 91, options);
+    check(profile.sun() == 350 && profile.sunCap() == 2000 && profile.seedSlotsOverride() == 6 &&
+              profile.plantFoodCharges() == 2, "playable mutator values apply to the actual battle");
+    profile.advance(8.9);
+    check(countEvents(profile, "wave_spawn") == 0, "the first wave honors its opening countdown");
+    profile.advance(0.2);
+    check(countEvents(profile, "wave_spawn") == 1, "the board-specific first wave starts at nine seconds");
+    check(profile.mowers().front().refills == -1, "the infinite mower rule is active");
+    check(profile.spawnZombieAt("basic", 2, -0.55), "send a target to trigger a mower");
+    profile.advance(16.0);
+    check(countEvents(profile, "mower_restored") == 1 && profile.mowers()[2].state == 0,
+          "the programmed mower returns after its repair interval");
+    options.laneVariants = false;
+    World diagnostic(catalog, level, 91, options);
+    check(diagnostic.sun() == 250 && diagnostic.seedSlotsOverride() == 0,
+          "the diagnostic mode can compare the same battle without the selected mutator row");
+}
+
+void testMissingVasePresetGetsOriginalBoard(const Catalog& catalog) {
+    const auto& level = catalog.levels.at("frontyard_166");
+    pvz::engine::WorldOptions options;
+    options.laneVariants = true;
+    World first(catalog, level, 91, options);
+    World repeat(catalog, level, 91, options);
+    check(first.vasebreaker() && first.snapshot().vases.size() == 12,
+          "the tagged vase stage has an original playable fallback");
+    check(first.hash() == repeat.hash(), "the original vase setup is deterministic");
+    options.laneVariants = false;
+    World diagnostic(catalog, level, 91, options);
+    check(!diagnostic.vasebreaker(), "the data-only comparison keeps the unresolved source preset");
+}
+
+void testLevelPlantFoodSchedule(const Catalog& catalog) {
+    auto level = clearedWaves(catalog, "frontyard_1");
+    for (int i = 0; i < 6; ++i) level.waves.push_back({.25, false, {{"basic", 0, {}}}});
+    pvz::engine::WorldOptions options;
+    options.laneVariants = true;
+    options.plantFoodCapacity = 3;
+    World wave(catalog, level, 17, options);
+    wave.advance(1.15);
+    check(wave.plantFoodPickups().empty(), "no food appears ahead of the source-declared fifth wave");
+    wave.advance(.2);
+    check(wave.plantFoodPickups().size() == 1 && countEvents(wave, "wave_plant_food") == 1,
+          "the fifth wave places a real plant food pickup");
+    check(wave.collectPlantFood(wave.plantFoodPickups().front().id) && wave.plantFoodCharges() == 1,
+          "the scheduled drop fills the actual plant food tray");
+    World restricted(catalog, catalog.levels.at("beach_67"), 17, options);
+    check(restricted.plantFoodPurchaseSuppressed(), "a source purchase restriction is exposed");
+}
+
+void testRiftMoldBlocksTheAuthoredCells(const Catalog& catalog) {
+    pvz::engine::WorldOptions options;
+    options.laneVariants = true;
+    World world(catalog, catalog.levels.at("mausoleum_40"), 42, options);
+    int cells = 0;
+    for (const auto& item : world.gridItems()) {
+        if (item.type != "mold") continue;
+        ++cells;
+        check(item.col >= 6 && item.col <= 8, "the mold must stay in the source columns");
+    }
+    check(cells == 15, "the rift mold must occupy three complete columns");
+    check(!world.shovel(2, 7) && world.gridItemAt(2, 7) != nullptr,
+          "the shovel cannot remove a permanent layout restriction");
+}
+
+void testVaseObjectiveAllowsTheDeclaredGraves(const Catalog& catalog) {
+    pvz::engine::WorldOptions options;
+    options.laneVariants = true;
+    World world(catalog, catalog.levels.at("mausoleum_2"), 42, options);
+    check(world.vasebreaker() && world.gridItems().size() == 5,
+          "the vase route must keep the five authored graves for its optional objective");
+    for (const auto& grave : world.gridItems())
+        check(world.vaseAt(grave.row, grave.col) == nullptr, "a vase may not cover a goal grave");
+    check(world.shovel(2, 3), "the grave objective must be reachable during the vase route");
 }
 
 void run(const fs::path& content, const fs::path& pack) {
@@ -882,6 +1083,16 @@ void run(const fs::path& content, const fs::path& pack) {
     options.contentPack = pack;
     const Catalog catalog = pvz::loadCatalog(content, options);
     check(!catalog.levels.empty(), "the content must carry levels for the mechanics tests");
+    testSpiderRainDropsTheNamedZombies(catalog);
+    testLastStandWaitsForThePlayer(catalog);
+    testInvisighoulRevealsDamage(catalog);
+    testDeathExplosionUsesTheLevelProfile(catalog);
+    testNightControlsSkySunOnly(catalog);
+    testStandaloneMutatorProfile(catalog);
+    testMissingVasePresetGetsOriginalBoard(catalog);
+    testLevelPlantFoodSchedule(catalog);
+    testRiftMoldBlocksTheAuthoredCells(catalog);
+    testVaseObjectiveAllowsTheDeclaredGraves(catalog);
     testTableShape();
     // T88: the Events module, the board mask and the sun cap. These run early because they are
     // self-contained (one level each) and because the protect-stack block below exercises the

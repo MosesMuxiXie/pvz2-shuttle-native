@@ -344,6 +344,7 @@ Step 'news' { python tools/contentc/news.py --check }                           
     Step 'fusions' { python tools/contentc/fusions.py --check }                        # 0.6 s
     Step 'plant roster' { python tools/contentc/expand.py --check }                    # 0.5 s
     Step 'plant food' { python tools/contentc/plantfood.py --check }                   # 0.5 s
+    Step 'wave plant food' { python tools/contentc/plantfood_levels.py --check }
     Step 'plant families json' { python tools/contentc/pfamilies.py --check }          # 0.6 s
     Step 'plant merge' { python tools/contentc/plants_merge.py --check }               # 1.7 s
     Step 'shop unlock' { python tools/contentc/shop_unlock.py --check }                # 3.2 s

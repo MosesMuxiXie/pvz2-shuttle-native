@@ -1,6 +1,7 @@
 #pragma once
 #include "entity.hpp"
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace pvz::engine {
@@ -19,6 +20,7 @@ class Registry {
 
     /// Returns nullptr when the family is unknown to the engine.
     PlantBehavior plantBehavior(const std::string& family) const;
+    PlantBehavior reimaginedSupport(std::string_view type) const;
     ZombieBehavior zombieBehavior(const std::string& family) const;
 
     static const std::vector<std::string>& plantFamilies();

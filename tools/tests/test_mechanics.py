@@ -193,7 +193,8 @@ class SentinelTest(FixtureCase):
         self.fx.package("pkg_0011", [
             level_def([]),
             obj("SpiderRainZombieSpawnerProps",
-                {"TimeBetweenGroups": "1.5", "GroupSize": "4", "SpiderCount": 9},
+                {"TimeBetweenGroups": "1.5", "GroupSize": "4", "SpiderCount": 9,
+                 "SpiderZombieName": "chinesegarden_imp", "ZombieFallTime": "0.75"},
                 alias="Wave3OfficerRainEvent0"),
         ])
         inv = self.fx.build()
@@ -201,7 +202,9 @@ class SentinelTest(FixtureCase):
         self.assertEqual(record["timeBetweenGroups"], 1.5)
         self.assertEqual(record["groupSize"], 4)
         self.assertEqual(record["spiderCount"], 9)
-        self.assertEqual(inv.counts["coercedHits"], 2)
+        self.assertEqual(record["spiderZombieName"], "chinesegarden_imp")
+        self.assertEqual(record["zombieFallTime"], 0.75)
+        self.assertEqual(inv.counts["coercedHits"], 3)
         keys = {(row["objclass"], row["key"]) for row in inv.coerced}
         self.assertIn(("SpiderRainZombieSpawnerProps", "TimeBetweenGroups"), keys)
 
@@ -251,6 +254,66 @@ class WaveTest(FixtureCase):
 
 
 class MechanicShapeTest(FixtureCase):
+    def test_mutator_goals_keep_their_thresholds_and_filters(self) -> None:
+        self.fx.level("demo_1", "pkg_0100")
+        self.fx.package("pkg_0100", [
+            level_def(["Profile"]),
+            obj("LevelMutatorModuleProperties",
+                {"MutatorTables": ["RTID(Local@CurrentLevel)"]}, "Profile"),
+            obj("LevelMutatorTableProps", {"Tables": [{
+                "Level": 0, "ModuleType": "bonuschallenge",
+                "Modules": [f"RTID({name}@CurrentLevel)" for name in
+                            ("Distance", "Population", "Score", "Sun", "Conditions", "Graves")],
+            }]}, "Local"),
+            obj("StarChallengeZombieDistanceProps", {"TargetDistance": 6}, "Distance"),
+            obj("StarChallengeSimultaneousPlantsProps", {"MaximumPlants": 15}, "Population"),
+            obj("StarChallengeTargetScoreProps", {"TargetScore": 100000}, "Score"),
+            obj("StarChallengeSunProducedProps", {"TargetSun": 3000}, "Sun"),
+            obj("ApplyZombieConditionsChallengeProps",
+                {"ConditionToInflict": ["chill", "freeze"], "NumZombieConditionsToApply": 50}, "Conditions"),
+            obj("DestroyGridItemsChallengeProps",
+                {"GridItemType": "gravestone", "GridItemsToDestroy": 1}, "Graves"),
+        ])
+        profile = self.fx.build().records["demo_1"]["mutatorProfile"]
+        self.assertEqual(profile["unapplied"], [])
+        goals = {goal["kind"]: goal for goal in profile["objectives"]}
+        self.assertEqual({kind: goal["value"] for kind, goal in goals.items()}, {
+            "zombieDistance": 6, "simultaneousPlants": 15, "score": 100000,
+            "sunProduced": 3000, "conditions": 50, "destroyGridItems": 1,
+        })
+        self.assertEqual(goals["conditions"]["filters"], ["chill", "freeze"])
+        self.assertEqual(goals["destroyGridItems"]["filters"], ["gravestone"])
+
+    def test_mutator_rows_join_external_modules_and_local_objectives(self) -> None:
+        self.fx.level("demo_1", "pkg_0100")
+        self.fx.package("pkg_0100", [
+            level_def(["Profile"]),
+            obj("LevelMutatorModuleProperties", {"MutatorTables": [
+                "RTID(Opening@LevelMutatorTables)", "RTID(Local@CurrentLevel)",
+            ]}, "Profile"),
+            obj("LevelMutatorTableProps", {"Tables": [
+                {"Level": 0, "ModuleType": "mainchallenge", "Modules": ["RTID(Protect@CurrentLevel)"]},
+            ]}, "Local"),
+            obj("StarChallengePlantsLostProps", {"MaximumPlantsLost": 1}, "Protect"),
+        ])
+        for name, objects in {
+            "pkg_0200_LevelMutatorTableProps.json": [
+                obj("LevelMutatorTableProps", {"Tables": [
+                    {"Level": 1, "Modules": ["RTID(Other@LevelMutatorModules)"]},
+                    {"Level": 0, "Modules": ["RTID(Sun@LevelMutatorModules)", "RTID(Unknown@LevelMutatorModules)"]},
+                ]}, "Opening"),
+            ],
+            "pkg_0201_LevelMutatorStartingPlantfoodProps.json": [
+                obj("LevelMutatorStartSunProps", {"StartSunModifier": 75}, "Sun"),
+            ],
+        }.items():
+            (self.fx.obb / name).write_text(json.dumps({"objects": objects}), encoding="utf-8")
+        profile = self.fx.build().records["demo_1"]["mutatorProfile"]
+        self.assertEqual(profile["setup"], {"startSunDelta": 75})
+        self.assertEqual([(o["role"], o["kind"], o["value"]) for o in profile["objectives"]],
+                         [("mainchallenge", "plantsLost", 1)])
+        self.assertEqual(profile["unapplied"], ["Unknown"])
+
     def test_conveyor_slots_and_changes(self) -> None:
         self.fx.level("cv_1", "pkg_0030")
         self.fx.package("pkg_0030", [

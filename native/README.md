@@ -1,9 +1,8 @@
-# Native client — foundation and first-level mechanics preview
+# Native client — Windows preview
 
-**Status: development preview, not the complete SHUTTLE replica or a replacement release.**
-The existing Python game, assets, save and installers are unchanged. This directory implements
-the first stages of the approved native rebuild. Executables do not use Python, Android,
-APK shared libraries, or network services at runtime.
+**Current release: Reimagined 0.2.0 for Windows x64.** The native client uses C++20 and SDL3.
+The [release notes](../release_notes.md) list the installer, portable archive, and known gameplay differences.
+The legacy Python implementation has separate packages and save files.
 
 ## What works
 

@@ -94,6 +94,8 @@ void applyInputs(World& world, const Script& script, std::size_t& cursor) {
                 world.event("input_rejected", Json{{"op", "plant"}, {"type", input.type}, {"row", input.row},
                                                    {"col", input.col}, {"reason", error}});
             }
+        } else if (input.op == "start_last_stand") {
+            if (!world.startLastStand()) world.event("input_rejected", Json{{"op", input.op}});
         } else if (input.op == "shovel") {
             world.shovel(input.row, input.col);
         } else if (input.op == "collect") {

@@ -18,6 +18,9 @@
 
 namespace pvz {
 
+/// Directory of the running executable, empty when the platform cannot resolve it.
+std::filesystem::path executableDirectory();
+
 /// `PVZ_*` variable as a path, empty when unset or blank. Never throws: a path that cannot be
 /// represented is simply absent, and the caller falls through to its next candidate.
 inline std::filesystem::path envPath(const char* name) {

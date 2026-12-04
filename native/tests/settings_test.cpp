@@ -266,6 +266,27 @@ void testJsonLine() {
     std::printf("json line: %s\n", line.c_str());
 }
 
+void testBattleControlsAndGardenProfile() {
+    pvz::Progress profile;
+    profile.battle = {120, 150};
+    const std::string day = "2026-11-30";
+    check(!pvz::plantGardenPot(profile, 0, "locked_plant", 600, day), "reject unowned cultivar");
+    check(pvz::plantGardenPot(profile, 0, "sunflower", 600, day), "plant an owned cultivar");
+    check(!pvz::plantGardenPot(profile, 0, "peashooter", 600, day), "don't overwrite an occupied pot");
+    profile = pvz::parseProgress(pvz::progressToJson(profile), "garden round trip");
+    check(profile.battle.frameRate == 120 && profile.battle.speedPercent == 150, "battle controls persist");
+    check(profile.garden.at(0).plant == "sunflower" && profile.daily.at(day).gardenPlanted,
+          "planted pot and daily progress survive reopening");
+    check(!pvz::harvestGardenPot(profile, 0, 4199), "don't harvest early");
+    check(pvz::harvestGardenPot(profile, 0, 4200), "harvest exactly when ready");
+    check(!pvz::harvestGardenPot(profile, 0, 4201) && profile.coins == 50 && profile.gardenHarvests == 1,
+          "harvest pays once and clears the pot");
+    const auto broken = pvz::parseProgress(
+        pvz::Json::parse(R"({"battlePreferences":{"frameRate":31,"speedPercent":20000000000}})"),
+        "invalid preferences");
+    check(broken.battle.frameRate == 60 && broken.battle.speedPercent == 100, "unknown choices fall back");
+}
+
 }  // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -287,6 +308,7 @@ int wmain(int argc, wchar_t** argv) {
         testMute();
         testPersistence(temp);
         testOldSave();
+        testBattleControlsAndGardenProfile();
         testJsonLine();
 
         std::printf("settings tests passed\n");

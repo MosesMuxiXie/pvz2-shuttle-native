@@ -77,8 +77,7 @@ const PlantDefinition* defOf(const Catalog& catalog, const std::string& type) {
 /// The pack entry for a content plant id. `plant.properties` in the pack is only the sheet
 /// pointer, so all numbers below come from `actions` and the content JSON.
 const content::PlantType* packPlantOf(const Catalog& catalog, const std::string& type) {
-    if (!catalog.rules) return nullptr;
-    return catalog.rules->findPlant(type);
+    return catalog.plantActionProfile(type);
 }
 
 const content::Action* firstOf(const content::PlantType* type, content::ActionKind kind) {
@@ -109,10 +108,20 @@ bool slotPaced(const Catalog& catalog, const std::string& type) {
 /// pack `Damage` > content `damage` > fallback. An absent `Damage`, and a literal 0, both
 /// mean "this action deals no direct damage" (chomper, iceburg): the harm is scripted, so
 /// neither may override the family's number.
-double damageOf(const Catalog& catalog, const PlantEntity& plant, const content::Action* action, double fallback) {
-    if (action && action->damage && *action->damage > 0) return *action->damage;
-    if (const auto* def = defOf(catalog, plant.type); def && def->damage > 0) return def->damage;
-    return fallback;
+double damageOf(const World& world, const PlantEntity& plant, const content::Action* action, double fallback) {
+    double base = fallback;
+    if (action && action->damage && *action->damage > 0) {
+        base = *action->damage;
+    } else if (const auto* def = defOf(world.catalog(), plant.type); def && def->damage > 0) {
+        base = def->damage;
+    }
+    const double damage = world.levelDamage(plant.type, base);
+    return plant.plantFoodTicks > 0 ? damage * tuning::kPlantFoodDamageScale : damage;
+}
+
+double actionStep(const PlantEntity& plant) {
+    const bool accelerated = plant.plantFoodTicks > 0 && plant.slots.empty();
+    return tuning::kStepSeconds * (accelerated ? tuning::kPlantFoodRateScale : 1.0);
 }
 
 /// pack `CooldownTimeMin/Max` > content field (`contentKey` or `interval`) > fallback.
@@ -185,7 +194,7 @@ void familyShoot(World& world, EntityId id) {
     const auto* def = defOf(catalog, p->type);
     const auto* action = driverAction(catalog, *p, content::ActionKind::projectile);
     const double interval = cadenceOf(catalog, *p, action, "interval", kShootInterval);
-    p->actionTimer += tuning::kStepSeconds;
+    p->actionTimer += actionStep(*p);
     if (p->actionTimer + 1e-9 < interval) return;
     const double centre = world.centerOf(p->col);
     if (!world.firstZombieAhead(p->row, centre, static_cast<double>(world.cols()))) return;
@@ -194,7 +203,7 @@ void familyShoot(World& world, EntityId id) {
     // old fallback and simply resolves to the global constants.
     const std::string type = action && action->projectile ? action->projectile->name : (def ? def->id : p->type);
     world.spawnShot(p->row, centre + spawnOffsetOf(action, tuning::kShotStartOffsetCols),
-                    damageOf(catalog, *p, action, kShotDamage), type,
+                    damageOf(world, *p, action, kShotDamage), type,
                     static_cast<int>(param(*p, catalog, "pierce", 0)), def ? def->raw.value("splash", 0.0) : 0.0,
                     def ? def->raw.value("slow", 0.0) : 0.0, p->id);
 }
@@ -206,7 +215,7 @@ void familyLob(World& world, EntityId id) {
     const auto* def = defOf(catalog, p->type);
     const auto* action = driverAction(catalog, *p, content::ActionKind::projectile);
     const double interval = cadenceOf(catalog, *p, action, "interval", kLobInterval);
-    p->actionTimer += tuning::kStepSeconds;
+    p->actionTimer += actionStep(*p);
     if (p->actionTimer + 1e-9 < interval) return;
     const double centre = world.centerOf(p->col);
     if (!world.firstZombieAhead(p->row, centre, static_cast<double>(world.cols()))) return;
@@ -215,7 +224,7 @@ void familyLob(World& world, EntityId id) {
     // old fallback and simply resolves to the global constants.
     const std::string type = action && action->projectile ? action->projectile->name : (def ? def->id : p->type);
     world.spawnShot(p->row, centre + spawnOffsetOf(action, tuning::kShotStartOffsetCols),
-                    damageOf(catalog, *p, action, kLobDamage), type, 0,
+                    damageOf(world, *p, action, kLobDamage), type, 0,
                     def ? def->raw.value("splash", kLobSplash) : kLobSplash, 0, p->id);
 }
 
@@ -227,10 +236,10 @@ void familyProduce(World& world, EntityId id) {
     // A `special`-only producer (jasmine) has no sun slot, so the family keeps its own timer;
     // the pack cadence only exists on a `sun` action and then it is the truth.
     const double interval = cadenceOf(catalog, *p, action, "sun_interval", kProduceInterval);
-    p->actionTimer += tuning::kStepSeconds;
+    p->actionTimer += actionStep(*p);
     if (p->actionTimer + 1e-9 < interval) return;
     p->actionTimer = 0;
-    world.spawnSun(world.centerOf(p->col), p->row, static_cast<int>(param(*p, catalog, "sun_value", kSunValue)));
+    world.spawnSun(world.centerOf(p->col), p->row, static_cast<int>(param(*p, catalog, "sun_value", kSunValue)), true);
 }
 
 void familyInstant(World& world, EntityId id) {
@@ -240,12 +249,12 @@ void familyInstant(World& world, EntityId id) {
     const auto* def = defOf(catalog, p->type);
     const auto* action = driverAction(catalog, *p, content::ActionKind::explode);
     const double delay = param(*p, catalog, "delay", kInstantDelay);
-    p->actionTimer += tuning::kStepSeconds;
+    p->actionTimer += actionStep(*p);
     if (p->actionTimer + 1e-9 < delay) return;
     const TriggerWindow window = windowOf(action);
     world.explode(p->row, world.centerOf(p->col), radiusOf(action, window, kInstantRadius),
-                  damageOf(catalog, *p, action, kInstantDamage),
-                  def ? def->raw.value("splash", kInstantSplash) : kInstantSplash);
+                  damageOf(world, *p, action, kInstantDamage),
+                  def ? def->raw.value("splash", kInstantSplash) : kInstantSplash, id);
     world.removePlant(id);
 }
 
@@ -255,7 +264,7 @@ void familyMine(World& world, EntityId id) {
     const auto& catalog = world.catalog();
     const auto* action = driverAction(catalog, *p, content::ActionKind::explode);
     const double arm = param(*p, catalog, "delay", kMineArm);
-    p->actionTimer += tuning::kStepSeconds;
+    p->actionTimer += actionStep(*p);
     if (p->actionTimer + 1e-9 < arm) return;
     const TriggerWindow window = windowOf(action);
     const double centre = world.centerOf(p->col);
@@ -265,14 +274,14 @@ void familyMine(World& world, EntityId id) {
     const double x1 = window.present ? window.x1 : kMineHalfWidth;
     bool armed = false;
     for (const auto& z : world.zombies()) {
-        if (!z.alive || z.row != p->row) continue;
+        if (!z.alive || z.airborne(world.tick()) || z.row != p->row) continue;
         const double dx = z.x - centre;
         if (dx < x0 || dx > x1) continue;
         armed = true;
         break;
     }
     if (!armed) return;
-    world.explode(p->row, centre, radiusOf(action, window, kMineRadius), damageOf(catalog, *p, action, kMineDamage), 0);
+    world.explode(p->row, centre, radiusOf(action, window, kMineRadius), damageOf(world, *p, action, kMineDamage), 0, id);
     world.removePlant(id);
 }
 
@@ -286,13 +295,13 @@ void familyChomp(World& world, EntityId id) {
     // (110px wide trigger -> 1.42 columns, up from the old bare 1.0).
     const double chew = cadenceOf(catalog, *p, nullptr, "interval", kChewCooldown);
     if (p->actionTimer > 0) {
-        p->actionTimer = std::max(0.0, p->actionTimer - tuning::kStepSeconds);
+        p->actionTimer = std::max(0.0, p->actionTimer - actionStep(*p));
         return;
     }
     const TriggerWindow window = windowOf(action);
     const double reach = window.present ? std::max(kChompReach, window.x1) : kChompReach;
     if (auto* z = world.firstZombieAhead(p->row, world.centerOf(p->col), reach)) {
-        world.damageZombie(z->id, damageOf(catalog, *p, action, kChompDamage));
+        world.plantStrikeZombie(z->id, damageOf(world, *p, action, kChompDamage), id);
         p->actionTimer = chew; // chewing cooldown
     }
 }
@@ -303,12 +312,12 @@ void familyFume(World& world, EntityId id) {
     const auto& catalog = world.catalog();
     const auto* action = driverAction(catalog, *p, content::ActionKind::projectile);
     const double interval = cadenceOf(catalog, *p, action, "interval", kFumeInterval);
-    p->actionTimer += tuning::kStepSeconds;
+    p->actionTimer += actionStep(*p);
     if (p->actionTimer + 1e-9 < interval) return;
     p->actionTimer = 0;
     // The pack's Damage (20) is the real fume number; content's 40 is the sheet author's
     // shorthand and must not win. `rect_grid` 5x1 makes the fume reach five columns.
-    const double damage = damageOf(catalog, *p, action, kFumeDamage);
+    const double damage = damageOf(world, *p, action, kFumeDamage);
     const TriggerWindow window = windowOf(action);
     const double reach = window.present ? std::max(kFumeReach, window.x1) : kFumeReach;
     const double from = world.centerOf(p->col);
@@ -318,7 +327,7 @@ void familyFume(World& world, EntityId id) {
         if (z.x + 0.5 < from || z.x > from + reach) continue;
         hits.push_back(z.id);
     }
-    for (const auto victim : hits) world.damageZombie(victim, damage);
+    for (const auto victim : hits) world.plantStrikeZombie(victim, damage, id);
 }
 
 void familyBoomerang(World& world, EntityId id) {
@@ -328,11 +337,11 @@ void familyBoomerang(World& world, EntityId id) {
     const auto* action = driverAction(catalog, *p, content::ActionKind::projectile);
     // bloomerang's four projectile slots repeat at 1.35-1.5s; content's 2.7s is half that.
     const double interval = cadenceOf(catalog, *p, action, "interval", kBoomerangInterval);
-    p->actionTimer += tuning::kStepSeconds;
+    p->actionTimer += actionStep(*p);
     if (p->actionTimer + 1e-9 < interval) return;
     p->actionTimer = 0;
     const double centre = world.centerOf(p->col);
-    const double damage = damageOf(catalog, *p, action, kBoomerangDamage);
+    const double damage = damageOf(world, *p, action, kBoomerangDamage);
     const TriggerWindow window = windowOf(action);
     const double reach = window.present ? std::max(kBoomerangReach, window.x1) : kBoomerangReach;
     std::vector<EntityId> hits;
@@ -341,11 +350,66 @@ void familyBoomerang(World& world, EntityId id) {
         if (std::abs(z.x - centre) > reach) continue;
         hits.push_back(z.id);
     }
-    for (const auto victim : hits) world.damageZombie(victim, damage);
+    for (const auto victim : hits) world.plantStrikeZombie(victim, damage, id);
 }
 
-void familySupport(World& world, EntityId id) {
-    if (!own(world, id)) return; // S3 gives the ten support plants their real auras
+void familySupport(World&, EntityId) {}
+
+void supportAbility(World& world, EntityId id) {
+    auto* plant = own(world, id);
+    if (!plant) return;
+    const auto& type = plant->type;
+
+    // Reimagined support roles share the action clock and only start recovery when they have a target.
+    const double interval = type == "aloes" ? 3 : type == "magnetshroom1" ? 8 : 2;
+    plant->actionTimer = std::min(interval, plant->actionTimer + actionStep(*plant));
+    if (plant->actionTimer + 1e-9 < interval) return;
+    if (type == "aloes") {
+        auto* ally = world.plantAt(plant->row, plant->col + 1);
+        if (!ally || !ally->alive || ally->hp >= ally->maxHp) return;
+        const auto amount = std::min(75.0, ally->maxHp - ally->hp);
+        ally->hp += amount;
+        plant->actionTimer = 0;
+        world.event("support_heal", Json{{"plant", id}, {"target", ally->id}, {"amount", amount}});
+        return;
+    }
+    const double centre = world.centerOf(plant->col);
+    if (type == "magnetshroom1") {
+        EntityId target = 0;
+        double closest = 3.0;
+        double armor = 0;
+        for (const auto& zombie : world.zombies()) {
+            if (!zombie.alive || zombie.isBoss || zombie.airborne(world.tick()) ||
+                std::abs(zombie.row - plant->row) > 1) continue;
+            const auto distance = std::abs(zombie.x - centre);
+            if (distance >= closest) continue;
+            const auto layer = std::find_if(zombie.armorLayers.begin(), zombie.armorLayers.end(),
+                [](const ArmorLayerState& armorLayer) {
+                    return armorLayer.hp > 0 || (armorLayer.invincible() && !armorLayer.passDamage());
+                });
+            if (layer == zombie.armorLayers.end() || !layer->metallic() || layer->hp <= 0) continue;
+            target = zombie.id;
+            closest = distance;
+            armor = layer->hp;
+        }
+        if (!target) return;
+        world.damageZombie(target, armor);
+        world.event("support_magnet", Json{{"plant", id}, {"target", target}});
+        plant->actionTimer = 0;
+        return;
+    }
+    std::vector<EntityId> targets;
+    for (const auto& zombie : world.zombies()) {
+        if (zombie.alive && !zombie.airborne(world.tick()) &&
+            std::abs(zombie.row - plant->row) <= 1 && std::abs(zombie.x - centre) <= 1.45) {
+            targets.push_back(zombie.id);
+        }
+    }
+    if (targets.empty()) return;
+    const double damage = damageOf(world, *plant, nullptr, 35);
+    for (const auto target : targets) world.plantStrikeZombie(target, damage, id);
+    plant->actionTimer = 0;
+    world.event("support_pulse", Json{{"plant", id}, {"targets", targets.size()}});
 }
 
 // Ground spikes hurt whatever walks over the tile and are never eaten.
@@ -354,12 +418,12 @@ void familySpike(World& world, EntityId id) {
     if (!p) return;
     const auto& catalog = world.catalog();
     const auto* action = driverAction(catalog, *p, content::ActionKind::special);
-    const double damage = damageOf(catalog, *p, action, kSpikeDamage);
+    const double damage = damageOf(world, *p, action, kSpikeDamage);
     const double cadence = cadenceOf(catalog, *p, action, "interval", kSpikeCadence);
     // A plant whose `special` slot paces this family (spikeweed 10 damage @0.5s) has the
     // pack's cadence already applied by the slot executor, so the Damage lands once per
     // firing. An unscheduled spike keeps a per-tick rate of damage/cooldown instead.
-    const double perCall = slotPaced(catalog, p->type) ? damage : damage * tuning::kStepSeconds / cadence;
+    const double perCall = slotPaced(catalog, p->type) ? damage : damage * actionStep(*p) / cadence;
     const TriggerWindow window = windowOf(action);
     const double halfWidth = window.present ? std::max(std::abs(window.x0), std::abs(window.x1)) : kSpikeHalfWidth;
     const double centre = world.centerOf(p->col);
@@ -368,7 +432,7 @@ void familySpike(World& world, EntityId id) {
         if (!z.alive || z.row != p->row) continue;
         if (std::abs(z.x - centre) <= halfWidth) hits.push_back(z.id);
     }
-    for (const auto victim : hits) world.damageZombie(victim, perCall);
+    for (const auto victim : hits) world.plantStrikeZombie(victim, perCall, id);
 }
 
 // --------------------------------------------------------------- zombie families
@@ -465,6 +529,11 @@ PlantBehavior Registry::plantBehavior(const std::string& family) const {
     const auto& table = plantTable();
     const auto it = table.find(family);
     return it == table.end() ? nullptr : it->second;
+}
+
+PlantBehavior Registry::reimaginedSupport(std::string_view type) const {
+    if (type == "aloes" || type == "magnetshroom1" || type == "phatbeet1") return &supportAbility;
+    return nullptr;
 }
 
 ZombieBehavior Registry::zombieBehavior(const std::string& family) const {

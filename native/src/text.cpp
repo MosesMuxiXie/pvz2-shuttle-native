@@ -128,22 +128,25 @@ TextRenderer::~TextRenderer() {
         FT_Done_FreeType(static_cast<FT_Library>(library_));
 }
 void TextRenderer::prepare(int pixelSize) {
-    if (ascents_.count(pixelSize) != 0)
+    if (facePixelSize_ == pixelSize)
         return;
     auto* face = static_cast<FT_Face>(face_);
     const FT_Error error = FT_Set_Pixel_Sizes(face, 0, static_cast<FT_UInt>(pixelSize));
     if (error != 0)
         throw std::runtime_error("set font size " + std::to_string(pixelSize) + ": " + freetypeError(error));
-    ascents_[pixelSize] = static_cast<float>(face->size->metrics.ascender) / 64.0f;
-    heights_[pixelSize] = static_cast<float>(face->size->metrics.height) / 64.0f;
+    facePixelSize_ = pixelSize;
+    ascents_.try_emplace(pixelSize, static_cast<float>(face->size->metrics.ascender) / 64.0f);
+    heights_.try_emplace(pixelSize, static_cast<float>(face->size->metrics.height) / 64.0f);
 }
 float TextRenderer::ascent(int pixelSize) {
-    prepare(pixelSize);
-    return ascents_[pixelSize];
+    if (!ascents_.contains(pixelSize))
+        prepare(pixelSize);
+    return ascents_.at(pixelSize);
 }
 float TextRenderer::lineHeight(int pixelSize) {
-    prepare(pixelSize);
-    return heights_[pixelSize];
+    if (!heights_.contains(pixelSize))
+        prepare(pixelSize);
+    return heights_.at(pixelSize);
 }
 void TextRenderer::upload(int x, int y, int w, int h) {
     const SDL_Rect rect{x, y, w, h};

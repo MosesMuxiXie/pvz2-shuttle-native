@@ -201,8 +201,8 @@ int main(int argc, char** argv) {
             check(first["kind"] == "rail", "`铁轨×2` maps back to `rail`, got " +
                                                first["kind"].dump());
             check(first["wired"] == true, "rail is wired in the simulation");
-            check(json["badges"][1]["kind"] == "tide" && json["badges"][1]["wired"] == false,
-                  "tide is a badge the simulation does not run yet");
+            check(json["badges"][1]["kind"] == "tide" && json["badges"][1]["wired"] == true,
+                  "beach_10 has playable tides in the per-level audit");
             check(json["badges"][2]["wired"] == false, "三消 is data only for now");
             check(!first.contains("marker"), "a real chip is not the truncation marker");
         }

@@ -1,5 +1,6 @@
 #include "plantfood.hpp"
 #include "../catalog.hpp"
+#include "../env_path.hpp"
 #include <cstdlib>
 #include <fstream>
 #include <stdexcept>
@@ -172,14 +173,15 @@ bool hasTableFile(const std::filesystem::path& dir) {
     return found && !error;
 }
 
-/// Every place a generated directory may sit, most specific first: the environment, the
-/// compile-time default, then the source tree found by walking up from the working directory.
+/// Prefer the runtime override and installed tables, then the build-time and source-tree paths.
 /// The walk is what makes an out-of-tree build work at all: cl.exe reads `-D` text in the ANSI
 /// code page, so a non-ASCII source path arrives mangled and the compile-time default is
 /// unusable (that is the `鏂囨。` in the audit gate's error messages).
 std::vector<std::filesystem::path> generatedCandidates() {
     std::vector<std::filesystem::path> out;
     out.push_back(fromEnvironment());
+    if (const auto executable = pvz::executableDirectory(); !executable.empty())
+        out.push_back(executable / "generated");
 #ifdef PVZ_GENERATED_DIR
     out.push_back(std::filesystem::path(PVZ_GENERATED_DIR));
 #endif

@@ -102,7 +102,7 @@ int main(int argc, char** argv) {
         check(!absent.error.empty(), "a missing root did not explain itself in `error`");
 
         section("fixture: order, blanks, broken file");
-        const fs::path fixture = temp / "loc-fixture";
+        const fs::path fixture = temp / fs::path(u8"loc 译文");
         writeFile(fixture / "lawn_strings.json",
                   R"({"generated":"sha256:0000000000000000",)"
                   R"("counts":{"keys":4,"enOnly":1,"zhOnly":0,"both":3},)"
@@ -112,7 +112,7 @@ int main(int argc, char** argv) {
                   R"("BLANK_BOTH":{"en":"   ","zh":""},)"
                   R"("ZERO_WIDTH":{"en":"","zh":"  "}},)"
                   R"("unknowns":[]})");
-        const Strings custom = pvz::loc::load(fixture.string());
+        const Strings custom = pvz::loc::load(fixture);
         check(!custom.empty(), "the fixture did not load: " + custom.error);
         checkEqual(pvz::loc::resolve(custom, "BOTH", "?"), "中文文本", "Chinese did not win");
         checkEqual(pvz::loc::resolve(custom, "EN_ONLY", "?"), "English only",

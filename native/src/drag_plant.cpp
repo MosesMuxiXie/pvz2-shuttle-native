@@ -29,7 +29,7 @@ const char* dragVerdictName(DragVerdict verdict) {
 std::string dragVerdictText(DragVerdict verdict) {
     switch (verdict) {
     case DragVerdict::occupied:
-        return "这一格已经有植物了。";
+        return "这一格已被占用。";
     case DragVerdict::noSun:
         return "阳光不够，先别种。";
     case DragVerdict::cooling:
@@ -54,9 +54,12 @@ DragRules dragRulesFor(engine::World& world, const Catalog& catalog, const std::
         rules.affordable = false;
         return rules;
     }
-    if (cell.inside()) rules.occupied = world.plantAt(cell.row, cell.col) != nullptr;
-    rules.ready = world.cooldown(cardId) <= world.tick();
-    rules.affordable = world.sun() >= definition->second.cost;
+    if (cell.inside()) rules.occupied = world.plantAt(cell.row, cell.col) != nullptr ||
+                                      world.gridItemAt(cell.row, cell.col) != nullptr ||
+                                      world.moldAt(cell.row, cell.col) ||
+                                      world.vaseAt(cell.row, cell.col) != nullptr;
+    rules.ready = world.conveyorLevel() || world.waitingForLastStand() || world.cooldown(cardId) <= world.tick();
+    rules.affordable = world.conveyorLevel() || world.sun() >= world.plantSunCost(cardId);
     return rules;
 }
 

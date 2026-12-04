@@ -14,18 +14,25 @@
 //
 // No SDL: `game_loop.cpp` keeps its headless half free of the window, so this runs in the audit
 // configuration next to the other headless tests and the gate does not need a GPU to check the loop.
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "catalog.hpp"
+#include "bloom_circuit.hpp"
 #include "flow.hpp"
 #include "game_loop.hpp"
 #include "progress.hpp"
+#include "engine/world.hpp"
+#include "offline_trials.hpp"
+#include "battle_setup.hpp"
+#include "standalone_arcade.hpp"
 
 namespace fs = std::filesystem;
 using namespace pvz;
@@ -303,6 +310,16 @@ void testNamedLevelSkipsTheMap(const fs::path& content, const fs::path& dir) {
         "a named level must not detour through the map, got " + join(result.screens));
   check(contains(result.screens, "battle"), "a named level must reach the battle, got " +
                                                 join(result.screens));
+
+  options.frames = 1;
+  options.level = "unshipped_test_level";
+  bool rejected = false;
+  try {
+    (void)playGame(content, save, {}, options);
+  } catch (const std::runtime_error& error) {
+    rejected = std::string(error.what()).find(options.level) != std::string::npos;
+  }
+  check(rejected, "a requested level must resolve even when the caller only budgets one screen");
 }
 
 /// A launched binary has to find its own content; a directory that is not content has to be refused.
@@ -325,6 +342,469 @@ void testContentRootIsLocatable(const fs::path& content, const fs::path& dir) {
   check(refused, "a directory without stars.json and levels/ must be refused, not accepted");
 }
 
+void testBattleLoadout(const Catalog& catalog) {
+    LevelDefinition level = catalog.levels.at("frontyard_2");
+    level.seedBank = 2;
+    auto picks = battleLoadout(catalog, level, {"peashooter", "peashooter", "sunflower"},
+                               {"wallnut", "unknown_owned_id"});
+    check(picks.selected == std::vector<std::string>{"peashooter", "sunflower"}, "preselect the starting deck");
+    check(picks.offered.size() == 3, "exclude unknown offers and duplicates");
+    picks.toggle("wallnut");
+    check(picks.selected.size() == 2 && picks.selected[1] == "sunflower", "reject a pick when full");
+    picks.toggle("sunflower");
+    picks.toggle("wallnut");
+    level.deck = picks.selected;
+    engine::World world(catalog, level);
+    const auto initial = world.sun();
+    check(world.plant("peashooter", 2, 1).empty() && initial - world.sun() == 75,
+          "the engine charges 75 for the selected card");
+    check(world.plant("sunflower", 2, 0) == "not-in-deck", "deselected card is unavailable in the engine");
+}
+
+void testPlantUpgrades(const Catalog& catalog) {
+    Progress profile;
+    profile.seedPackets = {{"peashooter", 30}, {"wallnut", 50}, {"missing_plant", 50}};
+    profile.coins = 300;
+    const auto quote = plantUpgrade(catalog, profile, "peashooter");
+    check(quote.ready && quote.level == 1 && quote.cap == 3 && quote.packets == 10 &&
+              quote.coins == 100, "an owned starter has a payable upgrade");
+    check(!upgradePlant(catalog, profile, "wallnut"), "packets alone do not grant ownership");
+    profile.unlockedPlants.push_back("missing_plant");
+    check(!upgradePlant(catalog, profile, "missing_plant"), "unknown plant ids cannot take payment");
+    check(upgradePlant(catalog, profile, "peashooter"), "purchase the second level");
+    check(profile.seedPackets.at("peashooter") == 20 && profile.coins == 200,
+          "purchase deducts the quoted packets and coins exactly once");
+    profile = parseProgress(progressToJson(profile), "growth profile");
+    const auto& level = catalog.levels.at("frontyard_1");
+    engine::World world(catalog, level, 1, playerBattleOptions(profile));
+    check(world.plantLevel("peashooter") == 2 && world.levelDamage("peashooter", 25) == 35,
+          "saved upgrade changes the damage used by the regular battle");
+    const auto startingSun = world.sun();
+    check(world.plant("peashooter", 0, 1).empty() && world.sun() == startingSun - 75,
+          "the regular world charges the authored price");
+    check(world.spawnZombieAt("basic", 0, world.centerOf(8)), "create a target for the upgraded plant");
+    world.advance(2.0);
+    check(!world.shots().empty() && world.shots().front().damage == 35,
+          "the regular registry firing path uses upgraded damage");
+    Progress baselineProfile;
+    Progress discounted;
+    discounted.plantLevels["sunflower"] = 2;
+    const auto baseline = autoPlayLevel(catalog, level.id, 0.0, 1, nullptr, &baselineProfile);
+    const auto upgraded = autoPlayLevel(catalog, level.id, 0.0, 1, nullptr, &discounted);
+    check(baseline.sunSpent - upgraded.sunSpent == 10,
+          "the save-backed game loop uses the sunflower discount");
+    --profile.coins;
+    check(!upgradePlant(catalog, profile, "peashooter") && profile.coins == 199 &&
+              profile.seedPackets.at("peashooter") == 20 && profile.plantLevels.at("peashooter") == 2,
+          "insufficient coins leave the level and balances intact");
+    ++profile.coins;
+    check(upgradePlant(catalog, profile, "peashooter") &&
+              !profile.seedPackets.contains("peashooter"), "the third level consumes the remaining packets");
+    check(lifetimeSeedPackets(profile) == 130, "legacy packet holdings still count after upgrade spending");
+    check(!upgradePlant(catalog, profile, "peashooter") && profile.plantLevels.at("peashooter") == 3,
+          "the table caps repeat purchases");
+    engine::World maxed(catalog, level, 1, playerBattleOptions(profile));
+    check(maxed.plantSunCost("peashooter") == 75 && maxed.plantPacketCooldown("peashooter") == 5 &&
+              maxed.plant("peashooter", 0, 1).empty() && maxed.plantAt(0, 1)->maxHp == 500,
+          "the archived price and cooldown persist through rank 3, alongside 500 health");
+    check(maxed.spawnZombieAt("basic", 0, maxed.centerOf(8)), "create a target at rank 3");
+    maxed.advance(2.0);
+    check(!maxed.shots().empty() && maxed.shots().front().damage == 40,
+          "the regular registry fires 40 damage at the highest rank");
+}
+
+void testPlantFoodPickups(const Catalog& catalog) {
+    auto level = catalog.levels.at("frontyard_1");
+    level.id = "frontyard_food_fallback_fixture";
+    level.waves = {{600.0, false, {{"basic", 2, {}}}}};
+    Progress profile;
+    profile.plantfoodSlots = 1;
+    engine::World world(catalog, level, 1, playerBattleOptions(profile));
+    check(world.plantFoodCapacity() == 4 && world.plantFoodCharges() == 0,
+          "plant food inventory respects bought storage");
+    check(world.plant("peashooter", 2, 2).empty(), "plant a target for the food");
+    const auto target = world.plantAt(2, 2)->id;
+    check(!world.usePlantFood(target), "empty inventory cannot feed a plant");
+    for (int defeat = 0; defeat < 6; ++defeat) {
+        check(world.spawnZombieAt("basic", 2, world.centerOf(6)), "spawn a pickup source");
+        world.damageZombie(world.zombies().back().id, 100000.0, true);
+    }
+    check(world.plantFoodPickups().size() == 1 && world.plantFoodCharges() == 0,
+          "credited defeats leave a pickup on the board");
+    const auto token = world.plantFoodPickups().front().id;
+    check(world.collectPlantFood(token) && !world.collectPlantFood(token) &&
+              world.plantFoodCharges() == 1, "a pickup fills the meter exactly once");
+    check(!world.usePlantFood(0) && world.plantFoodCharges() == 1,
+          "an invalid target does not spend food");
+    check(world.usePlantFood(target) && world.plantFoodStates().size() == 1 &&
+              world.plantFoodCharges() == 0, "a valid target receives the actual buff");
+}
+
+void testBattleItemTargets(const Catalog& catalog) {
+    auto level = catalog.levels.at("frontyard_1");
+    level.waves = {{600.0, false, {{"basic", 2, {}}}}};
+    engine::World world(catalog, level);
+    check(world.spawnZombieAt("basic", 2, world.centerOf(4)), "spawn an item target");
+    const auto target = world.zombies().back().id;
+    const auto start = world.zombieById(target)->x;
+    check(!world.canUseBattleItem("gust_charge", 0), "missing targets cannot use items");
+    check(world.useBattleItem("ice_charge", target), "ice charges accept living targets");
+    world.advance(1.0);
+    check(world.zombieById(target)->x == start, "ice arrests the target's movement");
+    check(world.useBattleItem("gust_charge", target) && world.zombieById(target)->x == start + 2.0,
+          "gust moves the target two cells");
+    check(world.useBattleItem("shock_charge", target) && world.killedZombies() == 1,
+          "shock applies its damage through the engine");
+    check(!world.canUseBattleItem("ice_charge", target), "dead targets cannot consume another charge");
+}
+
+void testPaidFusion(const Catalog& catalog) {
+    auto level = catalog.levels.at("frontyard_1");
+    level.deck = {"peashooter", "iceburg"};
+    level.sun = catalog.plants.at("peashooter").cost + catalog.plants.at("iceburg").cost;
+    engine::World world(catalog, level);
+    check(world.plant("peashooter", 2, 2).empty() && world.plant("iceburg", 2, 3).empty(),
+          "place a compatible pair");
+    const auto first = world.plantAt(2, 2)->id, second = world.plantAt(2, 3)->id;
+    check(!world.tryFuse(first, second, true) && world.plantAt(2, 2)->id == first &&
+              world.plantAt(2, 3)->id == second && world.sun() == 0,
+          "insufficient sun preserves both fusion ingredients");
+    level.sun += catalog.plants.at("fused_snowpea").cost;
+    engine::World funded(catalog, level);
+    check(funded.plant("peashooter", 2, 2).empty() && funded.plant("iceburg", 2, 3).empty() &&
+              funded.tryFuse(funded.plantAt(2, 2)->id, funded.plantAt(2, 3)->id, true) &&
+              funded.plantAt(2, 2)->type == "fused_snowpea" && funded.plantAt(2, 3) == nullptr && funded.sun() == 0,
+          "funded fusion creates the result at the first cell and spends its price");
+}
+
+void testGardenBoostFirstPlant(const Catalog& catalog) {
+    auto level = catalog.levels.at("frontyard_1");
+    level.sun = 800;
+    level.waves = {{600.0, false, {{"basic", 2, {}}}}};
+    Progress profile;
+    profile.gardenBoosts["peashooter"] = 2;
+    profile = parseProgress(progressToJson(profile), "harvested boost profile");
+    check(playerBattleOptions(profile).gardenBoosts.empty(), "simulated auto-play leaves garden boosts available");
+    engine::World world(catalog, level, 1, playerBattleOptions(profile, true));
+    check(world.gardenBoostReady("peashooter") && world.gardenBoostsUsed().empty(), "garden buff is ready");
+    check(!world.plant("peashooter", -1, 0).empty() && world.gardenBoostReady("peashooter"),
+          "an invalid placement leaves the garden buff ready");
+    check(world.plant("peashooter", 2, 1).empty() && world.plantAt(2, 1)->plantFoodTicks > 0 &&
+              world.gardenBoostsUsed().contains("peashooter") && !world.gardenBoostReady("peashooter"),
+          "the first valid placement receives a free automatic feed");
+    check(world.spawnZombieAt("basic", 2, world.centerOf(8)), "create a target for the fed plant");
+    world.advance(1.0);
+    check(!world.shots().empty() && world.shots().front().damage == 50,
+          "the fed plant shoots sooner and deals double damage in the normal registry path");
+    world.advance(5.0);
+    check(world.plant("peashooter", 2, 2).empty() && world.plantAt(2, 2)->plantFoodTicks == 0,
+          "a later plant of the same type cannot spend the boost again");
+}
+
+void testCombatMilestones(const Catalog& catalog) {
+    Catalog fixture = catalog;
+    for (const auto* id : {"treasureyeti", "eighties_gargantuar"}) {
+        auto actor = catalog.zombies.at("basic");
+        actor.id = id;
+        fixture.zombies.insert_or_assign(id, std::move(actor));
+    }
+    auto level = catalog.levels.at("frontyard_1");
+    level.waves = {{600.0, false, {{"basic", 2, {}}}}};
+    engine::World world(fixture, level, 1);
+    check(!outcomeOf(world).milestones.potatoMineDefeat, "no mine defeat before the attack");
+    check(world.plant("potatomine", 2, 2).empty(), "place the actual mine");
+    world.advance(40.0);
+    check(world.spawnZombieAt("basic", 2, world.centerOf(2)), "spawn a target on the armed mine");
+    world.step();
+    check(outcomeOf(world).milestones.potatoMineDefeat, "the mine's own action logs its damage kill");
+
+    check(world.spawnZombie("treasureyeti", 1), "spawn a yeti");
+    world.removeZombie(world.zombies().back().id);
+    check(!outcomeOf(world).milestones.defeatedYeti, "despawning is not a defeat");
+    check(world.spawnZombie("treasureyeti", 1), "spawn a second yeti");
+    world.damageZombie(world.zombies().back().id, 100000.0, true);
+    check(world.spawnZombie("eighties_gargantuar", 1), "spawn a metal gargantuar");
+    world.damageZombie(world.zombies().back().id, 100000.0, true);
+
+    Progress progress;
+    recordBattle(progress, level.id, outcomeOf(world), {});
+    progress = parseProgress(progressToJson(progress), "combat milestones");
+    check(progress.bestBattle.potatoMineDefeat && progress.bestBattle.defeatedYeti &&
+              progress.bestBattle.defeatedMetalGargantuar,
+          "the three combat facts survive a save round trip");
+}
+
+void testOfflineTrials(const Catalog& catalog, const fs::path& content) {
+    const std::string day = "2026-11-30";
+    Progress progress;
+    const auto schedule = offlineSchedule(day);
+    std::vector<const OfflineTrial*> playlist;
+    for (const auto& trial : kOfflineTrials) playlist.push_back(&trial);
+    playlist.insert(playlist.end(), schedule.stages.begin(), schedule.stages.end());
+    for (const auto* entry : playlist) {
+        const auto& trial = *entry;
+        const auto level = makeOfflineTrial(trial, day, content);
+        engine::World world(catalog, level, 1);
+        if (level.id == "trial_light") {
+            check(!world.plant("sunflower", 0, 0).empty(), "collection mode has no cards");
+            engine::World idle(catalog, level, 1);
+            idle.advance(36);
+            check(idle.status() == "lost" && idle.collectedSuns() == 0, "missed timer loses the mini-game");
+            for (int tick = 0; tick < 2400 && world.status() == "playing"; ++tick) {
+                while (!world.suns().empty()) world.collect(world.suns().front().id);
+                world.step();
+            }
+            check(world.status() == "won" && world.collectedSuns() == 7 && world.zombies().empty(),
+                  "collecting seven objects before the timer wins the mini-game");
+            check(recordOfflineTrialWin(progress, trial.id, day, outcomeOf(world)), "mini-game win settles");
+            continue;
+        }
+        const bool reserve = trial.mode == OfflineRule::reserve;
+        const bool switchback = trial.mode == OfflineRule::switchback;
+        check(world.rows() == 3 && world.cols() == (switchback ? 7 : 8), "trial board geometry");
+        const int savingsLimit = trial.episode ? 150 : 175;
+        check(world.sunCap() == (trial.mode == OfflineRule::savings ? savingsLimit : 0), "trial reserve limit");
+        check(!recordOfflineTrialWin(progress, trial.id, day, outcomeOf(world)),
+              "an active trial cannot settle");
+        std::set<int> plantedRows;
+        for (int tick = 0; tick < 11000 && world.status() == "playing"; ++tick) {
+            while (!world.suns().empty()) world.collect(world.suns().front().id);
+            if (!reserve) (void)world.plant("sunflower", 1, 0);
+            for (const int row : {0, 2, 1}) {
+                if (world.plant("peashooter", row, 1).empty()) plantedRows.insert(row);
+            }
+            if (trial.episode && plantedRows.size() == 3) {
+                const auto row = level.waves.back().zombies.front().row;
+                if (row) (void)world.plant("peashooter", *row, 2);
+            }
+            world.step();
+        }
+        check(plantedRows.size() >= 2, level.id + " can deploy shooters on different lanes (deployed in " +
+              std::to_string(plantedRows.size()) + " rows, sun=" + std::to_string(world.sun()) +
+              ", outcome=" + world.status() + ", kills=" + std::to_string(world.killedZombies()) + ")");
+        check(world.status() == "won" && world.killedZombies() >= 4,
+              level.id + " can be won with the supplied deck (outcome=" + world.status() +
+              ", kills=" + std::to_string(world.killedZombies()) + ")");
+        if (reserve) {
+            for (const auto& event : world.events())
+                check(event.at("type") != "sun_spawned", "fixed-budget trial does not drop sky sun");
+        }
+        const auto outcome = outcomeOf(world);
+        check(recordOfflineTrialWin(progress, trial.id, day, outcome), "win unlocks the trial reward");
+        check(!recordOfflineTrialWin(progress, trial.id, day, outcome), "replaying keeps the same daily win");
+    }
+    check(offlineEpisodeWins(progress, schedule, day) == 3,
+          "the three episode stages advance through actual settled engine victories");
+}
+
+void testBloomCircuitBoard(const Catalog& catalog) {
+  const int frost = bloomFrostGoal("mausoleum_1");
+  check(frost == 50 && bloomFrostGoal("frontyard_1") == 0, "only the authored cold objective reaches the puzzle route");
+  BloomCircuit riftBoard(7, catalog.levels.at("mausoleum_1").index, frost);
+  while (const auto move = riftBoard.hint()) {
+    check(riftBoard.play(*move).has_value(), "the cold puzzle still accepts a regular hint");
+  }
+  check(riftBoard.status() == BloomStatus::won && riftBoard.frostedCells() > 0,
+        "cold cascades affect the optional objective during a playable puzzle");
+  int tagged = 0;
+  for (const auto& [id, level] : catalog.levels) {
+    if (!isBloomCircuitLevel(id)) continue;
+    ++tagged;
+    BloomCircuit first(7, level.index);
+    BloomCircuit second(7, level.index);
+    const auto opening = first.board();
+    check(!first.play({5, 6}) && first.board() == opening && first.movesLeft() == 12,
+          "a swap may not wrap into the next row or spend a move");
+    while (first.status() == BloomStatus::playing) {
+      const auto move = first.hint();
+      check(move && move == second.hint(), "a seeded board must give the same playable hint");
+      const auto before = first.movesLeft();
+      const auto turn = first.play(*move);
+      check(turn && second.play(*move) && turn->cleared >= 3 && first.movesLeft() == before - 1,
+            "a legal match must clear tiles and spend one move");
+      check(first.board() == second.board() && first.points() == second.points(),
+            "a seeded match and refill must reproduce the whole board");
+    }
+    check(first.status() == BloomStatus::won, id + " can clear with its own Bloom Circuit parameters");
+  }
+  check(tagged == 11, "all 11 tagged campaign stages must route to the puzzle");
+  check(!isBloomCircuitLevel("frontyard_1"), "an ordinary battle must keep its lane route");
+}
+
+void testCampaignPuzzleSettles(const fs::path& content, const fs::path& dir) {
+  const auto save = dir / "bloom-circuit.json";
+  GameLoopOptions options;
+  options.level = "modern_13";
+  options.headless = true;
+  options.frames = 2;
+  options.seed = 7;
+  options.seconds = 30.0;
+  options.verbose = false;
+  const GameLoopResult result = playGame(content, save, {}, options);
+  check(result.attempts.size() == 1 && result.attempts.front().outcome.won,
+        "the campaign puzzle must finish through the match-grid solver");
+  check(result.attempts.front().outcome.zombiesKilled == 0, "puzzle matches must not count as lane kills");
+  const auto progress = loadProgress(save);
+  const auto* level = progress.find(options.level);
+  check(level != nullptr && level->cleared && level->attempts == 1 && level->stars >= 1,
+        "a puzzle win must record one clear and the campaign completion star");
+  const auto before = readText(save);
+  options.abandonBattle = true;
+  const GameLoopResult abandoned = playGame(content, save, {}, options);
+  check(abandoned.attempts.size() == 1 && abandoned.attempts.front().quit && readText(save) == before,
+        "leaving the puzzle must preserve the save");
+}
+
+void testStandaloneArcades(const Catalog& catalog, const fs::path& content, const fs::path& temp) {
+    const std::map<std::string, ArcadeModifiers> expectedOverlaps{
+        {"beach_15", {.conveyor = true, .tide = true}}, {"beach_21", {.conveyor = true, .tide = true}},
+        {"carnival_79", {.rail = true, .protect = true}}, {"fairy_32", {.rail = true}},
+        {"fairy_39", {.rail = true, .protect = true}}, {"heian_3", {.conveyor = true}},
+        {"iceage_69", {.rail = true, .conveyor = true, .protect = true}},
+        {"lostcity_59", {.rail = true, .protect = true}}, {"muji_19", {.conveyor = true}},
+        {"pirate_10", {.conveyor = true, .protect = true}}, {"plantagenet_48", {.rail = true, .protect = true}},
+        {"sky_54", {.rail = true, .deathExplosion = true}},
+    };
+    std::map<std::string, ArcadeModifiers> actualOverlaps;
+
+    std::map<ArcadeMode, int> counts;
+    for (const auto& [id, level] : catalog.levels) {
+        const auto route = standaloneArcadeRoute(id);
+        if (!route) continue;
+        ++counts[route->mode];
+        if (route->modifiers != ArcadeModifiers{}) actualOverlaps.emplace(id, route->modifiers);
+        const auto brief = autoPlayLevel(catalog, id, 0.1, 7);
+        check(!brief.won, id + " cannot clear without playing the arcade board");
+        std::string status;
+        const auto first = autoPlayLevel(catalog, id, 45.0, 7, &status);
+        const auto second = autoPlayLevel(catalog, id, 45.0, 7);
+        check(status == "won" && first.tick == second.tick && first.won && second.won,
+              id + " is playable and reproducible with its own arcade board");
+        check(first.sun == 0 && first.mowersLeft == 0 && first.zombiesKilled == 0,
+              "standalone board scoring does not synthesize lane objectives");
+        if (route->modifiers != ArcadeModifiers{}) {
+            for (std::uint32_t seed = 0; seed < 16; ++seed)
+                check(autoPlayLevel(catalog, id, 45.0, seed).won, id + " can be cleared with seed " + std::to_string(seed));
+        }
+    }
+    check(counts == std::map<ArcadeMode, int>{{ArcadeMode::pulse, 1}, {ArcadeMode::mosaic, 2},
+                                            {ArcadeMode::bank, 15}, {ArcadeMode::signal, 8}},
+          "four distinct modes cover their exact catalog tags");
+    check(actualOverlaps == expectedOverlaps, "all twelve independent arcade routes keep their exact secondary rules");
+
+    const auto railRoute = standaloneArcadeRoute("iceage_69");
+    check(railRoute.has_value(), "the three-rule ice arcade has a route");
+    ArcadeRound railConveyor(railRoute->mode, 7, 69, railRoute->modifiers);
+    const auto track = railConveyor.snapshot();
+    const int row = track.railRow;
+    const int direction = track.conveyorDirection;
+    check(std::count(track.inputs.begin(), track.inputs.end(), true) == 1 && track.protection == 2 &&
+          !railConveyor.choose(row * track.columns + (direction + 1) % track.choiceColumns) &&
+          !railConveyor.choose(((row + 1) % track.rows) * track.columns + direction),
+          "belt and cart constrain the same shot while the protected plant is active");
+    for (int tick = 0; tick < 64; ++tick) railConveyor.step();
+    check(railConveyor.snapshot().railRow != row && railConveyor.snapshot().conveyorDirection != direction,
+          "the idle conveyor advances and the cart moves along the track");
+
+    ArcadeRound tide(ArcadeMode::bank, 7, 15, {.tide = true});
+    ArcadeRound still(ArcadeMode::bank, 7, 15);
+    check(tide.choose(1) && still.choose(1), "launch the same straight shot into wet and dry boards");
+    for (int tick = 0; tick < 48; ++tick) { tide.step(); still.step(); }
+    check(tide.snapshot().projectileRow == 1 && still.snapshot().projectileRow == 0,
+          "the tidal strip physically deflects a projectile");
+
+    ArcadeRound guard(ArcadeMode::bank, 7, 10, {.protect = true});
+    const auto guardSlot = guard.snapshot().columns + 1;
+    for (int impact = 0; impact < 2; ++impact) {
+        check(guard.choose(guardSlot), "launch down the guarded lane");
+        for (int tick = 0; tick < 120; ++tick) guard.step();
+        check(guard.snapshot().protection == 1 - impact, "a collision takes an actual point from the protected plant");
+    }
+    check(guard.status() == ArcadeStatus::lost, "losing the protected plant ends the arcade attempt");
+
+    ArcadeRound blast(ArcadeMode::signal, 7, 54, {.deathExplosion = true});
+    const auto initialShot = blast.assistedMove();
+    check(initialShot && blast.choose(*initialShot), "launch at the volatile signal target");
+    while (blast.snapshot().busy) blast.step();
+    const auto blastView = blast.snapshot();
+    const auto secondTarget = std::find_if(blastView.cells.begin(), blastView.cells.end(),
+        [](const ArcadeCell& cell) { return cell.face == ArcadeFace::target; });
+    const auto secondSlot = static_cast<int>(secondTarget - blastView.cells.begin());
+    check(secondTarget != blastView.cells.end() && blastView.score == 1 && blastView.blastTicks > 0 &&
+          blastView.blastCells[secondSlot] && !blast.assistedMove(),
+          "a destroyed target leaves a live blast that covers the next target");
+    check(blast.choose(secondSlot - blastView.wind), "a player may launch an unsafe shell");
+    while (blast.snapshot().busy) blast.step();
+    check(blast.snapshot().score == 1 && blast.snapshot().remaining == blastView.remaining - 1,
+          "a prematurely launched, correctly aimed shell dissipates in the blast zone");
+
+    ArcadeRound pulse(ArcadeMode::pulse, 7, 20);
+    for (int i = 0; i < 600 && pulse.status() == ArcadeStatus::playing; ++i) pulse.step();
+    check(pulse.status() == ArcadeStatus::lost, "missed signals lose the timed booth");
+
+    ArcadeRound mosaic(ArcadeMode::mosaic, 7, 16);
+    check(mosaic.choose(0), "reveal a concealed mosaic");
+    const auto mate = mosaic.assistedMove();
+    check(mate.has_value() && *mate != 0, "a revealed tile has an available mate");
+    const int wrong = *mate == 1 ? 2 : 1;
+    check(mosaic.choose(wrong) && mosaic.snapshot().busy && mosaic.snapshot().score == 0,
+          "a mismatch costs a move and briefly reveals both tiles");
+    for (int i = 0; i < 90; ++i) mosaic.step();
+    check(mosaic.snapshot().cells[0].face == ArcadeFace::hidden, "a revealed mismatch turns back over");
+    const int attempts = mosaic.snapshot().remaining;
+    for (int attempt = 0; attempt < attempts; ++attempt) {
+        check(mosaic.choose(0) && mosaic.choose(wrong), "play another known mismatch");
+        for (int i = 0; i < 90; ++i) mosaic.step();
+    }
+    check(mosaic.status() == ArcadeStatus::lost, "using all pair attempts without matching loses");
+
+    ArcadeRound bank(ArcadeMode::bank, 7, 5);
+    const auto launch = bank.assistedMove();
+    check(launch && bank.choose(*launch) && bank.snapshot().busy && bank.snapshot().score == 0,
+          "launch starts a roll and does not award targets before collision");
+    for (int i = 0; i < 120; ++i) bank.step();
+    check(bank.snapshot().score > 0 && !bank.snapshot().busy, "the moving ball actually sweeps targets");
+    const int rolls = bank.snapshot().remaining;
+    for (int roll = 0; roll < rolls; ++roll) {
+        check(bank.choose(*launch), "repeat a roll in the same lane");
+        for (int i = 0; i < 120; ++i) bank.step();
+    }
+    check(bank.status() == ArcadeStatus::lost, "empty rolls consume the budget with other lanes unfinished");
+
+    ArcadeRound signal(ArcadeMode::signal, 7, 24);
+    const auto solution = signal.assistedMove();
+    check(solution.has_value(), "the first wind and range combination can be reached");
+    const auto opening = signal.snapshot();
+    const int wrongLane = (*solution + opening.columns) % (opening.rows * opening.columns);
+    check(signal.choose(wrongLane), "fire a deliberately misaligned shell");
+    for (int i = 0; i < 120; ++i) signal.step();
+    check(signal.snapshot().score == 0 && signal.snapshot().remaining == opening.remaining - 1,
+          "a missed impact expends one shell without claiming a hit");
+    for (int shell = 1; shell < opening.remaining; ++shell) {
+        check(signal.choose(wrongLane), "repeatedly fire off target");
+        for (int i = 0; i < 120; ++i) signal.step();
+    }
+    check(signal.status() == ArcadeStatus::lost, "exhausted shells leave the range challenge lost");
+
+    const auto save = temp / "arcade-save.json";
+    GameLoopOptions options;
+    options.headless = true;
+    options.frames = 2;
+    options.level = "iceage_69";
+    options.seconds = 45.0;
+    options.verbose = false;
+    options.abandonBattle = true;
+    const auto abandoned = playGame(content, save, {}, options);
+    check(abandoned.quit && !fs::exists(save), "abandoning a routed arcade leaves the save untouched");
+    options.abandonBattle = false;
+    const auto cleared = playGame(content, save, {}, options);
+    const auto progress = loadProgress(save);
+    check(cleared.attempts.size() == 1 && cleared.attempts.front().saved &&
+              progress.find(options.level) && progress.find(options.level)->cleared &&
+              progress.find(options.level)->stars == 1,
+          "the real game loop records a completed arcade and its win star");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -336,6 +816,17 @@ int main(int argc, char** argv) {
     const fs::path dir = freshDir(temp, u8"game_loop");
 
     testAutoPlayIsDeterministic(catalog);
+    testBattleLoadout(catalog);
+    testPlantUpgrades(catalog);
+    testPlantFoodPickups(catalog);
+    testBattleItemTargets(catalog);
+    testPaidFusion(catalog);
+    testGardenBoostFirstPlant(catalog);
+    testCombatMilestones(catalog);
+    testOfflineTrials(catalog, content);
+    testBloomCircuitBoard(catalog);
+    testStandaloneArcades(catalog, content, dir);
+    testCampaignPuzzleSettles(content, dir);
     testHeadlessBattleLandsInTheSave(content, dir);
     testLossIsRecordedToo(dir);
     testAbandonedRunWritesNothing(catalog, content, dir);

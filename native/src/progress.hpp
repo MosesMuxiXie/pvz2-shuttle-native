@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,8 @@
 namespace pvz {
 
 using Json = nlohmann::json;
+
+struct Catalog;
 
 namespace engine {
 class World;
@@ -133,16 +136,69 @@ void sortUniqueRewardLog(std::vector<RewardLogEntry>& log);
 /// does not know how to keep.
 inline constexpr int kProgressSchemaVersion = 1;
 
+struct BattleMilestones {
+  int snapdragons = 0;
+  int thymeWarps = 0;
+  int fedTallNuts = 0;
+  bool wallNutOnCart = false;
+  bool potatoMineDefeat = false;
+  bool defeatedYeti = false;
+  bool defeatedMetalGargantuar = false;
+  int sunPickups = 0;
+  int distinctFedPlants = 0;
+  int winningDamageKills = 0;
+  bool victoryWithMowersReady = false;
+};
+
+struct BattlePreferences {
+  int frameRate = 60;
+  int speedPercent = 100;
+};
+
+BattlePreferences normalizeBattlePreferences(BattlePreferences preferences);
+Json battlePreferencesJson(BattlePreferences preferences);
+
+struct GardenPlanting {
+  std::string plant;
+  std::int64_t readyAt = 0;
+  bool harvestable = false;
+  bool watered = false;
+  bool fertilized = false;
+  bool pollinated = false;
+};
+
+struct DailyRecord {
+  bool gardenPlanted = false;
+  bool supplyCollected = false;
+  int seedPacketsEarned = 0;
+  int adventureWins = 0;
+  std::set<std::string> trialWins;
+  std::set<std::string> claims;
+};
+
+/// Calendar keys use the local civil date and survive switching between dates.
+bool validCalendarDay(const std::string& day);
+std::string localToday();
+
 struct Progress {
   int version = kProgressSchemaVersion;
   std::int64_t updated = 0;
   int keys = 0;
   int coins = 0;
+  std::map<std::string, DailyRecord> daily;
+  BattleMilestones bestBattle;
+  std::map<int, GardenPlanting> garden;
+  int gardenHarvests = 0;
+  std::map<std::string, int> gardenBoosts;
   /// Gems. The shop ships two coin-priced rows that grant gems
   /// (`payload.gems`), so this counter needs somewhere to live. No shipped row is *payable*
   /// in gems yet: `purchase()` still refuses gem-priced rows, which is why the counter has an
   /// income and no sink today. Say so instead of pretending the currency is playable.
   int gems = 0;
+  int mints = 0;
+  int sprouts = 0;
+  std::map<std::string, int> battleItems;
+  std::map<std::string, std::string> equippedCostumes;
   /// Lawn mowers held as spares. The only rows that pay this are in-level `LawnMower` loot
   /// pickups (`loot:LawnMower1..4:any`, `pickup: lawn_mower`), and the row carries no value
   /// field: one drop is one mower. A count is the honest shape - the save cannot say *which*
@@ -169,6 +225,7 @@ struct Progress {
   /// The settings screen's own state. A separate field, not an entry in `settings`: those are shop
   /// switches keyed by row id, and overloading them would let a shop row rename a volume.
   AudioSettings audio;
+  BattlePreferences battle;
   /// Shop rows already bought, sorted. Currency is spent by `purchase()` in shop.cpp; this
   /// list is what makes "already owned" answerable across sessions.
   std::vector<std::string> purchases;
@@ -176,6 +233,8 @@ struct Progress {
   /// `plant_id`; costumes, keys, gems, plant-food upgrades and settings land in the fields
   /// above, so a purchase never has to be modelled as a seed to be delivered.
   std::vector<std::string> seeds;
+  std::map<std::string, int> seedPackets;
+  int seedPacketsReceived = 0;
   /// World trophies owned, sorted and unique. The pack's 18 trophy rows are `worldtrophy_*` /
   /// `worldkey_*` / `dangerroom_*` first-clear rewards, and a row does not name the level that
   /// grants it (the compiler aggregated them: `levels: 1|2|4`), so nothing can fill this yet.
@@ -224,6 +283,7 @@ struct BattleOutcome {
   int mowersLeft = 0;       ///< mowers that never fired
   int zombiesKilled = 0;    ///< damage kills; lawn-mower kills excluded by the engine
   int plantsLost = 0;       ///< plants that died of damage; shovelled/fused ones excluded
+  BattleMilestones milestones;
 };
 
 /// Snapshots a finished (or abandoned) world. Uses `status/tick/sun/sunSpent/mowersLeft/
@@ -272,5 +332,33 @@ void recordBattle(Progress& progress, const std::string& levelId, const BattleOu
 Json progressReport(const Progress& progress, const StarTable& table);
 
 Json progressToJson(const Progress& progress);
+
+/// Lower bound from the lifetime counter, current inventory and legacy dated rewards.
+int lifetimeSeedPackets(const Progress& progress);
+
+bool ownsPlant(const Progress& progress, const std::string& plant);
+
+struct PlantUpgrade {
+  bool owned = false;
+  bool ready = false;
+  int level = 1;
+  int cap = 1;
+  int packets = 0;
+  int coins = 0;
+  int packetsHeld = 0;
+};
+
+/// Quote the next level's local seed-packet and coin price. Only roster plants with a
+/// battle stat ladder can be upgraded, and ownership is independent of packet balance.
+PlantUpgrade plantUpgrade(const Catalog& catalog, const Progress& progress, const std::string& plant);
+bool upgradePlant(const Catalog& catalog, Progress& progress, const std::string& plant);
+
+bool canPlantInGarden(const Progress& progress, const std::string& plant);
+bool plantGardenPot(Progress& progress, int slot, const std::string& plant, std::int64_t now,
+                    const std::string& day);
+bool gardenPotReady(const GardenPlanting& planting, std::int64_t now);
+bool harvestGardenPot(Progress& progress, int slot, std::int64_t now);
+enum class GardenCare { water, fertilizer, bee };
+bool tendGardenPot(Progress& progress, int slot, GardenCare care, std::int64_t now, const std::string& day);
 
 }  // namespace pvz

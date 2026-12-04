@@ -27,6 +27,7 @@ class Director {
 
     /// Pops every spawn whose tick is `<= now`, in schedule order.
     std::vector<Spawn> takeDue(std::uint64_t tick);
+    void retimeOpening(double seconds);
     bool allSpawned() const { return cursor_ >= schedule_.size(); }
     std::size_t waveCount() const { return waveCount_; }
     std::size_t spawnedWaves() const { return spawnedWaves_; }

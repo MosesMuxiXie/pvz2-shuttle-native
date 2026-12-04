@@ -4,32 +4,61 @@
 #include <utility>
 
 namespace pvz {
+namespace {
+bool hasVisiblePixels(SDL_Surface* surface) {
+    if (!SDL_ISPIXELFORMAT_ALPHA(surface->format) && SDL_GetSurfacePalette(surface) == nullptr &&
+        !SDL_SurfaceHasColorKey(surface))
+        return true;
+
+    sdl::Surface rgba(nullptr, SDL_DestroySurface);
+    if (surface->format != SDL_PIXELFORMAT_RGBA32 || SDL_MUSTLOCK(surface) ||
+        SDL_SurfaceHasColorKey(surface)) {
+        rgba.reset(SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA32));
+        sdl::require(bool(rgba), "read artwork alpha");
+        surface = rgba.get();
+    }
+    const auto* row = static_cast<const Uint8*>(surface->pixels);
+    for (int y = 0; y < surface->h; ++y, row += surface->pitch) {
+        for (int x = 0; x < surface->w; ++x) {
+            if (row[4 * static_cast<std::size_t>(x) + 3] != 0)
+                return true;
+        }
+    }
+    return false;
+}
+} // namespace
+
 AssetCache::AssetCache(SDL_Renderer* renderer, std::filesystem::path root)
     : renderer_(renderer), root_(std::move(root)) {
     if (!std::filesystem::is_directory(root_))
         throw std::runtime_error(pathUtf8(root_) + ": missing asset root");
 }
 SDL_Texture* AssetCache::texture(const std::string& relative) {
+    return loadTexture(relative).texture.get();
+}
+const AssetCache::TextureEntry& AssetCache::loadTexture(const std::string& relative) {
     const auto found = textures_.find(relative);
     if (found != textures_.end())
-        return found->second.get();
+        return found->second;
     const auto path = root_ / std::filesystem::path(relative);
-    auto loaded = sdl::Texture(sdl::texture(renderer_, path));
-    SDL_Texture* raw = loaded.get();
-    textures_.emplace(relative, std::move(loaded));
-    return raw;
+    const auto surface = sdl::loadArtwork(path);
+    TextureEntry entry{sdl::texture(renderer_, surface.get()), hasVisiblePixels(surface.get())};
+    return textures_.emplace(relative, std::move(entry)).first->second;
 }
 AssetCache::ModelAsset AssetCache::model(const std::string& relative, const std::string& armature) {
     const std::string key = armature.empty() ? relative : relative + "#" + armature;
-    const auto found = models_.find(key);
-    if (found != models_.end())
-        return {&found->second.model, texture(found->second.textureKey)};
-    Entry entry;
-    entry.model = db::loadModel(root_ / std::filesystem::path(relative), armature);
-    const auto relativeTexture = std::filesystem::relative(entry.model.texture, root_).generic_string();
-    entry.textureKey = relativeTexture.empty() ? entry.model.texture.generic_string() : relativeTexture;
-    const auto inserted = models_.emplace(key, std::move(entry));
-    return {&inserted.first->second.model, texture(inserted.first->second.textureKey)};
+    auto found = models_.find(key);
+    if (found == models_.end()) {
+        Entry entry;
+        entry.model = db::loadModel(root_ / std::filesystem::path(relative), armature);
+        const auto relativeTexture = std::filesystem::relative(entry.model.texture, root_).generic_string();
+        entry.textureKey = relativeTexture.empty() ? entry.model.texture.generic_string() : relativeTexture;
+        found = models_.emplace(key, std::move(entry)).first;
+    }
+    if (found->second.model.unassembledAtlas)
+        return {&found->second.model, nullptr};
+    const auto& page = loadTexture(found->second.textureKey);
+    return {&found->second.model, page.visible ? page.texture.get() : nullptr};
 }
 AssetCache::ModelAsset AssetCache::tryModel(const std::string& relative, const std::string& armature,
                                            std::string* error) {

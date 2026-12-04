@@ -25,6 +25,10 @@ int main(int argc, char** argv) {
             throw std::runtime_error("glyph advances are too small");
         if (text.lineHeight(32) < 32.0f)
             throw std::runtime_error("line height is too small");
+        const float smallAdvance = text.width("森", 14);
+        (void)text.width("林", 42);
+        if (text.width("木", 14) != smallAdvance)
+            throw std::runtime_error("a new glyph used the previous FreeType size");
         pvz::sdl::require(SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255), "clear");
         pvz::sdl::require(SDL_RenderClear(renderer), "clear");
         text.draw(20, 20, 48, SDL_Color{255, 255, 255, 255}, "阳光 25");

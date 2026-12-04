@@ -1,5 +1,6 @@
 #include "achievement_rules.hpp"
 
+#include "offline_trials.hpp"
 #include "achievements_view.hpp"  // starsInWorld / clearedInWorld: the two counting rules
 #include "catalog.hpp"            // pathUtf8
 
@@ -88,7 +89,7 @@ std::string quoteDescription(const std::string& description) {
     if (description.empty()) {
         return "本地没有这一行的说明，metagame.json 也没有条件字段";
     }
-    return "条件是关卡内动作（" + description + "），存档只记通关、星数与货币";
+    return "缺少可核对的事件或目标（" + description + "）";
 }
 
 }  // namespace
@@ -104,6 +105,84 @@ std::map<std::string, int> worldLevelCounts(const fs::path& generatedDir) {
 
 LocalRule ruleFor(const std::string& id, const std::string& description, const Progress& progress,
                   const std::map<std::string, int>& worldLevels) {
+    const auto counter = [](int current, int target, const char* rule) {
+        return LocalRule{true, current >= target, current, target, rule, {}};
+    };
+    const auto& best = progress.bestBattle;
+    if (id == "DRAGON_AGE") return counter(best.snapdragons, 10, "单局实际种植的火龙草数量");
+    if (id == "EIGHTIES_BACK_FROM_THE_FUTURE_3") return counter(best.thymeWarps, 3, "单局实际种植的逆时草数量");
+    if (id == "HIGH_FIVE") return counter(best.fedTallNuts, 5, "单局种植并喂食的不同高坚果数量");
+    if (id == "SHELL_ON_WHEELS") return counter(best.wallNutOnCart ? 1 : 0, 1, "在矿车上种植坚果");
+    if (id == "SPUDOW") return counter(best.potatoMineDefeat ? 1 : 0, 1, "土豆地雷的爆炸实际击败敌人");
+    if (id == "LOCAL_SUN_HARVEST") return counter(best.sunPickups, 10, "单局实际拾取的阳光份数");
+    if (id == "LOCAL_FIELD_MEDIC") return counter(best.distinctFedPlants, 3, "单局获得叶绿素的不同植物数量");
+    if (id == "LOCAL_MOWER_READY")
+        return counter(best.victoryWithMowersReady ? 1 : 0, 1, "至少用伤害击败一名敌人，保留全部小推车并取胜");
+    if (id == "LOCAL_BARRAGE") return counter(best.winningDamageKills, 20, "获胜的单局中用伤害击败的敌人数量");
+    if (id == "SASQUASH") {
+        if (best.defeatedYeti) return counter(1, 1, "击败宝藏雪人");
+        LocalRule unavailable;
+        unavailable.unknown = "已能记录击败事件，当前战役缺少可进入的雪人遭遇";
+        return unavailable;
+    }
+    if (id == "EIGHTIES_VOLUME_GOES_TO_SIXTEEN") {
+        if (best.defeatedMetalGargantuar) return counter(1, 1, "击败重金属巨人");
+        LocalRule unavailable;
+        unavailable.unknown = "已能记录击败事件，当前战役缺少重金属巨人遭遇";
+        return unavailable;
+    }
+    if (id == "LOCAL_FIRST_SUPPLY") {
+        const bool collected = std::any_of(progress.daily.begin(), progress.daily.end(),
+            [](const auto& day) { return day.second.supplyCollected; });
+        return counter(collected ? 1 : 0, 1, "在商店领取一次本地补给");
+    }
+    if (id == "LOCAL_PACKET_COLLECTION") {
+        return counter(lifetimeSeedPackets(progress), 40, "累计获得的种子包数量");
+    }
+    if (id == "LOCAL_TRIALS_ALL" || id == "LOCAL_TRIAL_FIRST") {
+        std::set<std::string> won;
+        for (const auto& [day, record] : progress.daily) {
+            for (const auto& trial : kOfflineTrials)
+                if (record.trialWins.contains(trial.id)) won.insert(trial.id);
+        }
+        const auto count = static_cast<int>(won.size());
+        return counter(count, id == "LOCAL_TRIAL_FIRST" ? 1 : static_cast<int>(kOfflineTrials.size()),
+                       "通关的不同离线挑战种类");
+    }
+    if (id == "LOCAL_GARDEN_FIRST") return counter(progress.gardenHarvests, 1, "在花园收获一次");
+    if (id == "LOCAL_FIRST_EPISODE") {
+        const int target = static_cast<int>(kEpisodeStages.size());
+        int bestStage = 0;
+        for (const auto& [day, record] : progress.daily) {
+            if (record.trialWins.empty()) continue;
+            bestStage = std::max(bestStage, offlineEpisodeWins(progress, offlineSchedule(day), day));
+            if (bestStage >= target) break;
+        }
+        return counter(bestStage, target, "同一周内按顺序通过三局章节挑战");
+    }
+    if (id == "LOCAL_CHECK_IN_STREAK") {
+        std::chrono::sys_days previous;
+        int streak = 0;
+        int longest = 0;
+        for (const auto& [day, record] : progress.daily) {
+            if (!record.claims.contains(kOfflineCheckIn) || !validCalendarDay(day)) continue;
+            const auto current = offlineCivilDay(day);
+            streak = streak && current - previous == std::chrono::days{1} ? streak + 1 : 1;
+            longest = std::max(longest, streak);
+            previous = current;
+        }
+        return counter(longest, 3, "存档中最长的连续签到天数");
+    }
+    if (id == "LOCAL_DAILY_THREE_DAYS") {
+        int days = 0;
+        for (const auto& [day, record] : progress.daily) {
+            if (std::any_of(record.claims.begin(), record.claims.end(), [](const std::string& claim) {
+                    return claim != kOfflineWeeklySpotlight && claim != kOfflineEpisode &&
+                           claim != kOfflineCheckIn;
+                })) ++days;
+        }
+        return counter(days, 3, "成功领取每日奖励的不同日期数");
+    }
     LocalRule verdict;
 
     auto shipped = [&worldLevels](const std::string& world) {
@@ -140,11 +219,10 @@ LocalRule ruleFor(const std::string& id, const std::string& description, const P
         return verdict;
     }
 
-    // Family 3: nothing else. The row's condition is an in-level stunt, and the save records no
-    // per-level event - say which condition made it unanswerable instead of deferring to a
-    // remote authority.
+    // The remaining objectives need event evidence the save doesn't collect.
     verdict.known = false;
     verdict.unknown = quoteDescription(description);
+    if (id == "OUT_OF_DARKNESS") verdict.unknown = "本地战役没有可确认对应的复兴时代关卡";
     return verdict;
 }
 
@@ -161,22 +239,5 @@ std::vector<LocalCounter> localCounters(const Progress& progress,
     return counters;
 }
 
-std::string localToday() {
-    if (const char* forced = std::getenv("PVZ_LOCAL_DATE")) {
-        const std::string value(forced);
-        if (!value.empty()) return value;
-    }
-    const std::time_t now = std::time(nullptr);
-    if (now <= 0) return {};
-    std::tm local{};
-#if defined(_WIN32)
-    if (localtime_s(&local, &now) != 0) return {};
-#else
-    if (localtime_r(&now, &local) == nullptr) return {};
-#endif
-    char buffer[16] = {};
-    if (std::strftime(buffer, sizeof(buffer), "%Y-%m-%d", &local) == 0) return {};
-    return std::string(buffer);
-}
 
 }  // namespace pvz::meta

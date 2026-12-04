@@ -9,12 +9,14 @@
 // Usage: settings_render_test <assets> <temp>
 
 #include "catalog.hpp"
+#include "audio/audio_catalog.hpp"
 #include "settings_view.hpp"
 
 #include <SDL3/SDL.h>
 #include <SDL3_image/SDL_image.h>
 
 #include <cstdio>
+#include <algorithm>
 #include <filesystem>
 #include <stdexcept>
 #include <string>
@@ -62,11 +64,18 @@ int wmain(int argc, wchar_t** argv) {
         const fs::path first = temp / "settings_default.png";
         fs::remove(first, ignored);
         const auto defaults = pvz::renderSettingsHeadless(assets, 2, first);
-        check(defaults.is_object() && defaults.size() == 4,
-              "the screen must report exactly four audio values, got " + defaults.dump());
+        check(defaults.is_object() && defaults["battle"]["frameRate"] == 60 &&
+                  defaults["battle"]["speedPercent"] == 100,
+              "the screen reports defaults for battle controls");
         check(defaults["master"] == 100 && defaults["music"] == 100 && defaults["sfx"] == 100 &&
                   defaults["muted"] == false,
               "a headless run must start at the defaults, got " + defaults.dump());
+        const auto catalog = pvz::AudioCatalog::load(assets);
+        const auto playable = std::count_if(catalog.sounds.begin(), catalog.sounds.end(), [](const auto& sound) {
+            return sound.present && sound.kind != pvz::SoundKind::sfx;
+        });
+        check(playable > 0 && defaults.at("jukebox").at("library") == playable,
+              "music library includes each installed music track and excludes sound effects");
         checkImage(first, 1280, 720);
         std::printf("settings_default: 1280x720 %s\n", defaults.dump().c_str());
 
@@ -85,9 +94,42 @@ int wmain(int argc, wchar_t** argv) {
         const fs::path third = temp / "settings_one_frame.png";
         fs::remove(third, ignored);
         const auto minimal = pvz::renderSettingsHeadless(assets, 0, third);
-        check(minimal.size() == 4, "a zero-frame request must still report the values");
+        check(minimal == defaults, "a zero-frame request must still report the values");
         checkImage(third, 1280, 720);
         std::printf("settings_one_frame: 1280x720 %s\n", minimal.dump().c_str());
+
+        check(SDL_Init(SDL_INIT_EVENTS), std::string("initialize pointer events: ") + SDL_GetError());
+        const auto mouseButton = [](Uint32 type, float x, float y) {
+            SDL_Event event{};
+            event.type = type;
+            event.button.button = SDL_BUTTON_LEFT;
+            event.button.x = x;
+            event.button.y = y;
+            check(SDL_PushEvent(&event), "enqueue settings button event");
+        };
+        mouseButton(SDL_EVENT_MOUSE_BUTTON_DOWN, 721, 298);
+        SDL_Event motion{};
+        motion.type = SDL_EVENT_MOUSE_MOTION;
+        motion.motion.state = SDL_BUTTON_LMASK;
+        motion.motion.x = 522;
+        motion.motion.y = 298;
+        check(SDL_PushEvent(&motion), "enqueue volume drag");
+        mouseButton(SDL_EVENT_MOUSE_BUTTON_UP, 522, 298);
+        const auto dragged = pvz::renderSettingsHeadless(assets, 1, {});
+        check(dragged["music"] == 0 && dragged["master"] == 100 && dragged["sfx"] == 100,
+              "dragging the music knob past the left stop must mute that bus only, got " + dragged.dump());
+
+        check(SDL_Init(SDL_INIT_EVENTS), std::string("initialize jukebox events: ") + SDL_GetError());
+        for (const auto key : {SDLK_W, SDLK_H}) {
+            SDL_Event event{};
+            event.type = SDL_EVENT_KEY_DOWN;
+            event.key.key = key;
+            check(SDL_PushEvent(&event), "enqueue jukebox filter");
+        }
+        const auto filtered = pvz::renderSettingsHeadless(assets, 1, {}).at("jukebox");
+        check(filtered.at("world") == "beach" && filtered.at("phase") == "intro" &&
+                  filtered.at("matches") == 1 && filtered.at("track") == "beach_intro",
+              "the two filters narrow selection to the installed beach opening track");
 
         std::printf("settings render tests passed\n");
         return 0;

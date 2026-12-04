@@ -4,14 +4,24 @@
 #include "actor_view.hpp"
 #include "art_index.hpp"
 #include "assets.hpp"
+#include "dedicated_art.hpp"
+#include "engine/plant_levels.hpp"
+#include "engine/plantfood.hpp"
 #include "loc.hpp"
+#include "portrait_atlas.hpp"
+#include "reimagined_ui.hpp"
+#include "rewards.hpp"
 #include "sdl_support.hpp"
+#include "shop.hpp"
 #include "text.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cstdint>
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
+#include <ctime>
 #include <fstream>
 #include <set>
 #include <stdexcept>
@@ -29,16 +39,16 @@ SDL_Color rgb(int r, int g, int b, int a = 255) {
 }
 
 struct Palette {
-    SDL_Color page = rgb(14, 20, 26);
-    SDL_Color panel = rgb(24, 34, 42);
-    SDL_Color row = rgb(32, 45, 54);
-    SDL_Color rowSelected = rgb(50, 84, 68);
-    SDL_Color rowLocked = rgb(26, 31, 36);
-    SDL_Color ink = rgb(238, 238, 226);
-    SDL_Color muted = rgb(146, 160, 166);
-    SDL_Color dim = rgb(92, 104, 110);
-    SDL_Color accent = rgb(150, 216, 96);
-    SDL_Color warn = rgb(226, 168, 96);
+    SDL_Color page = rgb(15, 32, 35);
+    SDL_Color panel = rgb(24, 48, 47);
+    SDL_Color row = rgb(34, 61, 56);
+    SDL_Color rowSelected = rgb(65, 92, 71);
+    SDL_Color rowLocked = rgb(24, 43, 45);
+    SDL_Color ink = rgb(249, 239, 213);
+    SDL_Color muted = rgb(188, 205, 191);
+    SDL_Color dim = rgb(104, 127, 109);
+    SDL_Color accent = rgb(233, 186, 109);
+    SDL_Color warn = rgb(243, 199, 128);
 };
 
 void fill(SDL_Renderer* renderer, const SDL_FRect& rect, SDL_Color color) {
@@ -62,10 +72,16 @@ std::string lower(std::string value) {
 // `entries()` and `runAlmanac()` cannot disagree about what "plant" means.
 std::string normalizeKind(const std::string& raw) {
     const std::string text = lower(raw);
+    if (text == "localplant") return text;
     return (text == "zombie" || text == "zombies") ? "zombie" : "plant";
 }
 
-const char* kindLabel(const std::string& kind) { return kind == "zombie" ? "僵尸" : "植物"; }
+constexpr std::array<const char*, 3> kCategories{"plant", "zombie", "localplant"};
+
+const char* kindLabel(const std::string& kind) {
+    if (kind == "localplant") return "本地植物";
+    return kind == "zombie" ? "僵尸" : "植物";
+}
 
 std::size_t utf8Step(const std::string& text, std::size_t pos) {
     if (pos >= text.size()) return text.size();
@@ -164,6 +180,8 @@ int intField(const Json& object, const char* key, int fallback) {
 struct DisplayText {
     std::string name;
     std::string description;
+    std::string family;
+    std::string world;
     int cost = -1;
     int hp = -1;
 };
@@ -171,6 +189,7 @@ struct DisplayText {
 struct DisplayTables {
     std::map<std::string, DisplayText> plants;
     std::map<std::string, DisplayText> zombies;
+    std::set<std::string> plantIds;
     std::string note;
 };
 
@@ -179,6 +198,8 @@ DisplayText readDisplayEntry(const Json& object) {
     out.name = textField(object, "name_zh");
     if (out.name.empty()) out.name = textField(object, "name_en");
     out.description = textField(object, "desc_zh");
+    out.family = textField(object, "family");
+    out.world = textField(object, "world");
     out.cost = intField(object, "cost", -1);
     out.hp = intField(object, "hp", -1);
     return out;
@@ -190,7 +211,10 @@ DisplayTables loadDisplayTables(const std::filesystem::path& contentRoot) {
     if (plants.is_array()) {
         for (const Json& row : plants) {
             const std::string id = textField(row, "id");
-            if (!id.empty()) tables.plants[id] = readDisplayEntry(row);
+            if (!id.empty()) {
+                tables.plantIds.insert(id);
+                tables.plants[id] = readDisplayEntry(row);
+            }
         }
     }
     const Json zombies = readJsonOrNull(contentRoot / "zombies.json", tables.note);
@@ -358,9 +382,9 @@ std::string worldPrefix(const std::string& levelId) {
 /// one has to move the other. A missing table is not an error - `loc::resolve` then returns the
 /// caller's fallback, which is the old behaviour.
 loc::Strings loadStrings(const std::filesystem::path& metagameFile) {
-    if (metagameFile.empty()) return loc::load(std::string());
+    if (metagameFile.empty()) return loc::load({});
     const std::filesystem::path root = metagameFile.parent_path().parent_path();
-    return loc::load(root.string());
+    return loc::load(root);
 }
 
 /// A key rendered as itself when the table cannot answer, which is what this screen did before the
@@ -374,6 +398,7 @@ std::string resolveKey(const loc::Strings& strings, const std::string& key) {
 }  // namespace
 
 const std::vector<AlmanacEntry>& AlmanacData::entries(const std::string& kind) const {
+    if (kind == "localplant") return localPlants;
     return kind == "zombie" ? zombies : plants;
 }
 
@@ -417,6 +442,32 @@ AlmanacData loadAlmanac(const std::filesystem::path& contentRoot) {
         data.plants = readEntries(*plants, "plant", display.plants, strings, &data.textUnknowns);
     if (zombies != almanac->end())
         data.zombies = readEntries(*zombies, "zombie", display.zombies, strings, &data.textUnknowns);
+    std::set<std::string> importedPlants;
+    for (const auto& entry : data.plants) importedPlants.insert(entry.id);
+    for (const auto& id : display.plantIds) {
+        if (importedPlants.contains(id)) continue;
+        const auto& source = display.plants.at(id);
+        std::string nameKey = id;
+        for (auto& c : nameKey) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        AlmanacEntry entry;
+        entry.id = id;
+        entry.kind = "plant";
+        entry.name = loc::resolve(strings, nameKey, source.name);
+        if (entry.name.empty()) {
+            entry.name = id;
+            std::replace(entry.name.begin(), entry.name.end(), '_', ' ');
+        }
+        entry.nameFromContent = true;
+        entry.family = source.family;
+        entry.world = source.world;
+        entry.cost = source.cost;
+        entry.hp = source.hp;
+        entry.levels = -1;
+        auto cleaned = cleanTemplateText(source.description);
+        entry.description = std::move(cleaned.text);
+        data.textUnknowns.insert(data.textUnknowns.end(), cleaned.unknowns.begin(), cleaned.unknowns.end());
+        data.localPlants.push_back(std::move(entry));
+    }
     return data;
 }
 
@@ -448,7 +499,7 @@ AlmanacData almanacWithProgress(AlmanacData data, const Progress* progress) {
         }
         return false;
     };
-    for (auto* list : {&data.plants, &data.zombies}) {
+    for (auto* list : {&data.plants, &data.zombies, &data.localPlants}) {
         for (AlmanacEntry& entry : *list) entry.seen = revealed(entry.world);
     }
     return data;
@@ -555,97 +606,129 @@ std::string tidyLines(const std::string& value) {
     return out;
 }
 
-/// The first frame of `model` fitted into `box`, anchored at the model origin (feet centre, the
-/// same convention the battle view uses). False when the assets cannot answer.
+/// Fit the visible posed quads before drawing the portrait or its thumbnail.
 bool drawPortrait(SDL_Renderer* renderer, AssetCache& cache, const std::string& model,
-                  const SDL_FRect& box) {
-    if (model.empty()) return false;
-    const AssetCache::ModelAsset asset = cache.tryModel(model);
-    if (asset.model == nullptr || asset.texture == nullptr) return false;
-    const db::Bounds& bounds = asset.model->armature.bounds;
-    // Every rig is measured: web exports already carry the drawn extent, but SHUTTLE atlases declare
-    // the page size (512 … 4096) with sprites at pivots spread over it, and no arithmetic on that
-    // extent lands the character in the box. One offscreen draw gives the used pixels for both.
-    const bool atlasExtent = true;
-    (void)bounds;
-    // Web exports (`db/plants/…`) carry the drawn extent, so one scale fills the box. SHUTTLE atlases
-    // declare the page size instead (512, 1024, 2048, 4096), and their sprites sit at pivots spread
-    // over that page: no scale derived from it puts the character in the box, which is why a plant
-    // came out as a sliver. Those rigs are measured instead - drawn once into an offscreen target at
-    // scale 1, the used pixels give the real extent, and the second pass fits that extent.
-    SDL_Rect previous{};
-    SDL_GetRenderClipRect(renderer, &previous);
-    const SDL_Rect clip{static_cast<int>(box.x), static_cast<int>(box.y),
-                        static_cast<int>(box.w), static_cast<int>(box.h)};
-
-    float scale = 0.62f;
-    float offsetX = 0.0f;
-    float offsetY = 0.0f;
-    if (!atlasExtent) {
-        if (bounds.height > 0.0f) scale = std::min(scale, box.h * 0.85f / bounds.height);
-        if (bounds.width > 0.0f) scale = std::min(scale, box.w * 0.85f / bounds.width);
-        if (bounds.height > 0.0f && bounds.width > 0.0f && bounds.height < box.h)
-            scale = std::max(0.62f, box.h * 0.8f / bounds.height);
-        if (scale < 0.18f) scale = 0.18f;
-        offsetY = -scale * bounds.height * 0.5f;
-    } else {
-        // Measure at scale 1 with the origin in the middle of the target, then fit the used pixels.
-        SDL_Texture* target = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888,
-                                                SDL_TEXTUREACCESS_TARGET, clip.w, clip.h);
-        if (target == nullptr) return false;
-        const SDL_Texture* oldTarget = SDL_GetRenderTarget(renderer);
-        if (!SDL_SetRenderTarget(renderer, target)) {
-            SDL_DestroyTexture(target);
-            return false;
-        }
-        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0);
-        SDL_RenderClear(renderer);
-        ActorPose probe;
-        probe.model = model;
-        probe.scale = 1.0f;
-        probe.x = static_cast<float>(clip.w) * 0.5f;
-        probe.y = static_cast<float>(clip.h) * 0.5f;
-        const int probed = drawActor(renderer, cache, probe);
-        int minX = clip.w, minY = clip.h, maxX = -1, maxY = -1;
-        if (probed > 0) {
-            SDL_Surface* shot = SDL_RenderReadPixels(renderer, nullptr);
-            if (shot != nullptr) {
-                for (int y = 0; y < shot->h; ++y)
-                    for (int x = 0; x < shot->w; ++x) {
-                        Uint8 r = 0, g = 0, b = 0, a = 0;
-                        if (!SDL_ReadSurfacePixel(shot, x, y, &r, &g, &b, &a)) continue;
-                        if (a < 24) continue;
-                        if (x < minX) minX = x;
-                        if (y < minY) minY = y;
-                        if (x > maxX) maxX = x;
-                        if (y > maxY) maxY = y;
-                    }
-                SDL_DestroySurface(shot);
-            }
-        }
-        SDL_SetRenderTarget(renderer, const_cast<SDL_Texture*>(oldTarget));
-        SDL_DestroyTexture(target);
-        if (maxX <= minX || maxY <= minY) return false;
-        const float usedW = static_cast<float>(maxX - minX + 1);
-        const float usedH = static_cast<float>(maxY - minY + 1);
-        scale = std::min(box.w * 0.9f / usedW, box.h * 0.9f / usedH);
-        if (!(scale > 0.0f)) return false;
-        const float centreX = static_cast<float>(minX) + usedW * 0.5f;
-        const float centreY = static_cast<float>(minY) + usedH * 0.5f;
-        offsetX = -scale * (centreX - static_cast<float>(clip.w) * 0.5f);
-        offsetY = -scale * (centreY - static_cast<float>(clip.h) * 0.5f);
-    }
-
+                  const SDL_FRect& box, float seconds, std::string animation = {}) {
     ActorPose pose;
     pose.model = model;
-    pose.scale = scale;
-    pose.x = box.x + box.w * 0.5f + offsetX;
-    pose.y = box.y + box.h * 0.5f + offsetY;
-    SDL_SetRenderClipRect(renderer, &clip);
-    const int drawn = drawActor(renderer, cache, pose);
-    // SDL reports "no clip" as an empty rect; handing that back would clip the rest of the frame.
-    SDL_SetRenderClipRect(renderer, previous.w > 0 && previous.h > 0 ? &previous : nullptr);
-    return drawn > 0;
+    const auto bounds = actorBounds(cache, pose);
+    if (!bounds || bounds->w <= 0 || bounds->h <= 0) return false;
+    pose.scale = std::min({2.0f, box.w * 0.90f / bounds->w, box.h * 0.90f / bounds->h});
+    pose.x = box.x + box.w * 0.5f - (bounds->x + bounds->w * 0.5f) * pose.scale;
+    pose.y = box.y + box.h * 0.5f - (bounds->y + bounds->h * 0.5f) * pose.scale;
+    pose.seconds = seconds;
+    pose.animation = std::move(animation);
+    return drawActor(renderer, cache, pose) > 0;
+}
+
+enum class PortraitStyle { missing, original, rig, illustrated, curated };
+constexpr Uint64 kPortraitPreviewMs = 650;
+
+std::string exactPortraitModel(const PortraitTable& portraits, const AlmanacEntry& entry) {
+    return portraits.fuzzy(entry.kind, entry.id) ? std::string{} : portraits.model(entry.kind, entry.id);
+}
+
+PortraitStyle drawNamedPortrait(SDL_Renderer* renderer, AssetCache& cache, const DedicatedArt& dedicated,
+                                PortraitAtlas& illustrations, const AlmanacEntry& entry,
+                                const std::string& model, const SDL_FRect& box,
+                                float seconds = 0.0f, float actionProgress = 1.f) {
+    const bool plant = entry.kind == "plant";
+    const bool action = actionProgress < 1.f;
+    const float effort = action ? std::sin(SDL_PI_F * actionProgress) : 0.f;
+    if (const auto* unit = dedicatedUnit(plant, entry.id); unit && dedicated.textureFor(*unit)) {
+        const auto& frame = unit->idle;
+        const float height = box.h * .9f;
+        const float width = box.w * .9f;
+        const float scale = std::min(width / std::max(unit->idle.crop.w, unit->action.crop.w),
+                                     height / std::max(unit->idle.crop.h, unit->action.crop.h));
+        ActorPose pose;
+        pose.x = box.x + box.w * 0.5f + (frame.footX - frame.crop.w * 0.5f) * scale;
+        pose.y = box.y + box.h * 0.5f + frame.crop.h * scale * 0.5f;
+        pose.seconds = seconds;
+        if (drawDedicatedUnit(renderer, dedicated, plant, entry.id, effort > .43f, pose, height, 0, width,
+                              effort, !plant && !action, 0, seconds > 0.f))
+            return PortraitStyle::original;
+    }
+    const SDL_FRect fit{box.x + box.w * .06f, box.y + box.h * .05f, box.w * .88f, box.h * .90f};
+    const auto art = illustrations.artwork(plant, entry.id);
+    if (art != AtlasArtwork::missing && (seconds > 0.0f
+            ? illustrations.drawFitAnimated(plant, entry.id, fit, seconds, effort, entry.family)
+            : illustrations.drawFit(plant, entry.id, fit)))
+        return art == AtlasArtwork::dedicated ? PortraitStyle::curated : PortraitStyle::illustrated;
+    std::string animation;
+    if (action && !model.empty()) {
+        const auto asset = cache.tryModel(model);
+        const auto clips = plant ? std::array{"Shoot", "Attack", "Fire", "Produce"} :
+                                   std::array{"Attack", "Eat", "Throw", "Shoot"};
+        if (asset.model) {
+            for (const auto* clip : clips) {
+                if (!asset.model->findAnimation(clip)) continue;
+                animation = clip;
+                break;
+            }
+        }
+    }
+    const float clipTime = animation.empty() ? seconds : actionProgress * static_cast<float>(kPortraitPreviewMs) / 1000.f;
+    return !model.empty() && drawPortrait(renderer, cache, model, box, clipTime, std::move(animation))
+               ? PortraitStyle::rig : PortraitStyle::missing;
+}
+
+struct SeedSource {
+    std::string kind, id, label;
+    int amount = 1;
+};
+
+using SeedSources = std::map<std::string, std::vector<SeedSource>>;
+
+SeedSources loadSeedSources(const Catalog& catalog, const std::filesystem::path& contentRoot) {
+    SeedSources result;
+    const auto generated = engine::generatedDir();
+    if (generated.empty()) return result;
+    if (std::filesystem::is_regular_file(generated / RewardTable::kFileName)) {
+        const auto& rewards = RewardTable::shared();
+        for (const auto& [id, level] : catalog.levels) {
+            const auto package = textField(level.extra, "package");
+            if (package.empty() || level.synthesized()) continue;
+            const auto sources = rewards.seedRowsForPackage(package);
+            if (std::none_of(sources.begin(), sources.end(), [](const auto* row) { return row->dropChance > 0; }))
+                continue;
+            const auto world = catalog.worlds.find(level.world);
+            const std::string label = (world == catalog.worlds.end() ? level.world : world->second.name) +
+                                      " · 第 " + std::to_string(level.index) + " 关";
+            for (const auto* row : sources) {
+                if (row->weight <= 0) continue;
+                auto& entries = result[row->plant];
+                if (!entries.empty() && entries.back().id == id) continue;
+                entries.push_back({"battle", id, label, std::max(1, row->amount)});
+            }
+        }
+    }
+    const auto unlock = generated / "shop_unlock.json";
+    if (std::filesystem::is_regular_file(contentRoot / "shop.json") &&
+        std::filesystem::is_regular_file(unlock)) {
+        const auto shop = Shop::load(contentRoot, unlock, true);
+        for (const auto& item : shop.items()) {
+            if (!item.payloadModelled) continue;
+            for (const auto& grant : item.grants) {
+                if (grant.kind != GrantKind::seed_packets && grant.kind != GrantKind::seed) continue;
+                if (grant.text.empty()) continue;
+                const bool packets = grant.kind == GrantKind::seed_packets;
+                result[grant.text].push_back({packets ? "shopPackets" : "shopUnlock", item.id,
+                    item.nameZh.empty() ? item.id : item.nameZh, packets ? static_cast<int>(grant.number()) : 1});
+            }
+        }
+    }
+    return result;
+}
+
+std::string favoriteKey(const AlmanacEntry& entry) {
+    return "almanac.favorite." + entry.kind + "." + entry.id;
+}
+
+bool isFavorite(const Progress* progress, const AlmanacEntry& entry) {
+    if (progress == nullptr) return false;
+    const auto found = progress->settings.find(favoriteKey(entry));
+    return found != progress->settings.end() && found->second == true;
 }
 
 }  // namespace
@@ -781,7 +864,7 @@ PortraitTable loadPortraits(const std::filesystem::path& contentRoot,
         const std::string* best = nullptr;
         for (const auto& row : byNormalised) {
             const std::string& name = row.first;
-            if (name.size() > norm.size() + 12 && norm.size() > name.size() + 12) continue;
+            if (name.size() > norm.size() + 12 || norm.size() > name.size() + 12) continue;
             if (name.find(norm) == std::string::npos && norm.find(name) == std::string::npos) continue;
             if (best == nullptr || name.size() > best->size()) best = &name;
         }
@@ -975,10 +1058,15 @@ AlmanacResult runAlmanac(const AlmanacData& data, const std::string& kind, int i
     int selected = index;
 
     const bool headless = options.frames > 0;
+    const std::optional<Catalog> growthCatalog = options.session != nullptr
+        ? std::optional<Catalog>(loadCatalog(options.contentRoot)) : std::nullopt;
+    const auto seedSources = growthCatalog ? loadSeedSources(*growthCatalog, options.contentRoot) : SeedSources{};
     sdl::Display display(headless, "PvZ 2 SHUTTLE - Almanac");
     auto* renderer = display.renderer.get();
     TextRenderer text(renderer, fontFile);
     const Palette palette;
+    reimagined::Skin skin(renderer);
+    using reimagined::Material;
     // The table itself so the detail panel can resolve the fact labels it only knows as keys
     // (`STAT_TOUGHNESS_ARMOR0` -> 普通). Loaded once per run, never per frame.
     const loc::Strings strings = loadStrings(data.source);
@@ -987,6 +1075,8 @@ AlmanacResult runAlmanac(const AlmanacData& data, const std::string& kind, int i
     const std::map<std::string, std::string> worldNames = readWorldNames(options.contentRoot);
     const PortraitTable portraits = loadPortraits(options.contentRoot, options.assetRoot);
     AssetCache artwork(renderer, options.assetRoot);
+    const auto dedicated = loadDedicatedArt(renderer, options.contentRoot);
+    PortraitAtlas illustrations(renderer, options.contentRoot);
     int plantHave = 0;
     int zombieHave = 0;
     int fuzzyPortraits = 0;
@@ -1002,23 +1092,124 @@ AlmanacResult runAlmanac(const AlmanacData& data, const std::string& kind, int i
         if (portraits.fuzzy("zombie", entry.id)) ++fuzzyPortraits;
     }
 
-    constexpr float kListX = 248.0f;
-    constexpr float kListW = 520.0f;
-    constexpr float kRowH = 28.0f;
-    constexpr float kRowStep = 30.0f;
-    constexpr float kFirstRowY = 96.0f;
     constexpr float kDetailX = 792.0f;
     constexpr float kDetailW = 456.0f;
+    constexpr SDL_FRect previousPage{661, 610, 45, 32};
+    constexpr SDL_FRect nextPage{715, 610, 45, 32};
+    constexpr SDL_FRect upgradeButton{1055, 591, 167, 43};
+    constexpr SDL_FRect groupButton{355, 24, 244, 34};
+    constexpr SDL_FRect sortButton{611, 24, 151, 34};
+    constexpr SDL_FRect filterButton{774, 24, 176, 34};
+    constexpr SDL_FRect favoriteButton{41, 626, 173, 31};
+    constexpr SDL_FRect sourcesButton{1032, 507, 190, 36};
+    constexpr SDL_FRect nextSourcePage{1168, 456, 54, 32};
+    const auto portraitCard = [](int slot) -> SDL_FRect {
+        return {250 + 174.0f * (slot % 3), 98 + 126.0f * (slot / 3), 160, 115};
+    };
 
+    int filter = 0;
+    int sort = 0;
+    std::size_t group = 0;
+    bool showSources = false;
+    std::size_t sourcePage = 0;
+    std::vector<std::string> groups;
+    std::vector<AlmanacEntry> list;
+    int collected = 0;
+    const auto isCollected = [&](const AlmanacEntry& entry) {
+        if (entry.kind != "plant" || options.session == nullptr) return entry.seen;
+        return growthCatalog->plants.contains(entry.id) && ownsPlant(*options.session, entry.id);
+    };
+    const auto refresh = [&] {
+        const auto& entries = data.entries(currentKind);
+        std::set<std::string> worlds;
+        for (const auto& entry : entries) worlds.insert(entry.world);
+        groups.assign(worlds.begin(), worlds.end());
+        collected = 0;
+        list.clear();
+        for (const auto& entry : entries) {
+            const bool unlocked = isCollected(entry);
+            if (unlocked) ++collected;
+            if (group > 0 && entry.world != groups[group - 1]) continue;
+            if (filter == 1 && !unlocked) continue;
+            if (filter == 2 && !isFavorite(options.session, entry)) continue;
+            list.push_back(entry);
+        }
+        if (sort == 1) {
+            std::stable_sort(list.begin(), list.end(), [](const auto& a, const auto& b) { return a.name < b.name; });
+        } else if (sort == 2) {
+            std::stable_sort(list.begin(), list.end(), [](const auto& a, const auto& b) {
+                if ((a.cost < 0) != (b.cost < 0)) return b.cost < 0;
+                return a.cost < b.cost;
+            });
+        }
+    };
+    const auto changeList = [&] { selected = 0; refresh(); };
+    const auto changeCategory = [&](const std::string& target) {
+        currentKind = target;
+        group = 0;
+        if (currentKind == "zombie" && sort == 2) sort = 0;
+        showSources = false;
+        sourcePage = 0;
+        changeList();
+    };
+    const auto switchCategory = [&](int direction) {
+        const auto found = std::find(kCategories.begin(), kCategories.end(), currentKind);
+        const int size = static_cast<int>(kCategories.size());
+        const int tabIndex = static_cast<int>(found - kCategories.begin());
+        changeCategory(kCategories[static_cast<std::size_t>((tabIndex + direction + size) % size)]);
+    };
+    const auto cycleGroup = [&] { group = (group + 1) % (groups.size() + 1); changeList(); };
+    const auto cycleSort = [&] { sort = (sort + 1) % (currentKind == "zombie" ? 2 : 3); changeList(); };
+    const auto cycleFilter = [&] { filter = (filter + 1) % (options.session == nullptr ? 2 : 3); changeList(); };
+    refresh();
+    const auto previewStarted = SDL_GetTicks();
+    Uint64 actionUntil = 0;
+    std::string upgradeFeedback;
+    std::string upgradeFeedbackPlant;
+    const auto saveChange = [&](Progress next, const std::string& id, const std::string& message) {
+        upgradeFeedbackPlant = id;
+        try {
+            if (!options.progressFile.empty()) saveProgress(options.progressFile, next, std::time(nullptr));
+            *options.session = std::move(next);
+            upgradeFeedback = message;
+            return true;
+        } catch (const std::exception&) {
+            upgradeFeedback = "存档失败，请重试";
+            return false;
+        }
+    };
+    const auto applyUpgrade = [&]() {
+        if (headless || !growthCatalog || currentKind == "zombie" || list.empty()) return;
+        const auto currentIndex = almanacPage(list, selected).index;
+        const auto& plant = list[static_cast<std::size_t>(currentIndex)].id;
+        Progress next = *options.session;
+        if (!upgradePlant(*growthCatalog, next, plant)) return;
+        saveChange(std::move(next), plant, "升级成功");
+    };
+    const auto toggleFavorite = [&] {
+        if (options.session == nullptr || list.empty() || (headless && !options.progressFile.empty())) return;
+        const auto& entry = list[static_cast<std::size_t>(almanacPage(list, selected).index)];
+        const bool favorite = isFavorite(options.session, entry);
+        Progress next = *options.session;
+        if (favorite) next.settings.erase(favoriteKey(entry));
+        else next.settings[favoriteKey(entry)] = true;
+        if (saveChange(std::move(next), entry.id, favorite ? "已取消收藏" : "已收藏")) refresh();
+    };
+    const auto toggleSources = [&] {
+        if (currentKind != "zombie" && !list.empty()) {
+            showSources = !showSources;
+            sourcePage = 0;
+        }
+    };
     AlmanacResult result;
     bool running = true;
     int frame = 0;
     while (running) {
-        const AlmanacPage page = almanacPage(data.entries(currentKind), selected);
-        selected = page.index;
+        selected = almanacPage(list, selected).index;
 
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
+            const auto page = almanacPage(list, selected);
             if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
                 running = false;
             } else if (event.type == SDL_EVENT_KEY_DOWN) {
@@ -1038,83 +1229,140 @@ AlmanacResult runAlmanac(const AlmanacData& data, const std::string& kind, int i
                     case SDLK_PAGEUP:
                         selected = std::max(0, selected - kAlmanacPageSize);
                         break;
+                    case SDLK_F:
+                        if (!event.key.repeat) cycleFilter();
+                        break;
+                    case SDLK_G:
+                        if (!event.key.repeat) cycleGroup();
+                        break;
+                    case SDLK_S:
+                        if (!event.key.repeat) cycleSort();
+                        break;
+                    case SDLK_V:
+                        if (!event.key.repeat) toggleFavorite();
+                        break;
+                    case SDLK_R:
+                        if (!event.key.repeat) toggleSources();
+                        break;
+                    case SDLK_N:
+                        if (!event.key.repeat && showSources) ++sourcePage;
+                        break;
+                    case SDLK_SPACE:
+                        if (!event.key.repeat) actionUntil = SDL_GetTicks() + kPortraitPreviewMs;
+                        break;
+                    case SDLK_U:
+                        if (!event.key.repeat) applyUpgrade();
+                        break;
                     case SDLK_LEFT:
+                        switchCategory(-1);
+                        break;
                     case SDLK_RIGHT:
                     case SDLK_TAB:
-                        currentKind = currentKind == "plant" ? "zombie" : "plant";
-                        selected = 0;
+                        switchCategory(1);
                         break;
                     default:
                         break;
                 }
-            } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+            } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT) {
+                if (!SDL_ConvertEventToRenderCoordinates(renderer, &event)) continue;
                 // A click on a category row switches columns; a click inside the list selects the
                 // row it landed on. Both are mapped back through the same window the drawing uses.
-                for (int category = 0; category < 2; ++category) {
+                for (std::size_t category = 0; category < kCategories.size(); ++category) {
                     const SDL_FRect rect{32.0f, 96.0f + static_cast<float>(category) * 40.0f, 200.0f,
                                          34.0f};
                     if (event.button.x >= rect.x && event.button.x <= rect.x + rect.w &&
                         event.button.y >= rect.y && event.button.y <= rect.y + rect.h) {
-                        const std::string wanted = category == 0 ? "plant" : "zombie";
+                        const std::string wanted = kCategories[category];
                         if (wanted != currentKind) {
-                            currentKind = wanted;
-                            selected = 0;
+                            changeCategory(wanted);
                         }
                     }
                 }
+                const SDL_FPoint point{event.button.x, event.button.y};
+                if (SDL_PointInRectFloat(&point, &groupButton)) cycleGroup();
+                if (SDL_PointInRectFloat(&point, &sortButton)) cycleSort();
+                if (SDL_PointInRectFloat(&point, &filterButton)) cycleFilter();
+                if (SDL_PointInRectFloat(&point, &favoriteButton)) toggleFavorite();
+                if (SDL_PointInRectFloat(&point, &sourcesButton)) toggleSources();
+                if (showSources && SDL_PointInRectFloat(&point, &nextSourcePage)) ++sourcePage;
+                if (SDL_PointInRectFloat(&point, &upgradeButton)) applyUpgrade();
                 for (int i = 0; i < static_cast<int>(page.visible.size()); ++i) {
-                    const SDL_FRect rect{kListX, kFirstRowY + static_cast<float>(i) * kRowStep, kListW,
-                                         kRowH};
-                    if (event.button.x >= rect.x && event.button.x <= rect.x + rect.w &&
-                        event.button.y >= rect.y && event.button.y <= rect.y + rect.h)
+                    const auto card = portraitCard(i);
+                    if (SDL_PointInRectFloat(&point, &card))
                         selected = page.visible[static_cast<std::size_t>(i)];
                 }
+                if (page.page > 0 && SDL_PointInRectFloat(&point, &previousPage))
+                    selected = std::max(0, page.index - kAlmanacPageSize);
+                if (page.page + 1 < page.pages && SDL_PointInRectFloat(&point, &nextPage))
+                    selected = std::min(page.total - 1, page.index + kAlmanacPageSize);
             }
         }
 
-        const AlmanacPage shown = almanacPage(data.entries(currentKind), selected);
-        const auto& list = data.entries(currentKind);
+        const AlmanacPage shown = almanacPage(list, selected);
         const AlmanacEntry* current =
             list.empty() ? nullptr : &list[static_cast<std::size_t>(shown.index)];
+        const auto quote = current != nullptr && currentKind != "zombie" && growthCatalog
+                               ? std::optional(plantUpgrade(*growthCatalog, *options.session, current->id))
+                               : std::nullopt;
 
-        fill(renderer, SDL_FRect{0, 0, kWidth, kHeight}, palette.page);
-        fill(renderer, SDL_FRect{0, 0, kWidth, 76}, palette.panel);
-        text.draw(40, 14, 30, palette.ink, "图鉴");
+        const auto pointer = reimagined::pointer(renderer, headless);
+        sdl::beginFrame(renderer);
+        skin.face({-15, -15, kWidth + 30, kHeight + 30}, Material::dark);
+        skin.band({18, 9, kWidth - 36, 65});
+        reimagined::title(text, 40, 14, 30, "图鉴");
         text.draw(128, 22, 20, palette.muted, std::string("分类 ") + kindLabel(currentKind) + " · " +
                                                        std::to_string(shown.total) + " 条");
-        int unlocked = 0;
-        for (const AlmanacEntry& entry : list)
-            if (entry.seen) ++unlocked;
-        const std::string counters = "已解锁 " + std::to_string(unlocked) + " / " +
-                                     std::to_string(shown.total);
-        text.draw(kWidth - 40 - text.width(counters, 20), 24, 20, palette.accent, counters);
+        const auto total = data.entries(currentKind).size();
+        const std::string counters = std::string(growthCatalog && currentKind != "zombie" ? "已拥有 " : "已解锁 ") +
+            std::to_string(collected) + " / " + std::to_string(total);
+        text.draw(kWidth - 40 - text.width(counters, 18), 28, 18, palette.accent, counters);
+        const auto control = [&](const SDL_FRect& bounds, const std::string& label, bool active = false) {
+            skin.button(bounds, active ? Material::leaf : Material::bronze,
+                        SDL_PointInRectFloat(&pointer, &bounds));
+            reimagined::centered(text, bounds.x + bounds.w * .5f, bounds.y + 4, 15, reimagined::cream,
+                                 clipToWidth(text, label, 15, bounds.w - 18));
+        };
+        std::string groupLabel = "全部世界";
+        if (group > 0) {
+            const auto found = worldNames.find(groups[group - 1]);
+            groupLabel = found != worldNames.end() ? found->second :
+                groups[group - 1].empty() ? "未标注世界" : groups[group - 1];
+        }
+        control(groupButton, groupLabel, group > 0);
+        control(sortButton, sort == 0 ? "名册顺序" : sort == 1 ? "按名称" : "按阳光");
+        control(filterButton, filter == 0 ? "显示全部" : filter == 1 ? "已解锁" : "已收藏", filter > 0);
 
-        // ---- left column: the two categories ------------------------------------------------
-        for (int category = 0; category < 2; ++category) {
-            const std::string name = category == 0 ? "plant" : "zombie";
+        for (std::size_t category = 0; category < kCategories.size(); ++category) {
+            const std::string name = kCategories[category];
             const SDL_FRect rect{32.0f, 96.0f + static_cast<float>(category) * 40.0f, 200.0f, 34.0f};
             const bool active = name == currentKind;
-            fill(renderer, rect, active ? palette.rowSelected : palette.panel);
-            if (active) border(renderer, rect, palette.accent);
+            skin.tile(rect, active ? Material::leaf : Material::dark, 3);
             const int count = static_cast<int>(data.entries(name).size());
             text.draw(rect.x + 14, rect.y + 6, 20, active ? palette.ink : palette.muted,
                       std::string(kindLabel(name)) + " " + std::to_string(count));
             if (active) result.selectedRect = ScreenRect{rect.x, rect.y, rect.w, rect.h};
         }
 
+        PortraitStyle selectedArtwork = PortraitStyle::missing;
         // ---- left column below the categories: the selected portrait --------------------------
         // The original shows the actor itself here; the assets decide whether this build can. A
         // row whose artwork is missing keeps the same frame with a placeholder box and a label,
         // because an empty column reads as a bug rather than as a gap in the rip.
         {
-            const SDL_FRect portraitFrame{24.0f, 186.0f, 208.0f, 430.0f};
-            fill(renderer, portraitFrame, palette.panel);
-            border(renderer, portraitFrame, palette.muted);
+            const SDL_FRect portraitFrame{24.0f, 224.0f, 208.0f, 392.0f};
+            skin.frame(portraitFrame, Material::recess, 9);
             const std::string model =
-                current == nullptr ? std::string() : portraits.model(currentKind, current->id);
-            const bool drawn =
-                model.empty() ? false : drawPortrait(renderer, artwork, model, portraitFrame);
-            if (!drawn) {
+                current == nullptr ? std::string() : exactPortraitModel(portraits, *current);
+            if (current) {
+                const auto now = SDL_GetTicks();
+                const float actionProgress = !headless && now < actionUntil ?
+                    1.f - static_cast<float>(actionUntil - now) / static_cast<float>(kPortraitPreviewMs) : 1.f;
+                selectedArtwork = drawNamedPortrait(renderer, artwork, dedicated, illustrations,
+                                                    *current, model, reimagined::inset(portraitFrame, 9),
+                                                    headless ? 0.0f : static_cast<float>(now - previewStarted) / 1000.0f,
+                                                    actionProgress);
+            }
+            if (selectedArtwork == PortraitStyle::missing) {
                 border(renderer,
                        SDL_FRect{portraitFrame.x + 16, portraitFrame.y + 16, portraitFrame.w - 32,
                                  portraitFrame.h - 32},
@@ -1124,105 +1372,105 @@ AlmanacResult runAlmanac(const AlmanacData& data, const std::string& kind, int i
                           portraitFrame.y + portraitFrame.h * 0.5f - 12, 20, palette.warn, label);
                 const std::string why = current == nullptr
                                             ? std::string("未选中条目")
-                                            : current->id + " 在 assets 里没有图集";
+                                            : "该条目缺少可用的完整立绘";
                 text.draw(portraitFrame.x + 14, portraitFrame.y + portraitFrame.h * 0.5f + 18, 15,
                           palette.dim, clipToWidth(text, why, 15, portraitFrame.w - 28));
             }
-            const std::string caption =
-                current == nullptr
-                    ? std::string()
-                    : (portraits.fuzzy(currentKind, current->id) ? "立绘：同族匹配" : std::string("立绘：第一帧"));
+            std::string caption;
+            switch (selectedArtwork) {
+                case PortraitStyle::original: caption = "原创专属立绘"; break;
+                case PortraitStyle::curated: caption = "原创专属立绘"; break;
+                case PortraitStyle::illustrated: caption = "原创变体立绘"; break;
+                case PortraitStyle::rig: caption = "骨骼备用图"; break;
+                case PortraitStyle::missing: break;
+            }
+            if (!headless && selectedArtwork != PortraitStyle::missing)
+                text.draw(portraitFrame.x + 18, portraitFrame.y + portraitFrame.h - 54, 14, palette.muted, "空格预览动作");
             if (!caption.empty())
-                text.draw(portraitFrame.x + 12, portraitFrame.y + portraitFrame.h - 24, 14,
-                          palette.dim, caption);
+                text.draw(portraitFrame.x + 18, portraitFrame.y + portraitFrame.h - 34, 14,
+                          palette.muted, caption);
         }
 
-        // ---- middle column: one page of twelve rows ------------------------------------------
+        skin.frame({241, 88, 539, 560}, Material::recess, 7);
         if (shown.total == 0) {
-            text.draw(kListX, kFirstRowY + 20, 22, palette.warn, "没有图鉴条目");
+            text.draw(261, 114, 21, palette.warn, "没有图鉴条目");
         } else {
             for (int i = 0; i < static_cast<int>(shown.visible.size()); ++i) {
-                const AlmanacEntry& entry = list[static_cast<std::size_t>(shown.visible[
-                    static_cast<std::size_t>(i)])];
-                const SDL_FRect rect{kListX, kFirstRowY + static_cast<float>(i) * kRowStep, kListW,
-                                     kRowH};
-                SDL_Color background = entry.seen ? palette.row : palette.rowLocked;
-                if (shown.visible[static_cast<std::size_t>(i)] == shown.index)
-                    background = palette.rowSelected;
-                fill(renderer, rect, background);
-                if (shown.visible[static_cast<std::size_t>(i)] == shown.index)
-                    border(renderer, rect, palette.accent);
-                // S8.3: the `#107` ordinal was clipped to `#10` by a 36-pixel column. A number
-                // nobody asked for is not worth widening the row for — the icon and the name carry
-                // the row now.
-                // S8.2: a 24-pixel first frame per row, so the list reads as a roster and not as a
-                // column of ids. A row without artwork keeps the slot empty rather than shifting.
-                const std::string rowModel = portraits.model(currentKind, entry.id);
-                if (!rowModel.empty()) {
-                    const SDL_FRect icon{rect.x + 8, rect.y + 2, 26, 24};
-                    fill(renderer, icon, palette.panel);
-                    if (!drawPortrait(renderer, artwork, rowModel, icon)) {
-                        fill(renderer, icon, palette.panel);
-                        border(renderer, icon, palette.dim);
-                    }
+                const int entryIndex = shown.visible[static_cast<std::size_t>(i)];
+                const AlmanacEntry& entry = list[static_cast<std::size_t>(entryIndex)];
+                const SDL_FRect bounds = portraitCard(i);
+                const bool active = entryIndex == shown.index;
+                const bool hover = SDL_PointInRectFloat(&pointer, &bounds);
+                skin.tile(bounds, active ? Material::bronze :
+                          !entry.seen ? Material::locked : hover ? Material::leaf : Material::dark, 3);
+                const SDL_FRect window{bounds.x + 8, bounds.y + 7, bounds.w - 16, 76};
+                skin.face(window, Material::recess, .7f);
+                const SDL_FRect art{window.x + 20, window.y + 2, window.w - 40, window.h - 4};
+                const std::string model = exactPortraitModel(portraits, entry);
+                if (drawNamedPortrait(renderer, artwork, dedicated, illustrations, entry, model, art) ==
+                    PortraitStyle::missing)
+                    reimagined::centered(text, bounds.x + bounds.w * .5f, bounds.y + 30,
+                                         14, palette.muted, "暂无立绘");
+                if (!entry.seen) {
+                    skin.face({bounds.x + bounds.w - 57, bounds.y + 8, 48, 17}, Material::locked);
+                    reimagined::centered(text, bounds.x + bounds.w - 33, bounds.y + 7, 11,
+                                         reimagined::cream, "未解锁");
                 }
-                text.draw(rect.x + 42, rect.y + 3, 18, entry.seen ? palette.ink : palette.dim,
-                          clipToWidth(text, almanacNameText(entry), 18, kListW - 110));
-                // The right-hand tag was the sheet's world id (`tutorial`, `kongfu`, `steam`).
-                // Only a world the content table names is drawn; the rest keep the column empty.
-                const auto rowWorld = worldNames.find(entry.world);
-                if (rowWorld != worldNames.end())
-                    text.draw(rect.x + kListW - 10 - text.width(rowWorld->second, 15), rect.y + 5,
-                              15, entry.seen ? palette.muted : palette.dim, rowWorld->second);
-                if (shown.visible[static_cast<std::size_t>(i)] == shown.index)
-                    result.selectedRect = ScreenRect{rect.x, rect.y, rect.w, rect.h};
+                reimagined::centered(text, bounds.x + bounds.w * .5f, bounds.y + 86, 17,
+                                     entry.seen ? reimagined::cream : palette.muted,
+                                     clipToWidth(text, almanacNameText(entry), 17, bounds.w - 20));
+                if (active) result.selectedRect = ScreenRect{bounds.x, bounds.y, bounds.w, bounds.h};
             }
-            text.draw(kListX, kFirstRowY + static_cast<float>(kAlmanacPageSize) * kRowStep + 8, 16,
-                      palette.muted,
-                      "显示 " + std::to_string(shown.first + 1) + " - " +
-                          std::to_string(shown.last) + " / " + std::to_string(shown.total) +
-                          " · 第 " + std::to_string(shown.page + 1) + "/" +
-                          std::to_string(shown.pages) + " 页");
+            text.draw(260, 615, 16, palette.muted, "显示 " + std::to_string(shown.first + 1) + " - " +
+                      std::to_string(shown.last) + " / " + std::to_string(shown.total) + " · 第 " +
+                      std::to_string(shown.page + 1) + "/" + std::to_string(shown.pages) + " 页");
+            const auto arrow = [&](const SDL_FRect& bounds, bool enabled, const std::string& symbol) {
+                skin.button(bounds, enabled ? Material::bronze : Material::locked,
+                            enabled && SDL_PointInRectFloat(&pointer, &bounds));
+                reimagined::centered(text, bounds.x + bounds.w * .5f, bounds.y + 2,
+                                     18, reimagined::cream, symbol);
+            };
+            arrow(previousPage, shown.page > 0, "←");
+            arrow(nextPage, shown.page + 1 < shown.pages, "→");
         }
 
         // ---- right column: the detail panel --------------------------------------------------
-        fill(renderer, SDL_FRect{kDetailX, 88, kDetailW, 560}, palette.panel);
-        border(renderer, SDL_FRect{kDetailX, 88, kDetailW, 560}, palette.muted);
+        skin.frame({kDetailX, 88, kDetailW, 560}, Material::paper, 10);
+        const SDL_Color annotation{101, 62, 39, 255};
         if (current != nullptr) {
+            if (options.session) control(favoriteButton, isFavorite(options.session, *current)
+                ? "取消收藏 [V]" : "收藏 [V]", isFavorite(options.session, *current));
             float y = 104;
-            text.draw(kDetailX + 20, y, 26, current->seen ? palette.ink : palette.dim,
-                      almanacNameText(*current));
-            // S8.3: the `peashooter · plant` line is gone. The title above already is the name, and
-            // the id is a data key — two spellings of an internal name on a plant card is the same
-            // defect as a template brace. The id still rides in the JSON (`selectedId`).
-            y += 40;
-            text.draw(kDetailX + 20, y, 18, current->seen ? palette.accent : palette.dim,
-                      current->name == current->id ? "名称：缺翻译（原版未收录中文）"
-                                                   : "名称：" + current->name);
-            y += 26;
-            // `世界：tutorial` / `世界：rift1a` were ids, not names. The content table names 26
-            // worlds; for the expansion ids it does not name there is no string to print, so the
-            // line is simply absent instead of falling back to the sheet's token.
+            skin.face({kDetailX + 12, 100, kDetailW - 24, 48}, Material::wood);
+            reimagined::label(text, kDetailX + 24, y + 3, 26, reimagined::cream,
+                              clipToWidth(text, almanacNameText(*current), 26, kDetailW - 48));
+            y += 48;
+            if (!showSources) {
+            if (current->name == current->id) {
+                text.draw(kDetailX + 24, y, 17, annotation, "名称：原表未收录中文");
+                y += 24;
+            }
             const auto worldName = worldNames.find(current->world);
             if (current->world.empty()) {
-                text.draw(kDetailX + 20, y, 18, palette.muted, "世界：表内未标注");
+                text.draw(kDetailX + 24, y, 18, annotation, "世界：表内未标注");
                 y += 26;
             } else if (worldName != worldNames.end()) {
-                text.draw(kDetailX + 20, y, 18, palette.muted, "世界：" + worldName->second);
+                text.draw(kDetailX + 24, y, 18, annotation, "世界：" + worldName->second);
                 y += 26;
             }
             const std::string familyText =
                 current->family.empty() ? std::string("族/类型：无")
                                         : "族/类型：" + current->family;
-            text.draw(kDetailX + 20, y, 18, palette.muted, familyText);
+            text.draw(kDetailX + 24, y, 18, annotation, clipToWidth(text, familyText, 18, kDetailW - 48));
             y += 26;
 
             // S8.3: the sun cost and the hit points used to be printed here as `阳光：表内无` /
             // `生命：只有分级键 STAT_…`. Both are fact-sheet rows now, with Chinese labels and an
             // em dash when the sheet has no value, so this block is only the level count.
             // The table ships a count of referencing level packages, not a first level id.
-            text.draw(kDetailX + 20, y, 18, palette.muted,
-                      "出场关卡 " + std::to_string(current->levels) + " 关");
+            const auto sourceLine = current->levels < 0 ? std::string("条目来源  本地植物名册")
+                : "出场关卡 " + std::to_string(current->levels) + " 关";
+            text.draw(kDetailX + 24, y, 18, annotation, sourceLine);
             y += 30;
 
             // S8.2: the prose ships with inline markers (`{KEYWORD}范围：{STAT}…`). Markers are
@@ -1232,21 +1480,22 @@ AlmanacResult runAlmanac(const AlmanacData& data, const std::string& kind, int i
             const std::string& bodyText = current->description;
             const std::vector<std::string>& bodyUnknowns = textUnknowns;
             if (bodyText.empty()) {
-                text.draw(kDetailX + 20, y, 17, palette.warn, "描述：原版只有模板标记，已全部删除");
+                text.draw(kDetailX + 24, y, 17, annotation, current->levels < 0 ? "暂无独立说明"
+                                                   : "描述：原版只有模板标记，已全部删除");
                 y += 22;
                 if (!bodyUnknowns.empty())
-                    text.draw(kDetailX + 20, y, 15, palette.dim,
+                    text.draw(kDetailX + 24, y, 15, annotation,
                               "删掉的模板 " + std::to_string(bodyUnknowns.size()) + " 个");
                 y += 26;
             } else {
-                text.draw(kDetailX + 20, y, 17, palette.dim, "描述");
+                text.draw(kDetailX + 24, y, 17, annotation, "描述");
                 y += 22;
-                for (const std::string& line : wrapText(text, bodyText, 17, kDetailW - 40, 6)) {
-                    text.draw(kDetailX + 20, y, 17, palette.ink, line);
+                for (const std::string& line : wrapText(text, bodyText, 17, kDetailW - 48, 6)) {
+                    text.draw(kDetailX + 24, y, 17, reimagined::walnutInk, line);
                     y += 22;
                 }
                 if (!bodyUnknowns.empty())
-                    text.draw(kDetailX + 20, y, 14, palette.dim,
+                    text.draw(kDetailX + 24, y, 14, annotation,
                               "另有 " + std::to_string(bodyUnknowns.size()) + " 个模板标记已删除");
                 y += 24;
             }
@@ -1258,25 +1507,74 @@ AlmanacResult runAlmanac(const AlmanacData& data, const std::string& kind, int i
             // half of the complaint. A grey label plus the value in body ink reads as a stat card;
             // `almanacFacts` is shared with the test, so what it asserts is what gets painted.
             for (const FactLine& fact : almanacFacts(*current, strings)) {
-                if (y > 574) break;
-                text.draw(kDetailX + 20, y, 16, palette.dim, fact.label);
-                text.draw(kDetailX + 20 + text.width(fact.label, 16) + 10, y, 16, palette.ink,
-                          fact.value);
+                if (y > (currentKind == "zombie" ? 574 : 482)) break;
+                text.draw(kDetailX + 24, y, 16, annotation, fact.label);
+                const float labelWidth = text.width(fact.label, 16) + 10;
+                if (labelWidth < kDetailW - 60)
+                    text.draw(kDetailX + 24 + labelWidth, y, 16, reimagined::walnutInk,
+                              clipToWidth(text, fact.value, 16, kDetailW - 48 - labelWidth));
                 y += 22;
             }
+            } else {
+                text.draw(kDetailX + 24, 164, 20, annotation, "种子获取途径");
+                const auto found = seedSources.find(current->id);
+                if (found == seedSources.end()) {
+                    text.draw(kDetailX + 24, 205, 17, annotation, "本地奖励和商店表暂无可用条目。");
+                } else {
+                    constexpr std::size_t perPage = 7;
+                    const auto& entries = found->second;
+                    const auto pages = (entries.size() + perPage - 1) / perPage;
+                    sourcePage %= pages;
+                    for (std::size_t i = sourcePage * perPage;
+                         i < std::min(entries.size(), (sourcePage + 1) * perPage); ++i) {
+                        const auto& source = entries[i];
+                        const std::string prefix = source.kind == "battle" ? "关卡 · " :
+                            source.kind == "shopUnlock" ? "商店解锁 · " : "种子包 · ";
+                        const std::string suffix = source.kind == "shopUnlock" ? "" :
+                            " ×" + std::to_string(source.amount);
+                        text.draw(kDetailX + 24, 204 + 33.f * static_cast<float>(i % perPage), 17,
+                                  reimagined::walnutInk,
+                                  clipToWidth(text, prefix + source.label + suffix, 17, kDetailW - 48));
+                    }
+                    text.draw(kDetailX + 24, 464, 16, annotation, std::to_string(sourcePage + 1) +
+                              " / " + std::to_string(pages) + " 页");
+                    if (pages > 1) control(nextSourcePage, "→");
+                }
+            }
+            if (currentKind != "zombie")
+                control(sourcesButton, showSources ? "返回资料 [R]" : "寻找种子 [R]", showSources);
 
-            text.draw(kDetailX + 20, 596, 16,
-                      current->seen ? palette.accent : palette.warn,
-                      current->seen ? "已解锁：画面对比度正常" : "未解锁：按存档置灰");
+            if (quote) {
+                const auto line = quote->owned ? "等级 " + std::to_string(quote->level) + " / " +
+                                                   std::to_string(quote->cap) : "尚未获得此植物";
+                reimagined::label(text, kDetailX + 24, 592, 17, reimagined::walnutInk, line);
+                if (quote->owned && quote->packets > 0) {
+                    const auto cost = "种子 " + std::to_string(quote->packetsHeld) + "/" +
+                                      std::to_string(quote->packets) + " · 金币 " +
+                                      std::to_string(quote->coins);
+                    reimagined::label(text, kDetailX + 24, 615, 15, annotation, cost);
+                    skin.button(upgradeButton, quote->ready ? Material::leaf : Material::locked);
+                    reimagined::centered(text, upgradeButton.x + upgradeButton.w / 2, 601, 17,
+                                         reimagined::cream, quote->ready ? "升级 [U]" :
+                                         options.session->coins < quote->coins ? "金币不足" : "种子不足");
+                }
+            } else {
+                skin.face({kDetailX + 24, 595, 93, 32}, current->seen ? Material::leaf : Material::locked);
+                reimagined::centered(text, kDetailX + 70.5f, 600, 15, reimagined::cream,
+                                     currentKind == "localplant" ? "已收录" : current->seen ? "已解锁" : "未解锁");
+            }
         } else {
-            text.draw(kDetailX + 20, 108, 20, palette.warn, "没有可显示的条目");
+            text.draw(kDetailX + 24, 108, 20, annotation, "没有可显示的条目");
         }
 
         text.draw(40, 664, 18, palette.muted,
-                  "↑↓ 选择 · PgUp/PgDn 翻页（每页 12 行） · ←→ 切换分类 · Esc 退出");
+                  "↑↓ 选择 · PgUp/PgDn 翻页 · Tab 切换分类 · Esc 返回");
         if (!data.source.empty()) text.draw(40, 690, 15, palette.dim, almanacDataLabel());
         if (!data.note.empty()) text.draw(40, 706, 14, palette.dim, "备注：" + data.note);
 
+        if (!headless) text.draw(720, 668, 16, palette.muted, "F 筛选 · G 世界 · S 排序 · 空格预览动作");
+        if (current != nullptr && current->id == upgradeFeedbackPlant)
+            text.draw(1055, 667, 17, palette.accent, upgradeFeedback);
         result.kind = currentKind;
         result.page = shown.page;
         result.pages = shown.pages;
@@ -1294,12 +1592,52 @@ AlmanacResult runAlmanac(const AlmanacData& data, const std::string& kind, int i
                                         {"zombiesMissing", zombieTotal - zombieHave},
                                         {"fuzzy", fuzzyPortraits}};
         result.json["templateUnknowns"] = textUnknowns;
+        constexpr std::array artworkKinds{"missing", "original", "rig", "illustrated", "original"};
+        constexpr std::array artworkSources{"missing", "dedicatedMotion", "rigFallback", "variant", "dedicated"};
+        result.json["selectedPortrait"] = artworkKinds[static_cast<std::size_t>(selectedArtwork)];
+        result.json["selectedPortraitSource"] = artworkSources[static_cast<std::size_t>(selectedArtwork)];
+        if (currentKind == "localplant") result.json["entrySource"] = "local_roster";
+        if (current && currentKind != "zombie") {
+            const auto sources = seedSources.find(current->id);
+            result.json["seedSources"] = sources == seedSources.end() ? 0 : sources->second.size();
+        }
+        if (quote) result.json["upgrade"] = Json{{"owned", quote->owned}, {"level", quote->level},
+            {"cap", quote->cap}, {"packetsHeld", quote->packetsHeld}, {"packets", quote->packets},
+            {"coins", quote->coins}, {"ready", quote->ready}};
 
         if (!options.snapshot.empty()) saveScreenSnapshot(renderer, options.snapshot);
-        sdl::require(SDL_RenderPresent(renderer), "present almanac");
+        sdl::present(renderer, "present almanac");
         ++frame;
         if (headless && frame >= options.frames) break;
         if (!headless) SDL_Delay(16);
+    }
+    if (headless && options.snapshot.empty()) {
+        for (const std::string category : kCategories) {
+            int original = 0, rig = 0, variants = 0, curated = 0;
+            const auto& entries = data.entries(category);
+            for (const auto& entry : entries) {
+                const bool plant = entry.kind == "plant";
+                if (dedicated.available(plant, entry.id)) {
+                    ++original;
+                    continue;
+                }
+                const auto art = illustrations.artwork(plant, entry.id);
+                if (art != AtlasArtwork::missing) {
+                    if (art == AtlasArtwork::dedicated) ++curated;
+                    else ++variants;
+                    continue;
+                }
+                ActorPose pose;
+                pose.model = exactPortraitModel(portraits, entry);
+                if (pose.model.empty()) continue;
+                const auto bounds = actorBounds(artwork, pose);
+                if (bounds && bounds->w > 0 && bounds->h > 0) ++rig;
+            }
+            result.json["portraitCoverage"][category] = Json{{"total", entries.size()},
+                {"original", original}, {"rig", rig}, {"illustrated", variants + curated},
+                {"dedicatedMotion", original}, {"dedicated", curated}, {"variant", variants},
+                {"rigFallback", rig}, {"missing", entries.size() - original - rig - variants - curated}};
+        }
     }
     return result;
 }
@@ -1307,16 +1645,20 @@ AlmanacResult runAlmanac(const AlmanacData& data, const std::string& kind, int i
 Json renderAlmanacHeadless(const std::filesystem::path& contentRoot, const std::string& kind,
                            int index, int frames, const std::filesystem::path& snapshot,
                            const std::filesystem::path& progressFile,
-                           const std::filesystem::path& assetRoot) {
+                           const std::filesystem::path& assetRoot, Progress* session) {
     AlmanacData data = loadAlmanac(contentRoot);
     Progress save;
-    if (!progressFile.empty()) save = loadProgress(progressFile);
-    data = almanacWithProgress(std::move(data), progressFile.empty() ? nullptr : &save);
+    if (session == nullptr && !progressFile.empty()) {
+        save = loadProgress(progressFile);
+        session = &save;
+    }
+    data = almanacWithProgress(std::move(data), session);
 
     AlmanacOptions options;
     options.contentRoot = contentRoot;
     options.assetRoot = assetRoot.empty() ? defaultAssetRoot(contentRoot) : assetRoot;
     options.progressFile = progressFile;
+    options.session = session;
     options.snapshot = snapshot;
     options.frames = frames;
     const AlmanacResult result = runAlmanac(data, kind, index, options);

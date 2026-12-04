@@ -60,13 +60,13 @@ struct ScreenRect {
 struct MenuOptions {
     /// Holds `ui/font_zh.ttc`.
     std::filesystem::path assetRoot;
-    /// Which save the header is describing. The screen never writes it; `--menu` prints it in the
-    /// footer so two saves can be told apart while the same content directory is in use.
+    /// Read-only save path, exposed by the CLI.
     std::filesystem::path progressFile;
     /// Optional frame capture; `.png` writes PNG, anything else BMP (same rule as `--play-script`).
     std::filesystem::path snapshot;
     /// >0 renders this many frames headlessly and returns; 0 runs the interactive window.
     int frames = 0;
+    std::filesystem::path contentRoot;
 };
 
 struct MenuResult {

@@ -1,8 +1,11 @@
 #include "world.hpp"
 #include "../content/model.hpp"
 #include "action_runner.hpp"
+#include "lane_variants.hpp"
+#include "plantfood_levels.hpp"
 #include "plant_levels.hpp"
 #include "projectile.hpp"
+#include "ranged_rules.hpp"
 #include "registry.hpp"
 #include "plant_family.hpp"
 #include "spawn_offsets.hpp"
@@ -63,7 +66,10 @@ World::World(const Catalog& catalog, const LevelDefinition& level, std::uint32_t
     // missing/broken generated file fails at construction with a named error instead of
     // quietly feeding nothing at tick 900.
     if (options_.plantfood) plantFood_ = &PlantFoodTable::shared();
+    if (options_.laneVariants) levelFood_ = plantFoodLevelFor(level_.id);
+    plantFoodCharges_ = std::clamp(options_.startingPlantFood, 0, plantFoodCapacity());
     if (options_.fusion) fusion_ = &FusionTable::shared();
+    if (options_.elements) elementRules_ = &ElementRules::shared();
     // B1 (T90): the save's plant levels, clamped once here so nothing downstream has to re-check a
     // ladder it does not own. A plant the sheet has no row for keeps level 1, which is also why an
     // empty request (every ordinary run) leaves both maps empty.
@@ -96,6 +102,19 @@ World::World(const Catalog& catalog, const LevelDefinition& level, std::uint32_t
     if (level_.extra.is_object()) {
         const auto it = level_.extra.find("suppressFlagZombie");
         if (it != level_.extra.end() && it->is_boolean()) suppressFlagZombie_ = it->get<bool>();
+        if (level_.id.starts_with("trial_")) {
+            if (level_.id == "trial_light") {
+                sunGoal_ = level_.extra.value("offlineSunGoal", 0);
+                sunDeadline_ = ticksOf(level_.extra.value("offlineTimeLimit", 0.0));
+            }
+            const auto skySun = level_.extra.find("offlineSkySun");
+            if (skySun != level_.extra.end() && skySun->is_boolean()) skySunEnabled_ = skySun->get<bool>();
+            const auto cap = level_.extra.find("offlineSunCap");
+            if (cap != level_.extra.end() && cap->is_number_integer()) {
+                sunCap_ = std::clamp(cap->get<int>(), 0, 10000);
+                if (sunCap_ > 0) sun_ = std::min<std::int64_t>(sun_, sunCap_);
+            }
+        }
     }
     // A1 (T80): forty-seven levels say `extra.vasebreaker: true` in content, and the generated vase
     // table has exactly those forty-seven keys. The flag is the level's own, so
@@ -111,6 +130,16 @@ World::World(const Catalog& catalog, const LevelDefinition& level, std::uint32_t
     if (options_.vasebreaker && vaseLevel) {
         vaseTable_ = options_.vaseTable != nullptr ? options_.vaseTable : &VaseTable::shared();
         vaseSpec_ = vaseTable_->find(level_.id);
+        if ((!vaseSpec_ || vaseSpec_->empty()) && options_.laneVariants && options_.vaseTable == nullptr) {
+            static const VaseSpec fallback{
+                "", {{VaseContent::plant, "peashooter", 3}, {VaseContent::plant, "wallnut", 1},
+                     {VaseContent::plant, "potatomine", 1}, {VaseContent::zombie, "basic", 4},
+                     {VaseContent::zombie, "conehead", 1}, {VaseContent::sun, "", 1},
+                     {VaseContent::collectible, "plantfood", 1}},
+                12, 2, 6, {}, ""};
+            vaseSpec_ = &fallback;
+            event("vase_fallback", Json{{"level", level_.id}, {"vases", fallback.total}});
+        }
         if (vaseSpec_ != nullptr && !vaseSpec_->empty()) {
             vasebreaker_ = true;
             vaseRng_.seed(seed_ ^ 0x51ed270bu);
@@ -125,6 +154,7 @@ World::World(const Catalog& catalog, const LevelDefinition& level, std::uint32_t
     // sheet has no boss for must say so once, at load, rather than looking like an ordinary
     // level for 20 minutes.
     if (options_.boss) {
+        bossRng_.seed(seed_ ^ 0x47b28195u);
         bossTable_ = &BossTable::shared();
         bossPick_ = selectBoss(catalog_, level_, *bossTable_);
         if (bossPick_.spawned()) {
@@ -135,6 +165,7 @@ World::World(const Catalog& catalog, const LevelDefinition& level, std::uint32_t
                                            {"level", level_.id}, {"candidates", bossPick_.candidates}});
         }
     }
+    if (vaseBossWithSeedBank()) sun_ = 300;
     // S5.9: the shot table is the source of speed / hit box / trajectory. Loading it here means a
     // broken generated file fails at construction instead of mid-level, and `--run-level` can flip
     // it off to reproduce the pre-S5.9 numbers.
@@ -180,6 +211,7 @@ World::World(const Catalog& catalog, const LevelDefinition& level, std::uint32_t
         // levels for a whole stage: the run still finished, so nothing ever looked broken.
         if (mechanics_ != nullptr) {
             for (const UnknownMechanic& unknown : mechanics_->unknownMechanics) {
+                if (unknown.kind == "mutators" && activeMutatorProfile() != nullptr) continue;
                 mechanicUnknown_[unknown.kind] += unknown.count;
                 event("mechanic_unknown", Json{{"level", level_.id}, {"mechanic", unknown.kind},
                                                {"count", unknown.count},
@@ -187,11 +219,28 @@ World::World(const Catalog& catalog, const LevelDefinition& level, std::uint32_t
             }
         }
     }
+    if (options_.laneVariants) laneVariant_ = laneVariantFor(level_.id);
+    if (laneVariant_ != nullptr && laneVariant_->lastStand && !vasebreaker_) {
+        lastStandWaiting_ = true;
+        skySunEnabled_ = laneVariant_->skySun;
+        if (laneVariant_->startingSun) {
+            sun_ = sunCap_ > 0 ? std::min(*laneVariant_->startingSun, sunCap_) : *laneVariant_->startingSun;
+        }
+        options_.plantFoodCapacity = std::max(options_.plantFoodCapacity, laneVariant_->startingPlantFood);
+        plantFoodCharges_ = std::min(plantFoodCapacity(), laneVariant_->startingPlantFood);
+        event("last_stand_ready", Json{{"sun", sun_}, {"charges", plantFoodCharges_}, {"waves", director_.waveCount()}});
+    }
+    configureMutatorProfile();
+    if (nightMode()) {
+        skySunEnabled_ = false;
+        event("night_mode", Json{{"skySun", false}});
+    }
     event("level_start", Json{{"world", level_.world}, {"rows", rows_}, {"cols", cols_},
                               {"waves", director_.waveCount()}, {"seed", seed_}});
     // S3/A2: lay this level's minecarts. A level whose `extra` says nothing about a track never
     // touches the generated rail table, which is what keeps every non-rail level byte-identical.
     if (options_.rail) layRailCarts();
+    if (laneVariant_ && !vasebreaker_) configureChallenges();
     // The vases go down after `level_start` so the event stream reads "the level began, then the
     // board was covered" - and because `layVases` reports its own `vase_field_laid` line.
     if (vasebreaker_) layVases();
@@ -274,7 +323,7 @@ void World::tickRail() {
         // Crush whatever stands in the cart's cell - once per zombie per cell, so a cart that sits
         // still does not deal its damage sixty times a second.
         for (auto& zombie : zombies_) {
-            if (!zombie.alive || zombie.row != cart.row) continue;
+            if (!zombie.alive || zombie.airborne(tick_) || zombie.row != cart.row) continue;
             const double centre = static_cast<double>(cart.col) + 0.5;
             if (std::abs(zombie.x - centre) > tuning::kRailCrushReachColumns) continue;
             if (std::find(cart.crushed.begin(), cart.crushed.end(), zombie.id) != cart.crushed.end()) continue;
@@ -289,7 +338,7 @@ void World::tickRail() {
         if (cart.derailed) {
             const double face = static_cast<double>(cart.col) + 1.0;
             for (auto& zombie : zombies_) {
-                if (!zombie.alive || zombie.row != cart.row) continue;
+                if (!zombie.alive || zombie.airborne(tick_) || zombie.row != cart.row) continue;
                 if (zombie.x >= face || zombie.x < face - 1.0) continue;
                 zombie.x = face;
                 cart.hp -= zombie.eatDps * dt;
@@ -327,6 +376,7 @@ std::string World::plantOnCart(const std::string& type, int row, int col) {
     if (!inBounds(row, col)) return "cell out of bounds";
     RailCartEntity* cart = cartAt(row, col);
     if (cart == nullptr) return "no cart";
+    if (moldAt(row, col)) return "cell occupied";
     if (cart->plant != 0) return "cart occupied";
     const auto it = catalog_.plants.find(type);
     const content::PlantType* packed = catalog_.rules ? catalog_.rules->findPlant(type) : nullptr;
@@ -348,15 +398,16 @@ std::string World::plantOnCart(const std::string& type, int row, int col) {
         std::find(level_.deck.begin(), level_.deck.end(), type) == level_.deck.end()) {
         return "not-in-deck";
     }
-    if (cooldown(type) > tick_) return "cooling down";
+    if (!lastStandWaiting_ && cooldown(type) > tick_) return "cooling down";
     const PlantStats stats = plantStatsOf(type);
     if (static_cast<double>(sun_) < stats.cost) return "not enough sun";
     PlantEntity plant = constructPlant(type, row, col);
-    cooldowns_[type] = tick_ + ticksOf(stats.recharge);
+    if (!lastStandWaiting_) cooldowns_[type] = tick_ + ticksOf(stats.recharge);
     plants_.push_back(plant);
     cart->plant = plant.id;
     event("planted", Json{{"type", type}, {"row", row}, {"col", col}, {"id", plant.id},
                           {"cart", cart->id}});
+    applyGardenBoost(plant);
     return {};
 }
 // ------------------------------------------------------------------ time -----
@@ -387,26 +438,217 @@ void World::advance(double seconds) {
 void World::step() {
     if (finished()) return;
     ++tick_;
+    if (lastStandWaiting_) {
+        reap();
+        return;
+    }
     // A1 (T80): a vasebreaker level has no wave director and no sky sun - its zombies come out of the
     // vases. Running the director anyway would also make "clear every vase" unreachable, because
     // `allSpawned()` cannot be true while the level is still dealing waves it will never use.
     if (!vasebreaker_) {
         tickWaves();
         tickSpawners();
-        tickSkySun();
+        if (skySunEnabled_) tickSkySun();
+    } else if (vaseBossWithSeedBank()) {
+        trySpawnBoss();
+        tickSpawners();
+        if (skySunEnabled_) tickSkySun();
     }
     tickPlants();
     tickZombies();
+    if (mutatorMeasure_) {
+        for (const auto& zombie : zombies_) {
+            if (zombie.isBoss) continue;
+            mutatorFarthestDistance_ = std::max(mutatorFarthestDistance_, zombie.spawnColumn - zombie.x);
+        }
+    }
     stepShots(*this);
     tickSuns();
+    std::erase_if(plantFoodPickups_, [this](const PlantFoodPickup& pickup) { return pickup.expires <= tick_; });
     tickMowers();
     tickRail();
+    if (laneVariant_ && !vasebreaker_) tickChallenges();
+    if (!deathExplosions_.empty()) resolveDeathExplosions();
     reap();
     resolveOutcome();
 }
 
+bool World::startLastStand() {
+    if (!lastStandWaiting_ || finished() || paused_) return false;
+    lastStandWaiting_ = false;
+    combatStartTick_ = tick_;
+    event("last_stand_started", Json{{"sun", sun_}, {"waves", director_.waveCount()}});
+    return true;
+}
+
+bool World::tideMode() const {
+    return laneVariant_ && laneVariant_->tide && !vasebreaker_;
+}
+
+bool World::waterlogged(int col) const {
+    return tideMode() && col >= 0 && col >= tideColumn_ && col < cols_ &&
+           (col != drainedTideColumn_ || tick_ >= tideDrainedUntil_);
+}
+
+bool World::pumpTideColumn(int col) {
+    if (finished() || paused() || tick_ < tidePumpReadyTick_ || !waterlogged(col)) return false;
+    drainedTideColumn_ = col;
+    tideDrainedUntil_ = tick_ + ticksOf(8.0);
+    tidePumpReadyTick_ = tick_ + ticksOf(16.0);
+    event("tide_pumped", Json{{"column", col}, {"until", tideDrainedUntil_}});
+    return true;
+}
+
+double World::outsizeScale() const {
+    return challenge_ == ChallengeMode::outsize ? laneVariant_->outsizeScale : 1.0;
+}
+
+ChallengeProgress World::challengeProgress() const {
+    const auto elapsed = tick_ - combatStartTick_;
+    ChallengeProgress progress{challenge_, challengeCompleted_, challengeTarget_, 0};
+    if (challenge_ == ChallengeMode::duel) {
+        progress.current = static_cast<int>(std::min(killed_, static_cast<std::size_t>(challengeTarget_)));
+        progress.remainingTicks = lastStandWaiting_ ? challengeDuration_ :
+            challengeDuration_ > elapsed ? challengeDuration_ - elapsed : 0;
+    }
+    return progress;
+}
+
+void World::supplyCourierCart() {
+    RailCartEntity cart;
+    cart.id = nextId_++;
+    cart.row = rows_ / 2;
+    cart.hp = cart.maxHp = tuning::kRailCartHitPoints;
+    carts_.push_back(cart);
+    railDeclared_ = true;
+    event("courier_cart", Json{{"id", cart.id}, {"row", cart.row}});
+}
+
+void World::configureChallenges() {
+    if (tideMode()) tideColumn_ = std::clamp(laneVariant_->initialTideColumn.value_or(std::min(5, cols_ - 2)), 0, cols_);
+    if (laneVariant_->columnRelay) {
+        columnGoal_ = std::min(2, cols_);
+        addSunToBank(static_cast<int>(std::max<std::int64_t>(0, 325 - sun_)));
+    }
+    challenge_ = laneVariant_->challenge;
+    if (challenge_ == ChallengeMode::courier && !options_.rail) challenge_ = ChallengeMode::none;
+    switch (challenge_) {
+        case ChallengeMode::courier:
+            challengeTarget_ = 1;
+            if (carts_.empty()) supplyCourierCart();
+            if (sun_ < 100) addSunToBank(static_cast<int>(100 - sun_));
+            break;
+        case ChallengeMode::duel: {
+            challengeDuration_ = ticksOf(laneVariant_->timeLimit);
+            const auto scheduled = std::count_if(director_.schedule().begin(), director_.schedule().end(),
+                [this](const Spawn& spawn) { return spawn.tick < challengeDuration_; });
+            challengeTarget_ = static_cast<int>(std::clamp<std::ptrdiff_t>(scheduled / 2, 1, 18));
+            break;
+        }
+        case ChallengeMode::constellation:
+        case ChallengeMode::nursery:
+            challengeTarget_ = std::min(rows_, 3);
+            for (int slot = 0; slot < challengeTarget_; ++slot) {
+                const int row = challengeTarget_ == 1 ? 0 : slot * (rows_ - 1) / (challengeTarget_ - 1);
+                int column = (level_.index + slot * 2) % std::min(cols_, 4);
+                for (int attempt = 0; attempt < cols_ && gridItemAt(row, column); ++attempt)
+                    column = (column + 1) % cols_;
+                challengeCells_.emplace_back(row, column);
+            }
+            if (sun_ < 275) addSunToBank(static_cast<int>(275 - sun_));
+            break;
+        default:
+            break;
+    }
+    if (challenge_ != ChallengeMode::none || tideMode() || columnGoal_) {
+        event("local_challenge_ready", Json{{"mode", static_cast<int>(challenge_)},
+              {"target", challengeTarget_}, {"durationTicks", challengeDuration_}, {"cells", challengeCells_},
+              {"tide", tideMode()}, {"columnGoal", columnGoal_}});
+    }
+}
+
+void World::tickChallenges() {
+    if (columnGoal_ > 0 && columnRelays() < columnGoal_) {
+        for (int col = 0; col < cols_; ++col) {
+            if (columnCharged(col)) continue;
+            std::vector<EntityId> planted;
+            for (int row = 0; row < rows_; ++row) {
+                if (const auto* plant = plantAt(row, col); plant && plant->alive) planted.push_back(plant->id);
+            }
+            if (static_cast<int>(planted.size()) < std::min(3, rows_)) continue;
+            chargedColumns_.insert(col);
+            for (const auto id : planted) (void)feed(id);
+            event("column_relay_ready", Json{{"column", col}, {"relays", columnRelays()}});
+        }
+    }
+    if (challenge_ == ChallengeMode::courier && challengeCompleted_ < challengeTarget_) {
+        if (carts_.empty()) supplyCourierCart();
+        for (const auto& cart : carts_) {
+            if (cart.col < cols_ - 1 || !cart.alive || !cart.plant) continue;
+            const auto* carrier = plantById(cart.plant);
+            if (!carrier || !carrier->alive) continue;
+            ++challengeCompleted_;
+            addSunToBank(75);
+            event("courier_delivery", Json{{"cart", cart.id}, {"row", cart.row}, {"sun", 75}});
+            break;
+        }
+    }
+    if (challenge_ == ChallengeMode::constellation || challenge_ == ChallengeMode::nursery) {
+        challengeCompleted_ = 0;
+        for (const auto& [row, col] : challengeCells_) {
+            const auto* plant = plantAt(row, col);
+            if (challenge_ == ChallengeMode::constellation) {
+                if (plant && plant->alive) ++challengeCompleted_;
+                continue;
+            }
+            const auto cell = std::pair(row, col);
+            if (!plant || !plant->alive) {
+                rooting_.erase(cell);
+                continue;
+            }
+            auto& [occupant, since] = rooting_[cell];
+            if (occupant != plant->id) {
+                occupant = plant->id;
+                since = tick_;
+            } else if (tick_ - since >= ticksOf(8.0)) {
+                ++challengeCompleted_;
+            }
+        }
+    }
+}
+
+bool World::resolveChallengeOutcome() {
+    if (challenge_ == ChallengeMode::duel) {
+        const auto progress = challengeProgress();
+        if (progress.current >= progress.target) {
+            status_ = "won";
+            event("level_won", Json{{"tick", tick_}, {"reason", "duel_score"}, {"score", killed_}});
+            return true;
+        }
+        if (!progress.remainingTicks) {
+            status_ = "lost";
+            event("level_lost", Json{{"tick", tick_}, {"reason", "duel_deadline"}});
+            return true;
+        }
+    }
+    if (challenge_ == ChallengeMode::guard) {
+        for (const auto& zombie : zombies_) {
+            if (!zombie.alive || zombie.airborne(tick_)) continue;
+            if (zombie.x >= guardLineColumn) {
+                guardsAhead_.insert(zombie.id);
+            } else if (guardsAhead_.contains(zombie.id)) {
+                status_ = "lost";
+                event("level_lost", Json{{"tick", tick_}, {"reason", "guard_line"}, {"zombie", zombie.id}});
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 void World::tickWaves() {
-    for (const auto& spawn : director_.takeDue(tick_)) {
+    const auto previousWave = director_.spawnedWaves();
+    for (const auto& spawn : director_.takeDue(tick_ - combatStartTick_)) {
         // T66: this kernel has no separate flag-zombie entity - a flag wave differs only by the
         // marker the director carries on each spawn (the spread window is baked in when the
         // schedule is built). So honouring 460.9's `SuppressFlagZombie` means the wave arrives as
@@ -449,15 +691,18 @@ void World::tickWaves() {
         event("wave_spawn", Json{{"type", spawn.type}, {"row", row}, {"wave", spawn.wave},
                                  {"flag", spawn.flag && !flagDropped}, {"final", spawn.final}});
     }
-    // S5.13: a gravestone drop belongs to a wave, so it is dealt here - after the wave's zombies
-    // have been handed to the spawner, before the boss check. The stones land on cells that are
-    // free, which is why they must not be laid during the constructor for a later wave.
-    spawnGravestonesForWave(director_.spawnedWaves());
-    // T66: the special spawner rows of the wave that just landed.
-    scheduleSpawnersForWave(static_cast<int>(director_.spawnedWaves()));
-    // T88: the Events module of the wave that just landed - the tide moves and the frost wind
-    // blows. Both are wave-triggered rows, so they belong here and not in a timer.
-    applyWaveEvents(static_cast<int>(director_.spawnedWaves()));
+    // The opening markers and each completed wave own their hazards and pickups. A single
+    // step can complete several overlapping waves, so visit each one in order.
+    if (previousWave == 0) {
+        spawnGravestonesForWave(0);
+        dropWavePlantFood(0);
+    }
+    for (auto wave = previousWave + 1; wave <= director_.spawnedWaves(); ++wave) {
+        spawnGravestonesForWave(wave);
+        scheduleSpawnersForWave(static_cast<int>(wave));
+        applyWaveEvents(static_cast<int>(wave));
+        dropWavePlantFood(static_cast<int>(wave));
+    }
     // The boss arrives after the last scheduled wave has been handed to the spawner. Doing it
     // here (not in the constructor) keeps a boss level's first 20 seconds identical to a
     // normal level, which is what the shipped recordings show.
@@ -487,7 +732,7 @@ void World::applyWaveEvents(int wave) {
         if (wind.wave != wave) continue;
         int pushed = 0;
         for (ZombieEntity& zombie : zombies_) {
-            if (!zombie.alive) continue;
+            if (!zombie.alive || zombie.airborne(tick_)) continue;
             if (!wind.rows.empty() &&
                 std::find(wind.rows.begin(), wind.rows.end(), zombie.row) == wind.rows.end() &&
                 std::find(wind.rows.begin(), wind.rows.end(), -1) == wind.rows.end()) {
@@ -543,8 +788,14 @@ void World::addSunToBank(int value) {
     if (sunCap_ > 0 && sun_ > sunCap_) sun_ = sunCap_;
 }
 
-void World::tickSkySun() {    skySunTimer_ += stepSeconds;
-    const double threshold = firstSkySunSpawned_ ? tuning::kSkySunIntervalSeconds : tuning::kFirstSkySunSeconds;
+void World::tickSkySun() {
+    skySunTimer_ += stepSeconds;
+    double threshold = sunGoal_ > 0 ? (firstSkySunSpawned_ ? 4.0 : 2.0) :
+        (firstSkySunSpawned_ ? tuning::kSkySunIntervalSeconds : tuning::kFirstSkySunSeconds);
+    if (const auto* profile = activeMutatorProfile(); profile != nullptr && sunGoal_ == 0) {
+        const double override = firstSkySunSpawned_ ? profile->skySunInterval : profile->initialSkySun;
+        if (override > 0.0) threshold = override;
+    }
     if (skySunTimer_ + 1e-9 < threshold) return;
     // Subtract instead of zeroing: zeroing silently loses the overshoot and makes
     // the sun cadence drift slower than `kSkySunIntervalSeconds`.
@@ -560,6 +811,15 @@ void World::tickPlants() {
         // Counted down for every plant, not only the ones with action slots: the buff window
         // has to expire on the same schedule whether the plant runs slots or a family hook.
         if (plant.plantFoodTicks > 0) --plant.plantFoodTicks;
+        if (plant.frozenUntil > tick_) continue;
+        if (plant.chilledUntil > tick_ && (tick_ + plant.id) % 2 != 0) continue;
+        if (waterlogged(plant.col) && (tick_ + plant.id) % 2 != 0) continue;
+        if (options_.elements && plant.family == "support") {
+            if (const auto* ability = Registry::shared().reimaginedSupport(plant.type)) {
+                (*ability)(*this, plant.id);
+                continue;
+            }
+        }
         if (!plant.slots.empty()) {
             runActionSlots(*this, plant);
             continue;
@@ -579,6 +839,19 @@ void World::tickZombies() {
     for (auto& zombie : zombies_) {
         if (!zombie.alive) continue;
         if (zombie.state == ZombieState::dying) continue;
+        if (zombie.airborne(tick_)) continue;
+        if (zombie.airborneUntil != 0) {
+            zombie.airborneUntil = 0;
+            event("airdrop_landed", Json{{"id", zombie.id}, {"type", zombie.type}, {"row", zombie.row}, {"x", zombie.x}});
+        }
+        if (!zombie.elements.empty()) {
+            std::erase_if(zombie.elements, [this](const auto& attached) { return attached.second <= tick_; });
+        }
+        if (zombie.frozenUntil > tick_) {
+            zombie.state = ZombieState::walking;
+            zombie.target = 0;
+            continue;
+        }
         // A staged boss owns its own timeline: it does not walk, eat, vault or reach the
         // mower line, so it is handled here and skipped by everything below. The plain
         // `gargantuar`-marker levels keep `bossStages == 0` and run the normal path.
@@ -586,6 +859,7 @@ void World::tickZombies() {
             tickBoss(zombie);
             continue;
         }
+        if (tickRangedZombie(zombie)) continue;
         PlantEntity* target = nullptr;
         // A jumper vaults the plant it is walking into instead of eating it. This runs
         // before the eat scan below; the family hook runs after it, which is why the old
@@ -594,25 +868,18 @@ void World::tickZombies() {
         // Only flyers ignore plants entirely. A jumper vaults the first plant and then
         // eats normally, so it must not be excluded here.
         if (zombie.family != "fly") {
-            // S5.12: a jumper must be able to walk up to the plant, otherwise the contact-sized
-            // vault window (kEatStartCols + 0.05) is never reachable: the eat scan below reaches
-            // a whole column further (`kEatRangeCols`), so the vaulter would start chewing at
-            // 1.15 columns and never get close enough to hop. Jumpers therefore only take a
-            // target at contact distance; every other family keeps the long reach.
-            const double reach = zombie.family == "jump" ? tuning::kEatStartCols : tuning::kEatRangeCols;
-            // C55: within reach, eat the plant on top of the stack first. Ties (two plants at the
-            // same depth cannot happen on one cell) fall back to the earlier plant, so the order is
-            // deterministic regardless of insertion history.
-            PlantEntity* reachable = nullptr;
+            // An existing bite can survive some displacement. A new bite starts at contact
+            // with the nearest cell, then selects the top plant in that cell.
             for (auto& plant : plants_) {
                 if (!plant.alive || plant.row != zombie.row) continue;
                 if (plant.family == "spike") continue; // walk-over plants never block a zombie
-                const double centre = centerOf(plant.col);
-                if (centre <= zombie.x + tuning::kEatStartCols && centre >= zombie.x - reach) {
-                    if (reachable == nullptr || plant.stackDepth > reachable->stackDepth) reachable = &plant;
-                }
+                const double distance = zombie.x - centerOf(plant.col);
+                const double reach = zombie.target == plant.id && zombie.family != "jump"
+                                         ? tuning::kEatRangeCols : tuning::kEatStartCols;
+                if (distance < -tuning::kEatStartCols || distance > reach) continue;
+                if (target == nullptr || plant.col > target->col ||
+                    (plant.col == target->col && plant.stackDepth > target->stackDepth)) target = &plant;
             }
-            target = reachable;
         }
         if (target) {
             zombie.state = ZombieState::eating;
@@ -622,7 +889,11 @@ void World::tickZombies() {
             zombie.state = ZombieState::walking;
             zombie.target = 0;
             double speed = zombie.speed;
-            if (zombie.slowUntilTick > static_cast<double>(tick_)) speed *= 0.5;
+            if (zombie.bossRallyUntil > tick_) speed *= 1.45;
+            if (zombie.slowUntilTick > static_cast<double>(tick_) ||
+                std::any_of(zombie.elements.begin(), zombie.elements.end(), [](const auto& element) {
+                    return element.first == "ice";
+                })) speed *= 0.5;
             zombie.x -= speed * dt;
         }
         const auto* behavior = Registry::shared().zombieBehavior(zombie.family);
@@ -700,10 +971,16 @@ void World::tickSuns() {
 void World::tickMowers() {
     const double dt = stepSeconds;
     for (auto& mower : mowers_) {
+        if (mower.repairUntil != 0 && tick_ >= mower.repairUntil) {
+            mower.state = 0;
+            mower.x = -0.5;
+            mower.repairUntil = 0;
+            event("mower_restored", Json{{"row", mower.row}});
+        }
         if (mower.state != 1) continue;
         mower.x += tuning::kMowerSpeedColsPerSec * dt;
         for (auto& zombie : zombies_) {
-            if (!zombie.alive || zombie.row != mower.row) continue;
+            if (!zombie.alive || zombie.airborne(tick_) || zombie.row != mower.row) continue;
             // A boss entry survives the mower. `damageZombie` routes a staged boss into
             // `damageBoss`, which spends one stage per hit, so a mower rolling past for a few
             // ticks would delete the whole boss encounter (measured: modern_93 lost its boss
@@ -716,6 +993,10 @@ void World::tickMowers() {
         }
         if (mower.x > static_cast<double>(cols_) + 1.0) {
             mower.state = 2;
+            if (mower.refills != 0) {
+                if (mower.refills > 0) --mower.refills;
+                mower.repairUntil = tick_ + ticksOf(6.0);
+            }
             event("mower_spent", Json{{"row", mower.row}});
         }
     }
@@ -753,13 +1034,157 @@ void World::reap() {
                 suns_.end());
 }
 
+bool World::nightMode() const {
+    if (!options_.laneVariants || !level_.extra.is_object()) return false;
+    const auto night = level_.extra.find("night");
+    return night != level_.extra.end() && night->is_boolean() && night->get<bool>();
+}
+
+const MutatorSpec* World::activeMutatorProfile() const {
+    return options_.laneVariants && mechanics_ != nullptr && mechanics_->mutators.withProfile
+               ? &mechanics_->mutators : nullptr;
+}
+
+int World::seedSlotsOverride() const {
+    const auto* profile = activeMutatorProfile();
+    return profile == nullptr ? 0 : profile->seedSlots;
+}
+
+bool World::moldAt(int row, int col) const {
+    const auto* profile = activeMutatorProfile();
+    return profile != nullptr && std::find(profile->moldCells.begin(), profile->moldCells.end(),
+                                          std::pair{row, col}) != profile->moldCells.end();
+}
+
+const PlantFamilyFactor* World::mutatorFactor(const std::string& plant) const {
+    const auto* profile = activeMutatorProfile();
+    if (profile == nullptr || profile->familyFactors.empty() || catalog_.rules == nullptr) return nullptr;
+    const auto* packed = catalog_.rules->findPlant(plant);
+    if (packed == nullptr) return nullptr;
+    const auto found = std::find_if(profile->familyFactors.begin(), profile->familyFactors.end(),
+        [packed](const auto& row) {
+            return std::find(packed->families.begin(), packed->families.end(), row.family) != packed->families.end();
+        });
+    return found == profile->familyFactors.end() ? nullptr : &*found;
+}
+
+void World::configureMutatorProfile() {
+    const auto* profile = activeMutatorProfile();
+    if (profile == nullptr) return;
+    if (profile->profileSunCap > 0)
+        sunCap_ = sunCap_ > 0 ? std::min(sunCap_, profile->profileSunCap) : profile->profileSunCap;
+    sun_ = std::max<std::int64_t>(0, sun_ + profile->startSunDelta);
+    if (sunCap_ > 0) sun_ = std::min<std::int64_t>(sun_, sunCap_);
+    if (profile->startingFood) {
+        options_.plantFoodCapacity = std::max(options_.plantFoodCapacity, *profile->startingFood);
+        plantFoodCharges_ = std::min(plantFoodCapacity(), *profile->startingFood);
+    }
+    if (profile->firstWaveSeconds > 0) director_.retimeOpening(profile->firstWaveSeconds);
+    for (auto& mower : mowers_) mower.refills = profile->mowerRefills;
+    for (const auto& item : profile->gridItems) addGridItem(item.item, item.gridY, item.gridX);
+    for (const auto& [row, col] : profile->moldCells) addGridItem("mold", row, col);
+    if (vasebreaker_ && std::any_of(profile->objectives.begin(), profile->objectives.end(),
+            [](const auto& goal) { return goal.kind == "destroyGridItems"; })) {
+        for (const auto& item : mechanics_->initialGridItems)
+            addGridItem(item.item, item.gridY, item.gridX);
+    }
+    mutatorMeasure_ = std::any_of(profile->objectives.begin(), profile->objectives.end(), [](const auto& goal) {
+        return goal.kind == "simultaneousPlants" || goal.kind == "zombieDistance" || goal.kind == "conditions" ||
+               goal.kind == "sunProduced" || goal.kind == "score";
+    });
+    if (mutatorMeasure_) mutatorPeakPlants_ = static_cast<int>(std::count_if(plants_.begin(), plants_.end(),
+        [](const auto& plant) { return plant.alive; }));
+    if (!profile->unapplied.empty()) {
+        mechanicUnknown_["mutators"] += static_cast<int>(profile->unapplied.size());
+        event("mutator_profile_unapplied", Json{{"aliases", profile->unapplied}});
+    }
+    event("mutator_profile_active", Json{{"sun", sun_}, {"cap", sunCap_},
+          {"seedSlots", profile->seedSlots}, {"startingFood", plantFoodCharges_}, {"objectives", profile->objectives.size()}});
+}
+
+bool World::finishMutatorObjectives() {
+    const auto* profile = activeMutatorProfile();
+    if (profile == nullptr || profile->objectives.empty()) return true;
+    bool success = true;
+    for (const auto& goal : profile->objectives) {
+        bool passed = true;
+        double observed = 0;
+        if (goal.kind == "plantsLost") {
+            observed = plantsLost();
+            passed = observed <= goal.value;
+        } else if (goal.kind == "timer") {
+            observed = static_cast<double>(tick_ - combatStartTick_) * stepSeconds;
+            passed = observed <= goal.value;
+        } else if (goal.kind == "killsInTime") {
+            const auto until = combatStartTick_ + ticksOf(std::max(0, goal.seconds));
+            const auto kills = std::count_if(events_.begin(), events_.end(), [until](const Json& entry) {
+                const auto& type = entry.at("type");
+                return (type == "zombie_died" || type == "boss_died") && entry.at("tick").get<std::uint64_t>() <= until;
+            });
+            observed = static_cast<double>(kills);
+            passed = observed >= goal.value;
+        } else if (goal.kind == "simultaneousPlants") {
+            observed = mutatorPeakPlants_;
+            passed = observed <= goal.value;
+        } else if (goal.kind == "zombieDistance") {
+            observed = mutatorFarthestDistance_;
+            passed = observed <= goal.value;
+        } else if (goal.kind == "sunProduced") {
+            observed = mutatorProducedSun_;
+            passed = observed >= goal.value;
+        } else if (goal.kind == "score") {
+            observed = static_cast<double>(mutatorScore_);
+            passed = observed >= goal.value;
+        } else if (goal.kind == "protect") {
+            observed = aliveProtectedPlants();
+            passed = observed >= goal.value;
+        } else if (goal.kind == "conditions") {
+            for (const auto& filter : goal.filters) {
+                const auto count = mutatorConditions_.find(filter);
+                if (count != mutatorConditions_.end()) observed += count->second;
+            }
+            passed = observed >= goal.value;
+        } else if (goal.kind == "destroyGridItems") {
+            observed = static_cast<double>(std::count_if(events_.begin(), events_.end(), [&goal](const auto& entry) {
+                if (entry.at("type") != "grid_item_destroyed" && entry.at("type") != "grid_item_removed") return false;
+                const auto type = entry.at("details").value("type", std::string{});
+                return std::any_of(goal.filters.begin(), goal.filters.end(), [&type](const auto& target) {
+                    return type == target || (target == "gravestone" && type.starts_with(target));
+                });
+            }));
+            passed = observed >= goal.value;
+        }
+        if (goal.required && !passed) success = false;
+        event("mutator_objective", Json{{"kind", goal.kind}, {"passed", passed}, {"required", goal.required},
+                                       {"target", goal.value}, {"observed", observed}});
+    }
+    if (!success) {
+        status_ = "lost";
+        event("level_lost", Json{{"tick", tick_}, {"reason", "mutator_objective"}});
+    }
+    return success;
+}
+
 void World::resolveOutcome() {
     if (finished()) return;
+    if (resolveChallengeOutcome()) return;
+    if (sunGoal_ > 0) {
+        if (collectedSuns_ >= sunGoal_) {
+            status_ = "won";
+            event("level_won", Json{{"tick", tick_}, {"collectedSuns", collectedSuns_}});
+        } else if (tick_ >= sunDeadline_) {
+            status_ = "lost";
+            event("level_lost", Json{{"tick", tick_}, {"reason", "sun_deadline"}});
+        }
+        return;
+    }
     // A1 (T80): the vasebreaker win condition. Everything the level holds has to be smashed and the
     // zombies the vases let out have to be gone; a leak still ends the run through the ordinary
     // `lost` path in `tickZombies`, which is why that branch is not repeated here.
     if (vasebreaker_) {
         if (!vases_.empty() || !pendingSpawns_.empty() || !zombies_.empty()) return;
+        if (vaseBossWithSeedBank() && (!bossSpawned_ || !spawnerQueue_.empty())) return;
+        if (!finishMutatorObjectives()) return;
         status_ = "won";
         event("level_won", Json{{"tick", tick_}, {"spawned", spawned_}, {"killed", killed_},
                                 {"vases", vaseTally_.broke}});
@@ -769,8 +1194,16 @@ void World::resolveOutcome() {
     // the old extra `tick_ + flush < lastTick` guard could never be true and only
     // looked like a rule. What still has to drain is the deferred spawn queue and
     // the zombie list itself.
-    if (!director_.allSpawned() || !pendingSpawns_.empty()) return;
+    if (!director_.allSpawned() || !pendingSpawns_.empty() || !spawnerQueue_.empty()) return;
     if (!zombies_.empty()) return;
+    if (challenge_ == ChallengeMode::duel || columnRelays() < columnGoal_) {
+        status_ = "lost";
+        event("level_lost", Json{{"tick", tick_}, {"reason", challenge_ == ChallengeMode::duel ?
+                                                                   "duel_target" : "column_relay"}});
+        return;
+    }
+    if (challengeCompleted_ < challengeTarget_) return;
+    if (!finishMutatorObjectives()) return;
     status_ = "won";
     event("level_won", Json{{"tick", tick_}, {"spawned", spawned_}, {"killed", killed_}});
 }
@@ -814,9 +1247,24 @@ int World::plantLevel(const std::string& type) const {
     return found == plantLevels_.end() ? 1 : found->second;
 }
 
+int World::plantSunCost(const std::string& type) const {
+    return static_cast<int>(std::llround(plantStatsOf(type).cost));
+}
+
+double World::plantPacketCooldown(const std::string& type) const {
+    return plantStatsOf(type).recharge;
+}
+
 double World::levelDamage(const std::string& type, double current) const {
     const int level = plantLevel(type);
     if (level <= 1 || current <= 0.0) return current;
+    if (const auto* definition = findPlant(type); definition != nullptr && definition->raw.is_object()) {
+        const auto authored = definition->raw.find("damageByLevel");
+        const auto index = static_cast<std::size_t>(level - 1);
+        if (authored != definition->raw.end() && authored->is_array() && authored->size() > index &&
+            authored->front().is_number() && authored->front().get<double>() == current &&
+            authored->at(index).is_number()) return authored->at(index).get<double>();
+    }
     const PlantLevelRow* row = PlantLevelTable::shared().find(type);
     if (row == nullptr || row->damageStat.empty()) return current;
     // The same identity guard the stats use: only the column that reproduces today's pack damage at
@@ -846,28 +1294,26 @@ PlantEntity World::constructPlant(const std::string& type, int row, int col, boo
     plant.hp = stats.hp;
     plant.maxHp = stats.hp;
     plant.born = tick_;
-    if (catalog_.rules) {
-        if (const auto* rules = catalog_.rules->findPlant(type)) {
-            for (const auto& action : rules->actions) {
-                ActionSlot slot;
-                slot.kind = std::string(content::actionKindName(action.kind));
-                slot.rawType = action.rawType;
-                if (action.projectile) slot.projectileType = action.projectile->name;
-                slot.trigger = action.trigger;
-                slot.damage = action.damage.value_or(0);
-                slot.splash = action.splashDamage.value_or(0);
-                slot.slow = action.chillDuration.value_or(0) + action.freezeDuration.value_or(0);
-                slot.radius = action.explodeRadius.value_or(0);
-                if (action.triggerRect) {
-                    slot.triggerWidth = action.triggerRect->width;
-                    slot.triggerHeight = action.triggerRect->height;
-                }
-                slot.cooldownTicks = static_cast<int>(ticksOf(action.cooldownMin.value_or(1.0)));
-                slot.initialTicks = static_cast<int>(ticksOf(action.initialMin.value_or(0.0)));
-                slot.remainingTicks = slot.initialTicks;
-                slot.pierce = it != catalog_.plants.end() ? pierceOf(it->second.raw) : 0;
-                plant.slots.push_back(slot);
+    if (const auto* profile = catalog_.plantActionProfile(type)) {
+        for (const auto& action : profile->actions) {
+            ActionSlot slot;
+            slot.kind = std::string(content::actionKindName(action.kind));
+            slot.rawType = action.rawType;
+            if (action.projectile) slot.projectileType = action.projectile->name;
+            slot.trigger = action.trigger;
+            slot.damage = action.damage.value_or(0);
+            slot.splash = action.splashDamage.value_or(0);
+            slot.slow = action.chillDuration.value_or(0) + action.freezeDuration.value_or(0);
+            slot.radius = action.explodeRadius.value_or(0);
+            if (action.triggerRect) {
+                slot.triggerWidth = action.triggerRect->width;
+                slot.triggerHeight = action.triggerRect->height;
             }
+            slot.cooldownTicks = static_cast<int>(ticksOf(action.cooldownMin.value_or(1.0)));
+            slot.initialTicks = static_cast<int>(ticksOf(action.initialMin.value_or(0.0)));
+            slot.remainingTicks = slot.initialTicks;
+            slot.pierce = it != catalog_.plants.end() ? pierceOf(it->second.raw) : 0;
+            plant.slots.push_back(slot);
         }
     }
     // Sun costs are integers in the pack (`Cost`); the double path only exists so the three
@@ -1011,7 +1457,7 @@ EntityId World::addGridItem(const std::string& type, int row, int col) {
 }
 
 void World::damageGridItem(GridItemEntity& item, double amount) {
-    if (!item.alive) return;
+    if (!item.alive || item.type == "mold") return;
     item.hp -= amount;
     if (item.hp > 0) return;
     item.hp = 0;
@@ -1056,7 +1502,7 @@ void World::refillConveyor() {
 
 std::string World::plantFromConveyor(const std::string& type, int row, int col) {
     if (!inBounds(row, col)) return "cell out of bounds";
-    if (plantAt(row, col) != nullptr || gridItemAt(row, col) != nullptr) return "cell occupied";
+    if (plantAt(row, col) != nullptr || gridItemAt(row, col) != nullptr || moldAt(row, col)) return "cell occupied";
     const auto card = std::find(conveyorCards_.begin(), conveyorCards_.end(), type);
     if (card == conveyorCards_.end()) return "not on the conveyor";
     conveyorCards_.erase(card);
@@ -1072,20 +1518,38 @@ std::string World::plantFromConveyor(const std::string& type, int row, int col) 
 // ----------------------------------------------------- T66 special spawners ---
 void World::scheduleSpawnersForWave(int wave) {
     if (mechanics_ == nullptr || wave <= 0 || wave <= spawnerServedWave_) return;
-    spawnerServedWave_ = wave;
     for (const SpawnerSpec& spec : mechanics_->spawners) {
         // A portal is not a generator: it reroutes the wave's own spawns (see `tickWaves`), so
         // there is nothing for it to queue here.
         if (spec.kind == SpawnerKind::portal) continue;
-        if (!spawnerKindIsWired(spec.kind)) continue;
         for (const SpawnerRow& row : spec.rows) {
-            if (!row.scheduled() || row.wave != wave) continue;
+            if (row.wave <= spawnerServedWave_ || row.wave > wave) continue;
             scheduleSpawnerRow(row);
         }
     }
+    spawnerServedWave_ = wave;
 }
 
 void World::scheduleSpawnerRow(const SpawnerRow& row) {
+    if (row.kind == SpawnerKind::spider) {
+        if (!row.waveStartMessage.empty()) {
+            event("airdrop_warning", Json{{"wave", row.wave}, {"message", row.waveStartMessage}});
+        }
+        if (row.count <= 0 || row.zombies.empty()) return;
+        const int first = row.columnStart >= 0 ? row.columnStart : cols_ - 1;
+        const int last = row.columnEnd >= 0 ? row.columnEnd : first;
+        const int low = clampInt(std::min(first, last), 0, cols_ - 1);
+        const int high = clampInt(std::max(first, last), 0, cols_ - 1);
+        const int groupSize = std::max(row.groupSize, 1);
+        const auto& type = row.zombies.front().type;
+        for (int index = 0; index < row.count; ++index) {
+            const int targetRow = spawnerRowFor(row);
+            const int targetCol = low + static_cast<int>(spawnerRng_() % static_cast<unsigned>(high - low + 1));
+            const double delay = row.betweenGroups * static_cast<double>(index / groupSize);
+            queueSpawnerZombie(spawnerKindName(row.kind), type, targetRow, centerOf(targetCol), delay, row.fallSeconds);
+        }
+        return;
+    }
     // `spawners.dino`: the sheet names no zombie and no damage, only the row a dinosaur walks
     // down and how long it takes. Letting it eat the lawn would be invented damage, so the sweep
     // is an event and still counts as the arrival it is.
@@ -1127,10 +1591,10 @@ void World::scheduleSpawnerRow(const SpawnerRow& row) {
         const int target = zombie.row >= 0 ? zombie.row : spawnerRowFor(row);
         double delay = 0.0;
         if (row.kind == SpawnerKind::grid) delay = row.waitSeconds * static_cast<double>(index);
-        else if (row.kind == SpawnerKind::storm || row.kind == SpawnerKind::spider) {
+        else if (row.kind == SpawnerKind::storm) {
             delay = row.betweenGroups * static_cast<double>(index);
         }
-        queueSpawnerZombie(row.kind, zombie.type, target, spawnerColumnFor(row), delay);
+        queueSpawnerZombie(spawnerKindName(row.kind), zombie.type, target, spawnerColumnFor(row), delay);
     }
 }
 
@@ -1149,6 +1613,7 @@ void World::tickSpawners() {
                                                  {"row", queued.row}});
             continue;
         }
+        if (queued.fallTicks > 0) zombies_.back().airborneUntil = tick_ + queued.fallTicks;
         ++spawnerSpawned_[queued.kind];
         event("spawner_spawn", Json{{"kind", queued.kind}, {"type", queued.type},
                                     {"row", queued.row}, {"x", queued.x}});
@@ -1156,14 +1621,15 @@ void World::tickSpawners() {
     spawnerQueue_ = std::move(keep);
 }
 
-void World::queueSpawnerZombie(SpawnerKind kind, const std::string& type, int row, double x,
-                               double delaySeconds) {
+void World::queueSpawnerZombie(const std::string& kind, const std::string& type, int row, double x,
+                               double delaySeconds, double fallSeconds) {
     QueuedSpawner queued;
     queued.dueTick = tick_ + ticksOf(delaySeconds > 0.0 ? delaySeconds : 0.0);
-    queued.kind = spawnerKindName(kind);
+    queued.kind = kind;
     queued.type = type;
     queued.row = row;
     queued.x = x;
+    queued.fallTicks = ticksOf(std::max(0.0, fallSeconds));
     spawnerQueue_.push_back(queued);
 }
 
@@ -1191,6 +1657,7 @@ int World::mechanicUnknownInstances() const {
 // ------------------------------------------------------------ player input ---
 std::string World::plant(const std::string& type, int row, int col) {
     if (finished()) return "level finished";
+    if (sunGoal_ > 0) return "collection trial has no cards";
     const auto it = catalog_.plants.find(type);
     // 147 plants carry a content entry; the pack knows 339 original types. A
     // pack-only type is real data, so plant it with the pack's cost/hitpoints
@@ -1206,7 +1673,7 @@ std::string World::plant(const std::string& type, int row, int col) {
     // A1 (T80): a vasebreaker board has no seed bank either. The only plants that reach the lawn are
     // the ones a plant vase hands over (`plantVaseCard`), so buying is refused instead of quietly
     // charging sun for a card the mode does not have.
-    if (vasebreaker_) return "no seed bank";
+    if (vasebreaker_ && !vaseBossWithSeedBank()) return "no seed bank";
     // The level deck is the authority on what may be planted; the legacy kernel
     // returned "not-in-deck" here and dropping that check let scripts and UI plant
     // anything at all, which also makes a replay's legality unverifiable.
@@ -1214,22 +1681,23 @@ std::string World::plant(const std::string& type, int row, int col) {
         return "not-in-deck";
     }
     if (!inBounds(row, col)) return "cell out of bounds";
-    if (plantAt(row, col)) return "cell occupied";
+    if (plantAt(row, col) || vaseAt(row, col)) return "cell occupied";
     // A grid item (gravestone, puddle) blocks the cell just like a plant does.
-    if (gridItemAt(row, col) != nullptr) return "cell occupied";
+    if (gridItemAt(row, col) != nullptr || moldAt(row, col)) return "cell occupied";
     // S3/A2: a rail cart holds exactly one plant and the cell is the cart's. Planting into it
     // goes through `plantOnCart` (the view and the tests use that), so a plain `plant` on a cart
     // cell is refused instead of stacking a second plant on the same cell.
     if (cartAt(row, col) != nullptr) return "cell occupied";
-    if (cooldown(type) > tick_) return "cooling down";
+    if (!lastStandWaiting_ && cooldown(type) > tick_) return "cooling down";
 
     const PlantStats stats = plantStatsOf(type);
     if (static_cast<double>(sun_) < stats.cost) return "not enough sun";
 
     PlantEntity plant = constructPlant(type, row, col);
-    cooldowns_[type] = tick_ + ticksOf(stats.recharge);
+    if (!lastStandWaiting_) cooldowns_[type] = tick_ + ticksOf(stats.recharge);
     plants_.push_back(plant);
     event("planted", Json{{"type", type}, {"row", row}, {"col", col}, {"id", plant.id}});
+    applyGardenBoost(plant);
     return {};
 }
 
@@ -1251,6 +1719,7 @@ bool World::shovel(int row, int col) {
     // plants, so a blocked cell stayed blocked for the whole level.
     for (auto& item : gridItems_) {
         if (!item.alive || item.row != row || item.col != col) continue;
+        if (item.type == "mold") return false;
         item.alive = false;
         item.hp = 0;
         event("grid_item_removed", Json{{"id", item.id}, {"type", item.type}, {"row", row}, {"col", col}});
@@ -1260,9 +1729,11 @@ bool World::shovel(int row, int col) {
 }
 
 bool World::collect(EntityId id) {
+    if (sunGoal_ > 0 && finished()) return false;
     for (auto it = suns_.begin(); it != suns_.end(); ++it) {
         if (it->id != id) continue;
         addSunToBank(it->value);
+        if (sunGoal_ > 0) ++collectedSuns_;
         event("sun_collected", Json{{"id", id}, {"value", it->value}});
         suns_.erase(it);
         return true;
@@ -1271,6 +1742,90 @@ bool World::collect(EntityId id) {
 }
 
 // ------------------------------------------------------- plant food / fusion ---
+int World::plantFoodCapacity() const {
+    return plantFood_ == nullptr ? 0 : std::clamp(options_.plantFoodCapacity, 0, 5);
+}
+
+bool World::plantFoodPurchaseSuppressed() const {
+    return levelFood_ != nullptr && levelFood_->suppressPurchase;
+}
+
+void World::dropWavePlantFood(int wave) {
+    if (levelFood_ == nullptr || plantFoodCapacity() == 0) return;
+    while (levelFoodWave_ < levelFood_->waves.size() && levelFood_->waves[levelFoodWave_].first <= wave) {
+        const auto [scheduledWave, count] = levelFood_->waves[levelFoodWave_++];
+        const auto before = plantFoodPickups_.size();
+        for (int i = 0; i < count; ++i) {
+            const int row = (scheduledWave + i) % rows_;
+            const int column = std::min(cols_ - 1, std::max(0, cols_ / 2 - i / rows_));
+            dropPlantFood(row, centerOf(column), true);
+        }
+        event("wave_plant_food", Json{{"wave", scheduledWave}, {"requested", count},
+                                      {"dropped", plantFoodPickups_.size() - before}});
+    }
+}
+
+void World::dropPlantFood(int row, double x, bool scheduled) {
+    if (!scheduled && levelFood_ != nullptr && !levelFood_->waves.empty()) return;
+    if (plantFoodCapacity() == 0 || plantFoodPickups_.size() >= 8) return;
+    x = std::clamp(x, 0.5, static_cast<double>(cols_) - 0.5);
+    const EntityId id = nextId_++;
+    plantFoodPickups_.push_back({id, row, x, tick_ + ticksOf(15.0)});
+    event("plant_food_dropped", Json{{"id", id}, {"row", row}, {"x", x}});
+}
+
+bool World::collectPlantFood(EntityId id) {
+    if (finished() || paused() || plantFoodCharges_ >= plantFoodCapacity()) return false;
+    const auto pickup = std::find_if(plantFoodPickups_.begin(), plantFoodPickups_.end(),
+                                    [id](const PlantFoodPickup& item) { return item.id == id; });
+    if (pickup == plantFoodPickups_.end()) return false;
+    plantFoodPickups_.erase(pickup);
+    ++plantFoodCharges_;
+    event("plant_food_collected", Json{{"id", id}, {"charges", plantFoodCharges_}});
+    return true;
+}
+
+bool World::usePlantFood(EntityId id) {
+    if (finished() || lastStandWaiting_ || paused() || plantFoodCharges_ == 0 || !feed(id)) return false;
+    --plantFoodCharges_;
+    return true;
+}
+
+bool World::gardenBoostReady(const std::string& type) const {
+    return plantFood_ != nullptr && !vasebreaker_ && !conveyorLevel() &&
+           options_.gardenBoosts.contains(type) && !gardenBoostsUsed_.contains(type);
+}
+
+void World::applyGardenBoost(const PlantEntity& plant) {
+    if (!gardenBoostReady(plant.type) || !feed(plant.id)) return;
+    gardenBoostsUsed_.insert(plant.type);
+    event("garden_boost_used", Json{{"type", plant.type}, {"id", plant.id}});
+}
+
+bool World::canUseBattleItem(const std::string& item, EntityId id) {
+    if (finished() || paused()) return false;
+    const auto* zombie = zombieById(id);
+    if (zombie == nullptr || !zombie->alive || zombie->airborne(tick_)) return false;
+    if (item == "gust_charge") return !zombie->isBoss;
+    return item == "ice_charge" || item == "shock_charge";
+}
+
+bool World::useBattleItem(const std::string& item, EntityId id) {
+    if (!canUseBattleItem(item, id)) return false;
+    auto* zombie = zombieById(id);
+    event("battle_item_used", Json{{"item", item}, {"id", id}, {"row", zombie->row}, {"x", zombie->x}});
+    if (item == "ice_charge") {
+        zombie->frozenUntil = std::max(zombie->frozenUntil, tick_ + ticksOf(4.0));
+    } else if (item == "gust_charge") {
+        zombie->x = std::min(zombie->x + 2.0, static_cast<double>(cols_) + 0.6);
+        zombie->state = ZombieState::walking;
+        zombie->target = 0;
+    } else {
+        damageZombie(id, 300.0);
+    }
+    return true;
+}
+
 bool World::canFeed(const std::string& type) const {
     return options_.plantfood && plantFood_ != nullptr && plantFood_->has(type);
 }
@@ -1320,13 +1875,16 @@ std::vector<PlantFoodState> World::plantFoodStates() const {
     return states;
 }
 
-bool World::tryFuse(EntityId a, EntityId b) {
+bool World::tryFuse(EntityId a, EntityId b, bool requireSun) {
     if (!options_.fusion || fusion_ == nullptr || a == b) return false;
+    if (requireSun && (finished() || paused())) return false;
     PlantEntity* first = plantById(a);
     PlantEntity* second = plantById(b);
     // `plantById` keeps dead entries (removal only clears `alive`) so a stale id from a previous
     // fusion would look alive enough to pair again; both plants must still stand.
     if (first == nullptr || second == nullptr || !first->alive || !second->alive) return false;
+    if (first->protectedPlant || second->protectedPlant || first->stackDepth > 0 || second->stackDepth > 0 ||
+        cartAt(first->row, first->col) != nullptr || cartAt(second->row, second->col) != nullptr) return false;
     // Fusion is a neighbour reaction. The same cell cannot happen (a cell holds one plant),
     // so "same or adjacent" means Chebyshev distance 1, diagonals included.
     if (std::abs(first->row - second->row) > 1 || std::abs(first->col - second->col) > 1) return false;
@@ -1343,6 +1901,7 @@ bool World::tryFuse(EntityId a, EntityId b) {
     const int row = first->row;
     const int col = first->col;
     const double cost = plantStatsOf(recipe->result).cost;
+    if (requireSun && static_cast<double>(sun_) < cost) return false;
     first->alive = false;
     second->alive = false;
     PlantEntity fused = constructPlant(recipe->result, row, col);
@@ -1360,11 +1919,23 @@ bool World::tryFuse(EntityId a, EntityId b) {
 }
 
 // ----------------------------------------------------------------- boss (S5.8) -----
+bool World::vaseBossWithSeedBank() const {
+    // pkg_1557 explicitly activates the chooser, vase arcade and a staged boss together.
+    return vasebreaker_ && options_.laneVariants && bossDefinition_ != nullptr && level_.id == "pirate_41";
+}
+
+const BossDefinition* World::bossDefinitionFor(const ZombieEntity& zombie) const {
+    return zombie.bossOwner == 0 ? bossDefinition_ : bossTable_->find(zombie.type);
+}
+
 void World::trySpawnBoss() {
     if (bossSpawned_ || bossTable_ == nullptr || !bossPick_.spawned()) return;
     // The sheet records *where* the boss stands, not when it arrives; the arrival beat is the
     // end of the wave schedule, which is also the first tick the player has cleared the lawn.
-    if (!director_.allSpawned() || !pendingSpawns_.empty()) return;
+    if (!pendingSpawns_.empty()) return;
+    if (vaseBossWithSeedBank()) {
+        if (!vases_.empty() || !zombies_.empty()) return;
+    } else if (!director_.allSpawned()) return;
     const BossDefinition* boss = bossPick_.kind == BossSelection::Kind::mechanic ? bossPick_.boss : nullptr;
     if (boss != nullptr && !boss->stages.empty()) {
         if (zombies_.size() >= static_cast<std::size_t>(tuning::kMaxZombies)) return;
@@ -1375,9 +1946,10 @@ void World::trySpawnBoss() {
         // `boss` is a behaviour the registry deliberately does not have: `tickBoss` drives this
         // entity instead of the walker families below it.
         zombie.family = "boss";
-        zombie.row = clampInt(boss->spawn.gridY, 0, rows_ - 1);
+        const auto& spawn = bossPick_.placement != nullptr ? *bossPick_.placement : boss->spawn;
+        zombie.row = clampInt(spawn.gridY, 0, rows_ - 1);
         // The sheet gives a grid cell; the kernel stands entities on column centres.
-        zombie.x = static_cast<double>(clampInt(boss->spawn.gridX, 0, cols_ - 1)) + 0.5;
+        zombie.x = centerOf(clampInt(spawn.gridX, 0, cols_ - 1));
         zombie.hp = boss->stages.front().hitPoints;
         zombie.maxHp = zombie.hp;
         // A staged boss neither walks nor eats: its timeline comes from the sheet.
@@ -1401,6 +1973,30 @@ void World::trySpawnBoss() {
                                  {"stages", zombies_.back().bossStages},
                                  {"hp", zombies_.back().hp}});
         activateBossStage(zombies_.back());
+        if (zombie.type == kRiftBoss) startRiftBattery();
+        // Only pkg_1252 activates the two auxiliary modules. The same definitions are present in
+        // pkg_1029, whose level Modules list activates only its body.
+        if (level_.id == "fairy_27" && boss->id == "zombossmech_fairytale") {
+            const auto bodyId = zombie.id;
+            for (int offset : {-1, 1}) {
+                const auto* head = bossTable_->find(offset < 0 ? "zombossmech_fairytale_head1"
+                                                               : "zombossmech_fairytale_head2");
+                if (head == nullptr || !head->usable() ||
+                    zombies_.size() >= static_cast<std::size_t>(tuning::kMaxZombies)) continue;
+                ZombieEntity part = zombie;
+                part.id = nextId_++;
+                part.type = head->id;
+                part.className = head->className;
+                part.bossOwner = bodyId;
+                part.bossStages = static_cast<int>(head->stages.size());
+                part.row = clampInt(zombie.row + offset, 0, rows_ - 1);
+                zombies_.push_back(std::move(part));
+                ++spawned_;
+                event("boss_part_spawned", Json{{"id", zombies_.back().id}, {"owner", bodyId},
+                                                 {"type", head->id}, {"row", zombies_.back().row}});
+                activateBossStage(zombies_.back());
+            }
+        }
         return;
     }
     // The 3 `gargantuar`-marker levels name a plain zombie type: it goes through the normal
@@ -1431,7 +2027,7 @@ void World::trySpawnBoss() {
 }
 
 void World::activateBossStage(ZombieEntity& zombie) {
-    const BossDefinition* boss = bossDefinition_;
+    const BossDefinition* boss = bossDefinitionFor(zombie);
     if (boss == nullptr || zombie.stageIndex < 0 ||
         static_cast<std::size_t>(zombie.stageIndex) >= boss->stages.size()) {
         zombie.bossIdleTicks = 0;
@@ -1444,15 +2040,29 @@ void World::activateBossStage(ZombieEntity& zombie) {
     zombie.bossHp = stage.hitPoints;
     zombie.hp = stage.hitPoints;
     zombie.bossMaxHp = stage.hitPoints;
-    zombie.bossIdleTicks = static_cast<int>(ticksOf(stage.idleMaxSeconds));
+    zombie.maxHp = stage.hitPoints;
+    zombie.bossIdleTicks = sampleBossIdle(stage);
     zombie.bossStunTicks = static_cast<int>(ticksOf(stage.stunSeconds));
+    zombie.bossStageStartTick = tick_;
+    zombie.bossStageReadyTick = tick_ + static_cast<std::uint64_t>(zombie.stageIndex == 0 ? 24 :
+        std::clamp(zombie.bossStunTicks, 30, 84));
+    zombie.bossActionCursor = 0;
+    zombie.bossRepeatsLeft = 0;
+    zombie.bossPendingAction = 0;
+    zombie.bossImpactTick = 0;
+    zombie.bossCastDamage = 0.0;
+    zombie.bossPlayedAction = 0;
+    zombie.bossCastStartTick = 0;
+    zombie.bossRocketFlightTicks = 0;
+    zombie.bossRecoveryStartTick = 0;
+    zombie.bossRecoveryEndTick = 0;
+    zombie.bossCastInterrupted = false;
+    zombie.bossTargets.clear();
     zombie.nextSpecialTick = tick_ + static_cast<std::uint64_t>(std::max(0, zombie.bossIdleTicks));
-    // Count what the sheet declares but the kernel cannot play, once per activation: breath,
-    // imp throws and speaker rays have no column window, so they are data we keep, not data we
-    // pretend to run.
+    // Count action classes that still have no playable implementation for this stage.
     std::vector<std::string> unwired;
     for (const auto& action : stage.actions) {
-        if (action.fire || action.type.empty()) continue;
+        if (action.wired() || action.type.empty()) continue;
         if (std::find(unwired.begin(), unwired.end(), action.type) == unwired.end()) unwired.push_back(action.type);
     }
     if (!unwired.empty()) {
@@ -1468,63 +2078,241 @@ void World::activateBossStage(ZombieEntity& zombie) {
                              {"fireActions", stage.fireActions()}});
 }
 
+int World::sampleBossIdle(const BossStage& stage) {
+    const int first = static_cast<int>(ticksOf(stage.idleMinSeconds));
+    const int last = static_cast<int>(ticksOf(stage.idleMaxSeconds));
+    return first == last ? first : std::uniform_int_distribution<int>(first, last)(bossRng_);
+}
+
+std::size_t World::chooseBossAction(ZombieEntity& zombie, const BossStage& stage) {
+    const auto available = [&zombie](const auto& action) {
+        const auto& excluded = action.board.excludedRows;
+        return action.wired() && std::find(excluded.begin(), excluded.end(), zombie.row) == excluded.end();
+    };
+    const auto& actions = stage.actions;
+    if (zombie.bossRepeatsLeft > 0 && available(actions[zombie.bossActionCursor - 1])) {
+        --zombie.bossRepeatsLeft;
+        return zombie.bossActionCursor;
+    }
+    std::vector<double> weights;
+    weights.reserve(actions.size());
+    std::size_t opening = 0;
+    for (std::size_t index = 0; index < actions.size(); ++index) {
+        const auto& action = actions[index];
+        weights.push_back(available(action) ? action.selectionWeight : 0.0);
+        if (zombie.bossActionCursor == 0 && opening == 0 && action.fire && weights.back() > 0)
+            opening = index + 1;
+    }
+    const auto positive = [](double weight) { return weight > 0; };
+    if (std::none_of(weights.begin(), weights.end(), positive)) {
+        // A sheet containing only zero-weight actions still gets a cycle when none can be drawn.
+        std::transform(actions.begin(), actions.end(), weights.begin(),
+                       [&](const auto& action) { return available(action) ? 1.0 : 0.0; });
+    }
+    const auto candidates = std::count_if(weights.begin(), weights.end(), positive);
+    if (candidates == 0) return 0;
+    if (zombie.bossActionCursor != 0 && candidates > 1) weights[zombie.bossActionCursor - 1] = 0;
+    const auto selected = opening != 0 ? opening :
+        std::discrete_distribution<std::size_t>(weights.begin(), weights.end())(bossRng_) + 1;
+    const auto& action = actions[selected - 1];
+    zombie.bossRepeatsLeft = action.repeatMin == action.repeatMax ? action.repeatMin :
+        std::uniform_int_distribution<int>(action.repeatMin, action.repeatMax)(bossRng_);
+    zombie.bossActionCursor = selected;
+    return selected;
+}
+
 void World::tickBoss(ZombieEntity& zombie) {
-    const BossDefinition* boss = bossDefinition_;
+    const BossDefinition* boss = bossDefinitionFor(zombie);
     if (boss == nullptr || zombie.stageIndex < 0 ||
         static_cast<std::size_t>(zombie.stageIndex) >= boss->stages.size()) {
         return;
     }
+    if (zombie.type == kRiftBoss) tickRiftBattery();
     // Stun first: a stunned boss cannot start a volley, and the sheet's `stunSeconds` is the
     // recovery window after a stage drops, not a second timeline.
     if (zombie.bossStunTicks > 0) {
         --zombie.bossStunTicks;
         return;
     }
+    const BossStage& stage = boss->stages[static_cast<std::size_t>(zombie.stageIndex)];
+    if (zombie.bossPendingAction != 0) {
+        if (zombie.bossRocketFlightTicks > 0 && tick_ == zombie.bossImpactTick - zombie.bossRocketFlightTicks) {
+            event("boss_rocket_launched", Json{{"id", zombie.id}, {"flightTicks", zombie.bossRocketFlightTicks},
+                                               {"impactTick", zombie.bossImpactTick}, {"targets", zombie.bossTargets}});
+        }
+        if (tick_ >= zombie.bossImpactTick) {
+            const auto& action = stage.actions[zombie.bossPendingAction - 1];
+            resolveBossSkill(zombie, action);
+            finishBossCast(zombie, action, false);
+        }
+        return;
+    }
     if (zombie.bossIdleTicks > 0) {
         --zombie.bossIdleTicks;
         if (zombie.bossIdleTicks > 0) return;
     }
-    const BossStage& stage = boss->stages[static_cast<std::size_t>(zombie.stageIndex)];
-    const std::size_t fires = stage.fireActions();
-    if (fires == 0) return;
-    // One volley per idle window: fire every window the stage declares, then re-arm the idle
-    // timer. `idleSeconds.min` is deliberately unused - the sheet's band is a range, and a
-    // deterministic kernel has to pick one end (the upper one, so stages do not stack).
-    std::size_t hits = 0;
-    for (const auto& action : stage.actions) {
-        if (!action.fire) continue;
-        const int low = clampInt(std::min(action.fireMinColumn, action.fireMaxColumn), 0, cols_ - 1);
-        const int high = clampInt(std::max(action.fireMinColumn, action.fireMaxColumn), 0, cols_ - 1);
-        const int span = std::max(1, action.fireRowRange);
-        const int rowHigh = clampInt(zombie.row + span - 1, 0, rows_ - 1);
-        for (auto& plant : plants_) {
-            if (!plant.alive) continue;
-            if (plant.row < zombie.row || plant.row > rowHigh) continue;
-            if (plant.col < low || plant.col > high) continue;
-            damagePlant(plant.id, tuning::kBossFireDamage);
-            ++hits;
-        }
-        event("boss_fire", Json{{"id", zombie.id},
-                                {"stage", zombie.stageIndex},
-                                {"action", action.type},
-                                {"minColumn", low},
-                                {"maxColumn", high},
-                                {"rows", span},
-                                {"row", zombie.row},
-                                {"speed", action.fireSpeed},
-                                {"hitTime", action.fireHitTime},
-                                {"hits", hits}});
+    if (tick_ < zombie.bossStageReadyTick || tick_ < zombie.bossRecoveryEndTick) return;
+    if (const auto selected = chooseBossAction(zombie, stage); selected != 0) {
+        const auto& action = stage.actions[selected - 1];
+        zombie.bossCastDamage = 0.0;
+        prepareBossTargets(zombie, action);
+        zombie.bossRocketFlightTicks = action.fire && zombie.type == kArtilleryBoss && !zombie.bossTargets.empty() ?
+            std::max<std::uint64_t>(12, ticksOf(action.fireHitTime)) : 0;
+        const auto castTicks = zombie.bossRocketFlightTicks > 0 ?
+            32 + zombie.bossRocketFlightTicks : std::max<std::uint64_t>(12, ticksOf(action.castSeconds));
+        const auto [targetRow, targetColumn] = zombie.bossTargets.empty() ? std::pair{-1, -1} : zombie.bossTargets.front();
+        event("boss_skill", Json{{"id", zombie.id}, {"action", action.type}, {"stage", zombie.stageIndex},
+                                 {"actionAlias", action.alias}, {"repeatsLeft", zombie.bossRepeatsLeft},
+                                 {"row", zombie.row}, {"column", static_cast<int>(zombie.x)}, {"castTicks", castTicks},
+                                 {"flightTicks", zombie.bossRocketFlightTicks},
+                                 {"targetRow", targetRow}, {"targetColumn", targetColumn},
+                                 {"targets", zombie.bossTargets}, {"source", action.board.sourceId}});
+        zombie.bossPendingAction = selected;
+        zombie.bossPlayedAction = selected;
+        zombie.bossCastStartTick = tick_;
+        zombie.bossImpactTick = tick_ + castTicks;
+        zombie.bossCastInterrupted = false;
     }
-    zombie.bossIdleTicks = static_cast<int>(ticksOf(stage.idleMaxSeconds));
+    zombie.bossIdleTicks = sampleBossIdle(stage);
     zombie.nextSpecialTick = tick_ + static_cast<std::uint64_t>(std::max(0, zombie.bossIdleTicks));
 }
 
+void World::finishBossCast(ZombieEntity& zombie, const BossStageAction& action, bool interrupted) {
+    zombie.bossPendingAction = 0;
+    zombie.bossCastInterrupted = interrupted;
+    const auto timing = action.playbackTiming();
+    zombie.bossRecoveryStartTick = tick_ + (interrupted ? 0 : timing.impactTicks);
+    zombie.bossRecoveryEndTick = zombie.bossRecoveryStartTick + (interrupted ? 24 : timing.recoveryTicks);
+    if (interrupted) {
+        zombie.bossTargets.clear();
+        zombie.bossRepeatsLeft = 0;
+    }
+}
+
+void World::resolveBossSkill(ZombieEntity& zombie, const BossStageAction& action) {
+    const auto origin = std::pair(zombie.row, zombie.x);
+    if (action.skill == BossSkill::ray) {
+        std::erase_if(zombie.bossTargets, [this](const auto& cell) {
+            const auto* speaker = gridItemAt(cell.first, cell.second);
+            return speaker == nullptr || speaker->type != "boss_resonator";
+        });
+    }
+    int affected = 0;
+    if (action.fire) {
+        for (const auto& [row, col] : zombie.bossTargets) {
+            for (auto& plant : plants_) {
+                if (!plant.alive || plant.row != row || plant.col != col) continue;
+                damagePlant(plant.id, tuning::kBossFireDamage);
+                ++affected;
+            }
+        }
+        event("boss_fire", Json{{"id", zombie.id}, {"stage", zombie.stageIndex}, {"action", action.type},
+                                 {"minColumn", action.fireMinColumn}, {"maxColumn", action.fireMaxColumn},
+                                 {"row", zombie.row}, {"rows", action.fireRowRange}, {"speed", action.fireSpeed},
+                                 {"hitTime", action.fireHitTime}, {"hits", affected}});
+    } else if (action.skill == BossSkill::summon || action.skill == BossSkill::dinosaur) {
+        const bool dinosaur = action.skill == BossSkill::dinosaur;
+        if (dinosaur) affected += resolveBossBoardSkill(zombie, action);
+        const auto pick = [this](int low, int high) {
+            return std::uniform_int_distribution<int>(low, std::max(low, high))(bossRng_);
+        };
+        const bool pointsBudget = action.summonPointsMax > 0;
+        int points = pointsBudget ? pick(action.summonPointsMin, action.summonPointsMax) : 0;
+        const int count = pointsBudget ? 32 : pick(action.summonMin, action.summonMax);
+        const int lowRow = dinosaur && !zombie.bossTargets.empty() ? zombie.bossTargets.front().first :
+                           action.minRow >= 0 ? clampInt(action.minRow, 0, rows_ - 1) : 0;
+        const int highRow = dinosaur ? lowRow :
+                            action.maxRow >= 0 ? clampInt(action.maxRow, lowRow, rows_ - 1) : rows_ - 1;
+        const int lowCol = action.minColumn >= 0 ? clampInt(action.minColumn, 0, cols_ - 1) : cols_ - 1;
+        const int highCol = action.maxColumn >= 0 ? clampInt(action.maxColumn, lowCol, cols_ - 1) : lowCol;
+        const bool weighted = action.zombieWeights.size() == action.zombieTypes.size();
+        std::vector<int> costs;
+        std::vector<double> candidateWeights;
+        for (std::size_t i = 0; i < action.zombieTypes.size(); ++i) {
+            const auto& type = action.zombieTypes[i];
+            const auto* packed = catalog_.rules ? catalog_.rules->findZombie(type) : nullptr;
+            const auto* local = findZombie(type);
+            if (packed == nullptr && local == nullptr) {
+                costs.push_back(0);
+                candidateWeights.push_back(0.0);
+                continue;
+            }
+            const int cost = packed != nullptr ? static_cast<int>(packed->wavePointCost.value_or(100)) : 100;
+            costs.push_back(std::max(cost, 1));
+            candidateWeights.push_back(weighted ? std::max(action.zombieWeights[i], 0.0) : 1.0);
+        }
+        for (int index = 0; index < count; ++index) {
+            if (pointsBudget) {
+                for (std::size_t i = 0; i < costs.size(); ++i) {
+                    if (costs[i] > points) candidateWeights[i] = 0.0;
+                }
+            }
+            if (std::none_of(candidateWeights.begin(), candidateWeights.end(), [](double weight) { return weight > 0.0; })) break;
+            const auto typeIndex = std::discrete_distribution<std::size_t>(candidateWeights.begin(), candidateWeights.end())(bossRng_);
+            if (pointsBudget) points -= costs[typeIndex];
+            const int row = pick(lowRow, highRow);
+            double x = static_cast<double>(cols_) + 0.6;
+            if (action.minColumn >= 0) x = centerOf(pick(lowCol, highCol));
+            else if (action.columnOffset != 0) {
+                x = centerOf(clampInt(static_cast<int>(zombie.x) + action.columnOffset, 0, cols_ - 1));
+            }
+            queueSpawnerZombie("boss", action.zombieTypes[typeIndex], row, x,
+                                action.intervalSeconds * static_cast<double>(index), action.fallSeconds);
+            const auto entry = std::pair{row, clampInt(static_cast<int>(x), 0, cols_ - 1)};
+            if (std::find(zombie.bossTargets.begin(), zombie.bossTargets.end(), entry) == zombie.bossTargets.end())
+                zombie.bossTargets.push_back(entry);
+            ++affected;
+        }
+    } else if (action.skill == BossSkill::freezeRow || action.skill == BossSkill::laneAttack) {
+        for (auto& plant : plants_) {
+            if (!plant.alive || plant.row != zombie.row || centerOf(plant.col) > zombie.x) continue;
+            if (action.skill == BossSkill::freezeRow) {
+                plant.frozenUntil = std::max(plant.frozenUntil, tick_ + ticksOf(2.0));
+            } else {
+                damagePlant(plant.id, tuning::kBossFireDamage);
+            }
+            ++affected;
+        }
+    } else {
+        affected += resolveBossBoardSkill(zombie, action);
+    }
+    Json details{{"id", zombie.id}, {"action", action.type}, {"stage", zombie.stageIndex},
+                  {"row", zombie.row}, {"affected", affected}, {"targets", zombie.bossTargets}};
+    if (origin != std::pair(zombie.row, zombie.x)) {
+        details["moveFrom"] = {origin.first, origin.second};
+        zombie.bossMoveFromRow = origin.first;
+        zombie.bossMoveFromColumn = origin.second;
+        zombie.bossMoveStartTick = tick_;
+        zombie.bossMoveEndTick = tick_ + action.playbackTiming().impactTicks;
+    }
+    event("boss_skill_resolved", std::move(details));
+}
+
 void World::damageBoss(ZombieEntity& zombie, double amount, bool countsAsKill) {
-    if (amount <= 0) return;
+    if (amount <= 0 || zombie.bossOwner != 0) return;
+    const BossDefinition* boss = bossDefinitionFor(zombie);
+    const BossStageAction* casting = nullptr;
+    if (boss != nullptr && zombie.bossPendingAction != 0) {
+        casting = &boss->stages[static_cast<std::size_t>(zombie.stageIndex)]
+                       .actions[zombie.bossPendingAction - 1];
+        amount *= casting->board.castDamageScale;
+        if (amount <= 0.0) return;
+        zombie.bossCastDamage += amount;
+        if (casting->interruptDamage > 0.0 && zombie.bossCastDamage >= casting->interruptDamage) {
+            finishBossCast(zombie, *casting, true);
+            event("boss_skill_interrupted", Json{{"id", zombie.id}, {"action", casting->type}, {"stage", zombie.stageIndex},
+                                                  {"reason", "damage"}});
+        }
+    }
     zombie.bossHp -= amount;
     zombie.hp = std::max(0.0, zombie.bossHp);
     if (zombie.bossHp > 0) return;
-    const BossDefinition* boss = bossDefinition_;
+    if (casting != nullptr && zombie.bossPendingAction != 0) {
+        event("boss_skill_interrupted", Json{{"id", zombie.id}, {"action", casting->type}, {"stage", zombie.stageIndex},
+                                              {"reason", "stage-ended"}});
+        zombie.bossPendingAction = 0;
+        zombie.bossTargets.clear();
+    }
     const int stages = boss != nullptr ? static_cast<int>(boss->stages.size()) : zombie.bossStages;
     if (boss != nullptr && zombie.stageIndex + 1 < stages) {
         ++zombie.stageIndex;
@@ -1538,9 +2326,24 @@ void World::damageBoss(ZombieEntity& zombie, double amount, bool countsAsKill) {
     zombie.alive = false;
     zombie.state = ZombieState::dying;
     zombie.deathTick = tick_;
-    if (countsAsKill) ++killed_;
+    if (zombie.type == kRiftBoss) {
+        riftBattery_.active = false;
+        riftBattery_.cleared = true;
+        event("rift_battery_secured", Json{{"gems", riftBattery_.gems}, {"goldCoins", riftBattery_.goldCoins},
+                                           {"silverCoins", riftBattery_.silverCoins}, {"sprouts", riftBattery_.sprouts}});
+    }
+    if (laneVariant_ != nullptr && laneVariant_->deathExplosion) deathExplosions_.emplace_back(zombie.row, zombie.x);
+    if (countsAsKill && ++killed_ % 6 == 0) dropPlantFood(zombie.row, zombie.x);
     event("boss_died", Json{{"id", zombie.id}, {"type", zombie.type}, {"stage", zombie.stageIndex},
                             {"stages", zombie.bossStages}});
+    for (auto& part : zombies_) {
+        if (!part.alive || part.bossOwner != zombie.id) continue;
+        part.bossHp = part.hp = 0;
+        part.alive = false;
+        part.state = ZombieState::dying;
+        part.deathTick = tick_;
+        event("boss_part_retired", Json{{"id", part.id}, {"owner", zombie.id}, {"type", part.type}});
+    }
 }
 
 std::vector<BossState> World::bossStates() const {
@@ -1550,6 +2353,72 @@ std::vector<BossState> World::bossStates() const {
         BossState state;
         state.id = zombie.id;
         state.type = zombie.type;
+        state.row = zombie.row;
+        state.column = zombie.x;
+        state.renderRow = zombie.row;
+        state.renderColumn = zombie.x;
+        if (zombie.bossMoveEndTick > tick_) {
+            const double ratio = static_cast<double>(tick_ - zombie.bossMoveStartTick) /
+                                 static_cast<double>(zombie.bossMoveEndTick - zombie.bossMoveStartTick);
+            const double progress = ratio * ratio * (3 - 2 * ratio);
+            state.renderRow = std::lerp(static_cast<double>(zombie.bossMoveFromRow), state.renderRow, progress);
+            state.renderColumn = std::lerp(zombie.bossMoveFromColumn, state.renderColumn, progress);
+        }
+        const auto phase = [&](BossPhase value, std::uint64_t start, std::uint64_t end) {
+            state.phase = value;
+            state.phaseElapsedTicks = tick_ - start;
+            state.phaseTotalTicks = end - start;
+        };
+        if (zombie.bossStageReadyTick > tick_) {
+            phase(zombie.stageIndex == 0 ? BossPhase::arrival : BossPhase::transition,
+                  zombie.bossStageStartTick, zombie.bossStageReadyTick);
+        }
+        const auto* boss = bossDefinitionFor(zombie);
+        if (boss != nullptr && zombie.bossPlayedAction != 0 &&
+            (zombie.bossPendingAction != 0 || zombie.bossRecoveryEndTick > tick_)) {
+            const auto& action = boss->stages[static_cast<std::size_t>(zombie.stageIndex)]
+                                     .actions[zombie.bossPlayedAction - 1];
+            if (zombie.bossPendingAction != 0) {
+                phase(BossPhase::windup, zombie.bossCastStartTick, zombie.bossImpactTick);
+                state.castRemainingTicks = zombie.bossImpactTick - tick_;
+                state.canInterrupt = action.interruptDamage > 0 && action.board.castDamageScale > 0;
+                if (zombie.bossRocketFlightTicks > 0) {
+                    const auto launchTick = zombie.bossImpactTick - zombie.bossRocketFlightTicks;
+                    state.rocketInFlight = tick_ >= launchTick;
+                    if (state.rocketInFlight) state.rocketFlightElapsedTicks = tick_ - launchTick;
+                }
+            } else if (zombie.bossCastInterrupted) {
+                phase(BossPhase::interrupted, zombie.bossRecoveryStartTick, zombie.bossRecoveryEndTick);
+            } else if (tick_ < zombie.bossRecoveryStartTick) {
+                phase(BossPhase::impact, zombie.bossImpactTick, zombie.bossRecoveryStartTick);
+            } else {
+                phase(BossPhase::recovery, zombie.bossRecoveryStartTick, zombie.bossRecoveryEndTick);
+            }
+            const auto timing = action.playbackTiming();
+            const auto end = zombie.bossImpactTick + timing.impactTicks + timing.recoveryTicks;
+            const auto playhead = zombie.bossCastInterrupted ? zombie.bossRecoveryStartTick : tick_;
+            state.actionElapsedTicks = playhead - zombie.bossCastStartTick;
+            state.actionTotalTicks = end - zombie.bossCastStartTick;
+            state.rocketFlightTicks = zombie.bossRocketFlightTicks;
+            state.castAction = action.type;
+            state.targets = zombie.bossTargets;
+            if (action.skill == BossSkill::gust || action.skill == BossSkill::fan ||
+                action.skill == BossSkill::laneAttack || action.skill == BossSkill::freezeRow) {
+                state.targets.clear();
+                for (const auto& [row, origin] : zombie.bossTargets) {
+                    const int from = action.skill == BossSkill::gust ? std::max(0, action.minColumn) : 0;
+                    const int to = action.skill == BossSkill::gust ?
+                        (action.maxColumn < 0 ? cols_ - 1 : std::min(cols_ - 1, action.maxColumn)) :
+                        action.skill == BossSkill::fan ? origin - 1 : static_cast<int>(zombie.x - .5);
+                    for (int col = from; col <= std::min(cols_ - 1, to); ++col)
+                        state.targets.emplace_back(row, col);
+                }
+            }
+            if (!zombie.bossTargets.empty()) {
+                state.targetRow = zombie.bossTargets.front().first;
+                state.targetColumn = zombie.bossTargets.front().second;
+            }
+        }
         state.stageIndex = zombie.stageIndex;
         state.stages = zombie.bossStages;
         state.hp = zombie.bossHp;
@@ -1559,6 +2428,76 @@ std::vector<BossState> World::bossStates() const {
         out.push_back(std::move(state));
     }
     return out;
+}
+
+bool World::tickRangedZombie(ZombieEntity& zombie) {
+    const auto* rule = rangedZombieRule(zombie.type);
+    if (rule == nullptr) return false;
+    const std::string_view action(rule->action);
+    if (zombie.rangedImpactTick != 0) {
+        if (tick_ < zombie.rangedImpactTick) return true;
+        const int column = zombie.rangedTargetColumn;
+        zombie.rangedImpactTick = 0;
+        zombie.rangedTargetColumn = -1;
+        int affected = 0;
+        const auto hit = [&](PlantEntity& plant, double damage) {
+            damagePlant(plant.id, damage);
+            ++affected;
+        };
+        auto* target = plantAt(zombie.row, column);
+        if (action == "frost_lob") {
+            for (auto& plant : plants_) {
+                if (!plant.alive || std::abs(zombie.row - plant.row) > 1 || std::abs(column - plant.col) > 1)
+                    continue;
+                plant.chilledUntil = std::max(plant.chilledUntil, tick_ + ticksOf(3.0));
+                hit(plant, &plant == target ? rule->damage : 40.0);
+            }
+        } else if (target != nullptr) {
+            if (action == "reed_chain") {
+                std::set<EntityId> hitPlants;
+                auto* link = target;
+                for (int hop = 0; hop <= 3 && link != nullptr; ++hop) {
+                    hitPlants.insert(link->id);
+                    hit(*link, rule->damage * (link->wetUntil > tick_ ? 1.25 : 1.0));
+                    PlantEntity* next = nullptr;
+                    for (auto& plant : plants_) {
+                        if (!plant.alive || hitPlants.contains(plant.id) ||
+                            std::abs(plant.col - link->col) > 1 || std::abs(plant.row - link->row) > 1) continue;
+                        if (next == nullptr || plant.id < next->id) next = &plant;
+                    }
+                    link = next;
+                }
+            } else {
+                if (action == "lotus_drop") target->wetUntil = std::max(target->wetUntil, tick_ + ticksOf(5.0));
+                hit(*target, rule->damage);
+                if (action == "draft_gust") {
+                    if (auto* nearby = plantAt(zombie.row, column - 1); nearby != nullptr) hit(*nearby, rule->damage);
+                }
+            }
+        }
+        event("zombie_ranged_impact", Json{{"id", zombie.id}, {"type", zombie.type}, {"attack", rule->action},
+                                            {"row", zombie.row}, {"column", column}, {"affected", affected}});
+        return true;
+    }
+    if (tick_ < zombie.nextSpecialTick) return false;
+    const PlantEntity* target = nullptr;
+    for (const auto& plant : plants_) {
+        const double distance = zombie.x - centerOf(plant.col);
+        if (!plant.alive || plant.row != zombie.row || distance <= tuning::kEatRangeCols || distance > rule->range)
+            continue;
+        if (target == nullptr || plant.col > target->col ||
+            (plant.col == target->col && plant.stackDepth > target->stackDepth)) target = &plant;
+    }
+    if (target == nullptr) return false;
+    zombie.state = ZombieState::walking;
+    zombie.target = 0;
+    zombie.rangedImpactTick = tick_ + ticksOf(rule->flight);
+    zombie.rangedTargetColumn = target->col;
+    zombie.nextSpecialTick = tick_ + ticksOf(rule->interval);
+    event("zombie_ranged_cast", Json{{"id", zombie.id}, {"type", zombie.type}, {"attack", rule->action},
+                                     {"row", zombie.row}, {"x", zombie.x}, {"targetRow", target->row},
+                                     {"targetColumn", target->col}, {"impactTick", zombie.rangedImpactTick}});
+    return true;
 }
 
 bool World::spawnZombie(const std::string& type, int row) {
@@ -1584,7 +2523,8 @@ bool World::spawnZombieAt(const std::string& type, int row, double x) {
     // JSON only names 55; a type that exists only in the pack is still real
     // data, so spawn it from the pack instead of refusing it.
     const content::ZombieType* packed = catalog_.rules ? catalog_.rules->findZombie(type) : nullptr;
-    if (it == catalog_.zombies.end() && packed == nullptr) return false;
+    const bool ranged = rangedZombieRule(type) != nullptr;
+    if (it == catalog_.zombies.end() && packed == nullptr && !ranged) return false;
     if (inZombieLoop_) {
         // Called from a zombie behaviour while `tickZombies` iterates `zombies_`:
         // defer the insert to `flushPendingSpawns` at the end of that loop.
@@ -1607,6 +2547,7 @@ bool World::spawnZombieAt(const std::string& type, int row, double x) {
     zombie.family = std::move(family);
     zombie.row = row;
     zombie.x = x;
+    zombie.spawnColumn = x;
     if (it != catalog_.zombies.end()) {
         const auto& def = it->second;
         zombie.hp = def.hp > 0 ? def.hp : 190;
@@ -1614,13 +2555,24 @@ bool World::spawnZombieAt(const std::string& type, int row, double x) {
         zombie.eatDps = def.eatDps > 0 ? def.eatDps : 100;
         // Armor is not summed here any more: S5.11 builds the layer stack below, which reads the
         // same `def.armor` numbers when the sheet has no bridge for this zombie.
-    } else {
+    } else if (packed != nullptr) {
         zombie.hp = packed->hitpoints.value_or(190);
         if (zombie.hp <= 0) zombie.hp = 190;
         zombie.speed = packed->speed.value_or(0.185);
         if (zombie.speed <= 0) zombie.speed = 0.185;
         zombie.eatDps = packed->eatDps.value_or(100);
         if (zombie.eatDps <= 0) zombie.eatDps = 100;
+    } else {
+        zombie.hp = 190.0;
+        zombie.speed = .185;
+        zombie.eatDps = 100.0;
+    }
+    if (challenge_ == ChallengeMode::outsize) {
+        const double scale = outsizeScale();
+        zombie.hp *= scale < 1.0 ? .75 : 1.5;
+        zombie.speed *= scale < 1.0 ? 1.4 : .82;
+        event("outsize_spawn", Json{{"id", zombie.id}, {"size", scale}, {"hp", zombie.hp},
+                                   {"speed", zombie.speed}});
     }
     zombie.maxHp = zombie.hp;
     zombie.spawnTick = tick_;
@@ -1734,7 +2686,7 @@ ZombieEntity* World::zombieById(EntityId id) {
 ZombieEntity* World::firstZombieAhead(int row, double from, double range) {
     ZombieEntity* best = nullptr;
     for (auto& zombie : zombies_) {
-        if (!zombie.alive || zombie.row != row) continue;
+        if (!zombie.alive || zombie.airborne(tick_) || zombie.row != row) continue;
         if (zombie.x < from - tuning::kShotBehindToleranceCols) continue; // already walked past
         if (zombie.x - from > range) continue;
         if (!best || zombie.x < best->x) best = &zombie;
@@ -1745,6 +2697,8 @@ ZombieEntity* World::firstZombieAhead(int row, double from, double range) {
 void World::damagePlant(EntityId id, double amount) {
     auto* plant = plantById(id);
     if (!plant || !plant->alive) return;
+    if (amount > 0 && (!plant->damagePulse || tick_ - *plant->damagePulse >= 12))
+        plant->damagePulse = tick_;
     plant->hp -= amount;
     if (plant->hp > 0) return;
     plant->hp = 0;
@@ -1778,6 +2732,9 @@ void World::damagePlant(EntityId id, double amount) {
 
 int World::requiredProtectedPlants() const {
     if (mechanics_ == nullptr) return 0;
+    if (const auto* profile = activeMutatorProfile(); profile != nullptr &&
+        std::any_of(profile->objectives.begin(), profile->objectives.end(),
+                    [](const auto& goal) { return goal.kind == "protect" && !goal.required; })) return 0;
     // C55: never ask for more survivors than actually stand. On every shipped level the stacks now
     // reach the sheet's own number, so this is the sheet's value; it only differs on a board whose
     // cells are blocked by grid items, where `protectClamped()` says the level is zero-tolerance.
@@ -1805,7 +2762,9 @@ int World::mowersLeft() const {
 
 void World::damageZombie(EntityId id, double amount, bool ignoreArmor, bool countsAsKill) {
     auto* zombie = zombieById(id);
-    if (!zombie || !zombie->alive) return;
+    if (!zombie || !zombie->alive || zombie->airborne(tick_)) return;
+    if (amount > 0 && (!zombie->damagePulse || tick_ - *zombie->damagePulse >= 12))
+        zombie->damagePulse = tick_;
     if (zombie->isBoss && zombie->bossStages > 0) {
         damageBoss(*zombie, amount, countsAsKill);
         return;
@@ -1857,8 +2816,47 @@ void World::damageZombie(EntityId id, double amount, bool ignoreArmor, bool coun
     zombie->alive = false;
     zombie->state = ZombieState::dying;
     zombie->deathTick = tick_;
-    if (countsAsKill) ++killed_;
+    if (laneVariant_ != nullptr && laneVariant_->deathExplosion) deathExplosions_.emplace_back(zombie->row, zombie->x);
+    if (countsAsKill) {
+        if (++killed_ % 6 == 0) dropPlantFood(zombie->row, zombie->x);
+        if (mutatorMeasure_) {
+            const auto* packed = catalog_.rules ? catalog_.rules->findZombie(zombie->type) : nullptr;
+            const double points = packed ? packed->wavePointCost.value_or(100.0) : 100.0;
+            mutatorScore_ += static_cast<std::uint64_t>(std::clamp(points, 1.0, 10000.0) * 100);
+        }
+    }
     event("zombie_died", Json{{"id", id}, {"type", zombie->type}, {"row", zombie->row}, {"x", zombie->x}});
+}
+
+void World::resolveDeathExplosions() {
+    const auto& profile = *laneVariant_;
+    // The mode sheet specifies damage by target type. A blast reaches the surrounding cells.
+    for (std::size_t index = 0; index < deathExplosions_.size(); ++index) {
+        const auto [row, x] = deathExplosions_[index];
+        const auto inBlast = [row, x](int targetRow, double targetX) {
+            return std::abs(targetRow - row) <= 1 && std::abs(targetX - x) <= 1.05;
+        };
+        event("zombie_death_explosion", Json{{"row", row}, {"x", x}, {"radius", 1.05},
+                                             {"zombieDamage", profile.explosionZombieDamage},
+                                             {"plantDamage", profile.explosionPlantDamage},
+                                             {"gridDamage", profile.explosionGridDamage}});
+        if (profile.explosionZombieDamage > 0.0) {
+            for (const auto& zombie : zombies_) {
+                if (zombie.alive && inBlast(zombie.row, zombie.x)) damageZombie(zombie.id, profile.explosionZombieDamage);
+            }
+        }
+        if (profile.explosionPlantDamage > 0.0) {
+            for (const auto& plant : plants_) {
+                if (plant.alive && inBlast(plant.row, centerOf(plant.col))) damagePlant(plant.id, profile.explosionPlantDamage);
+            }
+        }
+        if (profile.explosionGridDamage > 0.0) {
+            for (auto& item : gridItems_) {
+                if (item.alive && inBlast(item.row, centerOf(item.col))) damageGridItem(item, profile.explosionGridDamage);
+            }
+        }
+    }
+    deathExplosions_.clear();
 }
 
 void World::removePlant(EntityId id) {
@@ -1881,14 +2879,138 @@ void World::removeZombie(EntityId id) {
     event("zombie_removed", Json{{"id", id}, {"type", zombie->type}});
 }
 
-void World::explode(int row, double x, double radius, double damage, double splash) {
+void World::plantStrikeZombie(EntityId id, double amount, EntityId sourcePlant) {
+    const auto* source = plantById(sourcePlant);
+    if (source != nullptr) {
+        if (const auto* factor = mutatorFactor(source->type); factor != nullptr) amount *= factor->damage;
+    }
+    const auto element = source != nullptr && elementRules_ != nullptr
+        ? elementRules_->plantElement(source->type, findPlant(source->type)) : std::string{};
+    strikeZombie(id, amount, element);
+}
+
+void World::applyZombieCondition(ZombieEntity& zombie, std::string_view kind, double seconds) {
+    if (seconds <= 0) return;
+    bool newlyActive = false;
+    if (kind == "freeze") {
+        newlyActive = zombie.frozenUntil <= tick_;
+        zombie.frozenUntil = std::max(zombie.frozenUntil, tick_ + ticksOf(seconds));
+    } else if (kind == "chill") {
+        newlyActive = zombie.slowUntilTick <= static_cast<double>(tick_);
+        zombie.slowUntilTick = static_cast<double>(tick_) + seconds / tuning::kStepSeconds;
+    }
+    if (mutatorMeasure_ && newlyActive && zombie.alive) ++mutatorConditions_[std::string(kind)];
+}
+
+void World::strikeZombie(EntityId id, double amount, std::string_view element) {
+    if (elementRules_ == nullptr) {
+        damageZombie(id, amount);
+        return;
+    }
+    auto* zombie = zombieById(id);
+    if (zombie == nullptr || !zombie->alive || zombie->airborne(tick_)) return;
+    if (elementRules_->attachmentSeconds(element) <= 0.0) {
+        damageZombie(id, amount * (zombie->vulnerableUntil > tick_ ? zombie->physicalMultiplier : 1.0));
+        return;
+    }
+    const auto attach = [this](ZombieEntity& target, std::string_view name) {
+        if (name == "wind") return;
+        const auto expiry = tick_ + ticksOf(elementRules_->attachmentSeconds(name));
+        const auto existing = std::find_if(target.elements.begin(), target.elements.end(),
+                                           [&](const auto& entry) { return entry.first == name; });
+        if (existing == target.elements.end()) target.elements.emplace_back(std::string(name), expiry);
+        else existing->second = std::max(existing->second, expiry);
+    };
+    const ElementReaction* reaction = nullptr;
+    std::string attached;
+    if (tick_ >= zombie->elementReactionReady) {
+        for (const auto& entry : zombie->elements) {
+            if (entry.second <= tick_) continue;
+            reaction = elementRules_->reaction(element, entry.first);
+            if (reaction == nullptr) continue;
+            attached = entry.first;
+            break;
+        }
+    }
+    if (reaction == nullptr) {
+        attach(*zombie, element);
+        damageZombie(id, amount);
+        return;
+    }
+    zombie->elementReactionReady = tick_ + ticksOf(2.0);
+    const bool directionalHeat = element == "fire" && (attached == "water" || attached == "ice") ||
+                                 attached == "fire" && (element == "water" || element == "ice");
+    const auto consumed = [&](std::string_view name) {
+        if (directionalHeat) return name == attached;
+        return std::find(reaction->clear.begin(), reaction->clear.end(), name) != reaction->clear.end();
+    };
+    std::erase_if(zombie->elements, [&](const auto& entry) { return consumed(entry.first); });
+    if (!consumed(element)) attach(*zombie, element);
+    double multiplier = reaction->multiplier;
+    const auto& directional = reaction->directional;
+    if (directional.value("attack", std::string{}) == element &&
+        directional.value("attached", std::string{}) == attached) {
+        multiplier = directional.value("mult", multiplier);
+    }
+    if (element == "fire" && attached == "water") multiplier = 1.5;
+    const int row = zombie->row;
+    const double x = zombie->x;
+    event("element_reaction", Json{{"id", id}, {"type", zombie->type}, {"attack", element},
+                                   {"attached", attached}, {"name", reaction->name}, {"row", row}, {"x", x}});
+    damageZombie(id, amount * multiplier);
+    for (const auto& effect : reaction->effects) {
+        const auto kind = effect.value("type", std::string{});
+        if (kind == "freeze") {
+            applyZombieCondition(*zombie, "freeze", effect.at("seconds").get<double>());
+        } else if (kind == "vulnerable") {
+            zombie->vulnerableUntil = std::max(zombie->vulnerableUntil, tick_ + ticksOf(effect.at("seconds").get<double>()));
+            zombie->physicalMultiplier = 1.0 + effect.at("mult").get<double>();
+        } else if (kind == "aoe" || kind == "spread") {
+            const bool electricity = (element == "thunder" && attached == "water") ||
+                                     (element == "water" && attached == "thunder");
+            for (auto& other : zombies_) {
+                if (!other.alive || other.airborne(tick_) || std::abs(other.row - row) > 1 ||
+                    std::abs(std::floor(other.x) - std::floor(x)) > 1.0) continue;
+                if (kind == "spread") {
+                    if (other.id != id) {
+                        const auto spread = effect.at("element").get<std::string>();
+                        const bool conflicting = std::any_of(other.elements.begin(), other.elements.end(),
+                            [&](const auto& state) { return state.second > tick_ && state.first != spread; });
+                        if (conflicting) {
+                            std::erase_if(other.elements, [&](const auto& state) { return state.first != spread; });
+                        } else {
+                            attach(other, spread);
+                        }
+                        damageZombie(other.id, 10.0);
+                    }
+                    continue;
+                }
+                if (electricity) {
+                    if (other.id == id || std::none_of(other.elements.begin(), other.elements.end(),
+                            [this](const auto& state) { return state.first == "water" && state.second > tick_; }))
+                        continue;
+                }
+                const auto& damage = effect.at("damage");
+                const auto burst = damage.is_number() ? damage.get<double>() : std::min(amount, effect.at("cap").get<double>());
+                damageZombie(other.id, burst); // secondary damage never recursively triggers reactions
+            }
+        }
+    }
+}
+
+void World::explode(int row, double x, double radius, double damage, double splash,
+                    EntityId sourcePlant) {
+    const auto before = killed_;
     for (auto& zombie : zombies_) {
-        if (!zombie.alive) continue;
+        if (!zombie.alive || zombie.airborne(tick_)) continue;
         if (std::abs(zombie.row - row) > 1) continue;
         if (std::abs(zombie.x - x) > radius) continue;
         const double factor = zombie.row == row ? 1.0 : (splash > 0 ? splash : 0.0);
         if (factor <= 0) continue;
-        damageZombie(zombie.id, damage * factor);
+        plantStrikeZombie(zombie.id, damage * factor, sourcePlant);
+    }
+    if (const auto* source = plantById(sourcePlant); source != nullptr) {
+        event("plant_blast", Json{{"id", sourcePlant}, {"type", source->type}, {"defeats", killed_ - before}});
     }
     // S5.13: an explosion also clears grid items in its cell radius - that is the whole point of
     // "墓碑可被炸". Rows are handled like zombies: full damage on the blast row, `splash` on the
@@ -1911,6 +3033,7 @@ EntityId World::spawnShot(int row, double x, double damage, const std::string& p
     shot.id = nextId_++;
     shot.row = row;
     shot.x = x;
+    shot.launchX = x;
     shot.damage = damage;
     shot.speed = tuning::kShotSpeedColsPerSec;
     shot.pierce = pierce;
@@ -1924,6 +3047,7 @@ EntityId World::spawnShot(int row, double x, double damage, const std::string& p
     // `spawnOffsetsApplied`, so "every shot in this level is lifted" and "none is" differ.
     if (const PlantEntity* shooter = plantById(owner); shooter != nullptr) {
         noteSpawnOffsetApplied(spawnOffsetsTable().launchYPixels(shooter->type));
+        if (elementRules_ != nullptr) shot.element = elementRules_->plantElement(shooter->type, findPlant(shooter->type));
     }
     shot.speed = tuning::kShotSpeedColsPerSec;
     shot.hitRadius = tuning::kShotHitRadius;
@@ -1956,16 +3080,30 @@ EntityId World::spawnShot(int row, double x, double damage, const std::string& p
     } else if (projectiles_ && !projectileType.empty() && notedProjectiles_.insert(projectileType).second) {
         event("projectile_unknown", Json{{"projectile", projectileType}, {"row", row}, {"x", x}});
     }
+    if (const auto* shooter = plantById(owner); shooter != nullptr) {
+        if (const auto* def = findPlant(shooter->type); spec != nullptr && def != nullptr && def->raw.is_object()) {
+            const auto overrideSpeed = def->raw.find("projectile_speed");
+            if (overrideSpeed != def->raw.end() && overrideSpeed->is_number() && overrideSpeed->get<double>() > 0.0) {
+                shot.speed = overrideSpeed->get<double>();
+                if (shot.lobbed) shot.landX = x + shot.speed * tuning::kLobFlightSeconds;
+            }
+        }
+        if (const auto* factor = mutatorFactor(shooter->type); factor != nullptr) {
+            shot.damage *= factor->damage;
+            shot.splashDamage *= factor->damage;
+            shot.slow *= factor->condition;
+        }
+    }
     shots_.push_back(shot);
     // Presentation-only hook (T38 audio): the engine never plays sounds, but it must say when a
     // shot and a sun came into being, otherwise the audio layer can only guess from health deltas.
     // Events are not part of hash(), so adding them cannot move a single existing hash.
-    event("shot_fired", Json{{"id", shot.id}, {"row", row}, {"x", x},
+    event("shot_fired", Json{{"id", shot.id}, {"owner", owner}, {"row", row}, {"x", x},
                              {"projectile", projectileType}, {"damage", shot.damage}});
     return shot.id;
 }
 
-EntityId World::spawnSun(double x, int row, int value) {
+EntityId World::spawnSun(double x, int row, int value, bool producedByPlant) {
     if (suns_.size() >= static_cast<std::size_t>(tuning::kMaxSuns)) return 0;
     SunEntity sun;
     sun.id = nextId_++;
@@ -1975,11 +3113,16 @@ EntityId World::spawnSun(double x, int row, int value) {
     sun.value = value;
     sun.expires = tick_ + static_cast<std::uint64_t>(tuning::kSunLifetimeTicks);
     suns_.push_back(sun);
+    if (mutatorMeasure_ && producedByPlant) mutatorProducedSun_ += value;
     event("sun_spawned", Json{{"id", sun.id}, {"row", row}, {"x", x}, {"value", value}});
     return sun.id;
 }
 
 void World::event(const std::string& type, Json details) {
+    if (mutatorMeasure_ && type == "planted") {
+        const auto count = std::count_if(plants_.begin(), plants_.end(), [](const auto& plant) { return plant.alive; });
+        mutatorPeakPlants_ = std::max(mutatorPeakPlants_, static_cast<int>(count));
+    }
     events_.push_back(Json{{"tick", tick_}, {"type", type}, {"details", std::move(details)}});
 }
 
@@ -2030,6 +3173,7 @@ std::uint64_t World::hash() const {
         }
     };
     std::ostringstream out;
+    if (nightMode()) out << "night;";
     out << tick_ << '|' << status_ << '|' << sun_ << '|' << director_.spawnedWaves() << '|' << zombies_.size()
         << '|' << plants_.size() << '|' << shots_.size() << '|' << suns_.size() << '|' << nextId_ << '|'
         << spawned_ << '|' << killed_ << '|' << removed_ << '|' << quantize(skySunTimer_) << '|'
@@ -2046,6 +3190,9 @@ std::uint64_t World::hash() const {
         if (plant.plantFoodTicks > 0 || plant.plantFoodArmed) {
             out << 'f' << plant.plantFoodTicks << ',' << (plant.plantFoodArmed ? 1 : 0) << ';';
         }
+        if (plant.chilledUntil > tick_ || plant.wetUntil > tick_)
+            out << 'w' << plant.chilledUntil << ',' << plant.wetUntil << ';';
+        if (plant.frozenUntil > tick_) out << 'i' << plant.frozenUntil << ';';
     }
     // S5.13: grid items and the belt's hand decide what can be planted next, so both are state.
     // Appended only when they exist, which keeps every non-mechanics level byte-identical.
@@ -2072,6 +3219,27 @@ std::uint64_t World::hash() const {
     // Fusion changes what stands on the lawn, so the count belongs in the hash; it is only
     // mixed in once something fused, which keeps pre-S5 baselines byte-identical.
     if (fusions_ > 0) out << 'G' << fusions_ << ';';
+    if (lastStandWaiting_ || combatStartTick_ != 0) out << 'L' << lastStandWaiting_ << ',' << combatStartTick_ << ';';
+    if (challenge_ != ChallengeMode::none) {
+        out << "CH" << static_cast<int>(challenge_) << ',' << challengeCompleted_ << ','
+            << challengeTarget_ << ',' << challengeDuration_ << ';';
+        for (const auto id : guardsAhead_) out << 'a' << id << ';';
+        for (const auto& [cell, rooting] : rooting_)
+            out << 'n' << cell.first << ',' << cell.second << ',' << rooting.first << ',' << rooting.second << ';';
+    }
+    if (tideMode()) out << "WP" << tideColumn_ << ',' << drainedTideColumn_ << ',' << tideDrainedUntil_ << ','
+                        << tidePumpReadyTick_ << ';';
+    for (const auto col : chargedColumns_) out << "CR" << col << ';';
+    for (const auto& [row, x] : deathExplosions_) out << 'E' << row << ',' << quantize(x) << ';';
+    if (plantFoodCapacity() > 0) {
+        out << 'F' << plantFoodCapacity() << ',' << plantFoodCharges_ << ';';
+        if (levelFood_ != nullptr && !levelFood_->waves.empty()) out << 'K' << levelFoodWave_ << ';';
+        for (const auto& pickup : plantFoodPickups_)
+            out << 'f' << pickup.id << ',' << pickup.row << ',' << quantize(pickup.x) << ',' << pickup.expires << ';';
+    }
+    for (const auto& type : options_.gardenBoosts) {
+        out << 'g' << type << ',' << gardenBoostsUsed_.contains(type) << ';';
+    }
     for (const auto& zombie : zombies_) {
         out << 'Z' << zombie.id << ',' << zombie.row << ',' << quantize(zombie.x) << ',' << quantize(zombie.hp) << ','
             << quantize(zombie.armorHp) << ',' << static_cast<int>(zombie.state) << ','
@@ -2081,8 +3249,24 @@ std::uint64_t World::hash() const {
         // exactly as it did before S5.8.
         if (zombie.isBoss && zombie.bossStages > 0) {
             out << 'B' << zombie.stageIndex << ',' << zombie.bossStages << ',' << quantize(zombie.bossHp) << ','
-                << zombie.bossIdleTicks << ',' << zombie.bossStunTicks << ';';
+                << zombie.bossIdleTicks << ',' << zombie.bossStunTicks << ',' << zombie.bossStageReadyTick << ','
+                << zombie.bossRecoveryEndTick << ';';
+            if (zombie.bossActionCursor > 0 || zombie.bossPendingAction > 0) {
+                out << 'b' << zombie.bossActionCursor << ',' << zombie.bossRepeatsLeft << ','
+                    << zombie.bossPendingAction << ',' << zombie.bossImpactTick << ','
+                    << quantize(zombie.bossCastDamage) << ';';
+                for (const auto& [row, col] : zombie.bossTargets) out << '(' << row << ',' << col << ')';
+            }
         }
+        if (zombie.airborne(tick_)) out << 'D' << zombie.airborneUntil << ';';
+        if (zombie.frozenUntil > tick_) out << 'F' << zombie.frozenUntil << ';';
+        if (zombie.bossRallyUntil > tick_) out << 'j' << zombie.bossRallyUntil << ';';
+        if (zombie.vulnerableUntil > tick_) {
+            out << 'v' << zombie.vulnerableUntil << ',' << quantize(zombie.physicalMultiplier) << ';';
+        }
+        for (const auto& [element, expires] : zombie.elements) out << 'e' << element << ',' << expires << ';';
+        if (zombie.elementReactionReady > tick_) out << 'E' << zombie.elementReactionReady << ';';
+        if (zombie.rangedImpactTick != 0) out << 's' << zombie.rangedImpactTick << ',' << zombie.rangedTargetColumn << ';';
         // S5.11: per-layer hit points are state only once a zombie carries more than one layer
         // (kongfu_armor3's three cloths, mausoleum_drunk's five jars). A single layer is fully
         // described by `armorHp`, so single-layer zombies keep the pre-S5.11 hash byte for byte.
@@ -2096,6 +3280,13 @@ std::uint64_t World::hash() const {
         out << 'S' << shot.id << ',' << shot.row << ',' << quantize(shot.x) << ',' << quantize(shot.damage) << ','
             << quantize(shot.speed) << ',' << shot.pierce << ',' << quantize(shot.splash) << ','
             << quantize(shot.slow) << ',' << shot.owner << ';';
+        if (!shot.element.empty()) out << 's' << shot.element << ';';
+        for (const auto target : shot.hitZombies) out << 'h' << target << ';';
+    }
+    for (const auto& queued : spawnerQueue_) {
+        if (queued.kind != "spawners.spider" && queued.kind != "boss") continue;
+        out << 'd' << queued.kind << ',' << queued.type << ',' << queued.row << ',' << quantize(queued.x) << ','
+            << queued.dueTick << ',' << queued.fallTicks << ';';
     }
     for (const auto& sun : suns_) {
         out << 'U' << sun.id << ',' << quantize(sun.x) << ',' << sun.row << ',' << sun.value << ',' << sun.expires
@@ -2103,6 +3294,8 @@ std::uint64_t World::hash() const {
     }
     for (const auto& mower : mowers_) {
         out << 'M' << mower.row << ',' << quantize(mower.x) << ',' << mower.state << ';';
+        if (mower.refills != 0 || mower.repairUntil != 0)
+            out << 'm' << mower.refills << ',' << mower.repairUntil << ';';
     }
     // S3/A2: a cart's cell, position and rider decide what can happen next. Written only when a
     // level has carts, so every non-rail baseline keeps its old hash byte for byte.
@@ -2112,6 +3305,13 @@ std::uint64_t World::hash() const {
     }
     // The generator's state is the only record of future random draws; without it
     // two worlds that will pick different rows can hash the same.
+    if (bossDefinition_ != nullptr && bossSpawned_) out << 'r' << bossRng_;
+    if (riftEncounter() && bossSpawned_) {
+        out << 'G' << riftBattery_.active << ',' << riftBattery_.cleared << ',' << riftBattery_.gems << ','
+            << riftBattery_.goldCoins << ',' << riftBattery_.silverCoins << ',' << riftBattery_.sprouts << ';';
+        for (const auto charge : riftChargeTicks_) out << charge << ',';
+        out << riftBatteryRng_;
+    }
     out << 'R' << rng_;
     mix(out.str());
     return value;
@@ -2133,16 +3333,29 @@ Snapshot World::snapshot() const {
     snap.plants.reserve(plants_.size());
     for (const auto& plant : plants_) {
         PlantView view{plant.id, plant.type, plant.family, plant.row, plant.col, plant.hp, plant.maxHp,
-                       plant.born, 0};
-        view.stackDepth = plant.stackDepth;
+                       plant.born, 0, plant.stackDepth, plant.damagePulse};
         for (const auto& slot : plant.slots) view.busyTicks = std::max(view.busyTicks, slot.remainingTicks);
         snap.plants.push_back(view);
     }
     snap.zombies.reserve(zombies_.size());
     for (const auto& zombie : zombies_) {
-        snap.zombies.push_back(ZombieView{zombie.id, zombie.type, zombie.className, zombie.family, zombie.row,
-                                          zombie.x, zombie.hp, zombie.maxHp, zombie.armorHp,
-                                          zombie.state == ZombieState::eating});
+        ZombieView view{zombie.id, zombie.type, zombie.className, zombie.family, zombie.row,
+                        zombie.x, zombie.hp, zombie.maxHp, zombie.armorHp, zombie.state == ZombieState::eating,
+                        zombie.damagePulse, zombie.deathTick, 0.0, {}, zombie.frozenUntil > tick_, true};
+        if (zombie.airborne(tick_)) {
+            view.airborneProgress = static_cast<double>(zombie.airborneUntil - tick_) /
+                                    static_cast<double>(zombie.airborneUntil - zombie.spawnTick);
+        }
+        for (const auto& [element, expires] : zombie.elements) {
+            if (expires > tick_) view.elements.push_back(element);
+        }
+        if (laneVariant_ != nullptr && laneVariant_->invisible) {
+            // The original Invisighoul objects have empty parameters. Use a short reveal
+            // after hits, plus enemies in contact with plants, so players get readable feedback.
+            view.visible = zombie.isBoss || !zombie.alive || zombie.state == ZombieState::eating ||
+                           (zombie.damagePulse && tick_ - *zombie.damagePulse < ticksOf(1.0));
+        }
+        snap.zombies.push_back(std::move(view));
     }
     snap.shots.reserve(shots_.size());
     for (const auto& shot : shots_) {
@@ -2181,7 +3394,7 @@ void World::layVases() {
     std::vector<std::pair<int, int>> spill;
     for (int row = 0; row < rows_; ++row) {
         for (int col = 0; col < cols_; ++col) {
-            if (excluded(row, col)) continue;
+            if (excluded(row, col) || gridItemAt(row, col) != nullptr) continue;
             if (col >= lowColumn && col <= highColumn) {
                 band.emplace_back(row, col);
             } else {
@@ -2278,8 +3491,7 @@ World::VaseBreak World::breakVase(int row, int col) {
         break;
     case VaseContent::collectible:
         ++vaseTally_.collectibles;
-        // The only collectable the shipped sheet names is `plantfood`, which is not sun; it is
-        // reported as a pickup and counted, not converted into a currency the sheet never gave.
+        if (vase.payload == "plantfood") dropPlantFood(vase.row, centerOf(vase.col), true);
         event("vase_pickup", Json{{"kind", "collectible"}, {"value", vase.payload}, {"sun", 0}});
         break;
     case VaseContent::sun:

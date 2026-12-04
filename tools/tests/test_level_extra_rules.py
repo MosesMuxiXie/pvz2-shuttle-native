@@ -259,7 +259,7 @@ class ShippedRulesTests(unittest.TestCase):
 
         self.assertEqual(self.table["counts"]["night"], blocked("night"))
         self.assertEqual(self.table["counts"]["boardGrid"], blocked("boardGrid"))
-        self.assertEqual(self.table["counts"]["mutators"], blocked("mutators"))
+        self.assertEqual(self.table["counts"]["mutators"], blocked("mutators") + blocked("mutators.maxSun"))
         self.assertEqual(self.table["counts"]["frost"], blocked("events.frost"))
         self.assertEqual(self.table["counts"]["tide"], blocked("events.tide"))
         self.assertEqual(self.table["counts"]["strength"], blocked("events.strength"))

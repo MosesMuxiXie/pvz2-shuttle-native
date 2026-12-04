@@ -18,6 +18,8 @@
 
 #include "catalog.hpp"  // pathUtf8
 #include "daily_view.hpp"
+#include "offline_trials.hpp"
+#include "rewards.hpp"
 
 #ifdef PVZ_ENABLE_DESKTOP
 #include <SDL3/SDL.h>
@@ -120,7 +122,7 @@ void testRewardLines() {
     check(gems.reward.find("10") != std::string::npos &&
               gems.reward.find("宝石") != std::string::npos,
           "10 gems must read as 10 宝石, got " + gems.reward);
-    check(!gems.payable, "gems have no sink or source here, the row must not promise payment");
+    check(gems.payable, "gems can be credited to the wallet");
 
     const DailyRow& mints = pick(model, "WIN_SINGLE_JOUST_MATCH_DQ");
     check(mints.reward.find("薄荷币") != std::string::npos,
@@ -131,7 +133,7 @@ void testRewardLines() {
     for (const DailyRow& row : model.rows) {
         if (row.payable) ++payable;
     }
-    check(payable == 5, "5 of the 11 rows pay coins only, counted " + std::to_string(payable));
+    check(payable == 10, "10 rows award coins or gems, counted " + std::to_string(payable));
 }
 
 void testDisabledClosesTheRow() {
@@ -218,24 +220,195 @@ void testLocalJsonShape() {
     const Json local = dailyLocalJson(model);
     std::set<std::string> keys;
     for (auto it = local.begin(); it != local.end(); ++it) keys.insert(it.key());
-    const std::set<std::string> expected{"date", "open", "claimable", "note", "rows"};
+    const std::set<std::string> expected{"date", "open", "claimable", "tracked", "note", "rows"};
     check(keys == expected, "the local JSON keys drifted from the agreed set");
     check(local["date"] == "2026-11-29", "the local block must carry the day");
     check(local["open"] == 11, "open must be 11 on a known day");
-    check(local["claimable"] == 5, "five rows have a coins-only reward, got " +
-                                       std::to_string(local["claimable"].get<int>()));
+    check(local["claimable"] == 0 && local["tracked"] == 6, "fresh save has six tracked tasks to earn");
     check(local["rows"].size() == 11, "every row needs a local verdict");
     for (const Json& row : local["rows"]) {
-        check(row.contains("open") && row.contains("payable") && row.contains("claimable"),
-              "a row must publish open/payable/claimable");
-        check(row["claimable"] == (row["open"].get<bool>() && row["payable"].get<bool>()),
-              "claimable must be open && payable");
+        check(!row["claimable"].get<bool>(), "a task first needs to be earned");
     }
     const std::string note = local["note"].get<std::string>();
     check(note.find("本地日历") != std::string::npos, "the note must name the local calendar, got " +
                                                          note);
     check(note.find("服务器") == std::string::npos,
           "no note may hand the schedule to a remote authority, got " + note);
+}
+
+void testClaimAndReload() {
+    const std::string day = "2026-11-29";
+    const std::string nextDay = "2026-11-30";
+    DailyModel model = shipped();
+    addOfflineTrials(model);
+    applyLocalCalendar(model, day);
+    Progress save;
+    check(!claimDailyReward(model, "trial_reserve", save), "do not award a trial before a win");
+    save.daily[day].trialWins.insert("trial_reserve");
+    save.daily[day].adventureWins = 2;
+    check(!claimDailyReward(model, "DAILY_5_ADVENTURE_DQ", save), "use the task threshold");
+    check(!claimDailyReward(model, "STORE_BUY_SKU_FREE_GIFT_DQ", save), "ignore unknown objectives");
+    check(claimDailyReward(model, "DAILY_2_ADVENTURE_DQ", save) && save.gems == 1,
+          "credit the shipped adventure reward in gems");
+    check(claimDailyReward(model, "trial_reserve", save) && save.coins == 400,
+          "credit the trial reward in coins");
+
+#ifdef PVZ_ENABLE_DESKTOP
+    const auto renderPath = gTemp / "daily-render-claims-roundtrip.json";
+    saveProgress(renderPath, save, 1);
+    save = loadProgress(renderPath);
+#else
+    const fs::path path = gTemp / "daily-claims-roundtrip.json";
+    saveProgress(path, save, 1);
+    save = loadProgress(path);
+#endif
+    check(save.coins == 400 && save.gems == 1 && save.daily.at(day).trialWins.contains("trial_reserve"),
+          "wins and both balances survive reopening");
+    check(!claimDailyReward(model, "PLANT_SEED_IN_ZEN_GARDEN_DQ", save), "an empty garden earns no reward");
+    check(plantGardenPot(save, 0, "peashooter", 12345, day), "a real planting advances the daily task");
+    check(claimDailyReward(model, "PLANT_SEED_IN_ZEN_GARDEN_DQ", save) && save.gems == 2,
+          "a planted pot earns the garden task reward");
+    check(!claimDailyReward(model, "PLANT_SEED_IN_ZEN_GARDEN_DQ", save), "cannot claim planting twice");
+    check(!claimDailyReward(model, "trial_reserve", save), "reopening must not allow duplicate claims");
+    check(!claimDailyReward(model, "DAILY_2_ADVENTURE_DQ", save), "the adventure reward is also unique");
+    applyLocalCalendar(model, nextDay);
+    check(!claimDailyReward(model, "trial_reserve", save), "yesterday's win does not count today");
+    save.daily[nextDay].trialWins.insert("trial_reserve");
+    check(claimDailyReward(model, "trial_reserve", save) && save.coins == 800,
+          "today's win can earn today's reward");
+    applyLocalCalendar(model, "2026-02-29");
+    check(model.open == 0, "reject an invalid day");
+    applyLocalCalendar(model, day);
+    check(!claimDailyReward(model, "trial_reserve", save), "going back to an old date preserves its receipt");
+}
+
+void testSeedPacketsAndShopSupply() {
+    const std::string day = "2026-11-30";
+    DailyModel model = shipped();
+    applyLocalCalendar(model, day);
+    Progress progress;
+    RewardGain earned;
+    earned.seeds.assign(39, "sunflower");
+    applyRewards(progress, earned, day);
+    const auto& seedTask = pick(model, "COLLECT_SEED_PACKETS_40_DQ");
+    check(!claimDailyReward(model, seedTask.id, progress), "39 packets do not meet the target");
+    check(claimDailySupply(progress, day), "claim the local shop supply");
+    check(!claimDailySupply(progress, day), "same-day supply is idempotent");
+    check(progress.daily.at(day).seedPacketsEarned == 40, "count packets even when the plant was already owned");
+    progress = parseProgress(progressToJson(progress), "reward round trip");
+    check(progress.seedPackets.at("sunflower") == 40 && progress.seeds.size() == 1,
+          "the save stores packet counts separately from playable plants");
+    check(claimDailyReward(model, seedTask.id, progress), "the fortieth packet unlocks the reward");
+    check(claimDailyReward(model, "STORE_BUY_SKU_FREE_GIFT_DQ", progress), "the store action unlocks the gift task");
+    check(progress.coins == 3100, "both task amounts and the shop supply are credited");
+    check(!claimDailyReward(model, seedTask.id, progress), "claim the packet task at most once");
+    applyLocalCalendar(model, "2026-12-01");
+    check(!claimDailyReward(model, seedTask.id, progress), "old packets do not count tomorrow");
+    check(claimDailySupply(progress, model.date) && progress.daily.at(model.date).seedPacketsEarned == 1,
+          "the next day starts with its own supply and packet count");
+}
+
+void testWeeklyActivity() {
+    DailyModel model = shipped();
+    addOfflineTrials(model);
+    const std::string end = "2026-12-02";
+    applyLocalCalendar(model, end);
+    check(model.weekStart == "2026-11-30", "the week crosses the month boundary");
+    const auto& weekly = pick(model, "LOCAL_WEEKLY_SPOTLIGHT");
+    const auto mode = weekly.launchTrial;
+    check(!mode.empty(), "weekly activity has a playable variant");
+    Progress progress;
+    progress.daily["2026-11-29"].trialWins.insert(mode);
+    progress.daily["2026-11-30"].trialWins.insert(mode);
+    progress.daily["2026-12-01"].trialWins.insert(mode);
+    check(!claimDailyReward(model, weekly.id, progress), "prior week does not count");
+    progress.daily[end].trialWins.insert(mode);
+    check(claimDailyReward(model, weekly.id, progress) && progress.coins == 750,
+          "three different days count across a month boundary");
+    applyLocalCalendar(model, "2026-12-03");
+    check(!claimDailyReward(model, weekly.id, progress), "one weekly claim across all dates");
+    applyLocalCalendar(model, "2026-12-07");
+    check(!claimDailyReward(model, weekly.id, progress), "next week starts fresh");
+}
+
+void testOfflineCheckInAndFeaturedRotation() {
+    DailyModel model = shipped();
+    addOfflineTrials(model);
+    applyLocalCalendar(model, "2026-12-01");
+    const auto first = pick(model, "LOCAL_FEATURED_TRIAL").launchTrial;
+    check(findOfflineTrial(first) != nullptr, "the date selects a playable featured trial");
+    Progress save;
+    check(claimDailyReward(model, "LOCAL_CHECK_IN", save), "check in with an explicit claim");
+    check(!claimDailyReward(model, "LOCAL_CHECK_IN", save), "check in once per date");
+    check(!claimDailyReward(model, "LOCAL_FEATURED_TRIAL", save), "feature requires a win");
+    BattleOutcome win;
+    win.won = true;
+    check(recordOfflineTrialWin(save, first, model.date, win), "record the real featured win");
+    check(claimDailyReward(model, "LOCAL_FEATURED_TRIAL", save), "credit the featured win");
+    save = parseProgress(progressToJson(save), "featured and check-in round trip");
+    check(!claimDailyReward(model, "LOCAL_CHECK_IN", save), "reopening preserves check-in");
+    applyLocalCalendar(model, "2026-12-02");
+    check(first != pick(model, "LOCAL_FEATURED_TRIAL").launchTrial, "featured trial rotates every day");
+    check(claimDailyReward(model, "LOCAL_CHECK_IN", save), "check in on the next date");
+    check(!claimDailyReward(model, "LOCAL_FEATURED_TRIAL", save), "yesterday's featured win expires");
+}
+
+void testOfflineEpisodeSettlement() {
+    DailyModel model = shipped();
+    addOfflineTrials(model);
+    applyLocalCalendar(model, "2026-12-02");
+    const auto& row = pick(model, "LOCAL_WEEKLY_EPISODE");
+    Progress save;
+    const auto next = [&] {
+        const auto local = dailyLocalJson(model, save);
+        for (const auto& item : local.at("rows")) {
+            if (item.at("id") == row.id) return item.value("launchTrial", std::string{});
+        }
+        return std::string{};
+    };
+    BattleOutcome outcome;
+    const auto first = next();
+    check(findOfflineTrial(first) != nullptr, "episode exposes a playable first stage");
+    check(!recordOfflineTrialWin(save, first, model.date, outcome), "a loss cannot advance an episode");
+    outcome.won = true;
+    check(recordOfflineTrialWin(save, first, model.date, outcome), "first win advances the episode");
+    check(!recordOfflineTrialWin(save, first, model.date, outcome), "replaying cannot advance twice");
+    check(!claimDailyReward(model, row.id, save), "a partial episode pays no completion reward");
+    save = parseProgress(progressToJson(save), "episode round trip");
+    const auto second = next();
+    check(second != first && findOfflineTrial(second), "reopening resumes with stage two");
+    check(recordOfflineTrialWin(save, second, model.date, outcome), "stage two advances the episode");
+    const auto third = next();
+    check(third != first && third != second && findOfflineTrial(third), "stage three is distinct and playable");
+    Progress outOfOrder;
+    check(!recordOfflineTrialWin(outOfOrder, third, model.date, outcome), "do not accept an out-of-order stage");
+    check(recordOfflineTrialWin(save, third, model.date, outcome), "stage three finishes the episode");
+    check(next().empty() && claimDailyReward(model, row.id, save), "a completed episode pays after all stages");
+    check(!claimDailyReward(model, row.id, save), "episode reward is unique in the week");
+    applyLocalCalendar(model, "2026-12-07");
+    check(next() != first && !claimDailyReward(model, row.id, save), "Monday rotates and resets the episode");
+}
+
+void testDailyCompletionRequiresCoreClaims() {
+    DailyModel model = shipped();
+    addOfflineTrials(model);
+    applyLocalCalendar(model, "2026-12-01");
+    const auto& row = pick(model, "COMPLETE_ALL_DAILY_QUESTS_DQ");
+    const auto& featured = pick(model, "LOCAL_FEATURED_TRIAL");
+    Progress save;
+    auto& day = save.daily[model.date];
+    day.adventureWins = 5;
+    day.gardenPlanted = true;
+    day.supplyCollected = true;
+    day.seedPacketsEarned = 40;
+    day.trialWins.insert(featured.launchTrial);
+    check(!claimDailyReward(model, row.id, save), "complete all requires actual claims");
+    for (const auto* id : {"DAILY_2_ADVENTURE_DQ", "DAILY_5_ADVENTURE_DQ",
+                           "PLANT_SEED_IN_ZEN_GARDEN_DQ", "STORE_BUY_SKU_FREE_GIFT_DQ",
+                           "COLLECT_SEED_PACKETS_40_DQ", "LOCAL_FEATURED_TRIAL"})
+        check(claimDailyReward(model, id, save), std::string("claim core objective ") + id);
+    check(claimDailyReward(model, row.id, save), "the six local core claims earn the daily completion reward");
+    check(save.gems == 14 && !claimDailyReward(model, row.id, save), "credit completion exactly once");
 }
 
 void testPageRange() {
@@ -306,11 +479,12 @@ void testRenderWritesPng(const fs::path& assets) {
 
     const Json result = renderDailyHeadless(model, options);
     check(result["screen"] == "daily", "the render must return the same JSON");
-    check(result["total"] == 11, "the render must return total=11");
-    check(result["open"] == 11, "the render must return open=11");
+    check(result["total"] == 19, "render includes all shipped and local rows");
+    check(result["open"] == 19, "render includes 19 scheduled rows");
     check(result.contains("local"), "the render must publish the local block");
     check(result["local"]["date"] == "2026-11-29", "the local block must echo the pinned day");
-    check(result["local"]["claimable"] == 5, "five rows are claimable locally");
+    check(result["local"]["claimable"] == 1 && result["local"]["tracked"] == 14,
+          "a fresh save can check in and work on thirteen other tasks");
     check(fs::is_regular_file(options.snapshot), "the snapshot must be written");
     check(fs::file_size(options.snapshot) > 10 * 1024,
           "a screen with 11 rows of text must exceed 10 KB, got " +
@@ -391,6 +565,12 @@ int run(int argc, char** argv) {
     testLocalCalendarUnknownDateCloses();
     testLocalCalendarKeepsTheSheetsGate();
     testLocalJsonShape();
+    testClaimAndReload();
+    testWeeklyActivity();
+    testOfflineCheckInAndFeaturedRotation();
+    testOfflineEpisodeSettlement();
+    testDailyCompletionRequiresCoreClaims();
+    testSeedPacketsAndShopSupply();
 #ifdef PVZ_ENABLE_DESKTOP
     testRenderWritesPng(assets);
     std::cout << "daily render tests passed\n";

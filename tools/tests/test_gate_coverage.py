@@ -120,6 +120,7 @@ PRODUCTS: tuple[Product, ...] = (
             note="plant_art.py has --check, but tools/check_all.ps1 has no step for it yet (out of this task's scope)",
             covered_by="tools/tests/test_plant_art.py"),
     Product("plantfood_from_pack.json", "plantfood", "compiler"),
+    Product("plantfood_levels.json", "plantfood_levels", "compiler"),
     Product("plantfood_report.md", "plantfood", "report"),
     Product("plants_from_pack.json", "expand", "compiler"),
     Product("projectile_report.md", "projectiles", "report"),

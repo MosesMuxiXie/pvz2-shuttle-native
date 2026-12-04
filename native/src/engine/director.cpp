@@ -69,6 +69,13 @@ Director::Director(const LevelDefinition& level, int rows, std::mt19937& rng) {
     }
 }
 
+void Director::retimeOpening(double seconds) {
+    if (schedule_.empty() || cursor_ != 0 || seconds <= 0) return;
+    const auto previous = schedule_.front().tick;
+    const auto next = ticksOf(seconds);
+    for (auto& spawn : schedule_) spawn.tick = next + (spawn.tick - previous);
+}
+
 std::vector<Spawn> Director::takeDue(std::uint64_t tick) {
     std::vector<Spawn> due;
     while (cursor_ < schedule_.size() && schedule_[cursor_].tick <= tick) {
@@ -76,15 +83,10 @@ std::vector<Spawn> Director::takeDue(std::uint64_t tick) {
         due.push_back(entry);
         if (entry.wave < remaining_.size() && remaining_[entry.wave] > 0) {
             --remaining_[entry.wave];
-            if (remaining_[entry.wave] == 0 && entry.wave + 1 > spawnedWaves_) {
-                spawnedWaves_ = entry.wave + 1;
-            }
         }
         ++cursor_;
     }
-    if (schedule_.empty()) {
-        spawnedWaves_ = waveCount_;
-    }
+    while (spawnedWaves_ < waveCount_ && remaining_[spawnedWaves_] == 0) ++spawnedWaves_;
     return due;
 }
 

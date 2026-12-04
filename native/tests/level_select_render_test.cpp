@@ -7,6 +7,7 @@
 // row, and a loud failure when the font is missing.
 
 #include "level_select_view.hpp"
+#include "level_route.hpp"
 #include "progress.hpp"
 
 #include <SDL3/SDL.h>
@@ -24,6 +25,28 @@
 namespace fs = std::filesystem;
 
 namespace {
+
+void checkRouteGeometry() {
+    pvz::LevelRoute route(175);
+    const auto first = route.node(0);
+    const auto second = route.node(1);
+    if (first.x >= second.x || first.y == second.y)
+        throw std::runtime_error("the first two levels must be consecutive waypoints along an irregular trail");
+    route.beginDrag(890.f);
+    route.dragTo(535.f);
+    if (!route.endDrag(535.f) || route.selected() != 3 ||
+        std::abs(route.node(0).x - (first.x - 355.f)) > 0.1f)
+        throw std::runtime_error("dragging the trail must move its map and focus together");
+    route.select(174);
+    route.step(0.f, true);
+    const auto last = route.node(174);
+    if (route.selected() != 174 || last.x < 410.f || last.x > 1050.f)
+        throw std::runtime_error("the final level must remain navigable and on screen");
+    route.select(-1);
+    route.step(0.f, true);
+    if (route.selected() != 0 || route.node(0).x != first.x)
+        throw std::runtime_error("returning to the first level must restore the beginning of the trail");
+}
 
 void check(bool condition, const std::string& message) {
     if (!condition) throw std::runtime_error("level select render test failed: " + message);
@@ -91,6 +114,12 @@ int main(int argc, char** argv) {
         fs::create_directories(root);
 
         const pvz::Catalog catalog = pvz::loadCatalog(content);
+        checkRouteGeometry();
+        pvz::LevelSelectResult shore;
+        shore.selectedLevel = "beach_1";
+        shore.badges = {"潮汐"};
+        check(pvz::levelSelectJson(shore)["badges"][0]["wired"] == true,
+              "the route must show that the beach's tide is playable");
         check(levelsIn(catalog, "frontyard") > 1, "the fixture needs more than one frontyard level");
 
         // ---- a save that cleared two frontyard levels ----------------------------------------

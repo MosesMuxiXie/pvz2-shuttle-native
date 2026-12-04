@@ -32,9 +32,7 @@ REPO = Path(__file__).resolve().parents[1]
 PROBES: list[dict[str, object]] = [
     {"name": "frontyard_1 5x9", "level": "frontyard_1", "seconds": 240},
     {"name": "frontyard_1 6x10", "level": "frontyard_1", "seconds": 240, "rows": 6, "cols": 10},
-    # `killed` used to include lawn-mower kills, so this probe used to report 30.
-    # Mower kills have their own counter now and the scripted deck really only
-    # shoots down about 15 of the 33 zombies; the rest reach the lane mowers.
+    # This probe counts kills from planted defenses. The lane mowers are counted separately.
     {"name": "frontyard_1 script", "level": "frontyard_1", "seconds": 300,
      "script": "native/tests/scripts/frontyard_1_basic.json", "minKilled": 10},
     {"name": "frontyard_6 5x9", "level": "frontyard_6", "seconds": 300},

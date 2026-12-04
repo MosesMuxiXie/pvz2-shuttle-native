@@ -18,7 +18,7 @@
 
 | 实体 | 客户端字段 | 原版字段 | 关联数 | mapped | packOnly | clientOnly | agree |
 |---|---|---|---|---|---|---|---|
-| plants | cost | Cost | 409 | 44 | 0 | 365 | 42 |
+| plants | cost | Cost | 409 | 44 | 0 | 365 | 41 |
 | plants | hp | Hitpoints | 409 | 44 | 0 | 365 | 42 |
 | plants | almanac_no | IntegerID | 409 | 44 | 0 | 103 | 1 |
 | plants | cooldown | PacketCooldown | 409 | 44 | 0 | 365 | 40 |

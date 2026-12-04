@@ -3,34 +3,148 @@
 #include "assets.hpp"
 #include "audio/audio_runtime.hpp"
 #include "content/model.hpp" // the pack lookups need the complete ContentPack, not catalog.hpp's fwd decl
+#include "dedicated_art.hpp"
+#include "portrait_atlas.hpp"
+#include "offline_trials.hpp"
+#include "battle_setup.hpp"
 #include "drag_plant.hpp"    // T50: drag-to-plant state machine (SDL-free, unit tested)
 #include "engine/armor.hpp"  // S5.11: armor layer -> gear armature
 #include "engine/spawn_offsets.hpp" // C4: SpawnOffset.y -> projectile draw height
+#include "loc.hpp"
+#include "projectile_art.hpp"
+#include "reimagined_ui.hpp"
 #include "sdl_support.hpp"
 #include "text.hpp"
 #include <algorithm>
+#include <array>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
+#include <string_view>
+#include <tuple>
 #include <vector>
 
 namespace pvz {
 namespace {
-// The board rectangle belongs to the stage art: the frontyard sheet frames a 5x9 board at
-// (190,120) with 100x100 cells, but egypt's lawn sits near (215,160) and pirate's deck is only
-// ~470 px wide. These are the frontyard defaults; `applyBoardGeometry()` overrides them per world
-// from `generated/lawn_geometry.json` and leaves them alone when a world is missing there.
+// The stage table supplies per-world board coordinates. These defaults frame the front garden.
 constexpr float kBoardX = 190, kBoardY = 120, kCellW = 100, kCellH = 100;
-constexpr float plantScale = 0.62f;
-constexpr float zombieScale = 0.58f;
-constexpr float armorScale = 0.58f;
+constexpr float kDeckLeft = 150, kDeckRight = 738;
+constexpr float kActorTop = 112, kBoardTop = 157, kBoardBottom = 649;
+constexpr SDL_FRect kTidePumpButton{18, 112, 144, 34};
+constexpr std::uint64_t kAttackTicks = 18;
+constexpr float kPoseFadeTicks = 5;
+constexpr std::uint64_t kExitTicks = 22;
+enum class LawnTool { none, food, fusion, ice, gust, shock };
+struct ToolButton {
+    LawnTool tool;
+    SDL_Keycode key;
+    const char* shortcut;
+    const char* label;
+    const char* item;
+    const char* targetHint;
+};
+constexpr std::array kTools{
+    ToolButton{LawnTool::food, SDLK_E, "E", "能量叶", "", "点击植物使用能量叶。"},
+    ToolButton{LawnTool::fusion, SDLK_F, "F", "融合", "", "选择两株相邻的植物进行融合。"},
+    ToolButton{LawnTool::ice, SDLK_Z, "Z", "凝冰", "ice_charge", "点击一只地面敌人，冻结 4 秒。"},
+    ToolButton{LawnTool::gust, SDLK_X, "X", "风推", "gust_charge", "点击一只地面普通敌人，推远两格。"},
+    ToolButton{LawnTool::shock, SDLK_C, "C", "电击", "shock_charge", "点击一只地面敌人，造成 300 点伤害。"},
+};
+
+SDL_FRect toolBounds(std::size_t index) {
+    return {714.0f + 110.0f * static_cast<float>(index), 668, 104, 45};
+}
+// Crops inside the original atlas shipped under content/visuals.
+constexpr SDL_FRect kKilnArt{109, 78, 490, 437};
+constexpr SDL_FRect kSucculentArt{739, 57, 405, 464};
+constexpr SDL_FRect kIntruderArt{96, 568, 425, 586};
+constexpr SDL_FRect kSweeperArt{633, 697, 582, 432};
+constexpr SDL_FRect kTrolleyArt{25, 98, 1725, 740};
 const SDL_Color cream{244, 236, 205, 255};
 const SDL_Color ink{26, 32, 26, 255};
 const SDL_Color leaf{126, 196, 108, 255};
 const SDL_Color gold{255, 214, 92, 255};
+
+enum class BossEffect { shell, flame, beam, wind, frost, water, movement, leap, drop, portal, supply, rally };
+
+struct BossCue {
+    std::string_view name;
+    BossEffect effect;
+    SDL_Color color;
+};
+
+BossCue bossCue(std::string_view action) {
+    using enum BossEffect;
+    static constexpr std::pair<std::string_view, BossCue> cues[] = {
+        {"ZombieDropActionDefinition", {"投放补给", supply, {153, 241, 159, 255}}},
+        {"ZombieDropZombiesOnBoardActionDefinition", {"空投援军", drop, {224, 181, 118, 255}}},
+        {"ZombieGridItemSpawnActionDefinition", {"布置障碍", drop, {228, 192, 129, 255}}},
+        {"ZombossBeachDiveActionDefinition", {"潜水突袭", water, {105, 220, 239, 255}}},
+        {"ZombossCarpImpActionDefinition", {"鱼跃突袭", water, {116, 184, 247, 255}}},
+        {"ZombossDarkFireBreathActionDefinition", {"烈焰吐息", flame, {250, 155, 74, 255}}},
+        {"ZombossDarkLobFireballsActionDefinition", {"火球抛射", flame, {253, 121, 80, 255}}},
+        {"ZombossDarkWalkActionDefinition", {"换道", movement, {231, 165, 114, 255}}},
+        {"ZombossDinoLaserActionDefinition", {"贯穿光束", beam, {249, 113, 175, 255}}},
+        {"ZombossDinoWalkActionDefinition", {"换道", movement, {202, 198, 153, 255}}},
+        {"ZombossDropSandbagActionDefinition", {"空投沙袋", drop, {240, 202, 141, 255}}},
+        {"ZombossDropZombieActionDefinition", {"投放援军", drop, {214, 192, 131, 255}}},
+        {"ZombossEightiesDropSpeakerActionDefinition", {"架设音箱", drop, {215, 141, 243, 255}}},
+        {"ZombossEightiesFireSpeakerRayActionDefinition", {"共振声束", beam, {181, 147, 250, 255}}},
+        {"ZombossFanPullActionDefinition", {"强风牵引", wind, {145, 221, 205, 255}}},
+        {"ZombossFireActionDefinition", {"火箭齐射", shell, {251, 168, 77, 255}}},
+        {"ZombossFreezingWindRowActionDefinition", {"冰风", frost, {163, 228, 255, 255}}},
+        {"ZombossGoonBlowActionDefinition", {"阵风", wind, {183, 224, 167, 255}}},
+        {"ZombossGoonJumpActionDefinition", {"跃击", leap, {249, 201, 100, 255}}},
+        {"ZombossGoonRushActionDefinition", {"冲锋", movement, {254, 128, 89, 255}}},
+        {"ZombossGoonShootActionDefinition", {"连续散射", shell, {254, 222, 132, 255}}},
+        {"ZombossGoonWalkActionDefinition", {"换道", movement, {228, 189, 148, 255}}},
+        {"ZombossImpCannonActionDefinition", {"发射援军", shell, {211, 181, 126, 255}}},
+        {"ZombossMausoleumHowlingActionDefinition", {"号令提速", rally, {238, 166, 115, 255}}},
+        {"ZombossMausoleumJadeSealActionDefinition", {"玉印封锁", drop, {139, 240, 190, 255}}},
+        {"ZombossMausoleumOrbActionDefinition", {"追踪灵珠", portal, {200, 166, 255, 255}}},
+        {"ZombossRushActionDefinition", {"冲锋", movement, {254, 140, 91, 255}}},
+        {"ZombossSharkMinionAttackActionDefinition", {"激流突袭", water, {103, 196, 238, 255}}},
+        {"ZombossSpawnActionDefinition", {"投放援军", portal, {194, 202, 123, 255}}},
+        {"ZombossSpawnDinoActionDefinition", {"恐龙支援", rally, {232, 200, 107, 255}}},
+        {"ZombossSpawnGlacierColumnActionDefinition", {"冰柱封路", frost, {140, 205, 255, 255}}},
+        {"ZombossSummonActionDefinition", {"召集援军", portal, {169, 221, 135, 255}}},
+        {"ZombossWalkActionDefinition", {"换道", movement, {220, 202, 160, 255}}},
+        {"ZombossWallSummonActionDefinition", {"筑墙", drop, {199, 207, 144, 255}}},
+    };
+    for (const auto& [id, cue] : cues)
+        if (id == action) return cue;
+    return {"领主", rally, {255, 214, 92, 255}};
+}
+
+float bossProgress(const engine::BossState& boss) {
+    if (boss.phaseTotalTicks == 0) return 0;
+    return static_cast<float>(boss.phaseElapsedTicks) / static_cast<float>(boss.phaseTotalTicks);
+}
+
+std::string challengeHint(const engine::World& world) {
+    const auto progress = world.challengeProgress();
+    const auto score = [&] { return std::to_string(progress.current) + " / " + std::to_string(progress.target); };
+    switch (progress.mode) {
+        case engine::ChallengeMode::courier: return "轨道运送 " + score() + " · 将植物装上矿车并送到终点";
+        case engine::ChallengeMode::duel:
+            return "限时擂台 " + score() + " · 剩余 " + std::to_string((progress.remainingTicks + 59) / 60) + " 秒";
+        case engine::ChallengeMode::guard: return "警戒防守 · 敌人越过红线即失败";
+        case engine::ChallengeMode::outsize: return world.outsizeScale() < 1 ? "疾行小队 · 敌人更快，生命更低"
+                                                                            : "重装部队 · 敌人更慢，生命更高";
+        case engine::ChallengeMode::constellation: return "星灯阵 " + score() + " · 同时守住三个标记格";
+        case engine::ChallengeMode::nursery: return "育苗场 " + score() + " · 标记格中的植物需扎根 8 秒";
+        case engine::ChallengeMode::none: break;
+    }
+    if (world.columnGoal() > 0)
+        return "列阵接力 " + std::to_string(world.columnRelays()) + " / " + std::to_string(world.columnGoal()) +
+               " · 同列种满三行，触发叶绿素";
+    return {};
+}
 
 void color(SDL_Renderer* r, Uint8 red, Uint8 green, Uint8 blue, Uint8 alpha = 255) {
     sdl::require(SDL_SetRenderDrawColor(r, red, green, blue, alpha), "set battle color");
@@ -49,6 +163,218 @@ void circle(SDL_Renderer* r, float x, float y, int radius, SDL_Color tint) {
                      "draw battle circle");
     }
 }
+void groundShadow(SDL_Renderer* renderer, float x, float y, float radius, SDL_Color tint) {
+    color(renderer, tint.r, tint.g, tint.b, tint.a);
+    for (int row = -5; row <= 5; ++row) {
+        const float span = radius * std::sqrt(std::max(0.f, 1.f - row * row / 30.f));
+        const float line = y + static_cast<float>(row);
+        sdl::require(SDL_RenderLine(renderer, x - span, line, x + span, line), "draw actor shadow");
+    }
+}
+
+void actorShadow(SDL_Renderer* renderer, float x, float y, float radius, float lift, bool wet) {
+    const float strength = 1 - .72f * std::clamp(lift / 60, 0.f, 1.f);
+    const auto opacity = [strength](int base) { return static_cast<Uint8>(base * strength); };
+    const SDL_Color tone = wet ? SDL_Color{17, 44, 60, 0} : SDL_Color{19, 29, 17, 0};
+    groundShadow(renderer, x + 9 + lift * .18f, y + 3, radius * 1.17f,
+                 {tone.r, tone.g, tone.b, opacity(40)});
+    groundShadow(renderer, x + 3 + lift * .10f, y + 1, radius * .82f,
+                 {tone.r, tone.g, tone.b, opacity(73)});
+    groundShadow(renderer, x + lift * .04f, y - 1, radius * .47f,
+                 {tone.r, tone.g, tone.b, opacity(92)});
+}
+
+std::map<engine::EntityId, float> crowdOffsets(const std::vector<engine::ZombieView>& zombies, float width) {
+    std::vector<const engine::ZombieView*> ordinary;
+    for (const auto& z : zombies)
+        if (z.visible && z.hp > 0 && z.family != "boss") ordinary.push_back(&z);
+    std::sort(ordinary.begin(), ordinary.end(), [](const auto* a, const auto* b) {
+        return std::tie(a->row, a->x, a->id) < std::tie(b->row, b->x, b->id);
+    });
+    std::map<engine::EntityId, float> result;
+    for (std::size_t i = 1; i < ordinary.size(); ++i) {
+        const auto& left = *ordinary[i - 1];
+        const auto& right = *ordinary[i];
+        if (left.row != right.row) continue;
+        const float spread = .20f * width *
+            std::clamp(1.f - static_cast<float>(right.x - left.x) / .30f, 0.f, 1.f);
+        if (spread <= 0) continue;
+        result[left.id] = std::clamp(result[left.id] - spread, -.32f * width, .32f * width);
+        result[right.id] = std::clamp(result[right.id] + spread, -.32f * width, .32f * width);
+    }
+    return result;
+}
+
+SDL_Color projectileTint(std::string_view element, std::string_view attack = {}) {
+    if (element == "fire") return {252, 152, 77, 255};
+    if (element == "ice" || attack == "frost_lob") return {145, 224, 255, 255};
+    if (element == "thunder" || attack == "reed_chain") return {241, 222, 134, 255};
+    if (element == "water" || attack == "lotus_drop") return {98, 191, 248, 255};
+    if (element == "wind" || attack == "draft_gust") return {166, 232, 192, 255};
+    return {161, 232, 95, 255};
+}
+
+void impactFlare(SDL_Renderer* r, float x, float y, float progress, float spread, SDL_Color tint) {
+    tint.a = static_cast<Uint8>(220 * (1 - progress));
+    const float radius = spread * (.25f + .75f * progress);
+    for (int i = 0; i < 7; ++i) {
+        const float angle = static_cast<float>(i) * 6.2831853f / 7 + progress;
+        const float distance = radius * (i % 2 == 0 ? 1.f : .63f);
+        const float sx = x + std::cos(angle) * distance;
+        const float sy = y + std::sin(angle) * distance * .68f;
+        circle(r, sx, sy, i % 2 == 0 ? 3 : 2, tint);
+    }
+    circle(r, x, y, std::max(2, static_cast<int>(radius * .33f)), {tint.r, tint.g, tint.b,
+           static_cast<Uint8>(tint.a / 2)});
+}
+
+void cueLine(SDL_Renderer* renderer, SDL_FPoint from, SDL_FPoint to, SDL_Color tint) {
+    color(renderer, tint.r, tint.g, tint.b, tint.a);
+    sdl::require(SDL_RenderLine(renderer, from.x, from.y, to.x, to.y), "draw boss effect");
+}
+
+template <std::size_t N>
+void bossPanel(SDL_Renderer* renderer, const std::array<SDL_FPoint, N>& points, SDL_Color tint) {
+    const SDL_FColor rgba{tint.r / 255.f, tint.g / 255.f, tint.b / 255.f, tint.a / 255.f};
+    std::array<SDL_Vertex, N> vertices{};
+    for (std::size_t index = 0; index < N; ++index) vertices[index] = {points[index], rgba, {}};
+    std::array<int, (N - 2) * 3> indices{};
+    for (std::size_t triangle = 0; triangle < N - 2; ++triangle) {
+        indices[triangle * 3 + 1] = static_cast<int>(triangle) + 1;
+        indices[triangle * 3 + 2] = static_cast<int>(triangle) + 2;
+    }
+    sdl::require(SDL_RenderGeometry(renderer, nullptr, vertices.data(), static_cast<int>(N),
+                                   indices.data(), static_cast<int>(indices.size())), "draw boss panel");
+}
+
+void drawFallbackGear(SDL_Renderer* renderer, SDL_FPoint center, float size, float angle,
+                      bool metal, Uint8 alpha) {
+    const float cosine = std::cos(angle), sine = std::sin(angle);
+    const auto point = [&](float u, float v) -> SDL_FPoint {
+        return {center.x + size * (u * cosine - v * sine), center.y + size * (u * sine + v * cosine)};
+    };
+    const SDL_Color rim{34, 41, 44, alpha};
+    const auto shell = metal ? SDL_Color{106, 141, 151, alpha} : SDL_Color{179, 110, 54, alpha};
+    const auto glint = metal ? SDL_Color{193, 216, 213, alpha} : SDL_Color{237, 173, 95, alpha};
+    const float crown = metal ? .68f : .35f;
+    bossPanel(renderer, std::array{point(-1, .32f), point(-crown, -.77f), point(crown, -.77f), point(1, .32f)}, rim);
+    bossPanel(renderer, std::array{point(-.85f, .17f), point(-crown * .85f, -.60f),
+                                   point(crown * .85f, -.60f), point(.85f, .17f)}, shell);
+    bossPanel(renderer, std::array{point(-.82f, .11f), point(-crown * .76f, -.52f),
+                                   point(-crown * .35f, -.52f), point(-.39f, .11f)}, glint);
+    bossPanel(renderer, std::array{point(-1, .19f), point(1, .19f), point(.96f, .31f), point(-.96f, .31f)}, glint);
+}
+
+struct ArtilleryRig {
+    SDL_FPoint pivot, muzzle, flightOrigin, landing;
+    float direction = 0;
+    float height = 0;
+    float recoil = 0;
+};
+
+SDL_FPoint alongBarrel(SDL_FPoint from, float angle, float distance, float offset = 0) {
+    return {from.x - std::cos(angle) * distance + std::sin(angle) * offset,
+            from.y + std::sin(angle) * distance + std::cos(angle) * offset};
+}
+
+ArtilleryRig makeArtilleryRig(const engine::BossState& boss, SDL_FPoint feet, SDL_FPoint landing, float unit) {
+    ArtilleryRig rig;
+    rig.pivot = {feet.x - unit * .27f, feet.y - unit * .88f};
+    rig.landing = landing;
+    rig.height = std::clamp((rig.pivot.x - landing.x) * .19f, unit * .65f, unit * 1.45f);
+    const float aimAngle = std::atan2(landing.y - rig.pivot.y - 4 * rig.height,
+                                     std::max(rig.pivot.x - landing.x, unit * .12f));
+    rig.flightOrigin = alongBarrel(rig.pivot, aimAngle, unit * .65f);
+    float aim = 0;
+    if (boss.rocketFlightTicks > 0) {
+        using enum engine::BossPhase;
+        if (boss.phase == windup) {
+            const auto aimTicks = boss.phaseTotalTicks - boss.rocketFlightTicks;
+            aim = aimTicks > 0 ? std::min(1.f, static_cast<float>(boss.phaseElapsedTicks) / static_cast<float>(aimTicks)) : 1;
+        } else if (boss.phase == impact || boss.phase == recovery) {
+            aim = boss.phase == impact ? 1.f : 1.f - bossProgress(boss);
+        }
+        if (boss.rocketInFlight) {
+            const float t = static_cast<float>(boss.rocketFlightElapsedTicks);
+            rig.recoil = std::max(0.f, 1 - t / 13) * std::min(1.f, t / 2) * unit * .15f;
+        }
+    }
+    rig.direction = std::lerp(-.12f, aimAngle, aim * aim * (3 - 2 * aim));
+    rig.muzzle = alongBarrel(rig.pivot, rig.direction, unit * .65f - rig.recoil);
+    return rig;
+}
+
+void drawBossCellEffect(SDL_Renderer* renderer, BossEffect effect, SDL_FPoint at,
+                        float progress, float strength, SDL_Color tint) {
+    using enum BossEffect;
+    tint.a = static_cast<Uint8>(230 * strength);
+    const float spread = 9 + 23 * progress;
+    switch (effect) {
+        case frost:
+            for (int shard = -2; shard <= 2; ++shard) {
+                const float x = at.x + static_cast<float>(shard) * spread * .42f;
+                const float height = 8.f + static_cast<float>(2 - std::abs(shard)) * 6.f;
+                cueLine(renderer, {x - 5, at.y + 5}, {x + 2, at.y - height}, tint);
+                cueLine(renderer, {x + 2, at.y - height}, {x + 6, at.y + 5}, tint);
+            }
+            break;
+        case water:
+        case leap:
+        case movement:
+            groundShadow(renderer, at.x, at.y + 4, spread, {tint.r, tint.g, tint.b, static_cast<Uint8>(tint.a / 2)});
+            for (int piece = -2; piece <= 2; ++piece) {
+                const float x = at.x + static_cast<float>(piece) * spread * .44f;
+                const float height = static_cast<float>(25 - std::abs(piece) * 6);
+                const float y = at.y - std::sin(progress * 3.14159265f) * height;
+                circle(renderer, x, y, 2 + (piece == 0 ? 2 : 0), tint);
+            }
+            break;
+        case wind:
+            for (int streak = 0; streak < 3; ++streak) {
+                const float x = at.x + spread - static_cast<float>(25 + streak * 7) * progress;
+                const float y = at.y - 10 + static_cast<float>(streak * 9);
+                cueLine(renderer, {x - 29, y + 3}, {x, y}, tint);
+                cueLine(renderer, {x - 17, y + 6}, {x + 5, y + 1}, tint);
+            }
+            break;
+        case drop: {
+            const float size = 12 + spread * .5f;
+            const SDL_FRect stamp{at.x - size / 2, at.y - size / 2, size, size};
+            color(renderer, tint.r, tint.g, tint.b, tint.a);
+            sdl::require(SDL_RenderRect(renderer, &stamp), "draw boss drop stamp");
+            cueLine(renderer, {at.x, at.y - 42 * (1 - progress)}, {at.x, at.y - size / 2}, tint);
+            break;
+        }
+        case supply:
+            rect(renderer, at.x - 3, at.y - 14 - spread * .25f, 6, 20, tint);
+            rect(renderer, at.x - 10, at.y - 7 - spread * .25f, 20, 6, tint);
+            break;
+        case portal:
+        case rally:
+            groundShadow(renderer, at.x, at.y, spread, tint);
+            for (int spark = 0; spark < 5; ++spark) {
+                const float rotation = static_cast<float>(spark) * 1.2566371f + progress * 2;
+                circle(renderer, at.x + std::cos(rotation) * spread,
+                       at.y + std::sin(rotation) * spread * .42f - progress * 15, 3, tint);
+            }
+            break;
+        case flame:
+        case shell:
+            for (int spark = 0; spark < 6; ++spark) {
+                const float angle = static_cast<float>(spark) * 1.0471976f;
+                const float height = effect == flame ? -36 * progress : 0;
+                const SDL_FPoint start{at.x + std::cos(angle) * spread * .35f,
+                                       at.y + std::sin(angle) * spread * .35f + height};
+                const SDL_FPoint end{at.x + std::cos(angle) * spread, at.y + std::sin(angle) * spread + height};
+                cueLine(renderer, start, end, tint);
+                circle(renderer, start.x, start.y, 3, tint);
+            }
+            break;
+        case beam:
+            break;
+    }
+}
+
 std::string zhName(const Catalog& catalog, const std::string& type) {
     const auto found = catalog.plants.find(type);
     if (found == catalog.plants.end())
@@ -57,6 +383,22 @@ std::string zhName(const Catalog& catalog, const std::string& type) {
     if (raw != found->second.raw.end() && raw->is_string())
         return raw->get<std::string>();
     return found->second.name.empty() ? type : found->second.name;
+}
+std::string fitLabel(TextRenderer& text, const std::string& label, int size, float width) {
+    if (text.width(label, size) <= width)
+        return label;
+    constexpr char ellipsis[] = "…";
+    std::string shorter = label;
+    while (!shorter.empty()) {
+        std::size_t end = shorter.size() - 1;
+        while (end > 0 && (static_cast<unsigned char>(shorter[end]) & 0xc0) == 0x80)
+            --end;
+        shorter.resize(end);
+        const std::string candidate = shorter + ellipsis;
+        if (text.width(candidate, size) <= width)
+            return candidate;
+    }
+    return {};
 }
 std::string plantArt(const Catalog& catalog, const std::string& type) {
     const auto found = catalog.plants.find(type);
@@ -80,7 +422,8 @@ std::string zombiePopAnim(const Catalog& catalog, const std::string& type) {
     return definition == nullptr ? std::string{} : definition->popAnim;
 }
 std::string firstAnimation(AssetCache& cache, const std::string& model,
-                           std::initializer_list<const char*> candidates, std::string* error = nullptr) {
+                           std::initializer_list<const char*> candidates, std::string* error = nullptr,
+                           bool useDefault = true) {
     if (model.empty())
         return {};
     const auto asset = cache.tryModel(model, {}, error);
@@ -89,7 +432,7 @@ std::string firstAnimation(AssetCache& cache, const std::string& model,
     for (const char* name : candidates)
         if (db::findAnimation(asset.model->armature, name) != nullptr)
             return name;
-    return asset.model->armature.defaultAnimation;
+    return useDefault ? asset.model->armature.defaultAnimation : std::string{};
 }
 // Artwork is optional at runtime: a broken model falls back to the shape stand-in and is
 // reported once, so one bad export never takes the whole battle view down.
@@ -97,6 +440,39 @@ std::string reportOnce(std::set<std::string>& reported, std::string message) {
     if (!message.empty() && reported.insert(message).second)
         std::fprintf(stderr, "warning: %s\n", message.c_str());
     return message;
+}
+
+sdl::Texture loadSupplement(SDL_Renderer* renderer, const std::filesystem::path& file) {
+    std::error_code error;
+    if (std::filesystem::is_regular_file(file, error)) {
+        try {
+            return sdl::texture(renderer, file);
+        } catch (const std::exception& failure) {
+            std::fprintf(stderr, "warning: %s\n", failure.what());
+        }
+    }
+    return sdl::Texture(nullptr, SDL_DestroyTexture);
+}
+
+bool drawSupplement(SDL_Renderer* renderer, SDL_Texture* texture, const SDL_FRect& source,
+                    const ActorPose& pose, float width, float angle = 0) {
+    if (texture == nullptr) return false;
+    const float height = width * source.h / source.w;
+    const SDL_FRect target{pose.x - width * 0.5f, pose.y - height, width, height};
+    const SDL_FPoint pivot{width * 0.5f, height};
+    sdl::require(SDL_SetTextureColorMod(texture, pose.tint.r, pose.tint.g, pose.tint.b), "tint supplement");
+    sdl::require(SDL_SetTextureAlphaMod(texture, static_cast<Uint8>(255 * pose.alpha)), "fade supplement");
+    sdl::require(SDL_RenderTextureRotated(renderer, texture, &source, &target, angle, &pivot, SDL_FLIP_NONE),
+                 "draw supplement");
+    return true;
+}
+
+bool damageFlash(std::uint64_t tick, std::optional<std::uint64_t> hit) {
+    return hit && tick >= *hit && tick - *hit < 6;
+}
+
+float hurtAmount(std::uint64_t tick, std::optional<std::uint64_t> hit) {
+    return hit && tick >= *hit && tick - *hit < 10 ? 1 - static_cast<float>(tick - *hit) / 10.f : 0;
 }
 /// Every reason `World::plant()` can return, plus the empty string for success. Keeping the
 /// mapping here (rather than in the kernel) means the engine never carries UI text.
@@ -149,6 +525,7 @@ std::string clockText(std::uint64_t ticks) {
 /// The seed bank shows the level deck; a level without one falls back to the four cards the
 /// preview has always shipped, because an empty bank leaves the player with nothing to click.
 std::vector<std::string> deckOf(const Catalog& catalog, const LevelDefinition& level) {
+    if (level.id == "trial_light") return {};
     std::vector<std::string> deck;
     for (const auto& card : level.deck)
         if (catalog.plants.find(card) != catalog.plants.end())
@@ -161,7 +538,7 @@ std::vector<std::string> deckOf(const Catalog& catalog, const LevelDefinition& l
     return deck;
 }
 float cardStep(std::size_t count) {
-    return count <= 7 ? 148.0f : std::max(112.0f, 1120.0f / static_cast<float>(count));
+    return count <= 4 ? 148.0f : (kDeckRight - kDeckLeft) / static_cast<float>(count);
 }
 float cardBody(std::size_t count) { return std::min(138.0f, cardStep(count) - 8.0f); }
 std::uint64_t ticksOf(double seconds) {
@@ -219,18 +596,22 @@ const std::map<std::string, BoardRect>& boardTable() {
     return table;
 }
 
-/// A world's stage art. `fullScreen` is true only for the frontyard sheet, which is already
-/// framed for this board; every other world is a 16:9 stage that has to be cover-cropped under
-/// the grid (its lawn sits somewhere else in the frame - egypt's board is 464..824 px wide,
-/// pirate's deck has no green at all).
 struct LawnArt {
     sdl::Texture texture;
-    bool fullScreen = true;
     std::string relative;
 };
 
 LawnArt loadLawn(SDL_Renderer* renderer, const std::filesystem::path& assetRoot,
                  const LevelDefinition& level, const Catalog& catalog) {
+    const auto visuals = level.file.parent_path().parent_path() / "visuals";
+    if (level.world == "pirate") {
+        if (auto art = loadSupplement(renderer, visuals / "harbor.png"))
+            return LawnArt{std::move(art), "visuals/harbor.png"};
+    }
+    if (level.world == "beach") {
+        if (auto art = loadSupplement(renderer, visuals / "reimagined-shore.png"))
+            return LawnArt{std::move(art), "visuals/reimagined-shore.png"};
+    }
     std::string relative = "lawn/frontyard.png";
     const auto world = catalog.worlds.find(level.world);
     if (world != catalog.worlds.end() && !world->second.lawn.empty())
@@ -240,14 +621,17 @@ LawnArt loadLawn(SDL_Renderer* renderer, const std::filesystem::path& assetRoot,
         relative = "lawn/frontyard.png";
         path = assetRoot / relative;
     }
-    if (!std::filesystem::is_regular_file(path))
-        throw std::runtime_error(pathUtf8(path) + ": missing battle lawn");
-    const bool fullScreen = relative == "lawn/frontyard.png";
-    return LawnArt{sdl::texture(renderer, path), fullScreen, relative};
+    if (!std::filesystem::is_regular_file(path)) {
+        if (!std::filesystem::is_regular_file(assetRoot / "ui/font_zh.ttc"))
+            throw std::runtime_error(pathUtf8(path) + ": missing battle lawn and interface assets");
+        return LawnArt{sdl::Texture(nullptr, SDL_DestroyTexture), "procedural"};
+    }
+    return LawnArt{sdl::texture(renderer, path), relative};
 }
 
 /// `神秘埃及 · 第 1 关`, from the catalog rather than the level id.
 std::string sceneTitleOf(const Catalog& catalog, const LevelDefinition& level) {
+    if (findOfflineTrial(level.id)) return level.title;
     std::string name = level.world;
     const auto world = catalog.worlds.find(level.world);
     if (world != catalog.worlds.end() && !world->second.name.empty())
@@ -262,12 +646,18 @@ std::string sceneTitleOf(const Catalog& catalog, const LevelDefinition& level) {
 class BattleScene {
   public:
     BattleScene(const Catalog& catalog, const LevelDefinition& level, const std::filesystem::path& assetRoot,
-                bool headless, const char* title, std::uint32_t seed)
-        : catalog_(catalog), level_(level), world_(std::make_unique<engine::World>(catalog, level, seed)),
-          seed_(seed), display_(headless, title),
+                bool headless, const char* title, std::uint32_t seed, const engine::WorldOptions& options = {})
+        : catalog_(catalog), level_(level), worldOptions_(options),
+          world_(std::make_unique<engine::World>(catalog, level, seed, worldOptions_)),
+          seed_(seed), display_(headless, title), skin_(display_.renderer.get()),
           lawn_(loadLawn(display_.renderer.get(), assetRoot, level, catalog)),
-          sunArt_(sdl::texture(display_.renderer.get(), assetRoot / "ui/sun.png")),
-          panelArt_(sdl::texture(display_.renderer.get(), assetRoot / "ui/panel.png")),
+          sunArt_(loadSupplement(display_.renderer.get(), assetRoot / "ui/sun.png")),
+          standbyArt_(loadSupplement(display_.renderer.get(), level.file.parent_path().parent_path() /
+                                     "visuals/battle-atlas.png")),
+          trolleyArt_(loadSupplement(display_.renderer.get(), level.file.parent_path().parent_path() /
+                                     "visuals/rail-trolley.png")),
+          dedicatedArt_(loadDedicatedArt(display_.renderer.get(), level.file.parent_path().parent_path())),
+          illustrations_(display_.renderer.get(), level.file.parent_path().parent_path()),
           assets_(display_.renderer.get(), assetRoot),
           text_(display_.renderer.get(), assetRoot / "ui/font_zh.ttc"),
           deck_(deckOf(catalog, level)), started_(headless) {
@@ -277,21 +667,26 @@ class BattleScene {
                                               &error);
             reportOnce(reported_, error);
         }
-        plantShoot_["peashooter"] =
-            firstAnimation(assets_, plantModel("peashooter"), {"Shoot", "Idle", "Idle1"});
         message_ = starterHint();
+        opening_ = false;
         sceneTitle_ = sceneTitleOf(catalog, level);
 
-        // P0-3: the grid follows the stage art. A world the table does not cover keeps the
-        // frontyard rectangle, which is exactly what every earlier build drew.
+        // Apply one vertical transform to the measured stage and its grid. First-row actors
+        // need room below the seed bank, and the last row must clear the help strip.
         const auto& table = boardTable();
+        float boardHeight = 5 * kCellH;
         if (const auto found = table.find(level.world); found != table.end()) {
             boardX = found->second.x;
             boardY = found->second.y;
-            cellW = found->second.w / static_cast<float>(found->second.cols);
-            cellH = found->second.h / static_cast<float>(found->second.rows);
+            cellW = found->second.w / static_cast<float>(world_->cols());
+            boardHeight = found->second.h;
             boardMethod_ = found->second.method;
         }
+        const float top = std::clamp(boardY, kBoardTop, kBoardBottom - 240);
+        const float verticalScale = std::min(1.f, (kBoardBottom - top) / boardHeight);
+        lawnRect_ = {0, top - boardY * verticalScale, 1280, 720 * verticalScale};
+        boardY = top;
+        cellH = boardHeight * verticalScale / static_cast<float>(world_->rows());
         previousNs_ = SDL_GetTicksNS();
         // A screenshot run attaches in `headless` mode, which never opens a device: the pixels
         // below stay byte-identical whether or not this build has a sound card.
@@ -306,6 +701,43 @@ class BattleScene {
     void enableSettle() { settleOnFinish_ = true; }
     void beginNow() { started_ = true; }
 
+    void configure(const BattleRunOptions& options) {
+        preferences_ = normalizeBattlePreferences(options.preferences);
+        settlement_ = options.settlement;
+        if (world_->seedSlotsOverride() > 0) level_.seedBank = world_->seedSlotsOverride();
+        items_ = options.items;
+        equippedCostumes_ = options.equippedCostumes;
+        consumeItem_ = options.consumeItem;
+        if (!options.chooseDeck || vaseOnly() || world_->conveyorLevel() ||
+            findOfflineTrial(level_.id) || deck_.empty()) return;
+        loadout_ = battleLoadout(catalog_, level_, deck_, options.ownedPlants);
+        started_ = false;
+        for (const auto& wave : level_.waves) {
+            for (const auto& spawn : wave.zombies) {
+                if (std::find(foes_.begin(), foes_.end(), spawn.type) == foes_.end())
+                    foes_.push_back(spawn.type);
+            }
+        }
+    }
+
+    void settleLoot() {
+        if (!settlement_ || rewards_ || quit_ || !world_->finished()) return;
+        const auto packageField = level_.extra.find("package");
+        const std::string package = packageField != level_.extra.end() && packageField->is_string()
+                                        ? packageField->get<std::string>() : "";
+        rewards_ = settleRewards(RewardTable::shared(), *world_, level_.world, package, *settlement_);
+    }
+
+    RewardGain takeLoot() {
+        return rewards_ ? std::move(*rewards_) : RewardGain{};
+    }
+
+    void pace(std::uint64_t since) const {
+        const auto budget = 1000000000ULL / static_cast<std::uint64_t>(preferences_.frameRate);
+        const auto elapsed = SDL_GetTicksNS() - since;
+        if (elapsed < budget) SDL_DelayNS(budget - elapsed);
+    }
+
     /// Deterministic auto-play for the flow test. It plants a back line in every row and collects
     /// every sun as it lands, then stops on a win, a loss, or the time budget - so a headless run
     /// can never hang on an unwinnable level.
@@ -313,6 +745,7 @@ class BattleScene {
         const auto board = world_->snapshot();
         (void)world_->plant("sunflower", 0, 0);
         (void)world_->plant("peashooter", 0, 1);
+        (void)world_->startLastStand();
         const std::uint64_t limit = ticksOf(seconds);
         for (std::uint64_t i = 0; i < limit && !world_->finished(); ++i) {
             if (i % 30 == 0) {
@@ -329,23 +762,38 @@ class BattleScene {
     }
 
     void reset() {
-        world_ = std::make_unique<engine::World>(catalog_, level_, seed_);
+        world_ = std::make_unique<engine::World>(catalog_, level_, seed_, worldOptions_);
+        rewards_.reset();
         selected_ = -1;
         shovel_ = false;
+        cancelTool();
         drag_.cancel();
         message_ = starterHint();
         // A fresh world starts a fresh event stream, so the old cursor would skip its first wave.
         audioCursor_ = 0;
+        armorDropOrigins_.clear();
+        bites_.clear();
     }
 
     /// What the prompt line says before the first click. A vasebreaker board has no seed bank, so
     /// the "pick a card" wording would point at something that is not there.
     std::string starterHint() const {
+        if (world_->nightMode() && !world_->waitingForLastStand() && !vaseLevel())
+            return "夜间没有天降阳光，产光植物仍能工作。";
+        if (world_->waitingForLastStand()) return "用现有阳光布置防线，准备好后点开战。";
+        if (const auto hint = challengeHint(*world_); !hint.empty()) return hint;
+        if (world_->tideMode()) return "湿地植物行动变慢，开水泵排开一列积水。";
+        if (world_->vaseBossWithSeedBank()) return "布置防线后敲罐。清场后迎战首领。";
         return vaseLevel() ? "敲开草坪上的罐子，看看里面是什么。" : "先点一张卡，再点草坪格子。";
+    }
+
+    const std::vector<std::string>& activeCards() const {
+        return world_->conveyorLevel() ? world_->conveyorCards() : deck_;
     }
 
     /// True while this scene is playing a vasebreaker board.
     bool vaseLevel() const { return world_->vasebreaker(); }
+    bool vaseOnly() const { return vaseLevel() && !world_->vaseBossWithSeedBank(); }
 
     /// The scripted demo the smoke test renders: three plants, all suns collected, 1800 ticks.
     void runDemo() {
@@ -380,25 +828,39 @@ class BattleScene {
         audioCursor_ = consumeAudioEvents(world_->events(), audioCursor_);
         pumpAudio();
         if (!started_ || world_->paused() || world_->finished()) return;
-        world_->advance(std::min(dt, 0.25));
+        world_->advance(std::min(dt, 0.25) * preferences_.speedPercent / 100.0);
+    }
+
+    void drawSunIcon(SDL_Renderer* renderer, const SDL_FRect& box) const {
+        if (sunArt_) {
+            sdl::require(SDL_RenderTexture(renderer, sunArt_.get(), nullptr, &box), "draw sun");
+            return;
+        }
+        const float x = box.x + box.w * .5f;
+        const float y = box.y + box.h * .5f;
+        const int radius = std::max(2, static_cast<int>(std::min(box.w, box.h) * .32f));
+        circle(renderer, x, y, radius, {225, 144, 35, 255});
+        circle(renderer, x, y, radius - 1, {255, 211, 66, 255});
+        circle(renderer, x - 2, y - 2, std::max(1, radius / 3), {255, 243, 157, 255});
     }
 
     void drawFrame() {
         const auto snap = world_->snapshot();
         auto* r = display_.renderer.get();
+        sdl::beginFrame(r);
         color(r, 15, 22, 24);
         sdl::require(SDL_RenderClear(r), "clear battle");
-        if (lawn_.fullScreen) {
-            const SDL_FRect full{0, 0, 1280, 720};
-            sdl::require(SDL_RenderTexture(r, lawn_.texture.get(), nullptr, &full), "draw lawn");
-        } else {
-            // Another world's stage: drawn 1:1, because the board rectangle was measured against
-            // this very sheet (lawn_geometry.json). Cropping it would move the lawn away from the
-            // grid again - the exact defect this replaces.
-            const SDL_FRect full{0, 0, 1280, 720};
-            sdl::require(SDL_RenderTexture(r, lawn_.texture.get(), nullptr, &full), "draw world lawn");
-        }
         sdl::require(SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND), "set blend mode");
+        if (lawn_.texture) {
+            sdl::require(SDL_RenderTexture(r, lawn_.texture.get(), nullptr, &lawnRect_), "draw world lawn");
+        } else {
+            const float width = static_cast<float>(snap.cols) * cellW;
+            const float height = static_cast<float>(snap.rows) * cellH;
+            rect(r, 0, 108, 1280, 553, {42, 63, 57, 255});
+            rect(r, boardX - 10, boardY - 10, width + 20, height + 20, {120, 111, 74, 255});
+            rect(r, boardX, boardY, width, height, {93, 125, 77, 255});
+        }
+        if (world_->nightMode()) rect(r, 0, 108, 1280, 553, SDL_Color{24, 38, 76, 76});
         for (int row = 0; row < snap.rows; ++row)
             for (int col = 0; col < snap.cols; ++col) {
                 const SDL_FRect tile{boardX + static_cast<float>(col) * cellW,
@@ -409,7 +871,46 @@ class BattleScene {
                 }
                 color(r, 20, 44, 24, 56);
                 sdl::require(SDL_RenderRect(r, &tile), "draw tile border");
+                if (world_->waterlogged(col))
+                    rect(r, tile.x + 1, tile.y + 2, tile.w - 2, tile.h - 3, {26, 142, 210, 59});
+                if (world_->columnCharged(col))
+                    rect(r, tile.x + tile.w - 6, tile.y + 3, 4, tile.h - 6, {142, 250, 143, 145});
             }
+        if (world_->challengeProgress().mode == engine::ChallengeMode::guard) {
+            const float x = boardX + static_cast<float>(engine::World::guardLineColumn) * cellW;
+            rect(r, x - 2, boardY, 4, snap.rows * cellH, {253, 105, 71, 215});
+        }
+        for (const auto& [row, col] : world_->challengeCells()) {
+            const float x = boardX + static_cast<float>(col) * cellW;
+            const float y = boardY + static_cast<float>(row) * cellH;
+            rect(r, x + 6, y + 6, cellW - 12, cellH - 12, {230, 180, 61, 48});
+            circle(r, x + 15, y + 13, 6, {250, 203, 91, 255});
+        }
+        for (const auto& item : world_->gridItems()) {
+            if (item.alive && vaseOnly() && item.type.starts_with("gravestone")) {
+                const float x = boardX + (static_cast<float>(item.col) + .5f) * cellW;
+                const float y = boardY + (static_cast<float>(item.row) + .86f) * cellH;
+                const float width = std::min(50.f, cellW * .60f);
+                groundShadow(r, x, y + 1, width * .58f, {25, 30, 30, 100});
+                bossPanel(r, std::array<SDL_FPoint, 4>{{{x - width * .52f, y}, {x - width * .38f, y - 44},
+                              {x + width * .28f, y - 46}, {x + width * .52f, y}}}, {93, 101, 119, 255});
+                rect(r, x - width * .22f, y - 36, width * .42f, 3, {170, 179, 180, 240});
+                continue;
+            }
+            if (!item.alive || item.type != "mold") continue;
+            const float x = boardX + static_cast<float>(item.col) * cellW;
+            const float y = boardY + static_cast<float>(item.row) * cellH;
+            rect(r, x + 2, y + 2, cellW - 4, cellH - 4, {44, 61, 39, 125});
+            for (int i = 0; i < 5; ++i) {
+                const float px = x + cellW * (.18f + .16f * i);
+                const float py = y + cellH * (.23f + .12f * ((i + item.row + item.col) % 4));
+                circle(r, px, py, 7, {127, 149, 83, 135});
+                circle(r, px - 2, py - 2, 3, {191, 187, 111, 145});
+            }
+        }
+        const auto bossStates = worldOptions_.laneVariants || world_->riftEncounter()
+            ? world_->bossStates() : std::vector<engine::BossState>{};
+        for (const auto& boss : bossStates) drawBossWarnings(r, snap, boss);
         // T50: the cell under the pointer while a card is being dragged.
         drawDragPreview();
         // A1 (T80): the vases. Drawn only in vasebreaker mode, so a normal battle frame is byte for
@@ -427,92 +928,304 @@ class BattleScene {
             sdl::require(SDL_RenderFillRect(r, &neck), "draw vase neck");
         }
         const float seconds = static_cast<float>(snap.tick) / 60.0f;
-        for (const auto& p : snap.plants) {
-            // C55: the protect sheet can stack plants on one cell (`lostcity_45` seven of them), so
-            // each one is lifted by its depth instead of being drawn on top of the others. Depth 0
-            // stays exactly where it always was, which is why every level without a stack renders
-            // byte-identically.
-            const float lift = static_cast<float>(p.stackDepth) * 11.0f;
-            const float sideStep = static_cast<float>(p.stackDepth) * 7.0f;
-            const float anchorX = boardX + (static_cast<float>(p.col) + 0.5f) * cellW + sideStep;
-            const float anchorY = boardY + (static_cast<float>(p.row) + 1.0f) * cellH - 14.0f - lift;
-            circle(r, anchorX, anchorY + 2, 30, SDL_Color{12, 26, 12, 70});
-            ActorPose pose;
-            pose.model = plantModel(p.type);
-            pose.x = anchorX;
-            pose.y = anchorY;
-            pose.scale = plantScale;
-            pose.seconds = seconds + static_cast<float>(p.id % 7);
-            const auto idle = plantIdle_.find(p.type);
-            pose.animation = idle == plantIdle_.end() ? std::string{"Idle"} : idle->second;
-            if (p.type == "peashooter") {
-                const auto shoot = plantShoot_.find("peashooter");
-                // `busyTicks` is the ticks left on the plant's next action: the volley is
-                // about to leave when it drops under 16.
-                if (shoot != plantShoot_.end() && p.busyTicks > 0 && p.busyTicks < 16)
-                    pose.animation = shoot->second;
+        std::map<engine::EntityId, std::uint64_t> firingAge;
+        std::vector<const Json*> plantDeaths;
+        std::vector<const Json*> reactions;
+        std::vector<const Json*> deathBlasts, shotImpacts, rangedImpacts, armorDrops;
+        std::map<std::pair<int, int>, std::uint64_t> producedSun;
+        std::set<engine::EntityId> droppedArmor;
+        std::map<engine::EntityId, SDL_FPoint> equipmentHeads;
+        std::map<engine::EntityId, const Json*> rangedCasts;
+        for (auto event = world_->events().rbegin(); event != world_->events().rend(); ++event) {
+            const auto age = snap.tick - event->at("tick").get<std::uint64_t>();
+            if (age >= 90) break;
+            const auto& details = event->at("details");
+            if (event->at("type") == "element_reaction" && age < 54) reactions.push_back(&*event);
+            if (event->at("type") == "zombie_death_explosion" && age < kExitTicks)
+                deathBlasts.push_back(&*event);
+            if (event->at("type") == "shot_fired" && age < kAttackTicks)
+                firingAge.try_emplace(details.value("owner", engine::EntityId{}), age);
+            if ((event->at("type") == "plant_blast" || event->at("type") == "plant_fed") &&
+                age < kAttackTicks)
+                firingAge.try_emplace(details.value("id", engine::EntityId{}), age);
+            if (age < kAttackTicks) {
+                const auto& type = event->at("type").get_ref<const std::string&>();
+                if (type == "support_heal" || type == "support_magnet" || type == "support_pulse")
+                    firingAge.try_emplace(details.at("plant").get<engine::EntityId>(), age);
+                if (type == "sun_spawned" && details.at("row").get<int>() >= 0)
+                    producedSun.try_emplace(std::pair{details.at("row").get<int>(),
+                                                    static_cast<int>(details.at("x").get<double>())}, age);
             }
-            if (drawActor(r, assets_, pose) == 0)
-                circle(r, anchorX, anchorY - 26, 24, SDL_Color{70, 176, 84, 255});
-            if (p.hp < p.maxHp * 0.999) {
-                rect(r, anchorX - 30, anchorY + 6, 60, 5, SDL_Color{22, 34, 20, 190});
-                rect(r, anchorX - 30, anchorY + 6,
-                     static_cast<float>(60.0 * p.hp / std::max(p.maxHp, 1.0)), 5,
-                     SDL_Color{126, 220, 108, 255});
+            if (event->at("type") == "plant_died" && age < kExitTicks)
+                plantDeaths.push_back(&*event);
+            if (event->at("type") == "shot_hit" && age < 16) shotImpacts.push_back(&*event);
+            if (event->at("type") == "zombie_ranged_cast" && snap.tick < details.at("impactTick").get<std::uint64_t>())
+                rangedCasts.try_emplace(details.at("id").get<engine::EntityId>(), &*event);
+            if (event->at("type") == "zombie_ranged_impact" && age < 26) rangedImpacts.push_back(&*event);
+            if (event->at("type") == "armor_dropped" && age < 26) {
+                armorDrops.push_back(&*event);
+                droppedArmor.insert(details.at("id").get<engine::EntityId>());
             }
         }
-        for (const auto& z : snap.zombies) {
-            const float anchorX = boardX + static_cast<float>(z.x) * cellW;
-            const float anchorY = boardY + (static_cast<float>(z.row) + 1.0f) * cellH - 10.0f;
-            circle(r, anchorX, anchorY + 2, 30, SDL_Color{12, 18, 14, 84});
+        const auto spread = crowdOffsets(snap.zombies, cellW);
+        for (const auto& boss : bossStates) drawBossEffects(r, snap, boss);
+        for (const auto& cart : snap.carts) {
             ActorPose pose;
-            pose.model = zombieModel(z.type);
-            pose.x = anchorX;
-            pose.y = anchorY;
-            pose.scale = zombieScale;
-            pose.flip = true;
-            pose.seconds = seconds + static_cast<float>(z.id % 11) * 0.37f;
-            const auto walk = zombieWalkOf(z.type);
-            pose.animation = walk.empty() ? std::string{"Walk"} : walk;
-            const bool armored = z.armor > 0;
-            if (drawActor(r, assets_, pose) == 0)
-                rect(r, anchorX - 18, anchorY - 60, 36, 60, SDL_Color{112, 140, 104, 255});
-            if (armored) {
-                ActorPose gear;
-                gear.model = pose.model;
-                bool metalArmor = false;
-                // S5.11: the bone name now comes from the armor layer, not from the zombie id.
-                gear.armature = zombieArmorArmature(z, metalArmor);
-                gear.scale = armorScale;
-                gear.flip = true;
-                gear.seconds = pose.seconds;
-                float headX = anchorX, headY = anchorY - 120.0f;
-                if (actorBonePosition(assets_, pose, "head", headX, headY)) {
-                    gear.x = headX;
-                    gear.y = headY;
-                } else {
-                    gear.x = anchorX;
-                    gear.y = anchorY - 120.0f;
+            pose.x = boardX + (static_cast<float>(cart.x) + 0.5f) * cellW;
+            pose.y = boardY + (static_cast<float>(cart.row) + 0.95f) * cellH;
+            pose.tint = cart.derailed ? SDL_Color{163, 154, 139, 255} : pose.tint;
+            if (!drawSupplement(r, trolleyArt_.get(), kTrolleyArt, pose,
+                                std::clamp(cellW * 0.94f, 24.0f, 108.0f), cart.derailed ? 12.0f : 0.0f)) {
+                rect(r, pose.x - 26, pose.y - 24, 52, 21, SDL_Color{104, 112, 124, 255});
+                circle(r, pose.x - 13, pose.y - 2, 6, ink);
+                circle(r, pose.x + 13, pose.y - 2, 6, ink);
+            }
+        }
+        bool usedPlantMarker = false;
+        bool usedSupplement = false;
+        std::set<engine::EntityId> fedPlants;
+        if (world_->plantFoodCapacity() > 0) {
+            for (const auto& food : world_->plantFoodStates()) fedPlants.insert(food.plant);
+        }
+        const auto* fusionAnchor = fusionFirst_ == 0 ? nullptr : world_->plantById(fusionFirst_);
+        // Draw from the back lane to the front so tall actors cross a lane edge naturally.
+        for (int lane = 0; lane < snap.rows; ++lane) {
+            for (const auto& p : snap.plants) {
+                if (p.row != lane) continue;
+                // C55: the protect sheet can stack plants on one cell (`lostcity_45` seven of them), so
+                // each one is lifted by its depth instead of being drawn on top of the others. Depth 0
+                // stays exactly where it always was, which is why every level without a stack renders
+                // byte-identically.
+                const float lift = static_cast<float>(p.stackDepth) * 11.0f;
+                const float sideStep = static_cast<float>(p.stackDepth) * 7.0f;
+                const float anchorX = boardX + (static_cast<float>(p.col) + 0.5f) * cellW + sideStep;
+                const float anchorY = boardY + (static_cast<float>(p.row) + 1.0f) * cellH - 14.0f - lift;
+                const bool fusionPartner = fusionAnchor != nullptr && fusionAnchor->alive && p.id != fusionFirst_ &&
+                    std::abs(fusionAnchor->row - p.row) <= 1 && std::abs(fusionAnchor->col - p.col) <= 1 &&
+                    world_->fusionTable()->find(fusionAnchor->type, p.type) != nullptr;
+                if (p.id == fusionFirst_ || fusionPartner || fedPlants.contains(p.id)) {
+                    const auto glow = p.id == fusionFirst_ ? SDL_Color{245, 207, 116, 130}
+                                                           : SDL_Color{125, 235, 163, 135};
+                    const SDL_FRect box{boardX + static_cast<float>(p.col) * cellW + 2,
+                                        boardY + static_cast<float>(p.row) * cellH + 2, cellW - 4, cellH - 4};
+                    color(r, glow.r, glow.g, glow.b, glow.a);
+                    sdl::require(SDL_RenderRect(r, &box), "draw selected battle cell");
+                    groundShadow(r, anchorX, anchorY + 3, cellW * .33f, glow);
                 }
-                if (drawActor(r, assets_, gear) == 0) {
-                    // Stand-in shape keyed on the `metallic` flag rather than the zombie id: the
-                    // sheet says which armors are metal, so a new metal armor draws right without
-                    // another hardcoded name here.
-                    if (metalArmor) {
-                        rect(r, anchorX - 22, anchorY - 150, 44, 34, SDL_Color{172, 178, 186, 255});
+                actorShadow(r, anchorX, anchorY, cellW * .32f, lift, world_->waterlogged(p.col));
+                ActorPose pose;
+                pose.model = plantModel(p.type);
+                pose.x = anchorX;
+                pose.y = anchorY;
+                pose.seconds = seconds + static_cast<float>(p.id % 7);
+                const auto idle = plantIdle_.find(p.type);
+                pose.animation = idle == plantIdle_.end() ? std::string{"Idle"} : idle->second;
+                const std::string reference = pose.animation;
+                float kick = 0;
+                if (actorMotionProfile(true, p.type, actorFamily(true, p.type)).style == ActorMotionStyle::bloom)
+                    if (const auto sun = producedSun.find({p.row, p.col}); sun != producedSun.end())
+                        firingAge.try_emplace(p.id, sun->second);
+                if (const auto shot = firingAge.find(p.id); shot != firingAge.end()) {
+                    const float age = static_cast<float>(shot->second);
+                    kick = 1 - age / static_cast<float>(kAttackTicks);
+                    const auto& attack = actionClip(plantShoot_, pose.model, {"Shoot", "Attack", "Fire", "Spit", "Produce"});
+                    applyFiniteAttackPose(pose, attack, age, static_cast<float>(kAttackTicks), true);
+                }
+                applyHitPose(pose, snap.tick, p.damagePulse);
+                if (!drawBattleUnit(r, true, p.type, pose, reference, kick > 0, -8 * kick,
+                                    1, nullptr, 0, 0, kick, false, hurtAmount(snap.tick, p.damagePulse))) {
+                    const bool drawn = drawSupplement(r, standbyArt_.get(), plantStandbyArt(p.type), pose,
+                                                      battleHeight(true, p.type), -9 * kick);
+                    drawPlantMarker(r, p.type, anchorX, anchorY, drawn);
+                    usedPlantMarker |= !drawn;
+                    usedSupplement |= drawn;
+                }
+                drawCostumeBadge(r, p.type, anchorX + cellW * .27f, anchorY - 14, 8);
+                if (p.hp < p.maxHp * 0.999) {
+                    rect(r, anchorX - 30, anchorY + 6, 60, 5, SDL_Color{22, 34, 20, 190});
+                    rect(r, anchorX - 30, anchorY + 6,
+                         static_cast<float>(60.0 * p.hp / std::max(p.maxHp, 1.0)), 5,
+                         SDL_Color{126, 220, 108, 255});
+                }
+            }
+            for (const auto* event : plantDeaths) {
+                const auto& details = event->at("details");
+                if (details.at("row").get<int>() != lane) continue;
+                const auto type = details.at("type").get<std::string>();
+                const auto age = snap.tick - event->at("tick").get<std::uint64_t>();
+                const float life = 1 - static_cast<float>(age) / static_cast<float>(kExitTicks);
+                ActorPose pose;
+                pose.model = plantModel(type);
+                pose.x = boardX + (static_cast<float>(details.at("col").get<int>()) + 0.5f) * cellW;
+                pose.y = boardY + (static_cast<float>(details.at("row").get<int>()) + 1) * cellH - 14;
+                pose.y += (1 - life) * 10;
+                pose.alpha = life;
+                pose.animation = actionClip(deathClips_, pose.model, {"Die", "Death", "Disappear"});
+                pose.seconds = static_cast<float>(age) / 60;
+                const auto idle = plantIdle_.find(type);
+                const std::string reference = idle == plantIdle_.end() ? "Idle" : idle->second;
+                if (!drawBattleUnit(r, true, type, pose, reference, false, -(1 - life) * 26, .75f + .25f * life))
+                    drawSupplement(r, standbyArt_.get(), plantStandbyArt(type), pose,
+                                   battleHeight(true, type) * life, -(1 - life) * 26);
+            }
+            for (const auto& z : snap.zombies) {
+                if (!z.visible) continue;
+                const auto boss = std::find_if(bossStates.begin(), bossStates.end(),
+                    [id = z.id](const auto& state) { return state.id == id; });
+                const bool staged = boss != bossStates.end() && boss->stages > 0;
+                const float spriteColumn = static_cast<float>(staged ? boss->renderColumn : z.x);
+                const float spriteRow = static_cast<float>(staged ? boss->renderRow : z.row);
+                if (static_cast<int>(std::lround(spriteRow)) != lane) continue;
+                const auto crowd = spread.find(z.id);
+                const float anchorX = boardX + spriteColumn * cellW +
+                                      (crowd == spread.end() ? 0.f : crowd->second);
+                const float groundY = boardY + (spriteRow + 1.0f) * cellH - 10.0f;
+                const float anchorY = groundY - static_cast<float>(z.airborneProgress) * 48.0f;
+                const bool artillery = z.type == engine::kArtilleryBoss;
+                const bool rift = z.type == engine::kRiftBoss;
+                if (z.family == "boss" && (artillery || rift) && (staged || z.hp <= 0)) {
+                    const SDL_FPoint feet{anchorX, groundY};
+                    const auto drawMachine = [&](const engine::BossState& state, SDL_FPoint anchor,
+                                                 bool hit, float alpha) {
+                        if (artillery) drawArtilleryBoss(r, state, anchor, hit, alpha);
+                        else drawRiftBoss(r, state, anchor, hit, alpha, seconds);
+                    };
+                    if (staged) {
+                        drawMachine(*boss, feet, damageFlash(snap.tick, z.damagePulse), 1.f);
                     } else {
-                        rect(r, anchorX - 22, anchorY - 150, 44, 22, SDL_Color{232, 128, 34, 255});
-                        rect(r, anchorX - 12, anchorY - 168, 24, 20, SDL_Color{240, 168, 62, 255});
+                        const float fade = 1 - static_cast<float>(std::min(snap.tick - z.deathTick, kExitTicks)) /
+                                                   static_cast<float>(kExitTicks);
+                        drawMachine({}, {feet.x, feet.y + (1 - fade) * 8}, false, fade);
+                    }
+                    continue;
+                }
+                const int groundCol = std::clamp(static_cast<int>(std::floor(spriteColumn)), 0, snap.cols - 1);
+                actorShadow(r, anchorX, groundY, cellW * .35f, groundY - anchorY, world_->waterlogged(groundCol));
+                ActorPose pose;
+                pose.model = zombieModel(z.type);
+                pose.x = anchorX;
+                pose.y = anchorY;
+                // The supplied walking rigs already face into the board.
+                pose.seconds = seconds + static_cast<float>(z.id % 11) * 0.37f;
+                const auto walk = zombieWalkOf(z.type);
+                const std::string idle = staged ? bossClip(pose.model, "idle").name : std::string{};
+                const std::string reference = !idle.empty() ? idle : walk.empty() ? std::string{"Walk"} : walk;
+                pose.animation = reference;
+                const float enemyScale = boss == bossStates.end() ? static_cast<float>(world_->outsizeScale()) : 1.f;
+                const float bossAngle = staged ? poseBoss(pose, *boss) : 0.f;
+                if (z.hp <= 0) {
+                    const auto age = snap.tick - z.deathTick;
+                    const float life = 1 - static_cast<float>(std::min(age, kExitTicks)) /
+                                               static_cast<float>(kExitTicks);
+                    pose.animation = actionClip(deathClips_, pose.model, {"Die", "Death", "Death1"});
+                    pose.seconds = static_cast<float>(age) / 60;
+                    pose.alpha = life;
+                    pose.y += (1 - life) * 12;
+                    if (!drawBattleUnit(r, false, z.type, pose, reference, false, 52 * (1 - life),
+                                        .78f + .22f * life))
+                        drawSupplement(r, standbyArt_.get(), kIntruderArt, pose,
+                                       battleHeight(false, z.type) * life, 52 * (1 - life));
+                    continue;
+                }
+                const float stride = std::sin(pose.seconds * (z.eating ? 15 : 9));
+                float effort = 0;
+                if (!staged) applyBitePose(pose, z.id, z.eating, snap.tick);
+                if (z.eating) effort = (stride + 1) * .5f;
+                if (const auto cast = rangedCasts.find(z.id); cast != rangedCasts.end()) {
+                    const auto start = cast->second->at("tick").get<std::uint64_t>();
+                    const auto impact = cast->second->at("details").at("impactTick").get<std::uint64_t>();
+                    const float elapsed = static_cast<float>(snap.tick - start);
+                    const float duration = std::max(1.f, static_cast<float>(impact - start));
+                    const float phase = elapsed / duration;
+                    effort = std::sin(3.14159265f * std::clamp(phase, 0.f, 1.f));
+                    if (!staged) {
+                        const auto& attack = actionClip(zombieRanged_, pose.model, {"Throw", "Shoot", "Spell", "Attack"});
+                        applyFiniteAttackPose(pose, attack, elapsed, duration);
                     }
                 }
+                if (!staged) applyHitPose(pose, snap.tick, z.damagePulse);
+                else if (damageFlash(snap.tick, z.damagePulse)) pose.tint = {255, 191, 168, 255};
+                if (z.frozen) pose.tint = SDL_Color{143, 202, 253, 255};
+                const bool armored = z.armor > 0;
+                ActorPose rig;
+                ActorArtAnchors anchors{};
+                bool drawnActor = false;
+                if (staged && pose.animation != reference) {
+                    const float share = bossClipShare(*boss);
+                    if (share < 1) {
+                        ActorPose rest = pose;
+                        rest.animation = reference;
+                        rest.seconds = seconds + static_cast<float>(z.id % 11) * .37f;
+                        rest.alpha *= 1 - share;
+                        drawnActor = drawBattleUnit(r, false, z.type, rest, reference, false, bossAngle, enemyScale);
+                    }
+                    if (share > 0) {
+                        ActorPose action = pose;
+                        action.alpha *= share;
+                        drawnActor |= drawBattleUnit(r, false, z.type, action, reference, false, bossAngle, enemyScale, &rig);
+                    }
+                } else {
+                    drawnActor = drawBattleUnit(r, false, z.type, pose, reference,
+                                               effort > .35f,
+                                               staged ? bossAngle : 4 * stride, enemyScale, &rig, 0, 0,
+                                               effort, !staged && !z.eating && effort == 0 && !z.frozen &&
+                                               z.airborneProgress <= 0, hurtAmount(snap.tick, z.damagePulse), &anchors);
+                }
+                if (!drawnActor) {
+                    const bool drawn = drawSupplement(r, standbyArt_.get(), kIntruderArt, pose,
+                                                      battleHeight(false, z.type) * enemyScale,
+                                                      staged ? bossAngle : 6 * stride);
+                    usedSupplement |= drawn;
+                    if (drawn) {
+                        const auto definition = catalog_.zombies.find(z.type);
+                        const std::string label = definition != catalog_.zombies.end() &&
+                                                  !definition->second.name.empty() ? definition->second.name : z.type;
+                        drawSupplementLabel(r, staged ? pose.x : anchorX, staged ? pose.y : anchorY, label);
+                    } else {
+                        SDL_Color tint = staged ? pose.tint : SDL_Color{112, 140, 104, 255};
+                        tint.a = static_cast<Uint8>(255 * pose.alpha);
+                        rect(r, (staged ? pose.x : anchorX) - 18, (staged ? pose.y : anchorY) - 60, 36, 60, tint);
+                    }
+                }
+                if (armored || droppedArmor.contains(z.id)) {
+                    ActorPose gear;
+                    gear.model = pose.model;
+                    gear.seconds = pose.seconds;
+                    gear.flip = pose.flip;
+                    const bool attached = !rig.model.empty() &&
+                        (actorBonePosition(assets_, rig, "head", gear.x, gear.y) ||
+                         actorBonePosition(assets_, rig, "Head", gear.x, gear.y) ||
+                         actorBonePosition(assets_, rig, "head1", gear.x, gear.y));
+                    const float size = std::clamp(cellW * .15f, 8.0f, 20.0f);
+                    const auto head = attached ? SDL_FPoint{gear.x, gear.y - size * .22f} :
+                        drawnActor && !staged && rig.model.empty() ? anchors.head : SDL_FPoint{
+                        pose.x - size * .24f, pose.y - std::min(battleHeight(false, z.type), pose.y - kActorTop) * .82f};
+                    if (droppedArmor.contains(z.id)) equipmentHeads.emplace(z.id, head);
+                    if (armored) {
+                        bool metal = false;
+                        gear.armature = zombieArmorArmature(z, metal);
+                        gear.scale = rig.scale;
+                        if (!attached || drawActor(r, assets_, gear) == 0) drawFallbackGear(r, head, size, 0, metal, 255);
+                    }
+                }
+                const double total = zombieTotal(z);
+                const double remaining = z.hp + z.armor;
+                rect(r, anchorX - 26, anchorY + 4, 52, 5, SDL_Color{30, 18, 18, 170});
+                rect(r, anchorX - 26, anchorY + 4,
+                     static_cast<float>(52.0 * std::clamp(remaining / total, 0.0, 1.0)), 5,
+                     SDL_Color{226, 82, 62, 255});
+                for (std::size_t i = 0; i < std::min<std::size_t>(z.elements.size(), 4); ++i) {
+                    const auto& element = z.elements[i];
+                    const SDL_Color tint = element == "fire" ? SDL_Color{243, 129, 68, 255} :
+                                           element == "ice" ? SDL_Color{125, 215, 250, 255} :
+                                           element == "water" ? SDL_Color{103, 156, 247, 255} :
+                                           element == "wind" ? SDL_Color{159, 221, 161, 255} :
+                                           SDL_Color{195, 145, 235, 255};
+                    circle(r, anchorX - 21 + static_cast<float>(i) * 10, anchorY + 15, 4, tint);
+                }
             }
-            const double total = zombieTotal(z);
-            const double remaining = z.hp + z.armor;
-            rect(r, anchorX - 26, anchorY + 4, 52, 5, SDL_Color{30, 18, 18, 170});
-            rect(r, anchorX - 26, anchorY + 4,
-                 static_cast<float>(52.0 * std::clamp(remaining / total, 0.0, 1.0)), 5,
-                 SDL_Color{226, 82, 62, 255});
         }
+        std::erase_if(bites_, [&](const auto& entry) { return entry.second.sampleTick != snap.tick; });
         // C4: `SpawnOffset.y` is the vertical muzzle offset the sheet gives a plant's action
         // (art pixels; 116 make one lawn row). `ShotView` carries no owner, so this loop reads
         // the live `ShotEntity` list - the same vector `snapshot()` projects - to reach it.
@@ -533,100 +1246,238 @@ class BattleScene {
                 lift = static_cast<float>(offsets.launchYPixels(owner->second) *
                                           (cellH / offsets.pxPerRow()));
             }
-            ActorPose pose;
-            pose.model = "db/projectiles/Pea0PRJ";
-            pose.x = boardX + static_cast<float>(shot.x) * cellW;
-            pose.y = std::clamp(boardY + (static_cast<float>(shot.row) + 0.62f) * cellH + lift,
-                                shotTop, shotBottom);
-            pose.scale = 0.55f;
-            pose.seconds = seconds;
-            if (drawActor(r, assets_, pose) == 0)
-                circle(r, pose.x, pose.y - 24, 8, SDL_Color{150, 232, 96, 255});
+            const float laneY = boardY + (static_cast<float>(shot.row) + .62f) * cellH;
+            const auto heightAt = [&](float column) {
+                const float muzzle = std::clamp(laneY + lift, shotTop, shotBottom) - 24;
+                if (!shot.lobbed) return muzzle;
+                const float phase = std::clamp((column - static_cast<float>(shot.launchX)) /
+                    std::max(.01f, static_cast<float>(shot.landX - shot.launchX)), 0.f, 1.f);
+                const float arc = shot.trajectory == engine::Trajectory::drop
+                    ? cellH * 1.25f * (1 - phase * phase)
+                    : cellH * 2.4f * phase * (1 - phase);
+                return std::max(shotTop, std::lerp(muzzle, laneY, phase) - arc);
+            };
+            const float column = static_cast<float>(shot.x);
+            const float x = boardX + column * cellW;
+            const float y = heightAt(column);
+            const auto style = projectileArtStyle(shot.projectileType, shot.element, shot.lobbed);
+            const auto tone = projectileArtColor(style, projectileTint(shot.element));
+            const float radius = shot.lobbed ? 10.f : 7.f;
+            const auto headingAt = [&](float sample) {
+                return std::atan2(heightAt(sample + .05f) - heightAt(sample - .05f), cellW * .10f);
+            };
+            if (shot.trajectory != engine::Trajectory::stationary) {
+                for (int i = 3; i > 0; --i) {
+                    const float sample = column - .085f * static_cast<float>(i);
+                    if (sample < shot.launchX) continue;
+                    auto trailTone = tone;
+                    trailTone.a = static_cast<Uint8>(115 - i * 28);
+                    drawProjectileArt(r, style, {boardX + sample * cellW, heightAt(sample)},
+                        radius * (.7f - .13f * i), headingAt(sample), trailTone);
+                }
+            }
+            const float roll = style == ProjectileArtStyle::pelt ? (column - static_cast<float>(shot.launchX)) * 1.8f : 0.f;
+            drawProjectileArt(r, style, {x, y}, radius, headingAt(column) + roll, tone);
+        }
+        for (const auto* event : shotImpacts) {
+            const auto& detail = event->at("details");
+            const float age = static_cast<float>(snap.tick - event->at("tick").get<std::uint64_t>()) / 16;
+            const float x = boardX + detail.at("x").get<float>() * cellW;
+            const float y = boardY + (detail.at("row").get<float>() + .58f) * cellH;
+            const auto element = detail.value("element", "");
+            const auto style = projectileArtStyle({}, element, false);
+            auto tone = projectileArtColor(style, projectileTint(element));
+            if (style == ProjectileArtStyle::seed) {
+                impactFlare(r, x, y, age, 23, tone);
+                continue;
+            }
+            tone.a = static_cast<Uint8>(240 * (1 - age));
+            for (int i = 0; i < 5; ++i) {
+                const float direction = (static_cast<float>(i) + .24f) * 1.256637f;
+                const float distance = (7 + 21 * age) * (i % 2 == 0 ? 1.f : .72f);
+                drawProjectileArt(r, style, {x + std::cos(direction) * distance,
+                    y + std::sin(direction) * distance * .68f}, 5 - 3 * age, direction, tone);
+            }
+        }
+        for (const auto& [id, event] : rangedCasts) {
+            const auto caster = std::find_if(snap.zombies.begin(), snap.zombies.end(),
+                [id](const auto& z) { return z.id == id && z.hp > 0; });
+            if (caster == snap.zombies.end()) continue;
+            const auto& detail = event->at("details");
+            const auto start = event->at("tick").get<std::uint64_t>();
+            const auto stop = detail.at("impactTick").get<std::uint64_t>();
+            const float phase = static_cast<float>(snap.tick - start) / std::max(1.f, static_cast<float>(stop - start));
+            const auto attack = detail.at("attack").get<std::string>();
+            const auto tint = projectileTint({}, attack);
+            const float x0 = boardX + detail.at("x").get<float>() * cellW;
+            const float y0 = boardY + (detail.at("row").get<float>() + .32f) * cellH;
+            const float x1 = boardX + (detail.at("targetColumn").get<float>() + .5f) * cellW;
+            const float y1 = boardY + (detail.at("targetRow").get<float>() + .77f) * cellH;
+            groundShadow(r, x1, y1, cellW * .23f, {tint.r, tint.g, tint.b, static_cast<Uint8>(70 + phase * 85)});
+            for (int i = 3; i >= 0; --i) {
+                const float t = std::max(0.f, phase - .065f * static_cast<float>(i));
+                const float arc = attack == "lotus_drop" ? .86f * (1 - t * t) :
+                                  attack == "frost_lob" ? 2.9f * t * (1 - t) :
+                                  attack == "reed_chain" ? .048f * std::sin(t * 48) : .16f * std::sin(t * 20);
+                const float x = attack == "lotus_drop" ? x1 : std::lerp(x0, x1, t);
+                const float y = std::max(shotTop, std::lerp(y0, y1, t) - cellH * arc);
+                circle(r, x, y, 8 - i, {tint.r, tint.g, tint.b, static_cast<Uint8>(220 - i * 49)});
+            }
+        }
+        for (const auto* event : rangedImpacts) {
+            const auto& detail = event->at("details");
+            const float age = static_cast<float>(snap.tick - event->at("tick").get<std::uint64_t>()) / 26;
+            const float x = boardX + (detail.at("column").get<float>() + .5f) * cellW;
+            const float y = boardY + (detail.at("row").get<float>() + .76f) * cellH;
+            const auto attack = detail.at("attack").get<std::string>();
+            impactFlare(r, x, y, age, attack == "draft_gust" ? cellW * .6f : cellW * .36f,
+                        projectileTint({}, attack));
+        }
+        std::erase_if(armorDropOrigins_, [&](const auto& entry) { return snap.tick - entry.first.second >= 26; });
+        for (const auto* event : armorDrops) {
+            const auto& detail = event->at("details");
+            const auto id = detail.at("id").get<engine::EntityId>();
+            const auto tick = event->at("tick").get<std::uint64_t>();
+            const auto key = std::pair{id, tick};
+            auto origin = armorDropOrigins_.find(key);
+            if (origin == armorDropOrigins_.end()) {
+                if (const auto head = equipmentHeads.find(id); head != equipmentHeads.end()) {
+                    origin = armorDropOrigins_.emplace(key, head->second).first;
+                } else {
+                    const auto owner = std::find_if(snap.zombies.begin(), snap.zombies.end(),
+                        [id](const auto& z) { return z.id == id; });
+                    if (owner == snap.zombies.end() || !owner->visible) continue;
+                    origin = armorDropOrigins_.emplace(key, SDL_FPoint{
+                        boardX + static_cast<float>(owner->x) * cellW,
+                        boardY + (static_cast<float>(owner->row) + .86f) * cellH - battleHeight(false, owner->type) * .79f}).first;
+                }
+            }
+            const auto armor = detail.value("armor", std::string{});
+            const bool metal = armor.find("bucket") != std::string::npos || armor.find("metal") != std::string::npos ||
+                               armor.find("steel") != std::string::npos;
+            const float age = static_cast<float>(snap.tick - tick) / 26;
+            const auto fall = equipmentFall(age, metal);
+            const float size = std::clamp(cellW * .15f, 8.f, 20.f);
+            drawFallbackGear(r, {origin->second.x + fall.x * cellW, origin->second.y + fall.y * cellH * 1.9f},
+                             size, fall.angle, metal, static_cast<Uint8>(230 * (1 - age * age)));
         }
         for (const auto& mower : snap.mowers)
             if (mower.state < 2) {
                 const float x = boardX + static_cast<float>(mower.x) * cellW,
                             y = boardY + (static_cast<float>(mower.row) + 0.78f) * cellH;
+                ActorPose pose;
+                pose.x = x;
+                pose.y = y + 10;
+                const float tilt = mower.state == 1 ? 4 * std::sin(seconds * 20) : 0;
+                if (drawSupplement(r, standbyArt_.get(), kSweeperArt, pose,
+                                   std::clamp(cellW * 0.84f, 32.0f, 78.0f), tilt))
+                    continue;
                 rect(r, x - 24, y - 16, 48, 22, SDL_Color{186, 44, 38, 255});
                 rect(r, x - 24, y - 2, 48, 6, SDL_Color{120, 24, 22, 255});
                 circle(r, x - 14, y + 10, 7, SDL_Color{34, 34, 34, 255});
                 circle(r, x + 14, y + 10, 7, SDL_Color{34, 34, 34, 255});
             }
-        // S3/A2: the minecart. No cart model ships with the pack, so it draws as a steel box on
-        // four wheels in the cart's own row; the plant riding it is drawn by the plants loop.
-        for (const auto& cart : snap.carts) {
-            const float x = boardX + static_cast<float>(cart.x) * cellW,
-                        y = boardY + (static_cast<float>(cart.row) + 0.74f) * cellH;
-            rect(r, x - 26, y - 16, 52, 24, SDL_Color{104, 112, 124, 255});
-            rect(r, x - 26, y + 4, 52, 7, SDL_Color{64, 70, 80, 255});
-            circle(r, x - 13, y + 15, 6, SDL_Color{26, 26, 28, 255});
-            circle(r, x + 13, y + 15, 6, SDL_Color{26, 26, 28, 255});
-        }
         for (const auto& sun : snap.suns) {
             const float x = boardX + static_cast<float>(sun.x) * cellW;
             const float y = boardY + static_cast<float>(sun.y) * cellH;
             const float pulse = 1.0f + 0.06f * std::sin(seconds * 3.0f + static_cast<float>(sun.id));
             const float size = 54.0f * pulse;
             const SDL_FRect body{x - size / 2, y - size / 2, size, size};
-            sdl::require(SDL_RenderTexture(r, sunArt_.get(), nullptr, &body), "draw sun");
+            drawSunIcon(r, body);
         }
-        const SDL_FRect topBar{0, 0, 1280, 112};
-        // Nine-slice keeps the panel frame from smearing when stretched across the screen.
-        sdl::require(SDL_RenderTexture9Grid(r, panelArt_.get(), nullptr, 48, 48, 48, 48, 1.0f, &topBar),
-                     "draw HUD panel");
-        color(r, 12, 26, 22, 150);
-        sdl::require(SDL_RenderFillRect(r, &topBar), "tint HUD panel");
-        const SDL_FRect sunIcon{16, 22, 62, 62};
-        sdl::require(SDL_RenderTexture(r, sunArt_.get(), nullptr, &sunIcon), "draw sun counter icon");
-        text_.draw(86, 26, 34, cream, std::to_string(snap.sun));
+        for (const auto& pickup : world_->plantFoodPickups()) {
+            const auto point = foodPoint(pickup);
+            circle(r, point.x, point.y, 18, SDL_Color{20, 45, 31, 255});
+            circle(r, point.x, point.y, 14, SDL_Color{156, 233, 128, 255});
+            text_.drawCentered(point.x, point.y - 11, 16, ink, "叶");
+        }
+        for (const auto* reaction : reactions) {
+            const auto& detail = reaction->at("details");
+            const float age = static_cast<float>(snap.tick - reaction->at("tick").get<std::uint64_t>());
+            const float x = boardX + detail.at("x").get<float>() * cellW;
+            const float lane = boardY + static_cast<float>(detail.at("row").get<int>()) * cellH;
+            if (age < 30) {
+                const auto attack = detail.at("attack").get<std::string>();
+                const auto attached = detail.at("attached").get<std::string>();
+                const float phase = age / 30;
+                impactFlare(r, x, lane + cellH * .59f, phase, cellW * .48f, projectileTint(attack));
+                impactFlare(r, x + 8 * phase, lane + cellH * .47f - 19 * phase, phase, cellW * .28f,
+                            projectileTint(attached));
+            }
+            drawSupplementLabel(r, x, std::max(lane - age * .32f, kActorTop + 14),
+                                detail.at("name").get<std::string>());
+        }
+        for (const auto* blast : deathBlasts) {
+            const auto& detail = blast->at("details");
+            const float age = static_cast<float>(snap.tick - blast->at("tick").get<std::uint64_t>()) /
+                              static_cast<float>(kExitTicks);
+            const float x = boardX + detail.at("x").get<float>() * cellW;
+            const float y = boardY + (static_cast<float>(detail.at("row").get<int>()) + .65f) * cellH;
+            const auto radius = static_cast<int>(std::clamp(detail.value("radius", 1.0f) * cellW * (.36f + .55f * age),
+                                                            8.0f, 135.0f));
+            circle(r, x, y, radius, SDL_Color{248, 143, 62, static_cast<Uint8>(136 * (1 - age))});
+        }
+        if (!started_ && loadout_) {
+            drawLoadout();
+            return;
+        }
+        using reimagined::Material;
+        skin_.band({3, 1, 1274, 106});
+        skin_.face({14, 15, 126, 74}, Material::recess);
+        const SDL_FRect sunIcon{19, 24, 54, 54};
+        drawSunIcon(r, sunIcon);
+        const std::string sunText = std::to_string(snap.sun);
+        const int sunSize = text_.width(sunText, 30) > 58 ? 22 : 30;
+        reimagined::label(text_, 134 - text_.width(sunText, sunSize), 33, sunSize,
+                          reimagined::cream, sunText);
         // A1 (T80): a vasebreaker board has no seed bank - the engine refuses every plant call
         // with "no seed bank" - so the strip would only offer cards that cannot be played. It is
         // drawn empty and a hint takes its place. `count` is the only thing the loop below keys
         // off, so an ordinary level keeps the identical strip and its frame stays byte for byte.
-        const bool vaseBoard = vaseLevel();
-        const std::size_t count = vaseBoard ? 0 : deck_.size();
+        const bool vaseBoard = vaseOnly();
+        const bool preparing = world_->waitingForLastStand();
+        const auto& cards = activeCards();
+        const bool belt = world_->conveyorLevel();
+        const std::size_t count = vaseBoard ? 0 : cards.size();
+        const bool compact = count > 4;
         const float step = cardStep(count), body = cardBody(count);
         for (std::size_t i = 0; i < count; ++i) {
-            const auto& card = deck_[i];
-            const float x = 150 + static_cast<float>(i) * step;
-            const double cost = static_cast<double>(catalog_.plants.at(card).cost);
-            const bool affordable = static_cast<double>(snap.sun) >= cost;
-            // Drawn packet: rim, body and a hint of shading, so no pre-rendered plant art leaks in.
-            rect(r, x - 2, 10, body + 4, 88, SDL_Color{246, 236, 206, 255});
-            rect(r, x, 12, body, 84, SDL_Color{96, 66, 38, 255});
-            rect(r, x + 3, 15, body - 6, 78, affordable ? SDL_Color{150, 112, 62, 255}
-                                                        : SDL_Color{104, 82, 60, 255});
-            rect(r, x + 3, 15, body - 6, 40, affordable ? SDL_Color{168, 128, 74, 255}
-                                                        : SDL_Color{118, 96, 74, 255});
-            if (selected_ == static_cast<int>(i))
-                rect(r, x, 12, body, 84, SDL_Color{255, 236, 150, 80});
-            const auto model = plantModel(card);
-            if (!model.empty()) {
-                ActorPose pose;
-                pose.model = model;
-                pose.x = x + body * 0.26f;
-                pose.y = 96;
-                pose.scale = 0.3f;
-                pose.seconds = seconds;
-                const auto idle = plantIdle_.find(card);
-                pose.animation = idle == plantIdle_.end() ? std::string{"Idle"} : idle->second;
-                if (drawActor(r, assets_, pose) == 0)
-                    circle(r, pose.x, pose.y - 24, 16, leaf);
-            }
+            const auto& card = cards[i];
+            const float x = kDeckLeft + static_cast<float>(i) * step;
+            const float center = x + body * 0.5f;
+            const int cost = belt ? 0 : world_->plantSunCost(card);
+            const bool affordable = snap.sun >= cost;
+            const bool selected = selected_ == static_cast<int>(i);
+            skin_.tile({x, 12, body, 84}, selected ? Material::leaf :
+                       affordable ? Material::bronze : Material::locked, 3);
+            const auto idle = plantIdle_.find(card);
+            const std::string reference = idle == plantIdle_.end() ? "Idle" : idle->second;
+            const SDL_FRect portrait{compact ? x + 4 : x + 5, compact ? 36.0f : 23.0f,
+                                    compact ? body - 8 : body * .43f, compact ? 36.0f : 62.0f};
+            drawCardPortrait(r, card, reference, portrait, seconds);
+
             const std::string name = zhName(catalog_, card);
-            const float textX = x + body * 0.5f;
-            int nameSize = 17;
-            while (nameSize > 11 && text_.width(name, nameSize) > body * 0.45f)
-                --nameSize;
-            text_.draw(textX, 16, nameSize, SDL_Color{252, 246, 224, 255}, name);
-            text_.draw(textX, 44, 15, SDL_Color{255, 232, 168, 255}, std::to_string(catalog_.plants.at(card).cost));
-            text_.draw(textX + body * 0.3f, 44, 15, SDL_Color{226, 206, 160, 235}, "阳");
-            text_.drawCentered(x + body * 0.5f, 72, 13, SDL_Color{240, 228, 198, 220},
-                               std::to_string(i + 1));
-            const auto readyTick = world_->cooldown(card);
+            const auto price = std::to_string(cost);
+            const auto readyTick = belt ? 0 : world_->cooldown(card);
             const std::uint64_t remaining = readyTick > snap.tick ? readyTick - snap.tick : 0;
+            if (compact) {
+                text_.drawCentered(center, 18, 13, cream, fitLabel(text_, name, 13, body - 8));
+                const std::string shortcut = i < 8 ? " · " + std::to_string(i + 1) : "";
+                text_.drawCentered(center, 74, 13, cream, price + shortcut);
+            } else {
+                int nameSize = 17;
+                while (nameSize > 11 && text_.width(name, nameSize) > body * 0.45f)
+                    --nameSize;
+                text_.draw(center, 16, nameSize, SDL_Color{252, 246, 224, 255},
+                           fitLabel(text_, name, nameSize, body * .46f));
+                if (remaining == 0) {
+                    text_.draw(center, 44, 15, SDL_Color{255, 232, 168, 255}, price);
+                    text_.draw(center + body * 0.3f, 44, 15, SDL_Color{226, 206, 160, 235}, "阳");
+                }
+                text_.drawCentered(center, 72, 13, SDL_Color{240, 228, 198, 220}, std::to_string(i + 1));
+            }
             if (remaining > 0) {
-                const double fullCooldown = static_cast<double>(ticksOf(catalog_.plants.at(card).cooldown));
+                const double fullCooldown = static_cast<double>(ticksOf(world_->plantPacketCooldown(card)));
                 const float fraction =
                     std::clamp(static_cast<float>(static_cast<double>(remaining) / std::max(fullCooldown, 1.0)), 0.0f, 1.0f);
                 rect(r, x, 12, body, 84.0f * fraction, SDL_Color{16, 24, 20, 170});
@@ -639,58 +1490,116 @@ class BattleScene {
             text_.draw(200, 62, 15, SDL_Color{206, 220, 198, 255},
                        "点草坪上的罐子把它敲开 · 里面可能是僵尸、植物卡或道具");
         }
-        if (!vaseBoard)
-            text_.draw(748, 18, 18, cream,
-                       "第 " + std::to_string(snap.wave) + " / " + std::to_string(snap.waves) + " 波");
-        text_.draw(748, 46, 16, SDL_Color{206, 220, 198, 255},
-                   "剩余僵尸 " + std::to_string(snap.zombies.size()) + " · 阳光 " + std::to_string(snap.sun));
-        text_.draw(748, 72, 15, SDL_Color{184, 198, 176, 255},
-                   "状态：" + statusText(snap.status) + " · " + clockText(snap.tick));
-        // The wave meter: wave N of M as one bar, because a raw tick counter told the player
-        // nothing about how much of the level was left.
-        {
-            const float share = snap.waves > 0
-                                    ? std::clamp(static_cast<float>(snap.wave) /
-                                                     static_cast<float>(snap.waves),
-                                                 0.0f, 1.0f)
-                                    : 0.0f;
-            rect(r, 748, 96, 300, 8, SDL_Color{26, 42, 36, 220});
-            if (share > 0.0f) rect(r, 748, 96, 300.0f * share, 8, SDL_Color{196, 214, 122, 240});
+        if (world_->tideMode()) {
+            const auto ready = world_->tidePumpReadyTick();
+            const auto label = ready > snap.tick ? "水泵 " + std::to_string((ready - snap.tick + 59) / 60) + " 秒"
+                                                : std::string("水泵 [T]");
+            skin_.face(kTidePumpButton, ready > snap.tick ? Material::locked :
+                tidePumpSelected_ ? Material::leaf : Material::silver);
+            reimagined::centered(text_, 90, 119, 17, ready > snap.tick ? cream : ink, label);
         }
-        const SDL_Color shovelTint = shovel_ ? SDL_Color{186, 138, 64, 255} : SDL_Color{58, 74, 62, 235};
-        rect(r, 946, 20, 134, 56, shovelTint);
-        text_.drawCentered(1013, 26, 20, cream, "铲子");
-        text_.drawCentered(1013, 57, 12, SDL_Color{216, 226, 208, 220}, "S");
-        const SDL_Color pauseTint =
-            world_->paused() ? SDL_Color{164, 96, 58, 255} : SDL_Color{52, 76, 70, 235};
-        rect(r, 1092, 20, 154, 56, pauseTint);
-        text_.drawCentered(1169, 26, 20, cream, world_->paused() ? "继续" : "暂停");
-        text_.drawCentered(1169, 57, 12, SDL_Color{216, 226, 208, 220}, "空格");
-        rect(r, 0, 664, 1280, 56, SDL_Color{14, 26, 24, 242});
+        if (const std::string hint = challengeHint(*world_); !hint.empty()) {
+            const float width = text_.width(hint, 17);
+            skin_.face({1242 - width - 22, 112, width + 22, 34}, Material::recess);
+            reimagined::label(text_, 1242 - width - 10, 119, 17, cream, hint);
+        }
+        const auto* trial = findOfflineTrial(level_.id);
+        const bool lightTrial = world_->sunGoal() > 0;
+        if (world_->riftEncounter()) drawRiftBattery(r, world_->riftBattery(), snap.status);
+        if (lightTrial) {
+            const auto ticksLeft = world_->sunDeadline() > snap.tick ? world_->sunDeadline() - snap.tick : 0;
+            const auto secondsLeft = static_cast<int>(std::ceil(static_cast<double>(ticksLeft) *
+                                                               engine::World::stepSeconds));
+            text_.draw(216, 26, 26, cream, "拾光计时");
+            text_.draw(216, 61, 17, cream, "点击草坪上的阳光");
+            text_.draw(748, 26, 20, cream,
+                       std::to_string(world_->collectedSuns()) + "/" + std::to_string(world_->sunGoal()) +
+                       " · 剩余 " + std::to_string(secondsLeft) + " 秒");
+        } else {
+            const auto boss = std::find_if(bossStates.begin(), bossStates.end(),
+                [](const auto& state) { return state.stages > 0; });
+            if (boss != bossStates.end())
+                text_.draw(748, 18, 18, cream, (boss->type == engine::kRiftBoss ? "裂隙阶段 " : "领主阶段 ") +
+                           std::to_string(boss->stageIndex + 1) + " / " +
+                           std::to_string(boss->stages));
+            else if (!vaseBoard)
+                text_.draw(748, 18, 18, cream,
+                           "第 " + std::to_string(snap.wave) + " / " + std::to_string(snap.waves) + " 波");
+            text_.draw(748, 46, 16, SDL_Color{206, 220, 198, 255},
+                       "剩余僵尸 " + std::to_string(snap.zombies.size()) + " · 阳光 " + std::to_string(snap.sun));
+            text_.draw(748, 72, 15, SDL_Color{184, 198, 176, 255},
+                       "状态：" + (preparing ? "部署中" : statusText(snap.status)) + " · " + clockText(snap.tick));
+            // The wave meter: wave N of M as one bar, because a raw tick counter told the player
+            // nothing about how much of the level was left.
+            {
+                float share = boss != bossStates.end() && boss->maxHp > 0
+                                        ? std::clamp(static_cast<float>(boss->hp / boss->maxHp), 0.f, 1.f)
+                                    : snap.waves > 0
+                                        ? std::clamp(static_cast<float>(snap.wave) /
+                                                         static_cast<float>(snap.waves),
+                                                     0.0f, 1.0f)
+                                        : 0.0f;
+                if (boss != bossStates.end() && boss->phase == engine::BossPhase::transition) {
+                    const float progress = bossProgress(*boss);
+                    share *= progress * progress * (3 - 2 * progress);
+                }
+                skin_.meter({748, 91, 300, 12}, share, false);
+                if (boss != bossStates.end() && boss->type == engine::kRiftBoss)
+                    drawRiftPhaseRail(r, *boss);
+            }
+            skin_.button({946, 20, 134, 56}, shovel_ ? Material::leaf : Material::bronze);
+            reimagined::centered(text_, 1013, 25, 20, reimagined::cream, "铲子");
+            text_.drawCentered(1013, 57, 12, SDL_Color{216, 226, 208, 220}, "S");
+        }
+        skin_.button({1092, 20, 154, 56}, preparing || world_->paused() ? Material::leaf : Material::violet);
+        reimagined::centered(text_, 1169, 25, 20, reimagined::cream,
+                             preparing ? "开战" : world_->paused() ? "继续" : "暂停");
+        text_.drawCentered(1169, 57, 12, SDL_Color{216, 226, 208, 220}, preparing ? "Enter" : "空格");
+        skin_.face({0, 663, 1280, 56}, Material::recess);
         text_.draw(20, 670, 16, SDL_Color{206, 220, 198, 255},
-                   "1-8 选卡 · 点击阳光收集 · 右键取消 · 空格暂停 · R 重开 · S 铲子");
+                   lightTrial ? "点击阳光收集 · 空格暂停 · R 重开"
+                              : "1-8 选卡 · 点击阳光收集 · 右键取消 · 空格暂停 · R 重开 · S 铲子");
         text_.draw(20, 692, 16, gold, message_);
-        // The resolver counts every actor it could not place; surfacing the number keeps a
-        // half-extracted asset tree visible instead of merely quiet.
-        std::string footer = "原生战斗内核 · 不写入存档";
-        if (assets_.missingArt() > 0)
-            footer += " · 缺美术 " + std::to_string(assets_.missingArt());
-        text_.draw(880, 680, 14, SDL_Color{150, 168, 148, 210}, footer);
+        const bool toolsVisible = world_->plantFoodCapacity() > 0 && !lightTrial;
+        if (toolsVisible) drawTools();
+        else if (usedPlantMarker)
+            text_.draw(880, 680, 16, cream, "缺少植物动画时，显示名称标记");
+        else if (usedSupplement)
+            text_.draw(940, 680, 16, cream, "部分角色使用原创替代美术");
+        if (opening_ && started_ && !world_->paused() && snap.status == "playing" && snap.tick < 44) {
+            const float phase = static_cast<float>(snap.tick) / 44;
+            const float fade = std::min(1.f, (1 - phase) * 2.4f);
+            const float y = 155 - 13 * phase;
+            rect(r, 431, y, 418, 41, {17, 33, 25, static_cast<Uint8>(192 * fade)});
+            rect(r, 446, y + 37, 388, 2, {239, 203, 120, static_cast<Uint8>(185 * fade)});
+            text_.drawCentered(640, y + 6, 23, {250, 232, 188, static_cast<Uint8>(255 * fade)}, "列阵展开");
+        }
         if (!started_ || world_->paused() || snap.status != "playing") {
-            rect(r, 300, 240, 680, 290, SDL_Color{8, 18, 17, 226});
+            rect(r, 0, 112, 1280, 548, SDL_Color{12, 16, 14, 117});
+            skin_.frame({300, 240, 680, 290}, Material::recess, 13);
             const std::string title = !started_ ? sceneTitle_
                                       : world_->paused() ? "已暂停"
                                       : snap.status == "won" ? "关卡完成"
-                                                             : "僵尸吃掉了你的脑子";
-            text_.drawCentered(640, 280, 38, SDL_Color{245, 228, 168, 255}, title);
+                                      : lightTrial ? "时间到"
+                                      : world_->challengeProgress().mode != engine::ChallengeMode::none ||
+                                            world_->columnGoal() > 0 ? "挑战未达成"
+                                                   : "僵尸吃掉了你的脑子";
+            reimagined::title(text_, 640 - text_.width(title, 38) * .5f, 279, 38, title);
             const std::string subtitle =
-                !started_ ? (vaseBoard ? "敲开所有罐子 · 清空后且场上没有僵尸就过关"
+                !started_ ? (trial ? trial->rule : vaseBoard ? "敲开所有罐子 · 清空后且场上没有僵尸就过关"
                                        : "点击卡组种植 · 初始阳光来自关卡")
                 : world_->paused() ? "按空格或点击暂停按钮继续。"
-                : settleOnFinish_ ? "按回车返回，这一局的星级会存进存档。"
+                : settleOnFinish_ ? (trial ? "按回车返回每日挑战" : "按回车返回，这一局的星级会存进存档。")
                 : snap.status == "won" ? "按 R 重开一局，不保存进度。"
                                        : "按 R 重试，不保存进度。";
             text_.drawCentered(640, 344, 19, SDL_Color{216, 230, 212, 255}, subtitle);
+            if (rewards_ && world_->finished()) {
+                std::string gain = "本场奖励  " + std::to_string(rewards_->coins) + " 金币 · " +
+                                   std::to_string(rewards_->seeds.size()) + " 种子包";
+                if (rewards_->gems > 0) gain += " · " + std::to_string(rewards_->gems) + " 宝石";
+                if (rewards_->sprouts > 0) gain += " · " + std::to_string(rewards_->sprouts) + " 嫩芽";
+                text_.drawCentered(640, 392, 18, gold, gain);
+            }
             if (!started_) {
                 rect(r, 440, 430, 400, 60, SDL_Color{73, 126, 67, 255});
                 text_.drawCentered(640, 444, 26, SDL_Color{250, 245, 215, 255}, "开始 [空格]");
@@ -709,9 +1618,728 @@ class BattleScene {
         else
             sdl::require(SDL_SaveBMP(pixels.get(), pathUtf8(path).c_str()), pathUtf8(path) + ": save snapshot");
     }
-    void present() { sdl::require(SDL_RenderPresent(display_.renderer.get()), "present battle"); }
+    void present() { sdl::present(display_.renderer.get(), "present battle"); }
 
   private:
+    void drawCardPortrait(SDL_Renderer* renderer, const std::string& id, const std::string& reference,
+                          const SDL_FRect& box, float seconds) {
+        ActorPose pose;
+        pose.model = plantModel(id);
+        pose.animation = reference;
+        pose.seconds = seconds;
+        pose.x = box.x + box.w * .5f;
+        pose.y = box.y + box.h;
+        if (!drawBattleUnit(renderer, true, id, pose, reference, false, 0, 1, nullptr, box.w, box.h) &&
+            !drawSupplement(renderer, standbyArt_.get(), plantStandbyArt(id), pose, box.h))
+            circle(renderer, pose.x, pose.y - box.h * .35f, std::min(box.w, box.h) * .22f, leaf);
+        drawCostumeBadge(renderer, id, box.x + box.w - 7, box.y + box.h - 10, 6);
+        if (world_->gardenBoostReady(id)) {
+            circle(renderer, box.x + 7, box.y + 7, 7, SDL_Color{67, 126, 78, 255});
+            text_.drawCentered(box.x + 7, box.y + 1, 11, cream, "芽");
+        }
+    }
+
+    void drawCostumeBadge(SDL_Renderer* renderer, const std::string& plant, float x, float y,
+                          int radius) const {
+        const auto costume = equippedCostumes_.find(plant);
+        if (costume == equippedCostumes_.end()) return;
+        constexpr std::array enamel{SDL_Color{130, 219, 193, 255}, SDL_Color{247, 181, 92, 255},
+                                    SDL_Color{177, 162, 234, 255}, SDL_Color{234, 146, 160, 255}};
+        const auto colorIndex = std::hash<std::string>{}(costume->second) % enamel.size();
+        circle(renderer, x, y, radius, SDL_Color{84, 55, 37, 255});
+        circle(renderer, x, y, radius - 2, enamel[colorIndex]);
+        circle(renderer, x - 1, y - 2, radius / 3, cream);
+    }
+
+    bool largeEnemy(std::string_view id) const {
+        return id.find("garg") != std::string_view::npos || id.find("boss") != std::string_view::npos;
+    }
+
+    float battleHeight(bool plant, std::string_view id) const {
+        if (id.starts_with("zombossmech_fairytale_head")) return cellH * .91f;
+        return cellH * (plant ? .96f : largeEnemy(id) ? 1.60f : 1.29f);
+    }
+
+    std::string_view actorFamily(bool plant, std::string_view id) const {
+        if (plant) {
+            const auto found = catalog_.plants.find(std::string(id));
+            if (found != catalog_.plants.end()) return found->second.behavior;
+        } else {
+            const auto found = catalog_.zombies.find(std::string(id));
+            if (found != catalog_.zombies.end()) return found->second.behavior;
+        }
+        return {};
+    }
+
+    bool drawBattleUnit(SDL_Renderer* renderer, bool plant, std::string_view id, const ActorPose& ground,
+                        const std::string& reference, bool action, float angle, float size = 1,
+                        ActorPose* fitted = nullptr, float maxWidth = 0, float maxHeight = 0,
+                        float effort = 0, bool walking = false, float hit = 0,
+                        ActorArtAnchors* anchors = nullptr) {
+        const float height = maxHeight > 0 ? maxHeight :
+                             std::min(battleHeight(plant, id) * size, std::max(32.f, ground.y - kActorTop));
+        const float width = maxWidth > 0 ? maxWidth :
+                            cellW * (plant ? 1.12f : largeEnemy(id) ? 1.58f : 1.25f) * size;
+        if (drawDedicatedUnit(renderer, dedicatedArt_, plant, id, action, ground, height, angle, width, effort,
+                              walking, hit, true, anchors))
+            return true;
+        if (!ground.model.empty()) {
+            // Size and placement come from the same fixed frame throughout an action. Using the
+            // current frame here would resize and move the feet every time a limb extends.
+            const auto key = std::tuple{ground.model, ground.armature, reference, ground.flip};
+            const auto [it, inserted] = restBounds_.try_emplace(key);
+            if (inserted) {
+                ActorPose rest;
+                rest.model = ground.model;
+                rest.armature = ground.armature;
+                rest.animation = reference;
+                rest.flip = ground.flip;
+                it->second = actorBounds(assets_, rest);
+            }
+            if (const auto& bounds = it->second; bounds && bounds->w > 0 && bounds->h > 0) {
+                ActorPose pose = ground;
+                pose.scale = std::min(height / bounds->h, width / bounds->w);
+                pose.x -= (bounds->x + bounds->w * .5f) * pose.scale;
+                pose.y -= (bounds->y + bounds->h) * pose.scale;
+                if (drawActor(renderer, assets_, pose)) {
+                    if (fitted) *fitted = std::move(pose);
+                    return true;
+                }
+            }
+        }
+        return illustrations_.drawActor(plant, id, ground, height, width, angle, effort, walking, hit,
+                                        actorFamily(plant, id), anchors);
+    }
+
+    const std::string& actionClip(std::map<std::string, std::string>& cache, const std::string& model,
+                                  std::initializer_list<const char*> names) {
+        const auto [found, inserted] = cache.try_emplace(model);
+        if (inserted) found->second = firstAnimation(assets_, model, names, nullptr, false);
+        return found->second;
+    }
+
+    static float poseWeight(float phase) {
+        return phase * phase * (3.f - 2.f * phase);
+    }
+
+    void applyFiniteAttackPose(ActorPose& pose, const std::string& attack, float elapsed, float duration,
+                               bool released = false) {
+        if (attack.empty()) return;
+        const auto asset = assets_.tryModel(pose.model, pose.armature);
+        const auto* clip = asset.model ? asset.model->findAnimation(attack) : nullptr;
+        if (clip == nullptr || clip->frameRate <= 0 || clip->duration <= 0) return;
+        const float ramp = std::min(kPoseFadeTicks, duration * .5f);
+        const float blend = std::clamp(std::min(elapsed, duration - elapsed) / ramp, 0.f, 1.f);
+        float firstFrame = 0.f;
+        if (released) {
+            // Plant events here record a completed shot, strike, or production cue.
+            for (const auto* name : {"Shoot", "shoot", "attackGoal", "chomp", "Produce", "explode"}) {
+                const auto cue = clip->eventFrames.find(name);
+                if (cue != clip->eventFrames.end()) {
+                    firstFrame = static_cast<float>(std::clamp(cue->second, 0, clip->duration));
+                    break;
+                }
+            }
+        }
+        const float frame = std::lerp(firstFrame, static_cast<float>(clip->duration), elapsed / duration);
+        pose.blend = db::PoseBlend{attack, frame / clip->frameRate, poseWeight(blend), false};
+    }
+
+    struct BiteMotion {
+        std::uint64_t startTick, sampleTick;
+        float phase = 0.f;
+        bool eating = false;
+    };
+
+    void applyBitePose(ActorPose& pose, engine::EntityId id, bool eating, std::uint64_t tick) {
+        auto found = bites_.find(id);
+        if (found == bites_.end()) {
+            if (!eating) return;
+            found = bites_.emplace(id, BiteMotion{tick, tick, 0.f, true}).first;
+        }
+        auto& bite = found->second;
+        const float elapsed = static_cast<float>(tick - bite.sampleTick) / kPoseFadeTicks;
+        bite.phase = std::clamp(bite.phase + (bite.eating ? elapsed : -elapsed), 0.f, 1.f);
+        if (bite.phase == 0.f) {
+            if (!eating) {
+                bites_.erase(found);
+                return;
+            }
+            if (!bite.eating) bite.startTick = tick;
+        }
+        bite.eating = eating;
+        bite.sampleTick = tick;
+        const auto& attack = actionClip(zombieBite_, pose.model, {"Eat", "Attack", "Bite", "_Eat"});
+        if (!attack.empty()) {
+            const float seconds = static_cast<float>(tick - bite.startTick) / 60.f;
+            pose.blend = db::PoseBlend{attack, seconds, poseWeight(bite.phase)};
+        }
+    }
+
+    void applyHitPose(ActorPose& pose, std::uint64_t tick, std::optional<std::uint64_t> hit) {
+        if (!damageFlash(tick, hit)) return;
+        pose.tint = {255, 174, 143, 255};
+        const auto& clip = actionClip(hitClips_, pose.model, {"Hit", "Hurt", "Damage"});
+        if (!clip.empty()) {
+            pose.blend.reset();
+            pose.animation = clip;
+            pose.seconds = static_cast<float>(tick - *hit) / 60;
+        }
+    }
+
+    SDL_FPoint bossPoint(double row, double column) const {
+        return {boardX + static_cast<float>(column) * cellW,
+                boardY + (static_cast<float>(row) + .58f) * cellH};
+    }
+
+    SDL_FPoint artilleryFeet(const engine::BossState& boss) const {
+        return {boardX + static_cast<float>(boss.renderColumn) * cellW,
+                boardY + (static_cast<float>(boss.renderRow) + 1.f) * cellH - 10.f};
+    }
+
+    ArtilleryRig artilleryRig(const engine::BossState& boss, SDL_FPoint feet, float unit) const {
+        const auto landing = boss.targetColumn < 0 ? SDL_FPoint{feet.x - unit * 3, feet.y} :
+            bossPoint(boss.targetRow, boss.targetColumn + .5);
+        return makeArtilleryRig(boss, feet, landing, unit);
+    }
+
+    void drawArtilleryBoss(SDL_Renderer* renderer, const engine::BossState& boss, SDL_FPoint feet,
+                           bool hit, float opacity) const {
+        using enum engine::BossPhase;
+        const float unit = std::min(cellW, cellH);
+        if (boss.phase == arrival) {
+            const float progress = bossProgress(boss);
+            opacity *= .25f + .75f * progress;
+            feet.y -= unit * .18f * (1 - progress);
+        }
+        const auto rig = artilleryRig(boss, feet, unit);
+        const auto paint = [opacity](Uint8 red, Uint8 green, Uint8 blue, Uint8 alpha = 255) {
+            return SDL_Color{red, green, blue, static_cast<Uint8>(alpha * opacity)};
+        };
+        const auto point = [feet, unit](float x, float y) {
+            return SDL_FPoint{feet.x + x * unit, feet.y + y * unit};
+        };
+        const auto layer = [&](SDL_FPoint at, float radius, SDL_Color tint) {
+            circle(renderer, at.x, at.y, std::max(1, static_cast<int>(radius * unit)), tint);
+        };
+        const auto dark = paint(21, 27, 35);
+        const auto gunmetal = paint(63, 76, 86);
+        const auto metal = paint(116, 145, 151);
+        const auto edge = paint(176, 199, 194);
+        const auto armor = hit ? paint(200, 116, 92) : paint(74, 132, 128);
+        const auto brass = paint(207, 153, 67);
+        const auto lamp = paint(251, 202, 102);
+
+        groundShadow(renderer, feet.x, feet.y + 2, unit * .77f, paint(9, 16, 14, 132));
+        bossPanel(renderer, std::array{point(-.72f, -.24f), point(-.55f, -.45f), point(.59f, -.45f),
+                                        point(.73f, -.25f), point(.61f, -.07f), point(-.60f, -.07f)}, dark);
+        for (const float x : {-.49f, -.15f, .22f, .53f}) {
+            const auto hub = point(x, -.20f);
+            layer(hub, .205f, dark);
+            layer(hub, .165f, gunmetal);
+            layer(hub, .125f, metal);
+            layer(hub, .098f, dark);
+            const float turn = static_cast<float>(boss.renderColumn) * 2.1f + x + rig.recoil * .016f;
+            for (int spoke = 0; spoke < 5; ++spoke) {
+                const float angle = turn + static_cast<float>(spoke) * 1.2566371f;
+                cueLine(renderer, hub, {hub.x + std::cos(angle) * unit * .088f,
+                                       hub.y + std::sin(angle) * unit * .088f}, brass);
+            }
+            layer(hub, .035f, brass);
+        }
+        bossPanel(renderer, std::array{point(-.74f, -.27f), point(-.59f, -.60f), point(.45f, -.62f),
+                                        point(.69f, -.50f), point(.72f, -.28f)}, dark);
+        bossPanel(renderer, std::array{point(-.66f, -.32f), point(-.52f, -.56f), point(.46f, -.57f),
+                                        point(.63f, -.48f), point(.62f, -.34f)}, armor);
+        cueLine(renderer, point(-.51f, -.55f), point(.44f, -.55f), edge);
+        bossPanel(renderer, std::array{point(-.42f, -.60f), point(-.39f, -.88f), point(-.05f, -1.08f),
+                                        point(.43f, -1.08f), point(.61f, -.89f), point(.58f, -.58f)}, dark);
+        bossPanel(renderer, std::array{point(-.34f, -.64f), point(-.31f, -.84f), point(-.02f, -1.00f),
+                                        point(.41f, -1.00f), point(.54f, -.86f), point(.52f, -.65f)}, armor);
+        bossPanel(renderer, std::array{point(-.03f, -.86f), point(.12f, -.94f), point(.42f, -.94f),
+                                        point(.45f, -.83f), point(.40f, -.75f), point(.01f, -.75f)}, dark);
+        cueLine(renderer, point(.12f, -.88f), point(.41f, -.88f), lamp);
+        for (int vent = 0; vent < 5; ++vent) {
+            const float x = .04f + static_cast<float>(vent) * .074f;
+            cueLine(renderer, point(x, -.70f), point(x + .018f, -.66f), dark);
+        }
+        for (int stage = 0; stage < 3; ++stage) {
+            const float x = -.27f + static_cast<float>(stage) * .13f;
+            layer(point(x, -.44f), .047f, dark);
+            layer(point(x, -.44f), .023f, stage <= boss.stageIndex ? lamp : metal);
+        }
+        for (const float x : {-.56f, .52f}) {
+            layer(point(x, -.44f), .036f, dark);
+            layer(point(x, -.44f), .019f, edge);
+        }
+
+        const auto tube = [&](float distance, float offset) {
+            return alongBarrel(rig.pivot, rig.direction, unit * distance - rig.recoil, unit * offset);
+        };
+        bossPanel(renderer, std::array{tube(-.10f, -.095f), tube(.56f, -.078f), tube(.62f, .079f),
+                                        tube(-.10f, .105f)}, dark);
+        bossPanel(renderer, std::array{tube(.02f, -.059f), tube(.53f, -.051f), tube(.56f, .037f),
+                                        tube(.02f, .061f)}, metal);
+        cueLine(renderer, tube(.06f, -.051f), tube(.51f, -.045f), edge);
+        bossPanel(renderer, std::array{tube(.50f, -.103f), tube(.65f, -.096f), tube(.65f, .097f),
+                                        tube(.50f, .110f)}, dark);
+        cueLine(renderer, tube(.55f, -.081f), tube(.55f, .084f), brass);
+        layer(rig.pivot, .146f, dark);
+        layer(rig.pivot, .107f, gunmetal);
+        layer(rig.pivot, .054f, brass);
+        if (boss.rocketInFlight && boss.rocketFlightElapsedTicks < 7) {
+            const float glow = 1.f - static_cast<float>(boss.rocketFlightElapsedTicks) / 7;
+            const auto tip = alongBarrel(rig.muzzle, rig.direction, unit * (.11f + .16f * glow));
+            bossPanel(renderer, std::array{tube(.64f, -.063f), tip, tube(.64f, .06f)},
+                      paint(254, 162, 68, static_cast<Uint8>(245 * glow)));
+            layer(rig.muzzle, .069f, paint(255, 228, 136, static_cast<Uint8>(240 * glow)));
+        }
+    }
+
+    void drawArtilleryRocket(SDL_Renderer* renderer, const engine::BossState& boss) const {
+        if (!boss.rocketInFlight || boss.rocketFlightTicks == 0) return;
+        const float unit = std::min(cellW, cellH);
+        const auto rig = artilleryRig(boss, artilleryFeet(boss), unit);
+        const float age = static_cast<float>(boss.rocketFlightElapsedTicks) / static_cast<float>(boss.rocketFlightTicks);
+        const auto flightPoint = [&rig](float t) {
+            return SDL_FPoint{std::lerp(rig.flightOrigin.x, rig.landing.x, t),
+                              std::lerp(rig.flightOrigin.y, rig.landing.y, t) - 4 * rig.height * t * (1 - t)};
+        };
+        for (int particle = 10; particle > 0; --particle) {
+            const float delay = static_cast<float>(particle) * .019f;
+            if (delay >= age) continue;
+            const auto smoke = flightPoint(age - delay);
+            const auto alpha = static_cast<Uint8>(177 - particle * 14);
+            circle(renderer, smoke.x, smoke.y, 3 + particle / 2, SDL_Color{254, 176, 81, alpha});
+        }
+        const auto head = flightPoint(age);
+        const auto ahead = flightPoint(std::min(.999f, age + .018f));
+        const float direction = std::atan2(ahead.y - head.y, -(ahead.x - head.x));
+        const auto base = alongBarrel(head, direction, -unit * .13f);
+        const auto side = [&](float offset) { return alongBarrel(base, direction, 0, offset); };
+        bossPanel(renderer, std::array{side(-unit * .037f), head, side(unit * .037f), base},
+                  SDL_Color{246, 216, 143, 255});
+        circle(renderer, base.x, base.y, 3, SDL_Color{253, 151, 63, 235});
+    }
+
+    void drawRiftBoss(SDL_Renderer* renderer, const engine::BossState& boss, SDL_FPoint feet,
+                      bool hit, float opacity, float seconds) const {
+        using enum engine::BossPhase;
+        const float unit = std::min(cellW, cellH);
+        const float progress = bossProgress(boss);
+        const float attack = boss.phase == windup ? progress :
+                             boss.phase == impact ? 1.f :
+                             boss.phase == recovery ? 1.f - progress :
+                             boss.phase == interrupted ? .4f * (1.f - progress) : 0.f;
+        const float settle = boss.phase == transition ? std::sin(progress * 3.14159265f) : 0.f;
+        const float appear = boss.phase == arrival ? progress * progress * (3 - 2 * progress) : 1.f;
+        opacity *= .25f + .75f * appear;
+        const float bob = .021f * std::sin(seconds * 4.f) * opacity;
+        const float lift = bob + attack * .085f - settle * .16f + (1 - appear) * .20f;
+        const auto tone = [opacity](Uint8 red, Uint8 green, Uint8 blue, Uint8 alpha = 255) {
+            return SDL_Color{red, green, blue, static_cast<Uint8>(alpha * opacity)};
+        };
+        const auto point = [feet, unit](float x, float y) {
+            return SDL_FPoint{feet.x + x * unit, feet.y + y * unit};
+        };
+        const auto body = [&](float x, float y) {
+            return point(x - attack * .09f + settle * .10f, y - lift);
+        };
+        const auto disc = [&](SDL_FPoint at, float radius, SDL_Color tint) {
+            circle(renderer, at.x, at.y, std::max(1, static_cast<int>(radius * unit)), tint);
+        };
+        const auto dark = tone(26, 29, 43);
+        const auto shell = hit ? tone(170, 103, 94) : tone(103, 104, 131);
+        const auto plate = tone(150, 156, 174);
+        const auto bronze = tone(178, 127, 80);
+        const auto charge = tone(125, 237, 207);
+        const auto alarm = tone(255, 170, 107);
+        const auto limb = [&](SDL_FPoint from, SDL_FPoint to, float width, SDL_Color tint) {
+            const float distance = std::hypot(to.x - from.x, to.y - from.y);
+            const float crossX = (to.y - from.y) * width * unit / distance;
+            const float crossY = (from.x - to.x) * width * unit / distance;
+            bossPanel(renderer, std::array{SDL_FPoint{from.x + crossX, from.y + crossY},
+                                           SDL_FPoint{to.x + crossX, to.y + crossY},
+                                           SDL_FPoint{to.x - crossX, to.y - crossY},
+                                           SDL_FPoint{from.x - crossX, from.y - crossY}}, tint);
+        };
+
+        groundShadow(renderer, feet.x, feet.y + 1, unit * .82f, tone(13, 14, 24, 142));
+        for (const float side : {-1.f, 1.f}) {
+            const auto shoulder = body(side * .48f, -.65f);
+            const auto knee = point(side * (.70f + .07f * attack), -.32f + side * bob);
+            const auto toe = point(side * (.82f - .05f * settle), -.085f);
+            limb(shoulder, knee, .084f, dark);
+            limb(knee, toe, .068f, dark);
+            limb(shoulder, knee, .036f, bronze);
+            limb(knee, toe, .030f, shell);
+            disc(knee, .097f, dark);
+            disc(knee, .058f, bronze);
+            disc(knee, .026f, charge);
+            bossPanel(renderer, std::array{SDL_FPoint{toe.x - .14f * unit, toe.y + .065f * unit},
+                                           SDL_FPoint{toe.x - .065f * unit, toe.y - .08f * unit},
+                                           SDL_FPoint{toe.x + .07f * unit, toe.y - .08f * unit},
+                                           SDL_FPoint{toe.x + .15f * unit, toe.y + .065f * unit}}, dark);
+        }
+        bossPanel(renderer, std::array{body(-.61f, -.65f), body(-.57f, -1.02f), body(-.26f, -1.16f),
+                                       body(.44f, -1.13f), body(.62f, -.86f), body(.51f, -.61f),
+                                       body(.18f, -.46f), body(-.37f, -.48f)}, dark);
+        bossPanel(renderer, std::array{body(-.53f, -.67f), body(-.48f, -.96f), body(-.23f, -1.08f),
+                                       body(.41f, -1.06f), body(.53f, -.85f), body(.46f, -.67f),
+                                       body(.16f, -.53f), body(-.34f, -.56f)}, shell);
+        bossPanel(renderer, std::array{body(-.47f, -.96f), body(-.23f, -1.08f), body(.40f, -1.06f),
+                                       body(.48f, -.94f), body(-.25f, -.94f)}, plate);
+        const auto chamber = body(-.02f, -.805f);
+        disc(chamber, .209f, dark);
+        disc(chamber, .158f, bronze);
+        disc(chamber, .128f, tone(37, 69, 79));
+        const float spin = seconds * (2.1f + static_cast<float>(boss.stageIndex) * .65f) + attack * 2.f;
+        for (int blade = 0; blade < 3; ++blade) {
+            const float angle = spin + static_cast<float>(blade) * 2.0943951f;
+            const SDL_FPoint tip{chamber.x + std::cos(angle) * unit * .112f,
+                                 chamber.y + std::sin(angle) * unit * .112f};
+            limb(chamber, tip, .019f, attack > .78f ? alarm : charge);
+        }
+        disc(chamber, .038f, charge);
+        for (int gauge = 0; gauge < boss.stages; ++gauge) {
+            const auto socket = body(-.24f + static_cast<float>(gauge) * .107f, -.59f);
+            disc(socket, .033f, dark);
+            disc(socket, .021f, gauge < boss.stageIndex ? shell : gauge == boss.stageIndex ? alarm : charge);
+        }
+
+        const auto cradle = body(-.29f, -1.07f);
+        const auto mast = body(-.43f - .15f * attack, -1.31f - .23f * attack);
+        limb(cradle, mast, .062f, dark);
+        limb(cradle, mast, .027f, plate);
+        disc(cradle, .081f, bronze);
+        disc(mast, .098f, dark);
+        disc(mast, .062f, attack > .78f ? alarm : charge);
+        if (attack > .65f) {
+            auto spark = bossCue(boss.castAction).color;
+            spark.a = static_cast<Uint8>(opacity * (attack - .65f) / .35f * 235);
+            for (int ray = 0; ray < 3; ++ray) {
+                const float direction = spin * 3.f + static_cast<float>(ray) * 2.0943951f;
+                const SDL_FPoint tip{mast.x + std::cos(direction) * .17f * unit,
+                                     mast.y + std::sin(direction) * .17f * unit};
+                cueLine(renderer, mast, tip, spark);
+            }
+        }
+    }
+
+    void drawRiftBattery(SDL_Renderer* renderer, const engine::RiftBatteryState& battery, std::string_view status) {
+        const float x = 16.f;
+        const float y = std::max(119.f, boardY + 13.f);
+        const float width = std::clamp(boardX - 29.f, 102.f, 154.f);
+        skin_.face({x, y, width, 154.f}, reimagined::Material::recess);
+        text_.draw(x + 10, y + 8, 17, cream, "裂隙电池");
+        const SDL_Color seam{120, 174, 163, 150};
+        rect(renderer, x + 10, y + 31, width - 20, 1, seam);
+        struct Meter {
+            const char* name;
+            int total;
+            SDL_Color accent;
+        };
+        const Meter channels[] = {
+            {"宝石", battery.gems, {180, 145, 245, 255}},
+            {"金币", battery.goldCoins, {241, 193, 88, 255}},
+            {"银币", battery.silverCoins, {192, 219, 229, 255}},
+            {"幼苗", battery.sprouts, {148, 223, 133, 255}},
+        };
+        for (std::size_t index = 0; index < std::size(channels); ++index) {
+            const auto& channel = channels[index];
+            const float row = y + 38 + static_cast<float>(index) * 20;
+            circle(renderer, x + 13, row + 7, 3, channel.accent);
+            text_.draw(x + 23, row, 14, cream, channel.name);
+            const std::string count = std::to_string(channel.total);
+            text_.draw(x + width - 11 - text_.width(count, 15), row, 15, channel.accent, count);
+        }
+        rect(renderer, x + 10, y + 121, width - 20, 1, seam);
+        const std::string caption = status == "lost" ? "战斗未完成" : status == "won" ? "结算完成" :
+            battery.cleared ? "等待结算" : battery.active ? "胜利后结算" : "等待领主入场";
+        text_.draw(x + 10, y + 129, 12, SDL_Color{163, 219, 207, 255}, caption);
+    }
+
+    void drawRiftPhaseRail(SDL_Renderer* renderer, const engine::BossState& boss) const {
+        const float spacing = 300.f / static_cast<float>(boss.stages);
+        for (int phase = 0; phase < boss.stages; ++phase) {
+            const SDL_Color tint = phase < boss.stageIndex ? SDL_Color{77, 123, 117, 255} :
+                phase == boss.stageIndex ? SDL_Color{247, 183, 100, 255} : SDL_Color{67, 78, 101, 255};
+            rect(renderer, 748 + static_cast<float>(phase) * spacing, 105, spacing - 3, 3, tint);
+        }
+    }
+
+    void drawBossWarnings(SDL_Renderer* renderer, const engine::Snapshot& snapshot,
+                          const engine::BossState& boss) {
+        using enum engine::BossPhase;
+        if (boss.phase == idle || boss.phase == impact || boss.phase == recovery) return;
+        const auto cue = bossCue(boss.castAction);
+        const float progress = bossProgress(boss);
+        SDL_Color tint = cue.color;
+        std::string label;
+        if (boss.phase == windup) {
+            for (const auto& [row, col] : boss.targets) {
+                if (row < 0 || row >= snapshot.rows || col < 0 || col >= snapshot.cols) continue;
+                const SDL_FRect area{boardX + static_cast<float>(col) * cellW + 2,
+                                     boardY + static_cast<float>(row) * cellH + 3, cellW - 4, cellH - 6};
+                SDL_Color fill = tint;
+                fill.a = static_cast<Uint8>(35 + progress * 69);
+                rect(renderer, area.x, area.y, area.w, area.h, fill);
+                color(renderer, tint.r, tint.g, tint.b, 205);
+                sdl::require(SDL_RenderRect(renderer, &area), "draw boss target");
+                if (progress > 0)
+                    rect(renderer, area.x + 4, area.y + area.h - 5, (area.w - 8) * progress, 2, tint);
+            }
+            const auto tenths = (boss.castRemainingTicks + 5) / 6;
+            label = std::string(cue.name) + " · " + std::to_string(tenths / 10) + "." +
+                    std::to_string(tenths % 10) + " 秒";
+            if (boss.canInterrupt) label += " · 可打断";
+        } else if (boss.phase == arrival) {
+            label = "领主入场";
+        } else if (boss.phase == transition) {
+            label = "领主换阶段";
+        } else if (boss.phase == interrupted) {
+            label = "已打断 · " + std::string(cue.name);
+        }
+        const int row = std::clamp(boss.targetRow < 0 ? boss.row : boss.targetRow, 0, snapshot.rows - 1);
+        const float y = boardY + static_cast<float>(row) * cellH + 6;
+        const float width = text_.width(label, 17);
+        skin_.face({boardX + 7, y, width + 22, 31}, reimagined::Material::recess);
+        reimagined::label(text_, boardX + 18, y + 5, 17, tint, label);
+    }
+
+    void drawBossEffects(SDL_Renderer* renderer, const engine::Snapshot& snapshot,
+                         const engine::BossState& boss) const {
+        using enum engine::BossPhase;
+        const float progress = bossProgress(boss);
+        const auto actor = bossPoint(boss.renderRow, boss.renderColumn);
+        if (boss.phase == idle) return;
+        if (boss.phase == arrival || boss.phase == transition || boss.phase == interrupted) {
+            const SDL_Color tint = boss.phase == interrupted ? SDL_Color{248, 147, 111, 255} : gold;
+            const float envelope = boss.phase == interrupted ? 1 - progress :
+                std::sin(progress * 3.14159265f);
+            drawBossCellEffect(renderer, BossEffect::rally, actor, progress, envelope, tint);
+            return;
+        }
+        const auto cue = bossCue(boss.castAction);
+        const auto valid = [&snapshot](int row, int col) {
+            return row >= 0 && row < snapshot.rows && col >= 0 && col < snapshot.cols;
+        };
+        if (boss.phase == windup) {
+            if (boss.rocketFlightTicks > 0) {
+                drawArtilleryRocket(renderer, boss);
+                return;
+            }
+            if (cue.effect != BossEffect::shell && cue.effect != BossEffect::flame &&
+                cue.effect != BossEffect::portal && cue.effect != BossEffect::drop &&
+                cue.effect != BossEffect::water) return;
+            SDL_Color trace = cue.color;
+            trace.a = static_cast<Uint8>(195 * progress * progress);
+            if (boss.targets.empty()) {
+                drawBossCellEffect(renderer, cue.effect, actor, progress, .5f * progress, trace);
+                return;
+            }
+            for (const auto& [row, col] : boss.targets) {
+                if (!valid(row, col)) continue;
+                const auto landing = bossPoint(row, col + .5);
+                const auto flight = cue.effect == BossEffect::drop ? SDL_FPoint{landing.x, landing.y - 43} :
+                    SDL_FPoint{actor.x - 10, actor.y - cellH * .30f};
+                const auto travel = [&](float t) {
+                    return SDL_FPoint{std::lerp(flight.x, landing.x, t),
+                                      std::lerp(flight.y, landing.y, t) -
+                                          37 * std::sin(t * 3.14159265f)};
+                };
+                if (progress > .55f) {
+                    const float t = (progress - .55f) / .45f;
+                    const auto point = travel(t);
+                    cueLine(renderer, travel(std::max(0.f, t - .15f)), point, trace);
+                    circle(renderer, point.x, point.y, 3, trace);
+                }
+            }
+            return;
+        }
+        const float strength = boss.phase == impact ? 1 - .72f * progress : .28f * (1 - progress);
+        const float age = boss.phase == impact ? .73f * progress : .73f + .27f * progress;
+        if (cue.effect == BossEffect::beam) {
+            std::map<int, int> starts;
+            for (const auto& [row, col] : boss.targets) {
+                if (valid(row, col)) starts[row] = std::max(starts[row], col);
+            }
+            SDL_Color edge = cue.color;
+            edge.a = static_cast<Uint8>(185 * strength);
+            for (const auto& [row, col] : starts) {
+                const auto start = bossPoint(row, static_cast<double>(col) + .65);
+                const float end = boardX + (start.x - boardX) * .14f * age;
+                const float height = 2 + 9 * strength;
+                rect(renderer, end, start.y - height * .5f, start.x - end, height, edge);
+                cueLine(renderer, {end, start.y}, start, {255, 251, 235, edge.a});
+            }
+            return;
+        }
+        for (const auto& [row, col] : boss.targets) {
+            if (valid(row, col))
+                drawBossCellEffect(renderer, cue.effect, bossPoint(row, col + .5), age, strength, cue.color);
+        }
+        if (boss.targets.empty() || cue.effect == BossEffect::rally)
+            drawBossCellEffect(renderer, cue.effect, actor, age, strength, cue.color);
+    }
+
+    struct BossClip {
+        std::string name;
+        float seconds = 0;
+    };
+
+    const BossClip& bossClip(const std::string& model, std::string_view action) {
+        const auto [found, inserted] = bossCastClips_.try_emplace(std::pair(model, std::string(action)));
+        if (!inserted) return found->second;
+        const auto match = [&](std::initializer_list<const char*> names) {
+            found->second.name = firstAnimation(assets_, model, names, nullptr, false);
+        };
+        if (action == "idle") match({"Idle", "idle", "Stand", "power_idle"});
+        else if (action == "arrival") match({"Intro", "intro", "intro01", "Enter"});
+        else if (action == "transition") match({"Stagger", "Stun", "PhaseChange", "Recover"});
+        else if (action.find("Jump") != std::string::npos) match({"Jump", "Leap", "Stomp"});
+        else if (action.find("Dive") != std::string::npos) match({"Dive", "Submerge", "Swim"});
+        else if (action.find("Walk") != std::string::npos) match({"Walk", "Move"});
+        else if (action.find("Rush") != std::string::npos) match({"Rush", "Charge", "Run"});
+        else if (action.find("Breath") != std::string::npos) match({"FireBreath", "Breath", "Attack"});
+        else if (action.find("Laser") != std::string::npos || action.find("Ray") != std::string::npos)
+            match({"Laser", "Ray", "Beam", "Attack"});
+        else if (action.find("Wind") != std::string::npos || action.find("Blow") != std::string::npos ||
+                 action.find("Fan") != std::string::npos)
+            match({"Blow", "Fan", "Wind", "Attack"});
+        else if (action.find("Spawn") != std::string::npos || action.find("Summon") != std::string::npos)
+            match({"Summon", "Spawn", "Attack"});
+        else if (action.find("Howl") != std::string::npos) match({"Howl", "Roar", "Attack"});
+        else if (action.find("Drop") != std::string::npos) match({"Drop", "Throw", "Spawn", "Attack"});
+        else match({"Fire", "Shoot", "Attack", "Skill"});
+        if (!found->second.name.empty()) {
+            const auto asset = assets_.tryModel(model, {});
+            if (const auto* animation = asset.model == nullptr ? nullptr : asset.model->findAnimation(found->second.name);
+                animation != nullptr && animation->frameRate > 0)
+                found->second.seconds = static_cast<float>(animation->duration) / animation->frameRate;
+        }
+        return found->second;
+    }
+
+    float poseBoss(ActorPose& pose, const engine::BossState& boss) {
+        using enum engine::BossPhase;
+        const float phase = bossProgress(boss);
+        if (boss.phase == idle) return 0;
+        if (boss.phase == arrival || boss.phase == transition) {
+            const auto& clip = bossClip(pose.model, engine::bossPhaseName(boss.phase));
+            if (!clip.name.empty()) {
+                pose.animation = clip.name;
+                pose.seconds = std::min(phase, .999f) * clip.seconds;
+            }
+            const float ease = phase * phase * (3 - 2 * phase);
+            if (boss.phase == arrival) {
+                pose.alpha = .22f + .78f * ease;
+                pose.y -= (1 - ease) * cellH * .20f;
+                return (1 - ease) * -9;
+            }
+            const float recoil = std::sin(phase * 3.14159265f);
+            pose.x += 9 * recoil;
+            pose.y += 10 * recoil;
+            pose.tint = {255, static_cast<Uint8>(255 - 60 * recoil), static_cast<Uint8>(255 - 96 * recoil), 255};
+            return 9 * recoil;
+        }
+        const auto cue = bossCue(boss.castAction);
+        const auto& clip = bossClip(pose.model, boss.castAction);
+        const float play = boss.actionTotalTicks == 0 ? 0 :
+            static_cast<float>(boss.actionElapsedTicks) / static_cast<float>(boss.actionTotalTicks);
+        if (!clip.name.empty()) {
+            pose.animation = clip.name;
+            pose.seconds = std::min(play, .999f) * clip.seconds;
+        }
+        const float envelope = std::sin(play * 3.14159265f) * (boss.phase == interrupted ? (1 - phase) : 1);
+        const auto wash = [envelope](Uint8 component) {
+            return static_cast<Uint8>(std::lerp(255.f, static_cast<float>(component), envelope * .45f));
+        };
+        pose.tint = {wash(cue.color.r), wash(cue.color.g), wash(cue.color.b), 255};
+        if (boss.phase == interrupted) {
+            const float recoil = std::sin(phase * 3.14159265f);
+            pose.x += 14 * recoil;
+            pose.y += 10 * recoil;
+            return 14 * recoil;
+        }
+        if (boss.castAction == "ZombossBeachDiveActionDefinition") {
+            const float submerged = boss.phase == windup ? std::clamp(phase * 2, 0.f, 1.f)
+                                   : boss.phase == impact ? 1 - phase : 0;
+            pose.y += submerged * cellH * .22f;
+            pose.alpha = 1 - .64f * submerged;
+            return 0;
+        }
+        if (cue.effect == BossEffect::leap) {
+            pose.y += boss.phase == windup ? std::sin(phase * 3.14159265f) * 7
+                     : boss.phase == impact ? -std::sin(phase * 3.14159265f) * .40f * cellH : 0;
+            return -6 * envelope;
+        }
+        const bool heavy = cue.effect == BossEffect::shell || cue.effect == BossEffect::flame ||
+                           cue.effect == BossEffect::beam;
+        const float impulse = boss.phase == impact ? std::sin(phase * 3.14159265f) : 0;
+        pose.x += (heavy ? -10 * envelope + 14 * impulse : -4 * envelope);
+        if (boss.castAction.find("Rush") != std::string::npos) pose.x -= cellW * .55f * impulse;
+        pose.y -= 5 * envelope;
+        return (heavy ? -8 : -4) * envelope + impulse * 9;
+    }
+
+    float bossClipShare(const engine::BossState& boss) const {
+        using enum engine::BossPhase;
+        const bool entering = boss.phase == arrival || boss.phase == transition;
+        const auto elapsed = entering ? boss.phaseElapsedTicks : boss.actionElapsedTicks;
+        const auto remaining = entering ? boss.phaseTotalTicks - boss.phaseElapsedTicks :
+                                          boss.actionTotalTicks - boss.actionElapsedTicks;
+        const float edge = std::min(1.f, static_cast<float>(std::min(elapsed, remaining)) / 9);
+        const float amount = edge * edge * (3 - 2 * edge);
+        return boss.phase == interrupted ? amount * (1 - bossProgress(boss)) : amount;
+    }
+
+    const SDL_FRect& plantStandbyArt(const std::string& type) const {
+        const auto definition = catalog_.plants.find(type);
+        if (definition == catalog_.plants.end()) return kSucculentArt;
+        const auto& family = definition->second.behavior;
+        return family == "shoot" || family == "fume" || family == "lob" || family == "instant"
+                   ? kKilnArt : kSucculentArt;
+    }
+
+    void drawSupplementLabel(SDL_Renderer* renderer, float x, float y, const std::string& label) {
+        const float width = std::clamp(cellW - 6, 24.0f, 86.0f);
+        rect(renderer, x - width * 0.5f, y - 14, width, 18, SDL_Color{23, 47, 39, 235});
+        text_.drawCentered(x, y - 12, 12, cream, fitLabel(text_, label, 12, width - 6));
+    }
+
+    void drawPlantMarker(SDL_Renderer* renderer, const std::string& type, float x, float y,
+                         bool hasSupplement) {
+        if (!plantNames_) {
+            const auto root = level_.file.parent_path().parent_path();
+            plantNames_ = loc::load(root);
+            if (plantNames_->empty() && !root.empty())
+                plantNames_ = loc::load({});
+        }
+        const auto [entry, inserted] = markerLabels_.try_emplace(type);
+        if (inserted) {
+            std::string key = type;
+            std::transform(key.begin(), key.end(), key.begin(), [](unsigned char c) {
+                return static_cast<char>(std::toupper(c));
+            });
+            entry->second = loc::resolve(*plantNames_, key, zhName(catalog_, type));
+        }
+        if (hasSupplement) {
+            drawSupplementLabel(renderer, x, y, entry->second);
+            return;
+        }
+        const float width = std::clamp(cellW - 6.0f, 20.0f, 92.0f);
+        const float left = x - width * 0.5f;
+        rect(renderer, left, y - 44, width, 34, SDL_Color{188, 204, 135, 255});
+        rect(renderer, left + 1, y - 42, width - 2, 31, SDL_Color{23, 47, 39, 255});
+        rect(renderer, x - 2, y - 10, 4, 8, SDL_Color{188, 204, 135, 255});
+        int size = 17;
+        const auto& label = entry->second;
+        while (size > 11 && text_.width(label, size) > width - 6)
+            --size;
+        text_.drawCentered(x, y - 39, size, cream, fitLabel(text_, label, size, width - 6));
+    }
+
     /// Every model lookup goes through the resolver: `db/<art>` (legacy web export) first, then
     /// the SHUTTLE index joined on the pack's `popAnim`. A miss is reported once, counted by the
     /// asset cache, and drawn as the existing shape stand-in rather than silently skipped.
@@ -803,15 +2431,16 @@ class BattleScene {
         return geometry;
     }
 
-    /// Deck index under the pointer, or -1. `cardStep`/the 150..150+step*n band are the same
-    /// numbers `drawSeedBank` lays out with, so a card can never be drawn where it cannot be hit.
+    /// Hit-test the same deck slots used by the renderer.
     int cardAt(float x, float y) const {
-        const std::size_t count = deck_.size();
+        if (vaseOnly()) return -1;
+        const std::size_t count = activeCards().size();
         if (count == 0 || y < 12 || y > 96) return -1;
         const float step = cardStep(count);
-        if (x < 150 || x >= 150 + step * static_cast<float>(count)) return -1;
-        const auto index = static_cast<int>((x - 150) / step);
-        return index >= 0 && index < static_cast<int>(count) ? index : -1;
+        const float offset = x - kDeckLeft;
+        if (offset < 0 || offset >= step * static_cast<float>(count)) return -1;
+        const auto index = static_cast<int>(offset / step);
+        return offset - static_cast<float>(index) * step <= cardBody(count) ? index : -1;
     }
 
     /// Pointer moved with the left button held: update the preview cell and its verdict. No world
@@ -820,12 +2449,12 @@ class BattleScene {
     void updateDragPreview(float x, float y) {
         if (!drag_.active()) return;
         const int card = drag_.state().card;
-        if (card < 0 || card >= static_cast<int>(deck_.size())) {
+        if (card < 0 || card >= static_cast<int>(activeCards().size())) {
             drag_.cancel();
             return;
         }
         const ui::DragCell cell = dragGeometry().cellAt(x, y);
-        drag_.moved(cell, ui::dragRulesFor(*world_, catalog_, deck_[static_cast<std::size_t>(card)], cell));
+        drag_.moved(cell, ui::dragRulesFor(*world_, catalog_, activeCards()[static_cast<std::size_t>(card)], cell));
     }
 
     /// Left button released over (x, y): plant when the drop is legal, otherwise say why nothing
@@ -833,16 +2462,16 @@ class BattleScene {
     void finishDrag(float x, float y) {
         if (!drag_.active()) return;
         const int card = drag_.state().card;
-        if (card < 0 || card >= static_cast<int>(deck_.size())) {
+        if (card < 0 || card >= static_cast<int>(activeCards().size())) {
             drag_.cancel();
             return;
         }
         const auto geometry = dragGeometry();
         const ui::DragCell cell = geometry.cellAt(x, y);
-        const std::string& id = deck_[static_cast<std::size_t>(card)];
+        const std::string id = activeCards()[static_cast<std::size_t>(card)];
         const int planted = drag_.release(cell, ui::dragRulesFor(*world_, catalog_, id, cell));
         if (planted >= 0) {
-            const std::string reason = plantCard(*world_, deck_[static_cast<std::size_t>(planted)], cell.row, cell.col);
+            const std::string reason = plantCard(*world_, id, cell.row, cell.col);
             message_ = localized(reason);
             if (reason.empty()) selected_ = -1;
             return;
@@ -880,25 +2509,267 @@ class BattleScene {
         rect(r, x + cellW - 4, y, 4, cellH, tint);
     }
 
+    static constexpr int kLoadoutPage = 12;
+
+    SDL_FRect loadoutSlot(int index) const {
+        return {108.0f + 264.0f * static_cast<float>(index % 4),
+                250.0f + 86.0f * static_cast<float>(index / 4), 246.0f, 68.0f};
+    }
+
+    void drawLoadout() {
+        auto* renderer = display_.renderer.get();
+        const SDL_Color ink{245, 240, 221, 255};
+        const SDL_Color muted{179, 196, 185, 255};
+        using reimagined::Material;
+        skin_.frame({70, 104, 1140, 518}, Material::recess, 12);
+        skin_.band({92, 121, 1096, 49});
+        reimagined::title(text_, 109, 123, 31, "布阵准备");
+        text_.draw(310, 133, 20, muted, sceneTitle_);
+        text_.draw(108, 181, 19, ink, "卡组 " + std::to_string(loadout_->selected.size()) + "/" +
+                                     std::to_string(loadout_->capacity) + " · 点击卡片装入或移除");
+        std::string threat = "可预览的来袭类型";
+        std::size_t visible = 0;
+        for (const auto& id : foes_) {
+            const auto actor = catalog_.zombies.find(id);
+            const std::string& name = actor == catalog_.zombies.end() ? id : actor->second.name;
+            const std::string line = threat + "  ·  " + (name.empty() ? id : name);
+            if (text_.width(line, 16) > 1035) break;
+            threat = line;
+            ++visible;
+        }
+        if (visible < foes_.size()) threat += "  …";
+        text_.draw(108, 215, 16, muted, threat);
+        for (int i = 0; i < kLoadoutPage; ++i) {
+            const auto index = static_cast<std::size_t>(loadoutPage_ * kLoadoutPage + i);
+            if (index >= loadout_->offered.size()) break;
+            const auto& id = loadout_->offered[index];
+            const auto bounds = loadoutSlot(i);
+            const auto& picked = loadout_->selected;
+            const auto pos = std::find(picked.begin(), picked.end(), id);
+            skin_.tile(bounds, pos == picked.end() ? Material::dark : Material::leaf, 3);
+            const auto idle = plantIdle_.find(id);
+            const std::string reference = idle == plantIdle_.end() ? "Idle" : idle->second;
+            drawCardPortrait(renderer, id, reference, {bounds.x + 10, bounds.y + 5, 60, 56}, 0);
+            text_.draw(bounds.x + 82, bounds.y + 12, 18, ink,
+                       fitLabel(text_, zhName(catalog_, id), 18, bounds.w - 94));
+            text_.draw(bounds.x + 82, bounds.y + 39, 15, muted,
+                       std::to_string(world_->plantSunCost(id)) + " 阳光 · " +
+                       std::to_string(world_->plantLevel(id)) + " 级");
+            if (pos != picked.end())
+                text_.draw(bounds.x + 196, bounds.y + 40, 15, ink,
+                           "#" + std::to_string(pos - picked.begin() + 1));
+        }
+        text_.draw(108, 563, 18, muted, "PgUp/PgDn 翻页 · Esc 返回");
+        const bool ready = !loadout_->selected.empty();
+        skin_.button({888, 545, 256, 48}, ready ? Material::leaf : Material::locked);
+        reimagined::centered(text_, 1016, 555, 18, reimagined::cream,
+                             ready ? "开始 [Enter]" : "至少选择一张卡");
+    }
+
+    void startPreparedBattle() {
+        if (loadout_) {
+            if (loadout_->selected.empty()) return;
+            deck_ = loadout_->selected;
+            level_.deck = deck_;
+            reset();
+        }
+        previousNs_ = SDL_GetTicksNS();
+        started_ = true;
+        opening_ = true;
+    }
+
+    void toggleBattleClock() {
+        if (world_->waitingForLastStand()) {
+            if (world_->startLastStand()) {
+                world_->pause(false);
+                message_ = "阵地已准备，抵挡来袭的敌人。";
+            }
+        } else {
+            world_->pause(!world_->paused());
+        }
+    }
+
+    SDL_FPoint foodPoint(const engine::PlantFoodPickup& pickup) const {
+        return {boardX + static_cast<float>(pickup.x) * cellW,
+                boardY + (static_cast<float>(pickup.row) + .44f) * cellH};
+    }
+
+    bool showTool(const ToolButton& button) const {
+        if (world_->plantFoodCapacity() == 0 || world_->sunGoal() > 0) return false;
+        if (button.tool == LawnTool::fusion) return world_->fusionTable() != nullptr;
+        return button.tool == LawnTool::food || static_cast<bool>(consumeItem_);
+    }
+
+    int itemCount(const ToolButton& button) const {
+        const auto found = items_.find(button.item);
+        return found == items_.end() ? 0 : found->second;
+    }
+
+    bool toolReady(const ToolButton& button) const {
+        if (button.tool == LawnTool::food) return world_->plantFoodCharges() > 0;
+        if (button.tool == LawnTool::fusion) return true;
+        return itemCount(button) > 0;
+    }
+
+    void drawTools() {
+        using reimagined::Material;
+        for (std::size_t i = 0; i < kTools.size(); ++i) {
+            const auto& button = kTools[i];
+            if (!showTool(button)) continue;
+            const auto bounds = toolBounds(i);
+            skin_.button(bounds, tool_ == button.tool ? Material::leaf :
+                                 toolReady(button) ? Material::bronze : Material::locked);
+            text_.drawCentered(bounds.x + bounds.w * .5f, bounds.y + 5, 16, cream, button.label);
+            std::string subtitle = button.shortcut;
+            if (button.tool == LawnTool::food) {
+                subtitle += " · " + std::to_string(world_->plantFoodCharges()) + "/" +
+                            std::to_string(world_->plantFoodCapacity());
+            } else if (*button.item != '\0') {
+                subtitle += " · " + std::to_string(itemCount(button));
+            }
+            text_.drawCentered(bounds.x + bounds.w * .5f, bounds.y + 25, 12, cream, subtitle);
+        }
+    }
+
+    void cancelTool() {
+        tidePumpSelected_ = false;
+        tool_ = LawnTool::none;
+        fusionFirst_ = 0;
+    }
+
+    void selectTidePump() {
+        const bool select = !tidePumpSelected_;
+        cancelTool();
+        drag_.cancel();
+        selected_ = -1;
+        shovel_ = false;
+        if (!select || world_->paused() || world_->finished()) return;
+        if (world_->tick() < world_->tidePumpReadyTick()) {
+            message_ = "水泵正在冷却。";
+            return;
+        }
+        tidePumpSelected_ = true;
+        message_ = "点选一列积水格。";
+    }
+
+    void selectTool(const ToolButton& button) {
+        if (world_->paused() || world_->finished()) return;
+        if (!toolReady(button)) {
+            message_ = button.tool == LawnTool::food ? "每击败 6 个敌人掉落一片能量叶。" : "道具用完了，商店有补给。";
+            return;
+        }
+        const bool activate = tool_ != button.tool;
+        cancelTool();
+        selected_ = -1;
+        shovel_ = false;
+        drag_.cancel();
+        if (!activate) {
+            message_ = starterHint();
+            return;
+        }
+        tool_ = button.tool;
+        message_ = button.targetHint;
+    }
+
+    void applyTool(float x, float y, int row, int col) {
+        const auto* plant = world_->plantAt(row, col);
+        if (tool_ == LawnTool::food) {
+            if (plant != nullptr && world_->usePlantFood(plant->id)) {
+                message_ = "已激发植物。";
+                cancelTool();
+            } else {
+                message_ = "请点击一株站在草坪上的植物。";
+            }
+            return;
+        }
+        if (tool_ == LawnTool::fusion) {
+            if (plant == nullptr || plant->protectedPlant || plant->stackDepth > 0 ||
+                world_->cartAt(row, col) != nullptr) {
+                message_ = "请点击一株可融合的植物。";
+                return;
+            }
+            const auto* first = world_->plantById(fusionFirst_);
+            if (first == nullptr || !first->alive || first->id == plant->id) {
+                fusionFirst_ = plant->id;
+                message_ = "选择高亮邻株进行融合。";
+                return;
+            }
+            const auto* recipe = world_->fusionTable()->find(first->type, plant->type);
+            if (recipe == nullptr || std::abs(first->row - row) > 1 || std::abs(first->col - col) > 1) {
+                message_ = "这两株无法融合，请选择其他邻株。";
+                return;
+            }
+            const int cost = world_->plantSunCost(recipe->result);
+            if (world_->sun() < cost) {
+                message_ = "融合需要 " + std::to_string(cost) + " 阳光。";
+                return;
+            }
+            if (world_->tryFuse(fusionFirst_, plant->id, true)) {
+                message_ = "已融合 · " + zhName(catalog_, recipe->result) + " · " + std::to_string(cost) + " 阳光";
+                cancelTool();
+            } else {
+                message_ = "这两株暂时无法融合。";
+            }
+            return;
+        }
+        const auto tool = std::find_if(kTools.begin(), kTools.end(),
+                                       [this](const ToolButton& button) { return button.tool == tool_; });
+        if (tool == kTools.end()) return;
+        engine::EntityId target = 0;
+        float best = 46.0f;
+        for (const auto& zombie : world_->snapshot().zombies) {
+            if (!zombie.visible) continue;
+            const float anchorX = boardX + static_cast<float>(zombie.x) * cellW;
+            const float anchorY = boardY + (static_cast<float>(zombie.row) + 1.0f) * cellH - 35.0f;
+            const float distance = std::hypot(x - anchorX, (y - anchorY) * .65f);
+            if (distance >= best || !world_->canUseBattleItem(tool->item, zombie.id)) continue;
+            target = zombie.id;
+            best = distance;
+        }
+        if (target == 0) {
+            message_ = "请点击一个有效目标。";
+        } else if (!consumeItem_ || !consumeItem_(tool->item)) {
+            message_ = "道具未能扣除，请重试。";
+        } else if (world_->useBattleItem(tool->item, target)) {
+            --items_.at(tool->item);
+            message_ = std::string(tool->label) + " 已生效。";
+            cancelTool();
+        }
+    }
+
     void handleEvent(const SDL_Event& event) {
         auto* r = display_.renderer.get();
         if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
             quit_ = true;
             return;
         }
-        if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST && started_ && !world_->finished())
+        if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST && started_ && !world_->finished() &&
+            !world_->waitingForLastStand())
             world_->pause(true);
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
             const auto key = event.key.key;
+            if (!started_ && loadout_) {
+                if (key == SDLK_ESCAPE) quit_ = true;
+                else if (key == SDLK_RETURN || key == SDLK_KP_ENTER || key == SDLK_SPACE)
+                    startPreparedBattle();
+                else if (key == SDLK_PAGEUP && loadoutPage_ > 0) --loadoutPage_;
+                else if (key == SDLK_PAGEDOWN &&
+                         static_cast<std::size_t>((loadoutPage_ + 1) * kLoadoutPage) < loadout_->offered.size())
+                    ++loadoutPage_;
+                return;
+            }
             if (key == SDLK_ESCAPE) {
                 selected_ = -1;
                 shovel_ = false;
                 drag_.cancel();
+                cancelTool();
             } else if (key == SDLK_SPACE) {
                 if (!started_)
                     started_ = true;
                 else
-                    world_->pause(!world_->paused());
+                    toggleBattleClock();
+            } else if ((key == SDLK_RETURN || key == SDLK_KP_ENTER) && started_ && world_->waitingForLastStand()) {
+                toggleBattleClock();
             } else if ((key == SDLK_RETURN || key == SDLK_KP_ENTER) && settleOnFinish_ &&
                        world_->finished()) {
                 // P0: a caller that owns the save gets the result here instead of the scene
@@ -909,12 +2780,19 @@ class BattleScene {
             } else if (key == SDLK_S) {
                 shovel_ = !shovel_;
                 selected_ = -1;
+                cancelTool();
             } else if (key >= SDLK_1 && key <= SDLK_8) {
                 const int index = int(key - SDLK_1);
-                if (index >= 0 && index < static_cast<int>(deck_.size())) {
+                if (index >= 0 && index < static_cast<int>(activeCards().size())) {
                     selected_ = index;
                     shovel_ = false;
+                    cancelTool();
                 }
+            } else if (key == SDLK_T && started_ && world_->tideMode()) {
+                selectTidePump();
+            } else if (started_) {
+                for (const auto& button : kTools)
+                    if (key == button.key && showTool(button)) selectTool(button);
             }
             return;
         }
@@ -944,51 +2822,98 @@ class BattleScene {
             selected_ = -1;
             shovel_ = false;
             drag_.cancel();
+            cancelTool();
             return;
         }
         if (mapped.button.button != SDL_BUTTON_LEFT)
             return;
         if (!started_) {
-            if (x >= 440 && x <= 840 && y >= 430 && y <= 490)
-                started_ = true;
+            if (loadout_) {
+                if (x >= 888 && x <= 1144 && y >= 545 && y <= 593) startPreparedBattle();
+                else {
+                    for (int i = 0; i < kLoadoutPage; ++i) {
+                        const auto index = static_cast<std::size_t>(loadoutPage_ * kLoadoutPage + i);
+                        if (index >= loadout_->offered.size()) break;
+                        const auto slot = loadoutSlot(i);
+                        if (x >= slot.x && x < slot.x + slot.w && y >= slot.y && y < slot.y + slot.h) {
+                            loadout_->toggle(loadout_->offered[index]);
+                            break;
+                        }
+                    }
+                }
+            } else if (x >= 440 && x <= 840 && y >= 430 && y <= 490) {
+                startPreparedBattle();
+            }
             return;
         }
         if (x >= 1092 && x <= 1246 && y >= 20 && y <= 76) {
-            world_->pause(!world_->paused());
+            toggleBattleClock();
             return;
         }
         if (x >= 946 && x <= 1080 && y >= 20 && y <= 76) {
             shovel_ = !shovel_;
             selected_ = -1;
+            cancelTool();
             return;
         }
         if (world_->paused() || world_->finished())
             return;
+        const SDL_FPoint mouse{x, y};
+        if (world_->tideMode() && SDL_PointInRectFloat(&mouse, &kTidePumpButton)) {
+            selectTidePump();
+            return;
+        }
+        for (std::size_t i = 0; i < kTools.size(); ++i) {
+            const auto bounds = toolBounds(i);
+            if (!showTool(kTools[i]) || !SDL_PointInRectFloat(&mouse, &bounds)) continue;
+            selectTool(kTools[i]);
+            return;
+        }
+        const bool usingItem = tool_ == LawnTool::ice || tool_ == LawnTool::gust || tool_ == LawnTool::shock;
+        if (!usingItem) {
+            for (const auto& pickup : world_->plantFoodPickups()) {
+                const auto point = foodPoint(pickup);
+                if (std::hypot(x - point.x, y - point.y) >= 20) continue;
+                message_ = world_->collectPlantFood(pickup.id) ? "收集能量叶 · 可为植物充能。" :
+                                                                 "能量叶已满，先使用一片。";
+                return;
+            }
+        }
         for (const auto& sun : world_->snapshot().suns)
-            if (std::hypot(x - (boardX + static_cast<float>(sun.x) * cellW),
+            if (!usingItem && std::hypot(x - (boardX + static_cast<float>(sun.x) * cellW),
                            y - (boardY + static_cast<float>(sun.y) * cellH)) < 30) {
                 (void)world_->collect(sun.id);
                 return;
             }
-        const std::size_t count = deck_.size();
-        const float step = cardStep(count);
-        if (count > 0 && x >= 150 && x <= 150 + step * static_cast<float>(count) && y >= 12 && y <= 96) {
-            const auto index = static_cast<std::size_t>((x - 150) / step);
-            if (index < count) {
-                selected_ = static_cast<int>(index);
-                shovel_ = false;
-                // Pressing a card also arms the drag: release on the lawn plants there, release on
-                // the card itself leaves the card selected (the click-then-click flow below).
-                drag_.begin(static_cast<int>(index));
-            }
+        const std::size_t count = activeCards().size();
+        if (const int index = cardAt(x, y); index >= 0) {
+            selected_ = index;
+            shovel_ = false;
+            cancelTool();
+            // A press also arms the drag. Releasing on the card leaves it selected.
+            drag_.begin(index);
             return;
         }
         const int col = int(std::floor((x - boardX) / cellW)), row = int(std::floor((y - boardY) / cellH));
         if (col >= 0 && col < world_->cols() && row >= 0 && row < world_->rows()) {
+            if (tidePumpSelected_) {
+                if (world_->pumpTideColumn(col)) {
+                    message_ = "已排水，8 秒内本列恢复正常。";
+                    cancelTool();
+                } else {
+                    message_ = "请选择积水的一列。";
+                }
+                return;
+            }
+            if (tool_ != LawnTool::none) {
+                applyTool(x, y, row, col);
+                return;
+            }
             // A1 (T80): on a vasebreaker board a tap opens the vase instead of planting. A card a
             // plant vase handed over is played by tapping a cell next to the vase it came from; the
             // mode has no seed bank, so there is nothing else a lawn tap could mean.
-            if (world_->vasebreaker()) {
+            if (vaseOnly() || (vaseLevel() && (world_->vaseAt(row, col) != nullptr ||
+                (selected_ < 0 && !shovel_ && !world_->vaseCards().empty())))) {
                 if (world_->vaseAt(row, col) != nullptr) {
                     const engine::World::VaseBreak broken = world_->breakVase(row, col);
                     if (!broken.ok) {
@@ -999,9 +2924,14 @@ class BattleScene {
                         message_ = "得到一张植物卡，点它旁边的格子种下。";
                     } else if (broken.kind == "sun") {
                         message_ = "+" + std::to_string(broken.sun) + " 阳光。";
+                    } else if (broken.value == "plantfood" && world_->plantFoodCapacity() > 0) {
+                        message_ = "罐子里是能量叶，点击叶片收集。";
                     } else {
                         message_ = "捡到一个道具：" + broken.value;
                     }
+                } else if (const auto* item = world_->gridItemAt(row, col);
+                           item != nullptr && item->type.starts_with("gravestone")) {
+                    message_ = world_->shovel(row, col) ? "碎石已清理。" : "这块墓石无法清理。";
                 } else if (!world_->vaseCards().empty()) {
                     message_ = localized(world_->plantVaseCard(world_->vaseCards().size() - 1, row, col));
                 } else {
@@ -1010,7 +2940,8 @@ class BattleScene {
             } else if (shovel_)
                 message_ = world_->shovel(row, col) ? "已铲除，不返还阳光。" : "这里没有植物。";
             else if (selected_ >= 0 && selected_ < static_cast<int>(count)) {
-                const std::string reason = plantCard(*world_, deck_[static_cast<std::size_t>(selected_)], row, col);
+                const std::string card = activeCards()[static_cast<std::size_t>(selected_)];
+                const std::string reason = plantCard(*world_, card, row, col);
                 message_ = localized(reason);
                 if (reason.empty())
                     selected_ = -1;
@@ -1021,19 +2952,29 @@ class BattleScene {
     }
 
     const Catalog& catalog_;
-    const LevelDefinition level_;
+    LevelDefinition level_;
+    std::optional<loc::Strings> plantNames_;
+    std::map<std::string, std::string> markerLabels_;
+    engine::WorldOptions worldOptions_;
     std::unique_ptr<engine::World> world_;
     std::uint32_t seed_ = 1;
     sdl::Display display_;
+    reimagined::Skin skin_;
     // Artwork is resolved before the asset cache and the font on purpose: a missing artwork
     // tree must fail with the lawn diagnostic, not with whichever texture came first.
     LawnArt lawn_;
+    SDL_FRect lawnRect_{};
     /// P0-3: per-world board rect (pixels) and cell size, resolved from the stage art.
     float boardX = kBoardX;
     float boardY = kBoardY;
     float cellW = kCellW;
     float cellH = kCellH;
-    sdl::Texture sunArt_, panelArt_;
+    sdl::Texture sunArt_, standbyArt_, trolleyArt_;
+    DedicatedArt dedicatedArt_;
+    PortraitAtlas illustrations_;
+    std::map<std::tuple<std::string, std::string, std::string, bool>, std::optional<SDL_FRect>> restBounds_;
+    std::map<std::pair<engine::EntityId, std::uint64_t>, SDL_FPoint> armorDropOrigins_;
+    std::map<engine::EntityId, BiteMotion> bites_;
     std::string sceneTitle_;
     /// How `boardRect` was measured (lawn_geometry.json `method`); empty = frontyard default.
     std::string boardMethod_;
@@ -1043,13 +2984,27 @@ class BattleScene {
     AssetCache assets_;
     TextRenderer text_;
     std::vector<std::string> deck_;
-    std::map<std::string, std::string> plantIdle_, plantShoot_;
+    BattlePreferences preferences_;
+    std::optional<SettlementOptions> settlement_;
+    std::optional<RewardGain> rewards_;
+    std::optional<BattleLoadout> loadout_;
+    std::map<std::string, int> items_;
+    std::map<std::string, std::string> equippedCostumes_;
+    std::function<bool(const std::string&)> consumeItem_;
+    std::vector<std::string> foes_;
+    int loadoutPage_ = 0;
+    std::map<std::string, std::string> plantIdle_;
+    std::map<std::string, std::string> plantShoot_, zombieBite_, zombieRanged_, deathClips_, hitClips_;
+    std::map<std::pair<std::string, std::string>, BossClip> bossCastClips_;
     std::map<std::string, std::string> zombieWalk_;
     std::set<std::string> reported_;
     int selected_ = -1;
     /// T50 drag-to-plant: armed by a press on a card, resolved by the release.
     ui::DragController drag_;
-    bool shovel_ = false, started_ = false, quit_ = false;
+    LawnTool tool_ = LawnTool::none;
+    bool tidePumpSelected_ = false;
+    engine::EntityId fusionFirst_ = 0;
+    bool shovel_ = false, started_ = false, quit_ = false, opening_ = false;
     std::string message_;
     std::uint64_t previousNs_ = 0;
     /// How much of `world_->events()` the audio cursor has already played. The stream only grows,
@@ -1076,6 +3031,15 @@ Json playScriptSummary(const engine::World& world, const PlayStats& stats) {
     summary["suns"] = world.suns().size();
     summary["shots"] = world.shots().size();
     summary["seed"] = world.seed();
+    for (const auto& boss : world.bossStates()) {
+        summary["bosses"].push_back(Json{
+            {"type", boss.type}, {"stage", boss.stageIndex + 1},
+            {"phase", std::string(engine::bossPhaseName(boss.phase))}, {"action", boss.castAction},
+            {"phaseElapsed", boss.phaseElapsedTicks}, {"phaseTicks", boss.phaseTotalTicks},
+            {"rocketInFlight", boss.rocketInFlight}, {"rocketFlightElapsed", boss.rocketFlightElapsedTicks},
+            {"rocketFlightTicks", boss.rocketFlightTicks},
+            {"row", boss.renderRow}, {"column", boss.renderColumn}});
+    }
     return summary;
 }
 
@@ -1148,8 +3112,10 @@ Json runPlayScript(const Catalog& catalog, const std::string& levelId, const eng
     if (found == catalog.levels.end())
         throw std::runtime_error("unknown level: " + levelId);
     const auto& level = found->second;
+    engine::WorldOptions worldOptions;
+    worldOptions.laneVariants = options.laneVariants;
     if (options.snapshot.empty()) {
-        engine::World world(catalog, level, script.seed);
+        engine::World world(catalog, level, script.seed, worldOptions);
         PlayStats stats;
         runScriptCounted(world, script, options.seconds, stats);
         return playScriptSummary(world, stats);
@@ -1161,7 +3127,7 @@ Json runPlayScript(const Catalog& catalog, const std::string& levelId, const eng
                                      : catalog.levels.at(levelId).file.parent_path().parent_path());
     if (assetRoot.empty())
         throw std::runtime_error("cannot locate battle assets (lawn/frontyard.png); pass --assets <dir>");
-    BattleScene scene(catalog, level, assetRoot, true, "PvZ 2 SHUTTLE - play script", script.seed);
+    BattleScene scene(catalog, level, assetRoot, true, "PvZ 2 SHUTTLE - play script", script.seed, worldOptions);
     PlayStats stats;
     runScriptCounted(scene.world(), script, options.seconds, stats);
     Json summary = playScriptSummary(scene.world(), stats);
@@ -1186,18 +3152,21 @@ BattleRunResult runBattleLevel(const Catalog& catalog, const std::string& levelI
     if (assetRoot.empty())
         throw std::runtime_error("cannot locate battle assets (lawn/frontyard.png); pass --assets <dir>");
     BattleScene scene(catalog, found->second, assetRoot, options.headless, "PvZ 2 SHUTTLE",
-                      options.seed);
+                      options.seed, options.world);
     scene.enableSettle();
+    scene.configure(options);
     if (options.autoPlaySeconds > 0.0) {
         scene.beginNow();
         scene.autoPlay(options.autoPlaySeconds);
     } else if (!options.headless) {
         while (!scene.quit() && !scene.settled()) {
+            const auto frameStart = SDL_GetTicksNS();
             scene.pollEvents();
             scene.advanceFrame();
+            scene.settleLoot();
             scene.drawFrame();
             scene.present();
-            SDL_Delay(1);
+            scene.pace(frameStart);
         }
     }
     scene.drawFrame();
@@ -1206,6 +3175,9 @@ BattleRunResult runBattleLevel(const Catalog& catalog, const std::string& levelI
     result.levelId = levelId;
     result.status = scene.world().status();
     result.attempt = pvz::outcomeOf(scene.world());
+    result.gardenBoostsUsed = scene.world().gardenBoostsUsed();
+    scene.settleLoot();
+    result.rewards = scene.takeLoot();
     result.quit = scene.quit();
     return result;
 }

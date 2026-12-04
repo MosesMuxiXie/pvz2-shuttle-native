@@ -6,14 +6,17 @@
 #include "assets.hpp"
 #include "env_path.hpp"
 #include "loc.hpp"
+#include "reimagined_ui.hpp"
 #include "sdl_support.hpp"
 #include "text.hpp"
 
 #include <algorithm>
+#include <ctime>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <map>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -345,7 +348,10 @@ void applyGardenPlantings(GardenData& data, const std::filesystem::path& saveFil
         GardenPot& pot = data.pots[static_cast<std::size_t>(slot)];
         pot.plant = textField(row, "plant");
         const auto harvest = row.find("harvestable");
-        pot.harvestable = harvest != row.end() && harvest->is_boolean() && harvest->get<bool>();
+        const auto ready = row.find("readyAt");
+        const auto readyAt = ready != row.end() && ready->is_number_integer() ? ready->get<std::int64_t>() : 0;
+        pot.harvestable = gardenPotReady({pot.plant, readyAt, harvest != row.end() && *harvest == true},
+                                        std::time(nullptr));
     }
 }
 
@@ -475,7 +481,7 @@ std::string gardenSaveLabel(const std::filesystem::path& saveFile) {
     return "存档：" + pathUtf8(saveFile.filename());
 }
 
-GardenResult runGarden(const GardenData& data, int index, const GardenOptions& options) {
+GardenResult runGarden(GardenData data, int index, const GardenOptions& options) {
     const auto fontFile = options.assetRoot / "ui" / "font_zh.ttc";
     if (!std::filesystem::is_regular_file(fontFile))
         throw std::runtime_error(pathUtf8(fontFile) + ": cannot open the Chinese font");
@@ -486,6 +492,8 @@ GardenResult runGarden(const GardenData& data, int index, const GardenOptions& o
     auto* renderer = display.renderer.get();
     TextRenderer text(renderer, fontFile);
     const Palette palette;
+    reimagined::Skin skin(renderer);
+    using reimagined::Material;
 
     // The garden takes the left two thirds because it is the screen the audit asked for; the drop
     // table keeps a narrow column and the detail panel switches with the cursor.
@@ -515,6 +523,13 @@ GardenResult runGarden(const GardenData& data, int index, const GardenOptions& o
     // The save only carries plant ids, so the names come from the content table and the artwork from
     // the same portrait table the almanac uses. Both are optional: without them the pots still draw,
     // as empty outlines.
+    const bool editable = !headless && (options.session || !options.progressFile.empty());
+    Progress progress = options.session ? *options.session :
+                        editable ? loadProgress(options.progressFile) : Progress{};
+    std::string feedback;
+    std::vector<std::string> cultivars;
+    std::size_t cultivar = 0;
+
     std::string plantsNote;
     const Json plantsTable = readJsonOrNull(options.contentRoot / "plants.json", plantsNote);
     std::map<std::string, std::string> plantNames;
@@ -525,6 +540,7 @@ GardenResult runGarden(const GardenData& data, int index, const GardenOptions& o
             const std::string nameZh = textField(row, "name_zh");
             const std::string nameEn = textField(row, "name_en");
             plantNames[id] = nameZh.empty() ? nameEn : nameZh;
+            if (editable && canPlantInGarden(progress, id)) cultivars.push_back(id);
         }
     }
     // `pinata_cowboy` reads as 彩罐 · 狂野西部 only when the world name is known, so the same pass
@@ -545,6 +561,45 @@ GardenResult runGarden(const GardenData& data, int index, const GardenOptions& o
     int potIndex = 0;
     bool focusPots = true;
     GardenResult result;
+    constexpr SDL_FRect waterButton{kDetailX + 14, 286, 75, 34};
+    constexpr SDL_FRect fertilizerButton{kDetailX + 97, 286, 75, 34};
+    constexpr SDL_FRect beeButton{kDetailX + 180, 286, 75, 34};
+    const auto careForPot = [&](std::optional<GardenCare> care = std::nullopt, bool useSprout = false) {
+        if (!editable || potIndex >= potCount || data.pots[static_cast<std::size_t>(potIndex)].locked) return;
+        try {
+            Progress next = options.progressFile.empty() ? progress : loadProgress(options.progressFile);
+            const auto now = std::time(nullptr);
+            const auto day = localToday();
+            const bool occupied = next.garden.contains(potIndex);
+            if (useSprout && (occupied || next.sprouts <= 0)) {
+                feedback = "需要空盆和一份嫩芽";
+                return;
+            }
+            if (!occupied && cultivars.empty()) return;
+            const bool changed = care ? tendGardenPot(next, potIndex, *care, now, day)
+                                      : occupied ? harvestGardenPot(next, potIndex, now)
+                                                 : plantGardenPot(next, potIndex, cultivars[cultivar], now, day);
+            if (!changed) {
+                feedback = care ? "这盆目前无法进行所选养护"
+                                : occupied ? "这盆暂时无法收获" : "无法种下这株植物";
+                return;
+            }
+            if (useSprout) {
+                --next.sprouts;
+                next.garden.at(potIndex).readyAt -= 1800;
+            }
+            const bool boosted = occupied && !care &&
+                next.gardenBoosts != progress.gardenBoosts;
+            if (!options.progressFile.empty()) saveProgress(options.progressFile, next, now);
+            progress = std::move(next);
+            if (options.session) *options.session = progress;
+            feedback = care ? "已养护，生长缩短 15 分钟"
+                            : occupied ? (boosted ? "已收获 50 金币和一次战斗增益" : "已收获 50 金币")
+                                       : (useSprout ? "嫩芽已使用，30 分钟后可收获" : "已种下，1 小时后可收获");
+        } catch (const std::exception&) {
+            feedback = "存档写入失败";
+        }
+    };
     bool running = true;
     int frame = 0;
     while (running) {
@@ -563,6 +618,15 @@ GardenResult runGarden(const GardenData& data, int index, const GardenOptions& o
                 } else if (key == SDLK_TAB) {
                     focusPots = !focusPots;
                 } else if (focusPots) {
+                    if (!event.key.repeat && (key == SDLK_RETURN || key == SDLK_KP_ENTER)) careForPot();
+                    if (!event.key.repeat && key == SDLK_W) careForPot(GardenCare::water);
+                    if (!event.key.repeat && key == SDLK_F) careForPot(GardenCare::fertilizer);
+                    if (!event.key.repeat && key == SDLK_B) careForPot(GardenCare::bee);
+                    if (!event.key.repeat && key == SDLK_H) careForPot(std::nullopt, true);
+                    if (!cultivars.empty() && key == SDLK_J)
+                        cultivar = (cultivar + cultivars.size() - 1) % cultivars.size();
+                    if (!cultivars.empty() && key == SDLK_K)
+                        cultivar = (cultivar + 1) % cultivars.size();
                     switch (key) {
                         case SDLK_LEFT:
                             potIndex = std::max(0, potIndex - 1);
@@ -608,7 +672,14 @@ GardenResult runGarden(const GardenData& data, int index, const GardenOptions& o
                             break;
                     }
                 }
-            } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+            } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT) {
+                if (!SDL_ConvertEventToRenderCoordinates(renderer, &event)) continue;
+                const SDL_FPoint pointer{event.button.x, event.button.y};
+                if (editable && focusPots) {
+                    if (SDL_PointInRectFloat(&pointer, &waterButton)) careForPot(GardenCare::water);
+                    if (SDL_PointInRectFloat(&pointer, &fertilizerButton)) careForPot(GardenCare::fertilizer);
+                    if (SDL_PointInRectFloat(&pointer, &beeButton)) careForPot(GardenCare::bee);
+                }
                 for (int i = 0; i < potCount; ++i) {
                     const SDL_FRect rect{
                         kPotX + static_cast<float>(i % kPotCols) * (kPotW + kPotGap),
@@ -617,6 +688,7 @@ GardenResult runGarden(const GardenData& data, int index, const GardenOptions& o
                         event.button.y >= rect.y && event.button.y <= rect.y + rect.h) {
                         focusPots = true;
                         potIndex = i;
+                        if (event.button.clicks == 2) careForPot();
                     }
                 }
                 for (int i = 0; i < static_cast<int>(page.visible.size()); ++i) {
@@ -631,15 +703,26 @@ GardenResult runGarden(const GardenData& data, int index, const GardenOptions& o
             }
         }
 
+        if (editable) {
+            planted = 0;
+            const auto now = std::time(nullptr);
+            for (auto& cell : data.pots) {
+                const auto it = progress.garden.find(cell.index);
+                cell.plant = it == progress.garden.end() ? "" : it->second.plant;
+                cell.harvestable = it != progress.garden.end() && gardenPotReady(it->second, now);
+                if (!cell.plant.empty()) ++planted;
+            }
+        }
         const GardenPage shown = gardenPage(data.drops, selected);
         const GardenItem* current =
             data.drops.empty() ? nullptr : &data.drops[static_cast<std::size_t>(shown.index)];
         const GardenPot* pot =
             data.pots.empty() ? nullptr : &data.pots[static_cast<std::size_t>(potIndex)];
 
-        fill(renderer, SDL_FRect{0, 0, kWidth, kHeight}, palette.page);
-        fill(renderer, SDL_FRect{0, 0, kWidth, 76}, palette.panel);
-        text.draw(40, 14, 30, palette.ink, "花园");
+        sdl::beginFrame(renderer);
+        skin.face({-15, -15, kWidth + 30, kHeight + 30}, Material::dark);
+        skin.band({18, 8, kWidth - 36, 60});
+        reimagined::title(text, 40, 13, 30, "花园");
         text.draw(128, 22, 20, palette.muted,
                   "掉落物 " + std::to_string(data.drops.size()) + " · 盆 " +
                       std::to_string(potCount) + " · 已种 " + std::to_string(planted));
@@ -647,8 +730,7 @@ GardenResult runGarden(const GardenData& data, int index, const GardenOptions& o
         text.draw(kWidth - 40 - text.width(zenCounters, 20), 24, 20, palette.accent, zenCounters);
 
         // ---- the garden itself: a 4x3 grid of pots ------------------------------------------
-        fill(renderer, SDL_FRect{kGardenX, 88, kGardenW, 560}, palette.panel);
-        border(renderer, SDL_FRect{kGardenX, 88, kGardenW, 560}, palette.muted);
+        skin.frame({kGardenX, 88, kGardenW, 560}, Material::recess, 7);
         text.draw(kGardenX + 20, 98, 22, palette.ink, "禅境花园");
         // `· props · slotProps · bee · floatingText` were four sheet-table names in a row. One
         // sentence says what the player is looking at; the sheet names stay in the JSON.
@@ -667,8 +749,7 @@ GardenResult runGarden(const GardenData& data, int index, const GardenOptions& o
                 kPotY + static_cast<float>(i / kPotCols) * (kPotH + kPotGap), kPotW, kPotH};
             const bool active = focusPots && i == potIndex;
             if (active) result.selectedRect = ScreenRect{rect.x, rect.y, rect.w, rect.h};
-            fill(renderer, rect, active ? palette.rowSelected : palette.row);
-            border(renderer, rect, active ? palette.accent : palette.dim);
+            skin.tile(rect, active ? Material::bronze : cell.locked ? Material::locked : Material::dark, 3);
             const std::string model =
                 cell.plant.empty() ? std::string() : portraits.model("plant", cell.plant);
             const bool drawn =
@@ -704,8 +785,7 @@ GardenResult runGarden(const GardenData& data, int index, const GardenOptions& o
             text.draw(kGardenX + 20, 614, 14, palette.dim, clip(text, data.note, 14, kGardenW - 40));
 
         // ---- middle column: the drop list ----------------------------------------------------
-        fill(renderer, SDL_FRect{kListX, 88, kListW, 560}, palette.panel);
-        border(renderer, SDL_FRect{kListX, 88, kListW, 560}, palette.muted);
+        skin.frame({kListX, 88, kListW, 560}, Material::dark, 7);
         text.draw(kListX + 12, 100, 19, palette.ink, "掉落物 " + std::to_string(shown.total) + " 条");
         text.draw(kListX + 12, 126, 13, focusPots ? palette.dim : palette.accent,
                   focusPots ? "Tab 切到掉落物" : "↑↓ 选择 · PgUp/PgDn 翻页");
@@ -715,8 +795,7 @@ GardenResult runGarden(const GardenData& data, int index, const GardenOptions& o
             const SDL_FRect rect{kListX + 8, kFirstRowY + static_cast<float>(i) * kRowStep,
                                  kListW - 16, kRowH};
             const bool active = !focusPots && shown.visible[static_cast<std::size_t>(i)] == shown.index;
-            fill(renderer, rect, active ? palette.rowSelected : palette.row);
-            if (active) border(renderer, rect, palette.accent);
+            skin.face(rect, active ? Material::bronze : Material::dark, .6f);
             text.draw(rect.x + 8, rect.y + 4, 16, palette.ink,
                       clip(text, gardenDropName(item, worldNames), 16, 150));
             const std::string price =
@@ -737,8 +816,7 @@ GardenResult runGarden(const GardenData& data, int index, const GardenOptions& o
                       std::to_string(shown.pages) + " 页");
 
         // ---- right column: the pot or the collectable the cursor sits on ---------------------
-        fill(renderer, SDL_FRect{kDetailX, 88, kDetailW, 560}, palette.panel);
-        border(renderer, SDL_FRect{kDetailX, 88, kDetailW, 560}, palette.muted);
+        skin.frame({kDetailX, 88, kDetailW, 560}, Material::dark, 7);
         if (focusPots && pot != nullptr) {
             float dy = 104;
             // `键 0` / `位置 -201,-61` / `解锁序 0` were the pot's three sheet fields, and
@@ -755,11 +833,41 @@ GardenResult runGarden(const GardenData& data, int index, const GardenOptions& o
                       pot->plant.empty() ? palette.dim : palette.ink,
                       clip(text, words.name, 17, 244));
             dy += 24;
-            if (pot->plant.empty()) {
+            if (pot->plant.empty() && editable && !cultivars.empty()) {
+                const auto& id = cultivars[cultivar];
+                const auto& name = plantNames.at(id);
+                text.draw(kDetailX + 14, dy, 15, palette.accent, clip(text, "待种  " + name, 15, 244));
+            } else if (pot->plant.empty()) {
                 text.draw(kDetailX + 14, dy, 14, palette.dim, "存档没有记录这个盆位种了什么");
             } else {
                 text.draw(kDetailX + 14, dy, 15,
                           pot->harvestable ? palette.accent : palette.muted, words.harvest);
+            }
+            if (editable) {
+                const auto planting = progress.garden.find(potIndex);
+                const bool growing = planting != progress.garden.end() && !pot->harvestable;
+                if (growing) {
+                    const auto seconds = std::max<std::int64_t>(0, planting->second.readyAt - std::time(nullptr));
+                    text.draw(kDetailX + 14, 245, 15, palette.muted,
+                              "生长剩余 " + std::to_string((seconds + 59) / 60) + " 分钟");
+                }
+                const auto day = progress.daily.find(localToday());
+                const bool beeUsed = day != progress.daily.end() && day->second.claims.contains("garden_bee");
+                const auto drawCare = [&](SDL_FRect rect, const char* label, bool enabled) {
+                    skin.face(rect, enabled ? Material::leaf : Material::recess);
+                    reimagined::label(text, rect.x + 7, rect.y + 8, 14,
+                                      enabled ? palette.ink : palette.dim, label);
+                };
+                drawCare(waterButton, "W 浇水", growing && !planting->second.watered);
+                drawCare(fertilizerButton, "F 施肥", growing && !planting->second.fertilized && progress.coins >= 15);
+                drawCare(beeButton, "B 蜜蜂", growing && !planting->second.pollinated && !beeUsed);
+                text.draw(kDetailX + 14, 338, 14, palette.muted, "施肥 15 金币，蜜蜂每日一次");
+                text.draw(kDetailX + 14, 361, 14, palette.muted, "浇水并施肥或授粉可收获增益");
+                text.draw(kDetailX + 14, 384, 14, palette.muted, "战斗中首次种下即触发叶绿素");
+                text.draw(kDetailX + 14, 425, 14, palette.muted, "J/K 换植物 · Enter 种植或收获");
+                text.draw(kDetailX + 14, 448, 14, palette.muted, "H 用嫩芽快种 · 余 " + std::to_string(progress.sprouts));
+                if (!feedback.empty())
+                    text.draw(kDetailX + 14, 488, 14, palette.accent, clip(text, feedback, 14, 244));
             }
         } else if (current != nullptr) {
             float dy = 104;
@@ -837,7 +945,7 @@ GardenResult runGarden(const GardenData& data, int index, const GardenOptions& o
         result.json["zenTables"] = zenSheets;
 
         if (!options.snapshot.empty()) saveScreenSnapshot(renderer, options.snapshot);
-        sdl::require(SDL_RenderPresent(renderer), "present garden");
+        sdl::present(renderer, "present garden");
         ++frame;
         if (headless && frame >= options.frames) break;
         if (!headless) SDL_Delay(16);

@@ -17,6 +17,7 @@ public:
     SDL_Texture* texture(const std::string& relative);
     struct ModelAsset {
         const db::Model* model = nullptr;
+        // A fully transparent atlas still has a skeleton but provides no drawable texture.
         SDL_Texture* texture = nullptr;
     };
     ModelAsset model(const std::string& relative, const std::string& armature = {});
@@ -38,7 +39,12 @@ public:
 private:
     SDL_Renderer* renderer_ = nullptr;
     std::filesystem::path root_;
-    std::map<std::string, sdl::Texture> textures_;
+    struct TextureEntry {
+        sdl::Texture texture;
+        bool visible;
+    };
+    const TextureEntry& loadTexture(const std::string& relative);
+    std::map<std::string, TextureEntry> textures_;
     std::map<std::string, std::string> failures_;
     struct Entry {
         db::Model model;

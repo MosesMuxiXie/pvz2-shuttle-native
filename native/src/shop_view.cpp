@@ -1,5 +1,6 @@
 #include "shop_view.hpp"
 #include "env_path.hpp"
+#include "rewards.hpp"
 
 #include "engine/plantfood.hpp"  // generatedDir(): where shop_unlock.json lives
 
@@ -14,6 +15,9 @@
 #include <SDL3/SDL.h>
 #include <SDL3_image/SDL_image.h>
 
+#include "dedicated_art.hpp"
+#include "portrait_atlas.hpp"
+#include "reimagined_ui.hpp"
 #include "sdl_support.hpp"
 #include "text.hpp"
 #endif
@@ -33,16 +37,16 @@ std::size_t gPortraitHits = 0;
 
 #ifdef PVZ_ENABLE_DESKTOP
 struct Palette {
-    SDL_Color page{24, 26, 32, 255};
-    SDL_Color panel{34, 37, 45, 255};
-    SDL_Color row{41, 45, 55, 255};
-    SDL_Color rowSelected{58, 74, 96, 255};
-    SDL_Color ink{236, 238, 242, 255};
-    SDL_Color muted{150, 156, 168, 255};
-    SDL_Color good{130, 214, 140, 255};
-    SDL_Color warn{236, 190, 100, 255};
-    SDL_Color bad{230, 120, 120, 255};
-    SDL_Color accent{120, 190, 235, 255};
+    SDL_Color page{15, 32, 35, 255};
+    SDL_Color panel{24, 48, 47, 255};
+    SDL_Color row{34, 61, 56, 255};
+    SDL_Color rowSelected{65, 92, 71, 255};
+    SDL_Color ink{249, 239, 213, 255};
+    SDL_Color muted{199, 210, 192, 255};
+    SDL_Color good{177, 224, 162, 255};
+    SDL_Color warn{242, 202, 125, 255};
+    SDL_Color bad{246, 171, 154, 255};
+    SDL_Color accent{233, 186, 109, 255};
 };
 
 const Palette& palette() {
@@ -275,44 +279,115 @@ private:
     bool scanned_ = false;
 };
 
+bool drawLocalProduct(SDL_Renderer* renderer, TextRenderer& text, const ShopRow& row, SDL_FRect box) {
+    if (!row.id.starts_with("local_") || row.iconKind == "seed") return false;
+    using namespace reimagined;
+    const bool ice = row.id == "local_ice_charge";
+    const bool wind = row.id == "local_gust_charge";
+    const bool bolt = row.id == "local_shock_charge";
+    const bool sprout = row.id == "local_glasshouse_sprouts";
+    const bool ticket = row.id == "local_glasshouse_mint";
+    Skin skin(renderer);
+    skin.frame({box.x + box.w * .12f, box.y + box.h * .08f, box.w * .76f, box.h * .84f},
+               ice || wind ? Material::silver : bolt ? Material::violet : sprout ? Material::leaf : Material::bronze,
+               5);
+    const float scale = box.w / 84.0f;
+    const float x = box.x + box.w * .5f;
+    const float y = box.y + box.h * .5f;
+    const auto artLine = [&](SDL_FPoint from, SDL_FPoint to, SDL_Color color) {
+        SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a);
+        for (int offset = -1; offset <= 1; ++offset) {
+            const float shift = static_cast<float>(offset) * scale;
+            SDL_RenderLine(renderer, x + from.x * scale + shift, y + from.y * scale + shift,
+                            x + to.x * scale + shift, y + to.y * scale + shift);
+        }
+    };
+    if (ice) {
+        constexpr SDL_Color frost{20, 82, 115, 255};
+        artLine({0, -18}, {0, 18}, frost);
+        for (const float side : {-1.0f, 1.0f}) {
+            artLine({-16, side * 9}, {16, -side * 9}, frost);
+            artLine({0, side * 12}, {-5, side * 16}, frost);
+            artLine({0, side * 12}, {5, side * 16}, frost);
+        }
+    } else if (wind) {
+        constexpr SDL_Color teal{13, 82, 75, 255};
+        for (const float offset : {-10.f, 0.f, 10.f}) {
+            artLine({-20, offset}, {9, offset}, teal);
+            artLine({9, offset}, {17, offset - 4}, teal);
+            artLine({17, offset - 4}, {12, offset - 8}, teal);
+        }
+    } else if (bolt) {
+        constexpr SDL_Color amber{255, 224, 127, 255};
+        artLine({10, -19}, {-11, 1}, amber);
+        artLine({-11, 1}, {9, 1}, amber);
+        artLine({9, 1}, {-9, 20}, amber);
+    } else if (sprout) {
+        artLine({0, 16}, {0, -2}, cream);
+        skin.face({x - 20 * scale, y - 12 * scale, 20 * scale, 10 * scale}, Material::leaf, .6f);
+        skin.face({x, y - 17 * scale, 20 * scale, 12 * scale}, Material::leaf, .6f);
+        artLine({-12, -7}, {0, 1}, cream);
+        artLine({0, 0}, {12, -11}, cream);
+    } else {
+        const int size = static_cast<int>(26 * scale);
+        const std::string glyph = ticket ? "券" : row.id == "local_costume_dew" ? "露" :
+                                    row.id == "local_costume_amber" ? "珀" : "苔";
+        centered(text, x, y - 15 * scale, size, cream, glyph);
+    }
+    return true;
+}
+
 /// One row icon, drawn inside `box`: a seed packet with the plant's portrait on it for seed rows, a
 /// tinted plate for costumes, and the label's first glyph whenever the art is not there. The screen
 /// never draws an empty square: a row with no art still has to be recognisable.
-void drawRowIcon(SDL_Renderer* renderer, TextRenderer& text, ImageCache& images, const ShopRow& row,
+void drawRowIcon(SDL_Renderer* renderer, TextRenderer& text, ImageCache& images,
+                 const DedicatedArt& dedicated, PortraitAtlas& illustrations, const ShopRow& row,
                  const SDL_FRect& box) {
+    if (drawLocalProduct(renderer, text, row, box)) return;
     const Palette& p = palette();
     const bool seed = row.iconKind == "seed";
-    SDL_Texture* plate = images.texture(seed ? "ui/seedpacket.png" : "ui/panel.png");
-    if (plate != nullptr) {
+    if (seed) {
+        fill(renderer, box, {198, 160, 92, 255});
+        fill(renderer, {box.x + 3, box.y + 3, box.w - 6, box.h - 6}, {44, 71, 62, 255});
+        fill(renderer, {box.x + 5, box.y + 5, box.w - 10, box.h - 10}, {71, 91, 72, 255});
+        const float foot = box.y + box.h - 9;
+        fill(renderer, {box.x + 11, foot, box.w - 22, 1}, {165, 148, 100, 255});
+    } else if (auto* plate = images.texture("ui/panel.png")) {
         SDL_RenderTexture(renderer, plate, nullptr, &box);
-        if (!seed) {
-            // Costumes share the panel plate; tint it so two costume rows never look identical.
-            fill(renderer, SDL_FRect{box.x + 3.0f, box.y + 3.0f, box.w - 6.0f, box.h - 6.0f},
-                 SDL_Color{static_cast<Uint8>(60 + (row.id.size() * 37) % 90),
-                           static_cast<Uint8>(70 + (row.id.size() * 53) % 90),
-                           static_cast<Uint8>(90 + (row.id.size() * 29) % 90), 210});
-        }
     } else {
-        fill(renderer, box, seed ? p.rowSelected : p.panel);
+        fill(renderer, box, p.panel);
         border(renderer, box, p.muted);
     }
     if (seed) {
         const std::string& stem = row.portraitStem.empty() ? row.iconKey : row.portraitStem;
-        const PortraitRef portrait = images.portraitOf(stem);
+        const float side = std::min(box.w, box.h);
+        const SDL_FRect inner{box.x + side * .11f, box.y + side * .10f, side * .78f, side * .79f};
         ++gPortraitTries;
+        if (const auto* unit = dedicatedUnit(true, stem); unit && dedicated.textureFor(*unit)) {
+            ActorPose pose;
+            const float scale = std::min(inner.h / std::max(unit->idle.crop.h, unit->action.crop.h),
+                                         inner.w / std::max(unit->idle.crop.w, unit->action.crop.w));
+            pose.x = inner.x + inner.w * .5f + (unit->idle.footX - unit->idle.crop.w * .5f) * scale;
+            pose.y = inner.y + (inner.h + unit->idle.crop.h * scale) * .5f;
+            if (drawDedicatedUnit(renderer, dedicated, true, stem, false, pose, inner.h, 0, inner.w)) {
+                ++gPortraitHits;
+                return;
+            }
+        }
+        const PortraitRef portrait = images.portraitOf(stem);
         if (portrait.ok()) {
             ++gPortraitHits;
-            // Fit the source frame inside the packet instead of stretching it: a 353x353 street lamp
-            // and a 56x96 narcissus both have to stay recognisable at 44 px.
-            const float side = std::min(box.w, box.h);
-            const SDL_FRect inner{box.x + side * 0.10f, box.y + side * 0.10f, side * 0.80f,
-                                  side * 0.80f};
             const float scale = std::min(inner.w / portrait.src.w, inner.h / portrait.src.h);
             const float width = portrait.src.w * scale;
             const float height = portrait.src.h * scale;
             const SDL_FRect dst{inner.x + (inner.w - width) * 0.5f,
                                 inner.y + (inner.h - height) * 0.5f, width, height};
             SDL_RenderTexture(renderer, portrait.texture, &portrait.src, &dst);
+            return;
+        }
+        if (illustrations.drawFit(true, stem, inner) ||
+            (stem != row.iconKey && illustrations.drawFit(true, row.iconKey, inner))) {
+            ++gPortraitHits;
             return;
         }
     }
@@ -371,8 +446,8 @@ std::filesystem::path unlockFile() {
     return generated / "shop_unlock.json";
 }
 
-Shop loadShop(const std::filesystem::path& contentRoot) {
-    return Shop::load(contentRoot, unlockFile());
+Shop loadShop(const std::filesystem::path& contentRoot, bool offline = false) {
+    return Shop::load(contentRoot, unlockFile(), offline);
 }
 
 Progress loadOrEmpty(const std::filesystem::path& progressFile) {
@@ -395,112 +470,113 @@ Json buyResultJson(const BuyResult& result) {
         if (grant.value.is_number()) entry["value"] = grant.value;
         granted.push_back(std::move(entry));
     }
-    return Json{{"ok", result.ok},
+    Json receipt{{"ok", result.ok},
                 {"itemId", result.itemId},
                 {"reason", result.reason},
                 {"coinsSpent", result.coinsSpent},
                 {"freeByCurrency", result.freeByCurrency},
                 {"granted", std::move(granted)}};
+    if (result.gemsSpent) receipt["gemsSpent"] = result.gemsSpent;
+    if (result.mintsSpent) receipt["mintsSpent"] = result.mintsSpent;
+    return receipt;
 }
 
 #ifdef PVZ_ENABLE_DESKTOP
-/// Draws one frame of the shop. Split out so the loop below reads as keys-then-draw.
-void drawShop(SDL_Renderer* renderer, TextRenderer& text, ImageCache& images, const Shop& shop,
-              const Progress& progress, const ShopLayout& layout, const Json* lastResult) {
+SDL_FRect shopTabRect(int index) {
+    return {38 + index * 142.0f, 78, 132, 43};
+}
+
+SDL_FRect shopCardRect(int slot) {
+    return {38 + (slot % 4) * 205.0f, 150 + (slot / 4) * 219.0f, 193, 205};
+}
+
+constexpr SDL_FRect shopBack{1146, 23, 98, 39};
+constexpr SDL_FRect shopAction{900, 514, 320, 47};
+constexpr SDL_FRect shopSupply{38, 590, 188, 42};
+constexpr SDL_FRect shopPrevious{684, 590, 72, 42};
+constexpr SDL_FRect shopNext{773, 590, 72, 42};
+
+void drawShop(SDL_Renderer* renderer, TextRenderer& text, reimagined::Skin& skin,
+              ImageCache& images, const Shop& shop,
+              const Progress& progress, const ShopLayout& layout, const Json* lastResult,
+              const DedicatedArt& dedicated, PortraitAtlas& illustrations, SDL_Texture* interior,
+              SDL_FPoint pointer = {-1, -1}, SDL_FPoint pressed = {-1, -1}, float previewAmount = 1.f) {
     const Palette& p = palette();
-    sdl::require(SDL_SetRenderDrawColor(renderer, p.page.r, p.page.g, p.page.b, p.page.a), "clear");
-    sdl::require(SDL_RenderClear(renderer), "clear");
+    using reimagined::Material;
+    sdl::beginFrame(renderer);
+    skin.face({-15, -15, 1310, 750}, Material::dark);
+    reimagined::cover(renderer, interior, {0, 0, 1280, 720});
+    reimagined::wash(renderer, {0, 0, 1280, 720}, {12, 25, 26, 65}, {12, 25, 26, 30},
+                    {14, 23, 21, 170}, {14, 23, 21, 125});
+    skin.band({18, 12, 1244, 58});
+    reimagined::title(text, 43, 20, 32, "温室商店");
+    const bool offline = shop.find("local_ice_charge") != nullptr;
+    std::string wallet = "金币 " + std::to_string(progress.coins) + "    宝石 " + std::to_string(progress.gems);
+    if (offline) wallet += "    薄荷币 " + std::to_string(progress.mints);
+    const float walletWidth = text.width(wallet, 19);
+    skin.face({1115 - walletWidth - 16, 24, walletWidth + 32, 36}, Material::recess);
+    reimagined::label(text, 1115 - walletWidth, 29, 19, reimagined::cream, wallet);
 
-    // Header: title on the left, wallet on the right. Coins and gems are the two counters a shop
-    // row can pay out, so both are always visible even when only coins can be spent.
-    text.draw(40.0f, 22.0f, 30, p.ink, "商店");
-    const std::string wallet =
-        "金币 " + std::to_string(progress.coins) + "    宝石 " + std::to_string(progress.gems);
-    const float walletWidth = text.width(wallet, 20);
-    text.draw(1240.0f - walletWidth, 30.0f, 20, p.warn, wallet);
+    const auto button = [&](const SDL_FRect& bounds, const std::string& label, Material material) {
+        const bool hover = material != Material::locked && SDL_PointInRectFloat(&pointer, &bounds);
+        const bool down = hover && SDL_PointInRectFloat(&pressed, &bounds);
+        skin.button(bounds, material, hover, down);
+        reimagined::centered(text, bounds.x + bounds.w * .5f, bounds.y + (bounds.h - 18) * .5f - 3 +
+                             (down ? 2 : 0), 18, material == Material::locked ? p.muted : reimagined::cream, label);
+    };
+    button(shopBack, "返回", Material::bronze);
+    for (std::size_t i = 0; i < shopTabs().size(); ++i)
+        button(shopTabRect(static_cast<int>(i)), shopTabs()[i].label,
+               static_cast<int>(i) == layout.tabIndex ? Material::leaf : Material::dark);
 
-    // Tab strip: the current tab is a lighter box with a 2 px accent underline, the others are flat
-    // panels. No marker glyph in front of the labels: the Chinese UI font has no `▪`, so the old
-    // swatch printed a tofu square before every tab name.
-    float tabX = 40.0f;
-    for (std::size_t i = 0; i < shopTabs().size(); ++i) {
-        const auto& tab = shopTabs()[i];
-        const bool current = static_cast<int>(i) == layout.tabIndex;
-        const float width = text.width(tab.label, 20) + 24.0f;
-        const SDL_FRect box{tabX, 66.0f, width, 32.0f};
-        fill(renderer, box, current ? p.rowSelected : p.panel);
-        if (current) {
-            fill(renderer, SDL_FRect{tabX, 96.0f, width, 2.0f}, p.accent);
-        } else {
-            border(renderer, box, p.row);
-        }
-        text.draw(tabX + 12.0f, 72.0f, 20, current ? p.ink : p.muted, tab.label);
-        tabX += width + 8.0f;
-    }
-    text.draw(tabX + 8.0f, 74.0f, 16, p.muted,
-              "共 " + std::to_string(layout.total) + " 行 · 第 " + std::to_string(layout.page + 1) +
-                  "/" + std::to_string(layout.pages) + " 页");
+    for (int slot = 0; slot < layout.count; ++slot) {
+        const int index = layout.first + slot;
+        const ShopRow& row = layout.rows[static_cast<std::size_t>(index)];
+        const SDL_FRect box = shopCardRect(slot);
+        const bool selected = index == layout.cursor;
+        const bool hover = SDL_PointInRectFloat(&pointer, &box);
+        skin.tile(box, selected ? Material::bronze : hover ? Material::leaf : Material::wood, 6);
+        skin.face({box.x + 9, box.y + 8, box.w - 18, 111}, Material::recess);
+        reimagined::glow(renderer, box.x + box.w * .5f, box.y + 66.f, 75.f, 48.f,
+                        selected ? SDL_Color{242, 172, 83, 92} : SDL_Color{108, 181, 151, 58});
+        reimagined::glow(renderer, box.x + box.w * .5f, box.y + 106.f, 54.f, 6.f, {8, 20, 18, 208});
+        drawRowIcon(renderer, text, images, dedicated, illustrations, row,
+                    {box.x + (box.w - 92) * .5f, box.y + 17, 92, 92});
 
-    // List: at most kShopPageSize rows, the cursor's row highlighted.
-    const float listLeft = 40.0f;
-    const float listTop = 112.0f;
-    const float listWidth = 760.0f;
-    const float rowHeight = 56.0f;
-    for (int i = layout.first; i < layout.first + layout.count; ++i) {
-        const ShopRow& row = layout.rows[static_cast<std::size_t>(i)];
-        const bool selected = i == layout.cursor;
-        const float y = listTop + static_cast<float>(i - layout.first) * rowHeight;
-        SDL_FRect box{listLeft, y, listWidth, rowHeight - 6.0f};
-        fill(renderer, box, selected ? p.rowSelected : p.row);
-        if (selected) border(renderer, box, p.accent);
-
-        // Row icon: seed packets carry the plant's own portrait, costumes a tinted plate. Drawn from
-        // the texture cache, so eight rows a frame cost eight map lookups, not eight PNG decodes.
-        const SDL_FRect icon{listLeft + 8.0f, y + 3.0f, 44.0f, 44.0f};
-        drawRowIcon(renderer, text, images, row, icon);
-
-        const SDL_Color labelColor = row.affordable ? p.ink : p.muted;
-        text.draw(listLeft + 62.0f, y + 8.0f, 20, labelColor,
-                  clipped(text, row.label, 20, listWidth - 308.0f));
-
-        // Price on the right of the row: "免费" for free rows, "免费领取（原价 N 宝石）" for the
-        // gem/mint rows this client cannot settle, and the coin price otherwise.
-        const std::string price = shopPriceLabel(row);
-        const float priceWidth = text.width(price, 18);
-        text.draw(listLeft + listWidth - priceWidth - 14.0f, y + 8.0f, 18,
-                  row.currency == "coin" ? p.warn : p.muted, price);
-
-        // Status word on the row itself. The full sentence lives in the detail panel; the list only
-        // needs to separate "can buy" from "cannot", and why it cannot is never hidden.
-        const std::string status = row.affordable ? "可购买" : (row.owned ? "已拥有" : "不可购买");
-        text.draw(listLeft + 62.0f, y + 30.0f, 15, row.affordable ? p.good : p.bad, status);
-    }
-    if (layout.count == 0) {
-        text.draw(listLeft + 14.0f, listTop + 8.0f, 20, p.muted, "此分页没有商品");
+        skin.face({box.x + 8, box.y + 123, box.w - 16, 73}, Material::paper, .70f);
+        text.draw(box.x + 15, box.y + 130, 18, reimagined::walnutInk,
+                  clipped(text, row.label, 18, box.w - 30));
+        const std::string price = row.originalPrice > row.price && row.price == 0
+            ? "免费领取" : clipped(text, shopPriceLabel(row), 16, box.w - 32);
+        text.draw(box.x + box.w - 16 - text.width(price, 16), box.y + 169, 16,
+                  reimagined::walnutInk, price);
+        const std::string status = row.affordable ? "可购买" : row.owned ? "已拥有" : "不可购买";
+        const float statusWidth = text.width(status, 13);
+        const float priceWidth = text.width(price, 16);
+        const float statusY = statusWidth + priceWidth + 40 > box.w ? box.y + 153 : box.y + 168;
+        skin.face({box.x + 14, statusY, statusWidth + 14, 20},
+                  row.affordable ? Material::leaf : Material::locked, .55f);
+        reimagined::label(text, box.x + 21, statusY + 1, 13, reimagined::cream, status);
     }
 
-    // Detail panel: the selected row, its price, and — when it cannot be bought — the exact
-    // sentence `purchase()` would return. This is the requirement that a refused row must say why.
-    SDL_FRect panel{listLeft + listWidth + 20.0f, 112.0f, 380.0f, 460.0f};
-    fill(renderer, panel, p.panel);
-    border(renderer, panel, p.muted);
+    if (layout.count == 0) text.draw(38, 157, 20, p.muted, "此分类没有商品");
+
+    const SDL_FRect panel{876, 150, 368, 425};
+    skin.frame(panel, Material::dark, 9);
     if (layout.total > 0) {
         const ShopRow& row = layout.rows[static_cast<std::size_t>(layout.cursor)];
-        float y = 128.0f;
-        // The selected row's icon, 72 px, in the panel's top-right corner: the list icon is 44 px,
-        // which is enough to recognise a seed packet but not enough to identify the plant.
-        const SDL_FRect large{panel.x + panel.w - 88.0f, 124.0f, 72.0f, 72.0f};
-        drawRowIcon(renderer, text, images, row, large);
-        text.draw(panel.x + 16.0f, y, 24, p.ink, clipped(text, row.label, 24, 236.0f));
-        // No id line under the title: `obb_com.pvz2.plant.…` is catalogue plumbing, and clipped to
-        // 236 px it read as debris. The id still travels in the JSON (`id`) for anything that needs it.
-        y += 48.0f;
-        // One price line, not two: `shopPriceDetailLabel` already carries the original price beside
-        // what is charged now, so printing "价格 免费领取（原价 …）" above it said the same thing twice.
-        // A row whose price never moved says "价格 500 金币"; the original/current pair only earns
-        // its space when the two numbers differ, otherwise the parenthetical is noise that then gets
-        // clipped by the panel's icon.
-        const std::string priceLine = row.originalPrice == row.price
+        skin.face({panel.x + 24, panel.y + 19, panel.w - 48, 144}, Material::recess);
+        const float center = panel.x + panel.w * .5f;
+        reimagined::glow(renderer, center, panel.y + 84.f, 139.f, 62.f, {240, 186, 104, 102});
+        reimagined::glow(renderer, center, panel.y + 144.f, 75.f, 9.f, {10, 24, 23, 216});
+        const float iconSize = std::lerp(107.f, 128.f, previewAmount);
+        drawRowIcon(renderer, text, images, dedicated, illustrations, row,
+                    {center - iconSize * .5f, panel.y + 154.f - iconSize, iconSize, iconSize});
+        reimagined::centered(text, panel.x + panel.w * .5f, panel.y + 169, 23, reimagined::cream,
+                            clipped(text, row.label, 23, panel.w - 48));
+        skin.face({panel.x + 20, panel.y + 204, panel.w - 40, 147}, Material::paper);
+        float y = panel.y + 215;
+        const std::string priceLine = offline || row.originalPrice == row.price
                                           ? "价格 " + shopPriceLabel(row)
                                           : shopPriceDetailLabel(row);
         // Two lines at most, wrapped on the middle dot and the spaces: the free-claim line carries
@@ -516,56 +592,51 @@ void drawShop(SDL_Renderer* renderer, TextRenderer& text, ImageCache& images, co
             priceLines.push_back(priceLine);
         }
         for (const std::string& line : priceLines) {
-            text.draw(panel.x + 16.0f, y, 18, p.warn, clipped(text, line, 18, 268.0f));
-            y += 24.0f;
+            text.draw(panel.x + 32, y, 17, reimagined::walnutInk, clipped(text, line, 17, panel.w - 64));
+            y += 21;
         }
-        y += 10.0f;
-        if (row.owned) {
-            fill(renderer, SDL_FRect{panel.x + 16.0f, y - 2.0f, 56.0f, 22.0f}, p.rowSelected);
-            text.draw(panel.x + 22.0f, y, 16, p.good, "已拥有");
-            y += 28.0f;
-        }
-        text.draw(panel.x + 16.0f, y, 18, row.affordable ? p.good : p.bad,
-                  row.affordable ? "现在可以购买" : "现在不能购买");
-        y += 32.0f;
         if (!row.affordable) {
-            text.draw(panel.x + 16.0f, y, 15, p.muted, "原因");
-            y += 24.0f;
-            // The refusal sentence is localised for the screen and wrapped at word boundaries: the
-            // list used to slice it by pixel, which split "have 0)" into "h" + "ave 0)". Three lines
-            // is what fits above the footer; anything longer ends in "…" (see shopWrapWords).
-            const ShopTextBlock block = shopWrapWords(
-                shopReasonLabel(row.reason), 348.0f,
+            const ShopTextBlock reason = shopWrapWords(
+                shopReasonLabel(row.reason), panel.w - 64,
                 [&text](const std::string& line) { return text.width(line, 16); }, 3);
-            for (const std::string& line : block.lines) {
-                text.draw(panel.x + 16.0f, y, 16, row.unmodelled ? p.warn : p.ink, line);
-                y += 22.0f;
-            }
-            if (block.truncated) {
-                text.draw(panel.x + 16.0f, y, 13, p.muted, "（原文见 JSON reason 字段）");
+            for (const std::string& line : reason.lines) {
+                text.draw(panel.x + 32, y, 16, reimagined::walnutInk, line);
+                y += 20;
             }
         }
+        const auto* item = shop.find(row.id);
+        const bool canEquip = row.owned && item && !item->costumePlant.empty();
+        const auto equipped = canEquip ? progress.equippedCostumes.find(item->costumePlant)
+                                       : progress.equippedCostumes.end();
+        const bool wearing = equipped != progress.equippedCostumes.end() && equipped->second == item->payloadValue;
+        const std::string action = canEquip ? (wearing ? "卸下徽章" : "装备徽章")
+                                   : !row.affordable ? (row.owned ? "已拥有" : "暂不可购买")
+                                   : row.price == 0 ? "领取" : "购买";
+        button(shopAction, action, row.affordable || canEquip ? Material::leaf : Material::locked);
     }
 
-    // Footer: keys, then the standing note about the currencies this client cannot settle.
-    text.draw(40.0f, 612.0f, 16, p.muted,
-              "↑↓ 移动    Tab / ←→ 切换分页    Enter 购买    Esc 退出");
-    text.draw(40.0f, 640.0f, 15, p.warn,
-              "宝石与薄荷币行免费领取（原价照录）；不可购买的行都会写明原因");
-    text.draw(40.0f, 664.0f, 15, p.muted,
-              "目录 " + std::to_string(shop.size()) + " 行 · 可购买 " +
-                  std::to_string(shop.buyable()) + " 行");
+    button(shopSupply, "领取今日补给", Material::violet);
+    button(shopPrevious, "上一页", layout.page > 0 ? Material::bronze : Material::locked);
+    button(shopNext, "下一页", layout.page + 1 < layout.pages ? Material::bronze : Material::locked);
+    text.draw(249, 601, 16, p.muted,
+              "第 " + std::to_string(layout.page + 1) + " / " + std::to_string(layout.pages) +
+              " 页   共 " + std::to_string(layout.total) + " 项");
+    skin.face({20, 651, 1240, 43}, Material::recess);
+    text.draw(38, 662, 16, p.muted,
+              "↑↓ 选择    PgUp / PgDn 翻页    Tab 切换分类    Enter 购买    G 领取补给    Esc 返回");
+    const std::string count = "可购买 " + std::to_string(shop.buyable()) + " 项";
+    text.draw(1244 - text.width(count, 16), 662, 16, p.muted, count);
 
     if (lastResult != nullptr) {
         const bool ok = lastResult->value("ok", false);
         const std::string freeCurrency = lastResult->value("freeByCurrency", std::string());
-        const std::string line =
+        const std::string line = lastResult->contains("message") ? lastResult->at("message").get<std::string>() :
             ok ? ("已购买 " + lastResult->value("itemId", std::string()) + "，" +
                   (freeCurrency.empty()
                        ? ("花费 " + std::to_string(lastResult->value("coinsSpent", 0)) + " 金币")
                        : ("免费领取（原价 " + freeCurrency + " 计价）")))
                : ("购买失败：" + lastResult->value("reason", std::string()));
-        text.draw(40.0f, 584.0f, 16, ok ? p.good : p.bad, clipped(text, line, 16, 1200.0f));
+        text.draw(38, 635, 16, ok ? p.good : p.bad, clipped(text, line, 16, 1200.0f));
     }
 }
 #endif  // PVZ_ENABLE_DESKTOP
@@ -580,8 +651,8 @@ std::size_t shopPortraitTries() { return gPortraitTries; }
 
 Json renderShopHeadless(const std::filesystem::path& contentRoot,
                         const std::filesystem::path& progressFile, int frames,
-                        const std::filesystem::path& snapshot, int tab, int cursor) {
-    const Shop shop = loadShop(contentRoot);
+                        const std::filesystem::path& snapshot, int tab, int cursor, bool offline) {
+    const Shop shop = loadShop(contentRoot, offline);
     const Progress progress = loadOrEmpty(progressFile);
     ShopLayout layout = shopLayout(shop, progress, tab, cursor);
 #ifdef PVZ_ENABLE_DESKTOP
@@ -594,6 +665,10 @@ Json renderShopHeadless(const std::filesystem::path& contentRoot,
         sdl::Display display(frames > 0, "PvZ 2 SHUTTLE - Shop");
         TextRenderer text(display.renderer.get(), fontFile);
         ImageCache images(display.renderer.get(), assets);
+        reimagined::Skin skin(display.renderer.get());
+        const auto dedicated = loadDedicatedArt(display.renderer.get(), contentRoot);
+        PortraitAtlas illustrations(display.renderer.get(), contentRoot);
+        const auto interior = reimagined::optionalArt(display.renderer.get(), contentRoot / "visuals/reimagined-shop.png");
         int drawn = 0;
         bool running = true;
         while (running) {
@@ -602,9 +677,10 @@ Json renderShopHeadless(const std::filesystem::path& contentRoot,
                 if (event.type == SDL_EVENT_QUIT) running = false;
                 if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE) running = false;
             }
-            drawShop(display.renderer.get(), text, images, shop, progress, layout, nullptr);
+            drawShop(display.renderer.get(), text, skin, images, shop, progress, layout, nullptr,
+                     dedicated, illustrations, interior.get());
             if (!snapshot.empty()) saveSnapshot(display.renderer.get(), snapshot);
-            SDL_RenderPresent(display.renderer.get());
+            sdl::present(display.renderer.get(), "present shop preview");
             ++drawn;
             if (frames > 0 && drawn >= frames) break;
             if (frames <= 0) SDL_Delay(16);
@@ -618,8 +694,8 @@ Json renderShopHeadless(const std::filesystem::path& contentRoot,
 }
 
 Json runShop(const ShopScreenOptions& options) {
-    const Shop shop = loadShop(options.contentRoot);
-    Progress progress = loadOrEmpty(options.progressFile);
+    const Shop shop = loadShop(options.contentRoot, options.frames == 0 || options.offline);
+    Progress progress = options.session ? *options.session : loadOrEmpty(options.progressFile);
     int tab = options.tab;
     int cursor = options.cursor;
     ShopLayout layout = shopLayout(shop, progress, tab, cursor);
@@ -638,44 +714,132 @@ Json runShop(const ShopScreenOptions& options) {
     sdl::Display display(headless, "PvZ 2 SHUTTLE - Shop");
     TextRenderer text(display.renderer.get(), fontFile);
     ImageCache images(display.renderer.get(), assets);
+    const auto dedicated = loadDedicatedArt(display.renderer.get(), options.contentRoot);
+    PortraitAtlas illustrations(display.renderer.get(), options.contentRoot);
+    reimagined::Skin skin(display.renderer.get());
+    const auto interior = reimagined::optionalArt(display.renderer.get(),
+                                                 options.contentRoot / "visuals/reimagined-shop.png");
+    SDL_FPoint pressed{-1, -1};
+    std::string featured;
+    Uint64 featuredSince = 0;
     int drawn = 0;
     bool running = true;
     while (running) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
-            if (event.type == SDL_EVENT_QUIT) running = false;
-            if (event.type != SDL_EVENT_KEY_DOWN) continue;
-            const SDL_Keycode key = event.key.key;
+            if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) running = false;
+            if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) pressed = {-1, -1};
+            SDL_Keycode key = SDLK_UNKNOWN;
+            bool repeat = false;
+            if (event.type == SDL_EVENT_KEY_DOWN) {
+                key = event.key.key;
+                repeat = event.key.repeat;
+                pressed = {-1, -1};
+            } else if ((event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP) &&
+                       event.button.button == SDL_BUTTON_LEFT) {
+                if (!SDL_ConvertEventToRenderCoordinates(display.renderer.get(), &event)) continue;
+                const SDL_FPoint point{event.button.x, event.button.y};
+                if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                    pressed = point;
+                    continue;
+                }
+                const auto hit = [point, pressed](const SDL_FRect& bounds) {
+                    return SDL_PointInRectFloat(&point, &bounds) && SDL_PointInRectFloat(&pressed, &bounds);
+                };
+                pressed = {-1, -1};
+                for (std::size_t i = 0; i < shopTabs().size(); ++i) {
+                    if (hit(shopTabRect(static_cast<int>(i)))) {
+                        tab = static_cast<int>(i);
+                        cursor = 0;
+                    }
+                }
+                for (int slot = 0; slot < layout.count; ++slot)
+                    if (hit(shopCardRect(slot))) cursor = layout.first + slot;
+                if (hit(shopBack)) key = SDLK_ESCAPE;
+                if (hit(shopPrevious)) key = SDLK_PAGEUP;
+                if (hit(shopNext)) key = SDLK_PAGEDOWN;
+                if (hit(shopSupply)) key = SDLK_G;
+                if (hit(shopAction) && layout.total) key = SDLK_RETURN;
+            }
             if (key == SDLK_ESCAPE) {
                 running = false;
             } else if (key == SDLK_UP) {
                 cursor = layout.total == 0 ? 0 : std::max(0, layout.cursor - 1);
             } else if (key == SDLK_DOWN) {
                 cursor = layout.total == 0 ? 0 : std::min(layout.total - 1, layout.cursor + 1);
+            } else if (key == SDLK_PAGEUP && layout.page > 0) {
+                cursor = layout.first - kShopPageSize;
+            } else if (key == SDLK_PAGEDOWN && layout.page + 1 < layout.pages) {
+                cursor = layout.first + kShopPageSize;
             } else if (key == SDLK_TAB || key == SDLK_RIGHT || key == SDLK_Q || key == SDLK_E) {
                 const int tabs = static_cast<int>(shopTabs().size());
                 const int step = (key == SDLK_Q) ? -1 : 1;
                 tab = ((tab + step) % tabs + tabs) % tabs;
                 cursor = 0;
-            } else if (key == SDLK_RETURN || key == SDLK_KP_ENTER) {
+            } else if (key == SDLK_G && !repeat && !headless) {
+                const auto day = localToday();
+                bool accepted = false;
+                std::string feedback = "今天的补给已领取或暂时无法入账";
+                try {
+                    Progress updated = options.progressFile.empty() ? progress : loadOrEmpty(options.progressFile);
+                    if (claimDailySupply(updated, day)) {
+                        if (!options.progressFile.empty()) saveProgress(options.progressFile, updated, nowSeconds());
+                        progress = std::move(updated);
+                        if (options.session) *options.session = progress;
+                        accepted = true;
+                        feedback = "已领取本日补给 · 100 金币和 1 个种子包";
+                    }
+                } catch (const std::exception&) {
+                    feedback = "存档写入失败，补给尚未入账";
+                }
+                lastResult = Json{{"ok", accepted}, {"message", feedback}};
+                haveResult = true;
+            } else if ((key == SDLK_RETURN || key == SDLK_KP_ENTER) && !repeat && !headless) {
                 if (layout.total > 0) {
                     const ShopRow row = layout.rows[static_cast<std::size_t>(layout.cursor)];
-                    const BuyResult result = purchase(shop, row.id, progress);
-                    lastResult = buyResultJson(result);
-                    haveResult = true;
-                    // Only a caller that named a save file gets a write: a preview session must not
-                    // touch the disk (the byte-for-byte test leans on this).
-                    if (result.ok && !options.progressFile.empty()) {
-                        saveProgress(options.progressFile, progress, nowSeconds());
+                    try {
+                        Progress updated = options.progressFile.empty() ? progress : loadOrEmpty(options.progressFile);
+                        const auto* item = shop.find(row.id);
+                        bool changed = false;
+                        if (item && owns(updated, row.id) && equipShopCostume(*item, updated)) {
+                            const bool wearing = updated.equippedCostumes.contains(item->costumePlant);
+                            lastResult = Json{{"ok", true}, {"message", wearing ? "已装备徽章" : "已卸下徽章"}};
+                            changed = true;
+                        } else {
+                            const auto result = purchase(shop, row.id, updated, localToday());
+                            lastResult = buyResultJson(result);
+                            changed = result.ok;
+                            if (result.ok) lastResult["message"] = "已购入 " + row.label + " · " + shopPriceLabel(row);
+                            else lastResult["message"] = shopReasonLabel(result.reason);
+                        }
+                        if (changed) {
+                            if (!options.progressFile.empty()) saveProgress(options.progressFile, updated, nowSeconds());
+                            progress = std::move(updated);
+                            if (options.session) *options.session = progress;
+                        }
+                    } catch (const std::exception&) {
+                        lastResult = Json{{"ok", false}, {"message", "存档写入失败，本次交易尚未入账"}};
                     }
+                    haveResult = true;
                 }
             }
+            if (tab != layout.tabIndex || cursor != layout.cursor || key == SDLK_G ||
+                key == SDLK_RETURN || key == SDLK_KP_ENTER)
+                layout = shopLayout(shop, progress, tab, cursor);
         }
-        layout = shopLayout(shop, progress, tab, cursor);
-        drawShop(display.renderer.get(), text, images, shop, progress, layout,
-                 haveResult ? &lastResult : nullptr);
+        const std::string item = layout.total > 0 ? layout.rows[static_cast<std::size_t>(layout.cursor)].id : "";
+        const Uint64 now = SDL_GetTicks();
+        if (item != featured) {
+            if (drawn > 0) featuredSince = now;
+            featured = item;
+        }
+        const float focus = featuredSince && !headless
+            ? sdl::sceneEase(static_cast<float>(now - featuredSince) / 165.f) : 1.f;
+        drawShop(display.renderer.get(), text, skin, images, shop, progress, layout,
+                 haveResult ? &lastResult : nullptr, dedicated, illustrations,
+                 interior.get(), reimagined::pointer(display.renderer.get(), headless), pressed, focus);
         if (!options.snapshot.empty()) saveSnapshot(display.renderer.get(), options.snapshot);
-        SDL_RenderPresent(display.renderer.get());
+        sdl::present(display.renderer.get(), "present shop");
         ++drawn;
         if (headless && drawn >= options.frames) break;
         if (!headless) SDL_Delay(16);

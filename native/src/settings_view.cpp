@@ -1,10 +1,13 @@
 #include "settings_view.hpp"
 
 #include "audio/audio_runtime.hpp"
+#include "audio/jukebox.hpp"
+#include "reimagined_ui.hpp"
 #include "sdl_support.hpp"
 #include "text.hpp"
 
 #include <algorithm>
+#include <map>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -15,31 +18,19 @@ namespace {
 constexpr float kWidth = 1280.0f;
 constexpr float kHeight = 720.0f;
 
-SDL_Color rgb(int r, int g, int b, int a = 255) {
-    return SDL_Color{static_cast<Uint8>(r), static_cast<Uint8>(g), static_cast<Uint8>(b),
-                     static_cast<Uint8>(a)};
-}
+constexpr SDL_FRect settingsBack{963, 118, 73, 42};
+constexpr SDL_FRect settingsMute{811, 431, 209, 39};
+constexpr SDL_FRect settingsFps{293, 481, 328, 49};
+constexpr SDL_FRect settingsSpeed{659, 481, 361, 49};
+constexpr SDL_FRect musicWorld{293, 538, 153, 36};
+constexpr SDL_FRect musicPhase{454, 538, 153, 36};
+constexpr SDL_FRect musicPrevious{615, 538, 81, 36};
+constexpr SDL_FRect musicNext{704, 538, 81, 36};
+constexpr SDL_FRect musicPlay{793, 538, 108, 36};
+constexpr SDL_FRect musicStop{909, 538, 111, 36};
 
-struct Palette {
-    SDL_Color page = rgb(16, 24, 30);
-    SDL_Color panel = rgb(26, 37, 45);
-    SDL_Color row = rgb(34, 47, 56);
-    SDL_Color rowSelected = rgb(52, 82, 66);
-    SDL_Color ink = rgb(238, 238, 226);
-    SDL_Color muted = rgb(150, 164, 168);
-    SDL_Color accent = rgb(150, 216, 96);
-    SDL_Color warn = rgb(226, 168, 96);
-};
-
-void fill(SDL_Renderer* renderer, const SDL_FRect& rect, SDL_Color color) {
-    sdl::require(SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a), "set draw color");
-    sdl::require(SDL_RenderFillRect(renderer, &rect), "fill rectangle");
-}
-
-void border(SDL_Renderer* renderer, const SDL_FRect& rect, SDL_Color color) {
-    sdl::require(SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a), "set draw color");
-    sdl::require(SDL_RenderRect(renderer, &rect), "draw rectangle");
-}
+SDL_FRect audioRow(int row) { return {263, 184 + row * 81.f, 757, 70}; }
+SDL_FRect audioTrack(int row) { return {540, audioRow(row).y + 23, 362, 24}; }
 
 void snapshotTo(SDL_Renderer* renderer, const std::filesystem::path& path) {
     if (path.extension() == ".png" || path.extension() == ".PNG") {
@@ -61,15 +52,25 @@ const char* rowLabel(int row) {
     return "主音量";
 }
 
-/// The value bar: a track plus a filled portion, so a screenshot shows the number twice (bar and
-/// digits) and a mis-set bar is visible instead of silent.
-void drawBar(SDL_Renderer* renderer, const SDL_FRect& track, int percent, const Palette& palette) {
-    fill(renderer, track, palette.page);
-    border(renderer, track, palette.row);
-    const float ratio = static_cast<float>(std::clamp(percent, 0, 100)) / 100.0F;
-    if (ratio <= 0.0F) return;
-    SDL_FRect inner{track.x + 2.0F, track.y + 2.0F, (track.w - 4.0F) * ratio, track.h - 4.0F};
-    fill(renderer, inner, palette.accent);
+std::string worldLabel(const std::string& world) {
+    static const std::map<std::string, const char*> names{
+        {"", "所有世界"}, {"frontyard", "前院"}, {"egypt", "古埃及"}, {"pirate", "海盗湾"},
+        {"cowboy", "西部荒野"}, {"dark", "暗夜"}, {"beach", "海滩"}, {"future", "未来"},
+        {"lostcity", "失落之城"}, {"chinesegarden", "庭院"}, {"losantosvice", "洛圣都"},
+        {"lunarrainbowmarket", "夜市"}, {"fairytaleforest", "童话森林"}, {"kungfu", "功夫主题"},
+        {"plantagenet", "王朝主题"}, {"renai", "恋爱剧场"}, {"skycity", "天空城"},
+        {"steam", "蒸汽城"}, {"interface", "界面曲目"}, {"other", "其他曲目"}
+    };
+    const auto found = names.find(world);
+    return found == names.end() ? world : found->second;
+}
+
+std::string trackLabel(const JukeboxTrack& track) {
+    if (track.phase == MusicPhase::unmarked || track.phase == MusicPhase::startup) return track.name;
+    if (track.name == "menu") return "主菜单";
+    if (track.name == "victory") return "胜利";
+    if (track.name == "defeat") return "失败";
+    return worldLabel(track.world) + " · " + musicPhaseLabel(track.phase);
 }
 
 }  // namespace
@@ -82,27 +83,42 @@ SettingsResult runSettingsScreen(const SettingsOptions& options) {
     SettingsResult result;
     result.rows = kSettingsRowCount;
     result.state = options.state;
+    result.battle = normalizeBattlePreferences(options.battle);
 
     const bool headless = options.frames > 0;
     sdl::Display display(headless, "PvZ 2 SHUTTLE - Settings");
     auto* renderer = display.renderer.get();
     TextRenderer text(renderer, fontFile);
-    const Palette palette;
+    reimagined::Skin skin(renderer);
+    using reimagined::Material;
+    const auto backdropFile = options.contentRoot / "visuals/reimagined-home.png";
+    sdl::Texture backdrop{nullptr, SDL_DestroyTexture};
+    if (!options.contentRoot.empty() && std::filesystem::is_regular_file(backdropFile))
+        backdrop = sdl::texture(renderer, backdropFile);
 
     // Same rule as every other screen: a headless run stays away from the sound card, and the
     // settings still take effect on the runtime so the values leave this function as state, not as
     // pixels only.
-    attachAudio(options.assetRoot, headless);
+    auto* audio = attachAudio(options.assetRoot, headless);
+    Jukebox jukebox(audio ? &audio->catalog() : nullptr);
+    std::string previewNote;
+    bool previewPlaying = false;
+    const auto stopPreview = [&] {
+        if (previewPlaying) audio->stopMusic();
+        previewPlaying = false;
+        previewNote.clear();
+    };
     applyAudioSettingsProcess(result.state.audio);
 
-    constexpr float kRowX = 260.0f;
-    constexpr float kRowW = 760.0f;
-    constexpr float kRowH = 96.0f;
-    constexpr float kRowY = 200.0f;
-    constexpr float kRowStep = 116.0f;
-    constexpr float kBarX = 640.0f;
-    constexpr float kBarW = 320.0f;
-    constexpr float kBarH = 26.0f;
+    int dragging = -1;
+    const auto setSlider = [&](int row, float x) {
+        const auto track = audioTrack(row);
+        const float padding = (track.h + 6) * .5f;
+        const float percent = 100.f * (x - track.x - padding) / (track.w - 2 * padding);
+        result.state.row = row;
+        result.state.setValue(static_cast<int>(std::lround(percent)));
+        applyAudioSettingsProcess(result.state.audio);
+    };
 
     bool running = true;
     int frame = 0;
@@ -112,14 +128,94 @@ SettingsResult runSettingsScreen(const SettingsOptions& options) {
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
                 running = false;
-            } else if (event.type == SDL_EVENT_KEY_DOWN) {
+                continue;
+            }
+            if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) dragging = -1;
+            if (event.type == SDL_EVENT_MOUSE_MOTION && dragging >= 0) {
+                if (SDL_ConvertEventToRenderCoordinates(renderer, &event))
+                    setSlider(dragging, event.motion.x);
+                continue;
+            }
+            if (event.type == SDL_EVENT_MOUSE_BUTTON_UP && event.button.button == SDL_BUTTON_LEFT) {
+                if (dragging >= 0 && SDL_ConvertEventToRenderCoordinates(renderer, &event))
+                    setSlider(dragging, event.button.x);
+                dragging = -1;
+            }
+
+            SDL_Keycode input = SDLK_UNKNOWN;
+            const bool repeat = event.type == SDL_EVENT_KEY_DOWN && event.key.repeat;
+            if (event.type == SDL_EVENT_KEY_DOWN) {
+                input = event.key.key;
+            } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT) {
+                if (!SDL_ConvertEventToRenderCoordinates(renderer, &event)) continue;
+                const SDL_FPoint point{event.button.x, event.button.y};
+                for (int row = 0; row < kSettingsRowCount; ++row) {
+                    const auto bounds = audioTrack(row);
+                    const SDL_FRect slider{bounds.x, bounds.y - 5, bounds.w, bounds.h + 10};
+                    if (SDL_PointInRectFloat(&point, &slider)) {
+                        dragging = row;
+                        setSlider(row, point.x);
+                        clicked = true;
+                        break;
+                    }
+                }
+                if (SDL_PointInRectFloat(&point, &settingsBack)) input = SDLK_ESCAPE;
+                if (SDL_PointInRectFloat(&point, &settingsMute)) input = SDLK_M;
+                if (SDL_PointInRectFloat(&point, &settingsFps)) input = SDLK_F;
+                if (SDL_PointInRectFloat(&point, &settingsSpeed)) input = SDLK_G;
+                if (SDL_PointInRectFloat(&point, &musicWorld)) input = SDLK_W;
+                if (SDL_PointInRectFloat(&point, &musicPhase)) input = SDLK_H;
+                if (SDL_PointInRectFloat(&point, &musicPrevious)) input = SDLK_LEFTBRACKET;
+                if (SDL_PointInRectFloat(&point, &musicNext)) input = SDLK_RIGHTBRACKET;
+                if (SDL_PointInRectFloat(&point, &musicPlay)) input = SDLK_T;
+                if (SDL_PointInRectFloat(&point, &musicStop)) input = SDLK_P;
+            }
+            if (input != SDLK_UNKNOWN) {
                 SettingsKey key = SettingsKey::none;
-                switch (event.key.key) {
+                switch (input) {
                     case SDLK_UP: key = SettingsKey::up; break;
                     case SDLK_DOWN: key = SettingsKey::down; break;
                     case SDLK_LEFT: key = SettingsKey::left; break;
                     case SDLK_RIGHT: key = SettingsKey::right; break;
                     case SDLK_M: key = SettingsKey::mute; break;
+                    case SDLK_F:
+                        if (!repeat)
+                            result.battle.frameRate = result.battle.frameRate == 30 ? 60 :
+                                                      result.battle.frameRate == 60 ? 120 : 30;
+                        break;
+                    case SDLK_LEFTBRACKET:
+                    case SDLK_RIGHTBRACKET:
+                        if (jukebox.matches() > 1 && !repeat) {
+                            stopPreview();
+                            jukebox.move(input == SDLK_RIGHTBRACKET);
+                        }
+                        break;
+                    case SDLK_W:
+                    case SDLK_H:
+                        if (jukebox.count() > 0 && !repeat) {
+                            stopPreview();
+                            if (input == SDLK_W) jukebox.nextWorld();
+                            else jukebox.nextPhase();
+                        }
+                        break;
+                    case SDLK_T:
+                        if (!repeat) {
+                            if (const auto* track = jukebox.selected()) {
+                                stopPreview();
+                                previewPlaying = audio->previewMusic(track->name);
+                                previewNote = previewPlaying ? "已开始试听" : "这首曲目当前无法播放";
+                            }
+                        }
+                        break;
+                    case SDLK_P:
+                        if (!repeat) stopPreview();
+                        break;
+                    case SDLK_G:
+                        if (!repeat)
+                            result.battle.speedPercent = result.battle.speedPercent == 100 ? 150 :
+                                result.battle.speedPercent == 150 ? 200 :
+                                result.battle.speedPercent == 200 ? 300 : 100;
+                        break;
                     case SDLK_ESCAPE: key = SettingsKey::back; break;
                     default: break;
                 }
@@ -143,68 +239,93 @@ SettingsResult runSettingsScreen(const SettingsOptions& options) {
         if (clicked) playAudioClick();
         pumpAudio();
 
-        fill(renderer, SDL_FRect{0, 0, kWidth, kHeight}, palette.page);
-        fill(renderer, SDL_FRect{0, 0, kWidth, 76}, palette.panel);
-        text.draw(40, 16, 32, palette.ink, "植物大战僵尸 2 · SHUTTLE 复刻");
-        text.draw(40, 50, 16, palette.muted, "设置 · ←→ 调整 · ↑↓ 换行 · M 静音 · Esc 返回");
+        const auto mouse = reimagined::pointer(renderer, headless);
+        sdl::beginFrame(renderer);
+        skin.face({-15, -15, kWidth + 30, kHeight + 30}, Material::dark);
+        if (backdrop) {
+            const SDL_FRect canvas{0, 0, kWidth, kHeight};
+            sdl::require(SDL_RenderTexture(renderer, backdrop.get(), nullptr, &canvas), "draw settings background");
+            sdl::require(SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND), "blend settings background");
+            sdl::require(SDL_SetRenderDrawColor(renderer, 11, 19, 21, 158), "color settings shade");
+            sdl::require(SDL_RenderFillRect(renderer, &canvas), "shade settings background");
+        }
+        skin.frame({224, 97, 832, 548}, Material::paper, 12);
+        skin.band({240, 110, 800, 60});
+        reimagined::title(text, 611, 118, 32, "设置");
+        const auto button = [&](const SDL_FRect& box, Material material, const std::string& label) {
+            skin.button(box, material, SDL_PointInRectFloat(&mouse, &box));
+            reimagined::centered(text, box.x + box.w * .5f, box.y + box.h * .5f - 13,
+                                 18, reimagined::cream, label);
+        };
+        button(settingsBack, Material::bronze, "返回");
 
         for (int row = 0; row < kSettingsRowCount; ++row) {
-            const SDL_FRect rect{kRowX, kRowY + static_cast<float>(row) * kRowStep, kRowW, kRowH};
+            const SDL_FRect bounds = audioRow(row);
             const bool selected = row == result.state.rowIndex();
-            fill(renderer, rect, selected ? palette.rowSelected : palette.row);
-            if (selected) border(renderer, rect, palette.accent);
-
-            const SettingsState probe = [&] {
-                SettingsState copy = result.state;
-                copy.row = row;
-                return copy;
-            }();
-            // The label and its hint are stacked inside a 96 px row: the label owns the
-            // top half, the hint the bottom. Drawing the hint at +66 put it inside the
-            // label's line box (the drawer advances by line height, not font size), so
-            // the two ran together in the screenshot.
-            text.draw(rect.x + 28, rect.y + 14, 30, palette.ink, rowLabel(row));
-
-            const SDL_FRect track{kBarX, rect.y + 28, kBarW, kBarH};
-            drawBar(renderer, track, probe.value(), palette);
-            text.draw(track.x + track.w + 24, rect.y + 24, 26, palette.ink,
-                      std::to_string(probe.value()) + "%");
-            text.draw(rect.x + 28, rect.y + 74, 15, palette.muted,
-                      "←→ 每次 5%（当前行）");
+            skin.tile(bounds, selected ? Material::bronze : Material::dark);
+            SettingsState slider = result.state;
+            slider.row = row;
+            reimagined::label(text, bounds.x + 27, bounds.y + 18, 23, reimagined::cream, rowLabel(row));
+            skin.meter(audioTrack(row), static_cast<float>(slider.value()) / 100, true);
+            const std::string value = std::to_string(slider.value()) + "%";
+            reimagined::label(text, bounds.x + bounds.w - 31 - text.width(value, 22), bounds.y + 20,
+                              22, reimagined::cream, value);
         }
 
-        if (result.state.audio.muted) {
-            text.draw(kRowX, kRowY + 3.0F * kRowStep + 8, 26, palette.warn, "已静音（M 取消）");
-        } else {
-            text.draw(kRowX, kRowY + 3.0F * kRowStep + 8, 26, palette.muted, "未静音");
-        }
+        text.draw(293, 436, 21, reimagined::walnutInk, "静音");
+        button(settingsMute, result.state.audio.muted ? Material::leaf : Material::dark,
+               result.state.audio.muted ? "已开启 [M]" : "已关闭 [M]");
 
-        const std::string line = "存档：主 " + std::to_string(result.state.audio.master) + " · 音乐 " +
-                                 std::to_string(result.state.audio.music) + " · 音效 " +
-                                 std::to_string(result.state.audio.sfx) +
-                                 (result.state.audio.muted ? " · 静音" : "");
-        text.draw(40, 648, 18, palette.muted, line);
-        if (!options.snapshot.empty()) {
-            text.draw(40, 676, 16, palette.muted, "截图：" + pathUtf8(options.snapshot));
-        }
+        const int speed = result.battle.speedPercent;
+        const std::string factor = speed == 150 ? "1.5" : std::to_string(speed / 100);
+        button(settingsFps, Material::dark, "帧率  " + std::to_string(result.battle.frameRate) + " FPS [F]");
+        button(settingsSpeed, Material::dark, "战斗速度  " + factor + " 倍 [G]");
+
+        if (jukebox.count() > 0) {
+            const auto* selected = jukebox.selected();
+            const auto navigation = jukebox.matches() > 1 ? Material::dark : Material::locked;
+            button(musicWorld, Material::bronze, worldLabel(jukebox.world()) + " [W]");
+            button(musicPhase, Material::bronze, std::string(musicPhaseLabel(jukebox.phase())) + " [H]");
+            button(musicPrevious, navigation, "上一首");
+            button(musicNext, navigation, "下一首");
+            button(musicPlay, selected ? Material::leaf : Material::locked, "试听 [T]");
+            button(musicStop, previewPlaying ? Material::dark : Material::locked, "停止 [P]");
+            const std::string track = selected ? std::to_string(jukebox.index() + 1) + "/" +
+                std::to_string(jukebox.matches()) + "   " + trackLabel(*selected) : "没有符合条件的曲目";
+            const SDL_Rect trackLabel{293, 579, 492, 26};
+            sdl::require(SDL_SetRenderClipRect(renderer, &trackLabel), "fit music track name");
+            text.draw(293, 579, 16, reimagined::walnutInk, track);
+            sdl::require(SDL_SetRenderClipRect(renderer, nullptr), "restore settings viewport");
+            if (!previewNote.empty()) text.draw(793, 579, 16, reimagined::walnutInk, previewNote);
+        } else text.draw(293, 555, 16, reimagined::walnutInk, "本地暂无可试听的曲目");
+        text.draw(293, 606, 15, reimagined::walnutInk,
+                  "拖动旋钮调音量 · ↑↓ 选择 · ←→ 调整 · [ / ] 换曲 · Esc 返回");
 
         if (!options.snapshot.empty()) snapshotTo(renderer, options.snapshot);
-        sdl::require(SDL_RenderPresent(renderer), "present settings screen");
+        sdl::present(renderer, "present settings screen");
         ++frame;
         if (headless && frame >= options.frames) break;
         if (!headless) SDL_Delay(16);
     }
 
+    stopPreview();
+    const auto* selected = jukebox.selected();
+    result.jukebox = nlohmann::json{{"library", jukebox.count()}, {"matches", jukebox.matches()},
+                                   {"world", jukebox.world()}, {"phase", musicPhaseId(jukebox.phase())},
+                                   {"track", selected ? selected->name : std::string{}}};
     result.frames = frame;
     return result;
 }
 
 nlohmann::json renderSettingsHeadless(const std::filesystem::path& assetRoot, int frames,
                                       const std::filesystem::path& snapshot,
-                                      const AudioSettings& start) {
+                                      const AudioSettings& start, BattlePreferences battle,
+                                      const std::filesystem::path& contentRoot) {
     SettingsOptions options;
     options.assetRoot = assetRoot;
+    options.contentRoot = contentRoot;
     options.state.audio = clampAudioSettings(start);
+    options.battle = battle;
     options.snapshot = snapshot;
     options.frames = std::max(1, frames);
     const SettingsResult result = runSettingsScreen(options);

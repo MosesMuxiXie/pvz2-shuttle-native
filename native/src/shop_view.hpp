@@ -1,7 +1,6 @@
 #pragma once
 
-// The shop screen (B5): 585 catalogue rows, of which 72 are buyable today, drawn as a list with a
-// detail panel that says *why* a row cannot be bought instead of greying it out.
+// The shop screen renders catalogue cards, prices and purchase or equipment actions.
 //
 // Layout lives in `shop_layout.{hpp,cpp}` and has no SDL; this file only draws and handles keys, so
 // the four decisions that can be wrong (tabs, paging, the refusal sentence, the JSON shape) are
@@ -11,9 +10,8 @@
 //  * It buys through `pvz::purchase()` - the same function `--shop --buy` uses - and prints its
 //    receipt. A successful purchase is written back to `--progress` only when that file was given;
 //    with no save file the screen is a read-only preview and never touches the disk.
-//  * It cannot settle gems or mints (no store, no receipt), so those rows are free claims: the
-//    list prints "免费领取（原价 N 宝石）" and the purchase costs nothing. `unmodelledCurrency`
-//    now only counts currencies nothing can pay with (`free`/`coin`/`gem`/`mint` are all handled).
+//  * The interactive shop settles currency and item inventory in the local save. Headless
+//    preview can select the same catalogue or the legacy audit catalogue.
 //  * Rows whose payload is not implemented stay refused and still print the exact reason.
 
 #include <filesystem>
@@ -35,6 +33,8 @@ struct ShopScreenOptions {
     int frames = 0;                      ///< > 0 = headless, draw this many frames and stop
     int tab = 0;
     int cursor = 0;
+    Progress* session = nullptr;
+    bool offline = false;               ///< Use live catalogue rules during headless rendering.
 };
 
 /// The one call the CLI dispatcher needs: draw the screen for `frames` frames (0 = nothing is drawn,
@@ -42,7 +42,8 @@ struct ShopScreenOptions {
 /// Never writes the save file: this is a preview, not a purchase.
 Json renderShopHeadless(const std::filesystem::path& contentRoot,
                         const std::filesystem::path& progressFile, int frames,
-                        const std::filesystem::path& snapshot, int tab = 0, int cursor = 0);
+                        const std::filesystem::path& snapshot, int tab = 0, int cursor = 0,
+                        bool offline = false);
 
 /// The interactive screen: ↑↓ move, ←→/Tab/q/e switch tab, Enter buys (through `purchase()`), Esc
 /// exits. Purchases are written back only when `progressFile` is non-empty. The returned JSON is the

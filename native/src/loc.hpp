@@ -14,6 +14,7 @@
 // test passes a fixture without either of them linking the engine.
 
 #include <cstddef>
+#include <filesystem>
 #include <string>
 #include <unordered_map>
 
@@ -50,7 +51,7 @@ struct Strings {
 ///
 /// Never throws: an unknown root, an unreadable file and malformed JSON all come back as an empty
 /// `Strings` with `error` set.
-Strings load(const std::string& contentRoot);
+Strings load(const std::filesystem::path& contentRoot);
 
 /// Chinese first, then English, then `fallback`.
 ///

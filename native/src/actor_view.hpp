@@ -1,6 +1,7 @@
 #pragma once
 // Draws a posed DragonBones armature into an SDL renderer.
 #include "assets.hpp"
+#include <optional>
 #include <string>
 
 namespace pvz {
@@ -15,9 +16,11 @@ struct ActorPose {
     bool flip = false;
     float alpha = 1.0f;
     SDL_Color tint{255, 255, 255, 255};
+    std::optional<db::PoseBlend> blend;
 };
 // Returns how many sprites were actually drawn, so callers can fall back to shapes.
 int drawActor(SDL_Renderer* renderer, AssetCache& cache, const ActorPose& pose);
+std::optional<SDL_FRect> actorBounds(AssetCache& cache, const ActorPose& pose);
 // Scaled height of the armature bounds, useful for headroom and hit feedback.
 float actorHeight(AssetCache& cache, const ActorPose& pose);
 // Screen position of a bone origin in the posed armature.

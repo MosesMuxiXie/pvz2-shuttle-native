@@ -207,6 +207,10 @@ Catalog loadCatalog(const fs::path& contentRoot, const CatalogOptions& options) 
         d.cooldown = number(j, "cooldown", p, 5);
         d.damage = number(j, "damage", p, 20);
         d.interval = number(j, "interval", p, 1.4);
+        (void)text(j, "action_profile", p);
+        (void)number(j, "projectile_speed", p, 0.0);
+        if (const auto extra = j.find("extra"); extra != j.end() && extra->is_object())
+            (void)integer(*extra, "shots", p, 0);
         d.raw = j;
         for (const auto& key : {"sun_value", "almanac_no"})
             (void)integer(j, key, p, 0);
@@ -322,8 +326,19 @@ Catalog loadCatalog(const fs::path& contentRoot, const CatalogOptions& options) 
     // Geometry comes from the original stage modules, not from the level files: the
     // shipped 1809 levels carry no rows/cols at all, so without this file every world
     // would open as 5x9 and the 6-row beach/modern boards would be unreachable.
-    if (options.boardSizes) {
-        const fs::path& boardPath = *options.boardSizes;
+    auto boardTable = options.boardSizes;
+    if (!boardTable) {
+        const auto root = contentRoot.parent_path();
+        for (const auto& directory : {contentRoot / "generated", root / "generated", root / "native/generated"}) {
+            const auto candidate = directory / "board_sizes.json";
+            if (fs::is_regular_file(candidate, ec)) {
+                boardTable = candidate;
+                break;
+            }
+        }
+    }
+    if (boardTable) {
+        const fs::path& boardPath = *boardTable;
         try {
             const Json doc = readJson(boardPath);
             if (!doc.is_object()) fail(boardPath, "board sizes must be a JSON object of world -> size");
@@ -354,7 +369,7 @@ Catalog loadCatalog(const fs::path& contentRoot, const CatalogOptions& options) 
             throw std::runtime_error(std::string("board sizes: ") + e.what());
         }
     } else {
-        c.boardsNote = "boards=json-default (no geometry file requested)";
+        c.boardsNote = "boards=json-default (geometry table unavailable)";
     }
     if (options.contentPack) {
         const fs::path& packPath = *options.contentPack;
@@ -365,6 +380,14 @@ Catalog loadCatalog(const fs::path& contentRoot, const CatalogOptions& options) 
                  << " zombies=" << pack->zombies.size();
             if (!pack->zombieDuplicates.empty())
                 note << " duplicate_ids=" << pack->zombieDuplicates.size();
+            for (auto& [id, zombie] : c.zombies) {
+                const auto* stats = pack->findZombie(id);
+                if (stats == nullptr) continue;
+                if ((!zombie.raw.contains("speed") || zombie.raw.at("speed").is_null()) &&
+                    stats->speed.value_or(0.0) > 0.0) zombie.speed = *stats->speed;
+                if ((!zombie.raw.contains("eat_dps") || zombie.raw.at("eat_dps").is_null()) &&
+                    stats->eatDps.value_or(0.0) > 0.0) zombie.eatDps = *stats->eatDps;
+            }
             c.rulesNote = note.str();
             c.rules = std::move(pack);
         } catch (const std::exception& e) {
@@ -384,6 +407,17 @@ bool LevelDefinition::synthesized() const {
 bool LevelDefinition::vasebreaker() const {
     return extra.value("vasebreaker", false);
 }
+const content::PlantType* Catalog::plantActionProfile(const std::string& type) const {
+    if (!rules) return nullptr;
+    if (const auto plant = plants.find(type); plant != plants.end() && plant->second.raw.is_object()) {
+        const auto profile = plant->second.raw.find("action_profile");
+        if (profile != plant->second.raw.end() && profile->is_string()) {
+            if (const auto* selected = rules->findPlant(profile->get_ref<const std::string&>())) return selected;
+        }
+    }
+    return rules->findPlant(type);
+}
+
 CatalogSummary Catalog::summary() const {
     CatalogSummary s;
     s.worlds = worlds.size();

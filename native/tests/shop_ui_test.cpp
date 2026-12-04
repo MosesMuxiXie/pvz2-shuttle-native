@@ -726,19 +726,17 @@ void testIconCacheReusesTextures() {
 // 9c. How many rows actually reach a drawing
 // ---------------------------------------------------------------------------------------------
 
-/// The numbers the report quotes: of the eight gem rows exactly one plant has a full-body drawing in
-/// `assets/art`, while all eight coin rows do. Everything else falls back to a letter plate, and the
-/// counters make that a checked fact instead of a claim.
+/// Each visible seed packet and the detail panel should resolve a real portrait.
 void testSeedRowsReachForAPortrait() {
     const std::size_t baseTries = shopPortraitTries();
     const std::size_t baseHits = shopPortraitHits();
     renderShopHeadless(gContent, {}, 1, {}, 2, 0);
     const std::size_t gemTries = shopPortraitTries() - baseTries;
     const std::size_t gemHits = shopPortraitHits() - baseHits;
-    // Nine, not eight: the eight rows plus the 72 px portrait in the detail panel.
+    // Eight cards and the large portrait in the detail panel.
     check(gemTries == 9, "the gem page draws eight rows and one panel portrait, got " +
                              std::to_string(gemTries));
-    check(gemHits == 2, "one gem-page row plus the panel portrait has a drawing in assets/art, got " +
+    check(gemHits == 9, "every gem-page plant has a portrait, got " +
                             std::to_string(gemHits));
 
     const std::size_t coinBaseTries = shopPortraitTries();
@@ -748,7 +746,7 @@ void testSeedRowsReachForAPortrait() {
     const std::size_t coinHits = shopPortraitHits() - coinBaseHits;
     check(coinTries == 9, "the coin page draws eight rows and one panel portrait, got " +
                               std::to_string(coinTries));
-    check(coinHits == 9, "every coin-page plant has a drawing in assets/art, got " +
+    check(coinHits == 9, "every coin-page plant has a portrait, got " +
                              std::to_string(coinHits));
     std::cout << "portraits: gem " << gemHits << "/" << gemTries << "  coin " << coinHits << "/"
               << coinTries << "\n";
@@ -795,10 +793,7 @@ void testScreenshots() {
     check(bool(brokeImage), "the coin page screenshot must decode");
     check(brokeImage->w == 1280 && brokeImage->h == 720, "the coin page must be 1280x720");
 
-    // The row icons must actually be drawn: sample the first row's icon box (the rect drawShop uses:
-    // listLeft + 8 = 48, listTop + 3 = 115, 44 x 44) and require more than a flat plate. A row that
-    // silently fell back to a plain rectangle would give one or two colours, a seed packet with a
-    // plant portrait gives dozens.
+    // Sample the centre of the first card's 86 px portrait on both tabs.
     const auto iconColours = [](const fs::path& file) {
         sdl::Surface shot(IMG_Load(pathUtf8(file).c_str()), SDL_DestroySurface);
         check(bool(shot), "the icon probe screenshot must decode: " + pathUtf8(file));
@@ -811,7 +806,7 @@ void testScreenshots() {
                 Uint8 g = 0;
                 Uint8 b = 0;
                 Uint8 a = 0;
-                if (!SDL_ReadSurfacePixel(rgba.get(), 48 + col, 115 + row, &r, &g, &b, &a)) continue;
+                if (!SDL_ReadSurfacePixel(rgba.get(), 112 + col, 192 + row, &r, &g, &b, &a)) continue;
                 colours.insert((static_cast<std::uint32_t>(r) << 24) |
                                (static_cast<std::uint32_t>(g) << 16) |
                                (static_cast<std::uint32_t>(b) << 8) | a);

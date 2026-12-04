@@ -61,7 +61,7 @@ struct GameLoopOptions {
     int frames = 0;
     /// Force the headless walk even in a window build (`--game --headless`).
     bool headless = false;
-    /// Battle to play. Empty means "ask the save": continue's level, else the first unfinished one.
+    /// Open this battle directly. Empty starts the normal menu or headless save-based flow.
     std::string level;
     /// >0 settles a battle without a window; 0 in window mode plays it by hand.
     double autoPlaySeconds = 0.0;
@@ -101,7 +101,8 @@ std::string continueLevelId(const Catalog& catalog, const Progress& progress);
 /// Plays one level without a window and returns the recorded outcome. `status` receives
 /// `won`/`lost`/`playing`. Deterministic for a given (level, seconds, seed).
 BattleOutcome autoPlayLevel(const Catalog& catalog, const std::string& levelId, double seconds,
-                            std::uint32_t seed = 1, std::string* status = nullptr);
+                            std::uint32_t seed = 1, std::string* status = nullptr,
+                            const Progress* progress = nullptr);
 
 /// Folds one outcome into `progress` and writes the save. A `playing` attempt (the clock ran out)
 /// is not a finished battle and writes nothing; `quit` is handled by the caller.

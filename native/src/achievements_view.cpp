@@ -13,6 +13,7 @@
 #include <string>
 
 #ifdef PVZ_ENABLE_DESKTOP
+#include "reimagined_ui.hpp"
 #include "sdl_support.hpp"
 #include "text.hpp"
 #endif
@@ -200,6 +201,8 @@ void applyLocalRules(AchievementsModel& model, const Progress& progress,
 Json achievementsLocalJson(const AchievementsModel& model) {
     Json out;
     out["done"] = model.localDone;
+    out["earned"] = std::count_if(model.rows.begin(), model.rows.end(),
+                                  [](const AchievementRow& row) { return row.local.done; });
     out["unknown"] = model.localUnknown;
     Json counters = Json::array();
     // Published without a target: no shipped row asks for one of these five counts, and a made-up
@@ -306,6 +309,17 @@ void saveSnapshot(SDL_Renderer* renderer, const fs::path& path) {
     }
 }
 
+std::string clippedNote(TextRenderer& text, std::string note) {
+    constexpr float maxWidth = 1198.0f;
+    if (text.width(note, 17) <= maxWidth) return note;
+    while (!note.empty() && text.width(note + "…", 17) > maxWidth) {
+        std::size_t start = note.size() - 1;
+        while (start > 0 && (static_cast<unsigned char>(note[start]) & 0xC0) == 0x80) --start;
+        note.resize(start);
+    }
+    return note + "…";
+}
+
 }  // namespace
 
 Json renderAchievementsHeadless(const AchievementsModel& model, const AchievementsOptions& options) {
@@ -318,9 +332,30 @@ Json renderAchievementsHeadless(const AchievementsModel& model, const Achievemen
     // the rules here (rather than asking the caller) is what lets `--achievements` differ from
     // with/without `--progress`, and it keeps the picture and the returned JSON in step.
     AchievementsModel view = model;
-    const Progress progress =
-        options.progressFile.empty() ? Progress{} : loadProgress(options.progressFile);
+    const auto addLocal = [&](const char* id, const char* title, const char* description) {
+        AchievementRow row;
+        row.id = id;
+        row.title = title;
+        row.description = description;
+        row.serverOnly = false;
+        view.rows.insert(view.rows.begin(), std::move(row));
+    };
+    addLocal("LOCAL_PACKET_COLLECTION", "种包收藏家", "累计获得四十个种子包");
+    addLocal("LOCAL_FIRST_SUPPLY", "补给到站", "在商店领取首次本地补给");
+    addLocal("LOCAL_GARDEN_FIRST", "第一盆收成", "成功收获一盆植物");
+    addLocal("LOCAL_DAILY_THREE_DAYS", "日日有成", "在三个不同日期领取每日奖励");
+    addLocal("LOCAL_TRIALS_ALL", "挑战全通", "分别通关四个离线挑战");
+    addLocal("LOCAL_TRIAL_FIRST", "初试布阵", "通关一个离线挑战");
+    addLocal("LOCAL_BARRAGE", "压住攻势", "赢得一场冒险并用伤害击败二十名敌人");
+    addLocal("LOCAL_MOWER_READY", "防线稳固", "赢得一场冒险，至少用伤害击败一名敌人并保留所有小推车");
+    addLocal("LOCAL_FIELD_MEDIC", "战地补给", "在一场冒险中为三株不同的植物使用叶绿素");
+    addLocal("LOCAL_SUN_HARVEST", "拾光十次", "在一场冒险中累计拾取十份阳光");
+    addLocal("LOCAL_CHECK_IN_STREAK", "连续来访", "连续三天领取签到补给");
+    addLocal("LOCAL_FIRST_EPISODE", "巡防告捷", "一周之内完成三关章节挑战");
+    const Progress progress = options.session ? *options.session : loadProgress(options.progressFile);
     applyLocalRules(view, progress, worldLevelCounts(engine::generatedDir()));
+    const auto earned = std::count_if(view.rows.begin(), view.rows.end(),
+                                      [](const AchievementRow& row) { return row.local.done; });
 
     PageRange range = PageRange::of(static_cast<int>(view.rows.size()), options.page,
                                     options.perPage);
@@ -329,6 +364,8 @@ Json renderAchievementsHeadless(const AchievementsModel& model, const Achievemen
     auto* renderer = display.renderer.get();
     TextRenderer text(renderer, fontFile);
     const Palette palette;
+    reimagined::Skin skin(renderer);
+    using reimagined::Material;
 
     int selected = range.first;  // absolute row index; the page decides which rows are drawn
     bool running = true;
@@ -338,6 +375,14 @@ Json renderAchievementsHeadless(const AchievementsModel& model, const Achievemen
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
                 running = false;
+            } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT) {
+                SDL_ConvertEventToRenderCoordinates(renderer, &event);
+                const float y = event.button.y - AchievementsLayout::kRowTop;
+                const float x = event.button.x - AchievementsLayout::kRowLeft;
+                if (y >= 0 && x >= 0 && x < AchievementsLayout::kRowWidth) {
+                    const int index = static_cast<int>(y / AchievementsLayout::kRowHeight);
+                    if (index < range.count) selected = range.first + index;
+                }
             } else if (event.type == SDL_EVENT_KEY_DOWN) {
                 switch (event.key.key) {
                     case SDLK_ESCAPE:
@@ -369,14 +414,13 @@ Json renderAchievementsHeadless(const AchievementsModel& model, const Achievemen
             }
         }
 
-        fill(renderer, SDL_FRect{0, 0, AchievementsLayout::kWidth, AchievementsLayout::kHeight},
-             palette.page);
-        fill(renderer, SDL_FRect{0, 0, AchievementsLayout::kWidth, 64}, palette.panel);
-        text.draw(40, 16, 30, palette.ink, "成就");
+        sdl::beginFrame(renderer);
+        skin.face({-15, -15, AchievementsLayout::kWidth + 30, AchievementsLayout::kHeight + 30}, Material::dark);
+        skin.band({18, 8, AchievementsLayout::kWidth - 36, 60});
+        reimagined::title(text, 40, 13, 30, "成就");
         text.draw(132, 26, 20, palette.muted,
-                  "共 " + std::to_string(view.rows.size()) + " 项 · 本地可验证 " +
-                      std::to_string(view.localDone) + " · 本地无法验证 " +
-                      std::to_string(view.localUnknown));
+                  "已解锁 " + std::to_string(earned) + " 项 · 本地可验证 " +
+                      std::to_string(view.localDone) + " 项");
         text.draw(40, 88, 16, palette.muted, "名称");
         text.draw(780, 88, 16, palette.muted, "本地进度");
         text.draw(1120, 88, 16, palette.muted, "本地判定");
@@ -388,8 +432,7 @@ Json renderAchievementsHeadless(const AchievementsModel& model, const Achievemen
             const SDL_FRect rect{AchievementsLayout::kRowLeft, y, AchievementsLayout::kRowWidth,
                                  AchievementsLayout::kRowHeight - 4.0f};
             const bool isSelected = index == selected;
-            fill(renderer, rect, isSelected ? palette.rowSelected : palette.row);
-            if (isSelected) border(renderer, rect, palette.accent);
+            skin.tile(rect, isSelected ? Material::bronze : Material::dark, 2);
 
             text.draw(rect.x + 16, y + 8, 20, palette.ink, row.title);
             // The save's answer. A known rule always carries a number (`current/target`, or
@@ -409,26 +452,22 @@ Json renderAchievementsHeadless(const AchievementsModel& model, const Achievemen
             const SDL_Color badgeColor = row.local.known ? palette.accent : palette.warn;
             const float w = text.width(badge, 16) + 20.0f;
             const SDL_FRect badgeRect{1216.0f - w, y + 7, w, 26.0f};
-            fill(renderer, badgeRect, palette.panel);
-            border(renderer, badgeRect, badgeColor);
-            text.drawCentered(badgeRect.x + badgeRect.w * 0.5f, y + 11, 16, badgeColor, badge);
+            skin.face(badgeRect, row.local.done ? Material::leaf : Material::recess, .65f);
+            reimagined::centered(text, badgeRect.x + badgeRect.w * .5f, y + 9, 16, badgeColor, badge);
         }
 
         text.draw(40, 676, 18, palette.muted,
                   "第 " + std::to_string(range.page + 1) + "/" + std::to_string(range.pages) +
-                      " 页 · PgUp/PgDn 翻页 · ↑↓ 选择 · Esc 退出");
+                  " 页 · PgUp/PgDn 翻页 · ↑↓ 或点击选择 · Esc 返回");
         // S8-local: the note says what the save cannot answer and why, instead of handing the
         // question to a remote authority. The reason is the selected row's own description.
         const AchievementRow& focus = view.rows[static_cast<std::size_t>(
             std::clamp(selected, 0, static_cast<int>(view.rows.size()) - 1))];
-        const std::string note = focus.local.known
-                                     ? "本地判定：" + focus.local.rule
-                                     : "本地无法验证：" + focus.local.unknown;
-        const std::string clipped = note.size() > 96 ? note.substr(0, 96) + "…" : note;
-        text.draw(1240.0f - text.width(clipped, 16), 676, 16, palette.muted, clipped);
+        const std::string note = focus.local.known ? focus.local.rule : focus.local.unknown;
+        text.draw(40.0f, 638, 17, palette.muted, clippedNote(text, note));
 
         if (!options.snapshot.empty()) saveSnapshot(renderer, options.snapshot);
-        sdl::require(SDL_RenderPresent(renderer), "present achievements");
+        sdl::present(renderer, "present achievements");
         ++frame;
         if (headless && frame >= options.frames) break;
         if (!headless) SDL_Delay(16);

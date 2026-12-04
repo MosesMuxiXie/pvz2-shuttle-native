@@ -26,8 +26,7 @@ int ticksOf(double seconds) { return static_cast<int>(seconds / tuning::kStepSec
 /// `CooldownTimeMin/Max` - is read from the pack here instead of being guessed, and the
 /// engine never invents a value the sheet leaves out.
 const content::Action* packActionOf(const World& world, const PlantEntity& plant, std::size_t index) {
-    if (!world.catalog().rules) return nullptr;
-    const auto* type = world.catalog().rules->findPlant(plant.type);
+    const auto* type = world.catalog().plantActionProfile(plant.type);
     if (type == nullptr || index >= type->actions.size()) return nullptr;
     return &type->actions[index];
 }
@@ -66,7 +65,7 @@ bool triggerSeesTarget(World& world, const PlantEntity& plant, const ActionSlot&
     const auto area = triggerAreaOf(action);
     if (area.active) {
         for (const auto& zombie : world.zombies()) {
-            if (!zombie.alive) continue;
+            if (!zombie.alive || zombie.airborne(world.tick())) continue;
             if (covers(area, zombie.x - centre, static_cast<double>(zombie.row - plant.row))) return true;
         }
         return false;
@@ -74,7 +73,7 @@ bool triggerSeesTarget(World& world, const PlantEntity& plant, const ActionSlot&
     if (slot.trigger == "column") {
         // `column` fires on whatever stands in the plant's own cell.
         for (const auto& zombie : world.zombies()) {
-            if (!zombie.alive || zombie.row != plant.row) continue;
+            if (!zombie.alive || zombie.airborne(world.tick()) || zombie.row != plant.row) continue;
             if (std::abs(zombie.x - centre) <= 0.5) return true;
         }
         return false;
@@ -119,14 +118,20 @@ int firstTicks(const content::Action* action, const ActionSlot& slot) {
     return std::max(0, slot.initialTicks);
 }
 
-/// Pack `Damage`, else the content value, else S2's 20. A fed plant hits for +100%, which is
-/// the half of plant food that has no action to play.
+/// Use the action's damage or an authored plant override, then the projectile's base damage.
+/// A fed plant hits for +100% when its ability is implemented as a stat boost.
 double packDamage(World& world, const PlantEntity& plant, const ActionSlot& slot) {
     double damage = 20;
+    const auto* def = world.findPlant(plant.type);
+    const auto* projectile = world.options().projectiles && !slot.projectileType.empty()
+                                 ? ProjectileTable::shared().find(slot.projectileType) : nullptr;
     if (slot.damage > 0) {
         damage = slot.damage;
-    } else if (const auto* def = world.findPlant(plant.type); def != nullptr && def->damage > 0) {
+    } else if (def != nullptr && def->damage > 0 &&
+               (!def->raw.is_object() || (def->raw.contains("damage") && def->raw.at("damage").is_number()))) {
         damage = def->damage;
+    } else if (projectile != nullptr && projectile->hasDamage && projectile->damage > 0) {
+        damage = projectile->damage;
     }
     // B1 (T90): the sheet's per-level damage, applied to the number the pack just gave us. The
     // identity guard inside `levelDamage` rejects everything at level 1, so this line cannot move a
@@ -194,9 +199,18 @@ bool idlesOnCooldown(const std::string& kind) {
 void runActionSlots(World& world, PlantEntity& plant) {
     if (plant.slots.empty() || !plant.alive) return;
     const double centre = world.centerOf(plant.col);
+    int shotLimit = 0;
+    if (const auto* def = world.findPlant(plant.type); def != nullptr && def->raw.is_object()) {
+        const auto extra = def->raw.find("extra");
+        if (extra != def->raw.end() && extra->is_object()) shotLimit = extra->value("shots", 0);
+    }
+    int shots = 0;
     for (std::size_t index = 0; index < plant.slots.size(); ++index) {
         auto& slot = plant.slots[index];
         const content::Action* action = packActionOf(world, plant, index);
+        // Secondary projectiles are selected by plant-specific abilities. Giving them an
+        // autonomous timer also gives ordinary attacks the ability's projectile.
+        if (action && action->kind == content::ActionKind::projectile && action->secondary.value_or(false)) continue;
         if (!slot.seeded) {
             // The sheet, not `World::plant`, decides where a cycle starts; the seed lands on
             // the plant's first tick so a first sun arrives exactly `InitialMinCooldownTime`
@@ -212,21 +226,26 @@ void runActionSlots(World& world, PlantEntity& plant) {
         }
         bool fired = false;
         if (slot.kind == "projectile") {
-            if (triggerSeesTarget(world, plant, slot, action)) {
+            if (shotLimit > 0 && shots >= shotLimit) {
+                // This cycle already released its requested volley. Re-arm the remaining
+                // slots together so a duplicate slot cannot fire on the next step.
+                fired = true;
+            } else if (triggerSeesTarget(world, plant, slot, action)) {
                 const double offset =
                     action && action->spawnOffset ? spawnOffsetColumns(action, 0.0) : tuning::kShotStartOffsetCols;
                 world.spawnShot(plant.row, centre + offset, packDamage(world, plant, slot), slot.projectileType,
                                 slot.pierce, slot.splash, slot.slow, plant.id);
+                ++shots;
                 fired = true;
             }
         } else if (slot.kind == "sun") {
-            world.spawnSun(centre + spawnOffsetColumns(action, 0.0), plant.row, sunValue(world, plant));
+            world.spawnSun(centre + spawnOffsetColumns(action, 0.0), plant.row, sunValue(world, plant), true);
             fired = true;
         } else if (slot.kind == "explode") {
             const auto area = triggerAreaOf(action);
             if (!area.active || triggerSeesTarget(world, plant, slot, action)) {
                 world.explode(plant.row, centre, explodeRadiusOf(slot, action, area), packDamage(world, plant, slot),
-                              slot.splash);
+                              slot.splash, plant.id);
                 fired = true;
                 if (selfDestructs(action, slot.cooldownTicks)) {
                     world.removePlant(plant.id);

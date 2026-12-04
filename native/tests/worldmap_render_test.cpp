@@ -6,6 +6,7 @@
 // rendering an empty window.
 
 #include "worldmap_view.hpp"
+#include "world_carousel.hpp"
 
 #include <SDL3/SDL.h>
 #include <SDL3_image/SDL_image.h>
@@ -22,6 +23,34 @@ namespace {
 
 void check(bool condition, const std::string& message) {
     if (!condition) throw std::runtime_error("worldmap render test failed: " + message);
+}
+
+void checkCarousel() {
+    pvz::WorldCarousel selector(26, 3);
+    const auto center = selector.portrait(3);
+    const auto left = selector.portrait(2);
+    const auto right = selector.portrait(4);
+    check(center.x + center.w * .5f == 640.f, "the selected world must be centered");
+    check(left.x + left.w < center.x + center.w * .5f && right.x > center.x + center.w * .5f,
+          "adjacent worlds stay on either side of the selection");
+    check(left.w == right.w && left.w < center.w, "neighbors recede equally into the background");
+    selector.beginDrag(660.f);
+    selector.dragTo(651.f);
+    check(!selector.endDrag(651.f) && selector.selected() == 3, "a small movement can still be a click");
+    selector.beginDrag(660.f);
+    selector.dragTo(140.f);
+    check(selector.focused() == 5 && selector.selected() == 3, "drag shows details for the world under the center");
+    check(selector.endDrag(140.f) && selector.selected() == 5, "dragging left advances across worlds");
+    selector.step(16.f);
+    check(selector.position() < 5.f && selector.position() > 4.f, "releasing drag eases into the new center");
+    selector.select(-1);
+    selector.step(0.f, true);
+    selector.move(-1);
+    check(selector.selected() == 0 && selector.position() == 0.f, "the first world is a stable boundary");
+    selector.select(25);
+    check(selector.position() > 22.f, "a long jump begins near its destination");
+    selector.move(1);
+    check(selector.selected() == 25, "the final world is a stable boundary");
 }
 
 std::size_t sampledColors(const fs::path& file, int* width, int* height) {
@@ -62,6 +91,7 @@ int main(int argc, char** argv) {
             pvz::map::WorldMap::load(content, content.parent_path() / "native" / "generated" /
                                                   "world_gates.json");
         check(map.worlds().size() == 26, "the shipped map must hold 26 worlds");
+        checkCarousel();
 
         pvz::WorldMapScreenOptions options;
         options.assetRoot = assets;

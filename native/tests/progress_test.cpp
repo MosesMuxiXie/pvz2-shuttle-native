@@ -255,10 +255,10 @@ void testBattleOutcomeAdapter(const Catalog& catalog, const fs::path& content,
   check(outcome.mowersLeft == world->mowersLeft(), "mowersLeft must come from the world");
   check(outcome.zombiesKilled == world->killedZombies(), "zombiesKilled must come from the world");
   check(outcome.plantsLost == world->plantsLost(), "plantsLost must come from the world");
-  // Every charge is counted, not just the last one: five peashooters at 100 sun each.
-  check(outcome.sunSpent == 500, "five peashooters must have cost 500 sun, got " +
+  // Every charge is counted, not just the last one: five peashooters at 75 sun each.
+  check(outcome.sunSpent == 375, "five peashooters must have cost 375 sun, got " +
                                      std::to_string(outcome.sunSpent));
-  check(outcome.sun == 50, "beach_23 starts at 550 sun and spends 500, got " + std::to_string(outcome.sun));
+  check(outcome.sun == 175, "beach_23 starts at 550 sun and spends 375, got " + std::to_string(outcome.sun));
   // The board now matches production (six rows), so the script keeps six charges.
   check(outcome.mowersLeft == world->rows(), "beach_23 must hold one mower per row, got " +
                                                 std::to_string(outcome.mowersLeft));
@@ -387,6 +387,35 @@ void testDamagedSaveIsLeftAlone(const fs::path& temp) {
   check(readText(path) == before, "a failed load must leave the damaged file untouched");
 }
 
+void testGardenCareRoundTrip(const fs::path& temp) {
+  const std::string day = "2026-12-01";
+  constexpr std::int64_t plantedAt = 1000;
+  Progress progress;
+  progress.coins = 35;
+  progress.unlockedPlants = {"peashooter"};
+  check(plantGardenPot(progress, 0, "peashooter", plantedAt, day), "plant the first garden pot");
+  check(plantGardenPot(progress, 1, "peashooter", plantedAt, day), "plant a second pot");
+  check(tendGardenPot(progress, 0, GardenCare::water, plantedAt, day), "water a growing pot");
+  check(!tendGardenPot(progress, 0, GardenCare::water, plantedAt, day), "water is limited per pot");
+  check(tendGardenPot(progress, 0, GardenCare::fertilizer, plantedAt, day) && progress.coins == 20,
+        "fertilizer deducts its price");
+  check(tendGardenPot(progress, 0, GardenCare::bee, plantedAt, day), "bee pollinates a growing pot");
+  check(!tendGardenPot(progress, 1, GardenCare::bee, plantedAt, day), "bee can only tend one pot per day");
+  check(!harvestGardenPot(progress, 0, 1899), "a pot is unavailable before it ripens");
+  const auto file = temp / "garden-care.json";
+  saveProgress(file, progress, 1500);
+  auto loaded = loadProgress(file);
+  const auto& pot = loaded.garden.at(0);
+  check(pot.watered && pot.fertilized && pot.pollinated && pot.readyAt == 1900,
+        "care reduces growth time and survives a save");
+  check(harvestGardenPot(loaded, 0, 1900) && loaded.coins == 70 &&
+            loaded.gardenBoosts.at("peashooter") == 1 && !loaded.garden.contains(0),
+        "harvest deposits both rewards and empties its pot");
+  check(!harvestGardenPot(loaded, 0, 1900), "a harvested pot cannot pay twice");
+  saveProgress(file, loaded, 1900);
+  check(loadProgress(file).gardenBoosts.at("peashooter") == 1, "battle boosts survive a save");
+}
+
 }  // namespace
 
 
@@ -418,6 +447,7 @@ int wmain(int argc, wchar_t** argv) {
     testBattleOutcomeAdapter(catalog, content, scripts, temp);
     testRecordBattleKeepsTheBestRun(catalog, content, scripts);
     testDamagedSaveIsLeftAlone(temp);
+    testGardenCareRoundTrip(temp);
 
     std::cout << "progress tests passed\n";
     return 0;

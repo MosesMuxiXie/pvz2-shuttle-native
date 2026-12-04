@@ -75,7 +75,7 @@
 | `ProtectThePlantChallengeProperties` | `Level` | -1 | 33 |
 | `SpawnGravestonesWaveActionProps` | `SpawnPositionsPool.mX` | -1 | 10 |
 
-数值被写成字符串的字段 **56436** 处，编译时 coerce 成数字。前 15：
+数值被写成字符串的字段 **56582** 处，编译时 coerce 成数字。前 15：
 
 | 对象类 | 字段 | 类型 | 次数 |
 |---|---|---|---|
@@ -87,13 +87,13 @@
 | `SpawnModernPortalsWaveActionProps` | `PortalRow` | numstr | 261 |
 | `FrostWindWaveActionProps` | `Winds.Row` | numstr | 237 |
 | `SpawnModernPortalsWaveActionProps` | `PortalColumn` | numstr | 151 |
+| `SpiderRainZombieSpawnerProps` | `ZombieFallTime` | numstr | 146 |
 | `InitialPlantProperties` | `Level` | numstr | 125 |
 | `SpiderRainZombieSpawnerProps` | `TimeBetweenGroups` | numstr | 118 |
 | `StormZombieSpawnerProps` | `TimeBetweenGroups` | numstr | 115 |
 | `SpawnZombiesFromGridItemSpawnerProps` | `Zombies.Row` | numstr | 100 |
 | `BeachStageEventZombieSpawnerProps` | `GroupSize` | numstr | 99 |
 | `SpawnZombiesFromGridItemSpawnerProps` | `SuppressActionIfNoGridItemsFound` | boolint | 82 |
-| `SpiderRainZombieSpawnerProps` | `ColumnEnd` | numstr | 81 |
 
 **哨兵是 coerce 之后再判的**：原版把 `-1` 有时写成整数、有时写成字符串 `"-1"`（如 `InitialPlantProperties.InitialPlantPlacements[].Level`），两者都会计入上表同一个 `value: -1`。表里的数一律原样保留，没有替换成 `null`。
 

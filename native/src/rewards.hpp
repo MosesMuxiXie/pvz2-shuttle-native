@@ -1,9 +1,9 @@
 // Level rewards: what a finished battle pays into the save.
 //
-// Everything here is read from `native/generated/rewards_from_pack.json`, which
-// `tools/contentc/rewards.py` compiles from the shipped property sheets. Nothing is
-// invented: every number below comes from a row, and the rows the client cannot pay
-// out (gems, lawn mowers, sprouts, sun in the whack minigame) are reported as
+// Most rules come from `native/generated/rewards_from_pack.json`, which
+// `tools/contentc/rewards.py` compiles from the shipped property sheets. The Rift
+// battery holds deposits on the battle timeline until a clear. Rows the client cannot pay
+// out (including sun in the whack minigame) are reported as
 // `unmodelled` instead of being turned into coins.
 //
 // Three bindings the generated data does **not** carry, and what this file does about them:
@@ -157,6 +157,7 @@ struct RewardGain {
     int gems = 0;
     /// In-level lawn-mower pickups (`loot:LawnMower1..4`, one mower per drop).
     int mowers = 0;
+    int sprouts = 0;
     /// Plant XP. No shipped row reaches this from a battle (every xp row is a rift slot), so
     /// `settleRewards` never sets it; `applyRewards` folds it so the save path is complete.
     int xp = 0;
@@ -183,6 +184,7 @@ struct RewardDelta {
     int keys = 0;
     int gems = 0;
     int mowers = 0;
+    int sprouts = 0;
     int xp = 0;
     int plants = 0;     ///< seed ids newly added to `Progress::seeds`
     int trophies = 0;   ///< trophy ids newly added to `Progress::trophies`
@@ -200,7 +202,11 @@ RewardGain settleRewards(const RewardTable& table, engine::World& world,
 
 /// Folds a gain into a save: coins and keys add up, seeds stay sorted and unique. Returns what
 /// the save actually gained, so a caller reports deltas instead of re-deriving them.
-RewardDelta applyRewards(Progress& progress, const RewardGain& gain);
+RewardDelta applyRewards(Progress& progress, const RewardGain& gain,
+                         const std::string& day = {});
+
+/// Original local shop supply, granted at most once per calendar day.
+bool claimDailySupply(Progress& progress, const std::string& day);
 
 /// Adds the reward receipt keys to a `--run-level` summary: `gemsGained`, `xpGained`,
 /// `mowersGained`, `trophiesGained`, `plantsGained`, plus `rewardUnlanded` (the rows the shipped

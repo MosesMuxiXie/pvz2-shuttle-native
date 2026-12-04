@@ -647,7 +647,7 @@ def extract_protect(
 SPAWNER_FIELDS: dict[str, tuple[str, ...]] = {
     "grid": ("GridTypes", "ZombieSpawnWaitTime", "SuppressActionIfNoGridItemsFound"),
     "ground": ("ColumnStart", "ColumnEnd"),
-    "spider": ("ColumnStart", "ColumnEnd", "GroupSize", "SpiderCount", "TimeBetweenGroups"),
+    "spider": ("ColumnStart", "ColumnEnd", "GroupSize", "SpiderCount", "TimeBetweenGroups", "ZombieFallTime"),
     "storm": ("ColumnStart", "ColumnEnd", "GroupSize", "TimeBetweenGroups", "Type"),
     "fish": ("Tiles",),
     "portal": ("PortalColumn", "PortalRow", "PortalType"),
@@ -678,6 +678,8 @@ def extract_spawners(
                 record[field_name[0].lower() + field_name[1:]] = stats.num(
                     cls, field_name, data.get(field_name)
                 )
+            if kind == "spider" and "SpiderZombieName" in data:
+                record["spiderZombieName"] = pick_str(data["SpiderZombieName"])
             for key in ("Zombies", "Fishes", "GravestonePool", "SpawnPositionsPool"):
                 if key in data:
                     record[key[0].lower() + key[1:]] = _spawn_entries(cls, key, data.get(key), stats)
@@ -903,6 +905,183 @@ def _mutator_scalar(value: Any) -> Any:
     return value
 
 
+_MUTATOR_SETUP_FIELDS = {
+    "LevelMutatorStartSunProps": ("StartSunModifier", "startSunDelta"),
+    "LevelMutatorMaxSunProps": ("MaxSunOverride", "maxSun"),
+    "LevelMutatorStartingPlantfoodProps": ("StartingPlantfoodOverride", "startingFood"),
+    "LevelMutatorSeedSlotCountProps": ("SeedSlotCountOverride", "seedSlots"),
+    "LevelMutatorZombieCountdownFirstWaveSecsProps": ("FirstWaveSecs", "firstWaveSeconds"),
+}
+_MUTATOR_OBJECTIVE_FIELDS = {
+    "StarChallengeBeatTheLevelProps": ("", "beatLevel"),
+    "StarChallengePlantsLostProps": ("MaximumPlantsLost", "plantsLost"),
+    "StarChallengeLevelTimerProperties": ("TimeLimit", "timer"),
+    "StarChallengeKillZombiesInTimeProps": ("ZombiesToKill", "killsInTime"),
+    "StarChallengeZombieDistanceProps": ("TargetDistance", "zombieDistance"),
+    "StarChallengeSimultaneousPlantsProps": ("MaximumPlants", "simultaneousPlants"),
+    "StarChallengeTargetScoreProps": ("TargetScore", "score"),
+    "StarChallengeSunProducedProps": ("TargetSun", "sunProduced"),
+    "ApplyZombieConditionsChallengeProps": ("NumZombieConditionsToApply", "conditions"),
+    "DestroyGridItemsChallengeProps": ("GridItemsToDestroy", "destroyGridItems"),
+}
+
+
+def mutator_objects(package: Package) -> dict[str, tuple[str, dict[str, Any], str]]:
+    result = {}
+    for index, obj in enumerate(package.objects):
+        objclass = obj.get("objclass")
+        if not isinstance(objclass, str):
+            continue
+        for alias in obj.get("aliases") or ():
+            if isinstance(alias, str):
+                result.setdefault(alias, (objclass, package.objdata(index),
+                                          f"{package.path.name}#{package.ref(index)}"))
+    return result
+
+
+def load_mutator_objects(obb_dir: Path) -> dict[str, tuple[str, dict[str, Any], str]]:
+    result = {}
+    for suffix in ("LevelMutatorTableProps", "LevelMutatorStartingPlantfoodProps",
+                   "DisableSkipLevelModuleProperties", "BoardGridMapProps"):
+        for path in sorted(obb_dir.glob(f"pkg_*_{suffix}.json")):
+            doc = load_package(path)
+            if doc is not None:
+                result.update(mutator_objects(Package(path, doc)))
+    return result
+
+
+def extract_mutator_profile(
+    package: Package, global_objects: dict[str, tuple[str, dict[str, Any], str]]
+) -> dict[str, Any] | None:
+    wrappers = package.all_of("LevelMutatorModuleProperties")
+    if not wrappers:
+        return None
+    local = mutator_objects(package)
+    setup: dict[str, Any] = {}
+    objectives = []
+    unmapped: set[str] = set()
+    refs: dict[str, str] = {}
+
+    def lookup(ref: str):
+        name = rtid_name(ref) or ref
+        if "@CurrentLevel)" in ref:
+            return name, local.get(name)
+        return name, global_objects.get(name) or local.get(name)
+
+    for index, _ in wrappers:
+        tables = package.objdata(index).get("MutatorTables") or []
+        if isinstance(tables, str):
+            tables = [tables]
+        for ref in tables:
+            if not isinstance(ref, str):
+                continue
+            table, record = lookup(ref)
+            if record is None:
+                unmapped.add(table)
+                continue
+            refs[table] = record[2]
+            # Reimagined uses the first difficulty row for the offline adventure route.
+            row = next((entry for entry in dicts(record[1].get("Tables")) if entry.get("Level") == 0), None)
+            if row is None:
+                unmapped.add(table)
+                continue
+            for grid in dicts(row.get("GridMaps")):
+                name, definition = lookup(grid.get("Grid", ""))
+                kind = grid.get("Type")
+                subtype = grid.get("Subtype")
+                eligible = kind == "mold" or (kind == "griditems" and isinstance(subtype, str)
+                                               and grid.get("DropChance") == 100)
+                if not eligible or definition is None or definition[0] != BOARD_CLS:
+                    unmapped.add(table)
+                    continue
+                values = definition[1].get("Values")
+                if not isinstance(values, list) or any(not isinstance(line, list) for line in values):
+                    unmapped.add(table)
+                    continue
+                cells = (setup.setdefault("mold", []) if kind == "mold"
+                         else setup.setdefault("gridItems", []))
+                for r, line in enumerate(values):
+                    for c, value in enumerate(line):
+                        cell = [r, c] if kind == "mold" else [r, c, subtype]
+                        if value == 1 and cell not in cells:
+                            cells.append(cell)
+                refs[name] = definition[2]
+            for module_ref in row.get("Modules") or ():
+                if not isinstance(module_ref, str):
+                    continue
+                module, definition = lookup(module_ref)
+                if definition is None:
+                    unmapped.add(module)
+                    continue
+                cls, data, source = definition
+                refs[module] = source
+                if cls == "ZombieResistancesModuleProperties":
+                    family_groups = data.get("FamilyResistances", {})
+                    if isinstance(family_groups, dict) and set(family_groups) == {"global"}:
+                        families = dicts(family_groups["global"])
+                        if families and all(
+                            isinstance(f.get("FamilyType"), str) and
+                            all(type(f.get(k)) in (int, float) and f[k] >= 0
+                                for k in ("DamageResistance", "ConditionResistance")) for f in families
+                        ):
+                            setup["familyFactors"] = [
+                                {"family": f["FamilyType"], "damage": f["DamageResistance"],
+                                 "condition": f["ConditionResistance"]} for f in families]
+                            continue
+                if cls == "ProtectThePlantChallengeProperties":
+                    count = data.get("MustProtectCount")
+                    if type(count) is int and count > 0 and data.get("Plants"):
+                        objectives.append({"kind": "protect", "value": count,
+                                           "role": row.get("ModuleType", "")})
+                        continue
+                if cls in _MUTATOR_SETUP_FIELDS:
+                    field, key = _MUTATOR_SETUP_FIELDS[cls]
+                    if type(data.get(field)) in (int, float):
+                        setup[key] = int(data[field])
+                        continue
+                if cls == "LevelMutatorMowerSpawnProps":
+                    refills = {"infinite": -1, "regen_once": 1, "once": 0}.get(data.get("SpawnOverride"))
+                    if refills is not None:
+                        setup["mowerRefills"] = refills
+                        continue
+                # Base level zero uses the same underlying stats as the unmodified level.
+                if (cls == "LevelMutatorZombieLevelProps" and data.get("BaseZombieLevel") == 0
+                        or cls == "LevelMutatorGridItemLevelProps" and data.get("BaseGridItemLevel") == 0):
+                    continue
+                if cls == "LevelMutatorSunDropperProps":
+                    dropper, profile = lookup(data.get("LevelModuleOverride", ""))
+                    if profile is not None and profile[0] == "SunDropperProperties":
+                        start = profile[1].get("InitialSunDropDelay")
+                        interval = profile[1].get("SunCountdownBase")
+                        if type(start) in (int, float) and type(interval) in (int, float):
+                            setup["skySun"] = {"initialSeconds": start, "intervalSeconds": interval}
+                            refs[dropper] = profile[2]
+                            continue
+                if cls in _MUTATOR_OBJECTIVE_FIELDS:
+                    field, kind = _MUTATOR_OBJECTIVE_FIELDS[cls]
+                    value = data.get(field, 0 if not field else None)
+                    if type(value) in (int, float):
+                        goal = {"kind": kind, "value": int(value), "role": row.get("ModuleType", "")}
+                        if kind == "killsInTime":
+                            goal["seconds"] = data.get("Time", 0)
+                        if kind == "conditions":
+                            goal["filters"] = [item for item in data.get("ConditionToInflict", [])
+                                               if isinstance(item, str)]
+                            if not goal["filters"]:
+                                unmapped.add(module)
+                                continue
+                        if kind == "destroyGridItems":
+                            target = data.get("GridItemType")
+                            if not isinstance(target, str):
+                                unmapped.add(module)
+                                continue
+                            goal["filters"] = [target]
+                        objectives.append(goal)
+                        continue
+                unmapped.add(module)
+    return {"setup": setup, "objectives": objectives, "unapplied": sorted(unmapped), "refs": refs}
+
+
 def extract_board_grid(
     package: Package, sources: dict[str, list[str]]
 ) -> dict[str, Any] | None:
@@ -952,6 +1131,7 @@ def build(
     client = load_client_levels(levels_dir)
     index = package_index if package_index is not None else index_packages(obb_dir)
     stats = Stats()
+    mutator_objects_by_alias = load_mutator_objects(obb_dir)
 
     records: dict[str, dict[str, Any]] = {}
     counters: Counter = Counter()
@@ -997,6 +1177,8 @@ def build(
         record["spawners"] = extract_spawners(package, waves, stats, sources)
         record["events"] = extract_events(package, waves, stats, sources)
         record["mutators"] = extract_mutators(package, stats, sources)
+        if (profile := extract_mutator_profile(package, mutator_objects_by_alias)) is not None:
+            record["mutatorProfile"] = profile
         record["boardGrid"] = extract_board_grid(package, sources)
 
         declared = package.declared_modules()

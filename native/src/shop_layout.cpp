@@ -66,37 +66,7 @@ const std::vector<ShopTab>& shopTabs() {
 }
 
 std::string shopRefusalReason(const ShopItem& item, const Progress& progress) {
-    // Same order, same words as `purchase()` (native/src/shop.cpp:319-380). A difference here is a
-    // screen that lies about what Enter will do, so the test compares the two directly.
-    if (item.oneTime && owns(progress, item.id)) return "already owned";
-    if (!item.implemented) return "not implemented in this client";
-    if (item.unlock == UnlockKind::stars) {
-        return "star-gated: needs " + std::to_string(item.unlockStars) + " stars";
-    }
-    if (item.unlock == UnlockKind::unknown) return "unlock kind is unknown for this row";
-    int cost = 0;
-    if (item.currency == "free" || isFreeClaim(item.currency)) {
-        cost = 0;
-    } else if (item.currency == "coin") {
-        if (item.price <= 0) return "item has no coin price";
-        cost = item.price;
-    } else {
-        return "currency " + item.currency + " is not modelled yet";
-    }
-    if (!item.payloadModelled) {
-        if (item.undeliverable.empty()) return "row grants nothing this client models";
-        std::string named;
-        for (const std::string& key : item.undeliverable) {
-            if (!named.empty()) named += ", ";
-            named += key;
-        }
-        return "payload " + named + " is not modelled yet";
-    }
-    if (progress.coins < cost) {
-        return "not enough coins (need " + std::to_string(cost) + ", have " +
-               std::to_string(progress.coins) + ")";
-    }
-    return {};
+    return purchaseRefusal(item, progress);
 }
 
 std::string shopPriceLabel(const ShopRow& row) {
@@ -126,9 +96,10 @@ std::vector<ShopRow> shopRowsForTab(const Shop& shop, const Progress& progress, 
             // The one view that is a filter, and it must agree with `Shop::buyable_` exactly
             // (native/src/shop.cpp:283-296): spendable means a free/gem/mint row or a positive
             // coin price.
-            const bool spendable = item.currency == "free" || isFreeClaim(item.currency) ||
+            const bool spendable = item.currency == "free" ||
+                                   (isFreeClaim(item.currency) && (!item.offline || item.walletPrice > 0)) ||
                                    (item.currency == "coin" && item.price > 0);
-            if (!spendable || !item.implemented || item.unlock == UnlockKind::stars ||
+            if (!spendable || !item.implemented || (item.unlock == UnlockKind::stars && !item.offline) ||
                 item.unlock == UnlockKind::unknown || !item.payloadModelled) {
                 continue;
             }
@@ -142,8 +113,9 @@ std::vector<ShopRow> shopRowsForTab(const Shop& shop, const Progress& progress, 
         // A free claim costs nothing; the sheet's price is kept beside it so the screen can say
         // "领（原价 90000 宝石）" without pretending the row was never priced.
         row.originalPrice = item.price;
-        row.price = isFreeClaim(item.currency) ? 0 : item.price;
-        row.freeByCurrency = isFreeClaim(item.currency) ? item.currency : std::string();
+        const bool freeClaim = !item.offline && isFreeClaim(item.currency);
+        row.price = freeClaim ? 0 : item.offline && isFreeClaim(item.currency) ? item.walletPrice : item.price;
+        row.freeByCurrency = freeClaim ? item.currency : std::string();
         row.owned = owns(progress, item.id);
         row.reason = shopRefusalReason(item, progress);
         row.affordable = row.reason.empty();
@@ -151,7 +123,8 @@ std::vector<ShopRow> shopRowsForTab(const Shop& shop, const Progress& progress, 
         // Icon material, chosen from the catalogue row so the screen never has to guess: the seed
         // rows (`category: seeds`, payload `plant_id`) are drawn as a seed packet with that plant's
         // portrait on it, costumes (`item_type: costume`, payload `costume_id`) as a tinted plate.
-        if (item.category == "seeds" || item.itemType == "plant") {
+        const bool packet = !item.grants.empty() && item.grants.front().kind == GrantKind::seed_packets;
+        if (item.category == "seeds" || item.itemType == "plant" || packet) {
             row.iconKind = "seed";
             row.iconKey = item.payloadValue.empty() ? item.id : item.payloadValue;
             row.portraitStem = shopPortraitStem(item.id, item.payloadValue);
@@ -347,10 +320,14 @@ std::string shopReasonLabel(const std::string& reason) {
     if (reason == "unlock kind is unknown for this row") return "这一行的解锁方式未知";
     if (reason == "item has no coin price") return "这一行没有金币价格";
     if (reason == "row grants nothing this client models") return "这一行没有本客户端能交付的内容";
-    if (startsWith(reason, "not enough coins")) {
+    if (reason == "item has no wallet price") return "此商品缺少可用价格";
+    if (reason == "inventory is full") return "库存已满";
+    if (startsWith(reason, "not enough ")) {
         const int need = numbers.size() > 0 ? numbers[0] : 0;
         const int have = numbers.size() > 1 ? numbers[1] : 0;
-        return "金币不足：需要 " + std::to_string(need) + "，现有 " + std::to_string(have);
+        const std::string unit = startsWith(reason, "not enough gems") ? "宝石"
+                                 : startsWith(reason, "not enough mints") ? "薄荷币" : "金币";
+        return unit + "不足：需要 " + std::to_string(need) + "，现有 " + std::to_string(have);
     }
     if (startsWith(reason, "star-gated:")) {
         const int stars = numbers.empty() ? 0 : numbers[0];

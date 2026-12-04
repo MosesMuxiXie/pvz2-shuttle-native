@@ -15,6 +15,7 @@ selftest.log
 # Build output
 build/
 dist/
+outputs/
 *.spec
 work_out/
 repo/

@@ -242,8 +242,7 @@ void readSpawnerZombies(const Json& entry, std::vector<SpawnerZombie>& out, int&
 /// end in the same three questions - which wave, which cells, which zombies - so one reader with
 /// a per-kind switch is enough. Rows the kernel cannot place are counted, never dropped:
 /// `spawners.<kind>.unscheduled` for a row the sheet never gave a wave, `spawners.fish.creatures`
-/// for the hermit-crab entries, and `spawners.spider` (in `readUnknowns`) for the one kind with
-/// no enemy to spawn at all.
+/// for creature entries and `spawners.spider.notypes` for a positive count without a payload.
 void readSpawners(const Json& level, std::vector<SpawnerSpec>& out, std::vector<UnknownMechanic>& unknown) {
     const auto spawners = level.find("spawners");
     if (spawners == level.end() || !spawners->is_object()) return;
@@ -286,6 +285,15 @@ void readSpawners(const Json& level, std::vector<SpawnerSpec>& out, std::vector<
             row.waitSeconds = numberOr(entry, "zombieSpawnWaitTime");
             row.count = intOr(entry, "spiderCount", intOr(entry, "zombieCount"));
             readSpawnerZombies(entry, row.zombies, nonZombie);
+            if (kind == SpawnerKind::spider) {
+                row.fallSeconds = numberOr(entry, "zombieFallTime");
+                row.waveStartMessage = stringOr(entry, "waveStartMessage");
+                if (row.count > 0) {
+                    const auto name = bareName(stringOr(entry, "spiderZombieName"));
+                    if (name.empty()) pushUnknown("spawners.spider.notypes", 1);
+                    else row.zombies.push_back(SpawnerZombie{name, -1});
+                }
+            }
             if (kind == SpawnerKind::fish) {
                 // `fishes[]` are CreatureTypes (hermit crabs), not zombies: the kernel has no
                 // creature entity, so they stay counted rather than turned into zombies.
@@ -487,6 +495,65 @@ void readMutators(const Json& level, MutatorSpec& out, std::vector<UnknownMechan
         ++wrappers;
     }
     out.challengeRows = wrappers;
+    if (const auto profile = level.find("mutatorProfile"); profile != level.end() && profile->is_object()) {
+        out.withProfile = true;
+        if (const auto setup = profile->find("setup"); setup != profile->end() && setup->is_object()) {
+            out.startSunDelta = std::clamp(intOr(*setup, "startSunDelta", 0), -10000, 10000);
+            out.profileSunCap = std::clamp(intOr(*setup, "maxSun", 0), 0, 100000);
+            out.seedSlots = std::clamp(intOr(*setup, "seedSlots", 0), 0, 8);
+            out.firstWaveSeconds = std::clamp(intOr(*setup, "firstWaveSeconds", 0), 0, 120);
+            out.mowerRefills = std::clamp(intOr(*setup, "mowerRefills", 0), -1, 1);
+            if (setup->contains("startingFood"))
+                out.startingFood = std::clamp(intOr(*setup, "startingFood", 0), 0, 5);
+            if (const auto mold = setup->find("mold"); mold != setup->end() && mold->is_array()) {
+                for (const auto& cell : *mold) {
+                    if (cell.is_array() && cell.size() == 2 &&
+                        cell[0].is_number_integer() && cell[1].is_number_integer())
+                        out.moldCells.emplace_back(cell[0].get<int>(), cell[1].get<int>());
+                }
+            }
+            if (const auto grid = setup->find("gridItems"); grid != setup->end() && grid->is_array()) {
+                for (const auto& cell : *grid) {
+                    if (cell.is_array() && cell.size() == 3 && cell[0].is_number_integer() &&
+                        cell[1].is_number_integer() && cell[2].is_string())
+                        out.gridItems.push_back({cell[2].get<std::string>(), cell[1].get<int>(), cell[0].get<int>()});
+                }
+            }
+            if (const auto family = setup->find("familyFactors"); family != setup->end() && family->is_array()) {
+                for (const auto& factor : *family) {
+                    if (!factor.is_object()) continue;
+                    auto name = stringOr(factor, "family");
+                    if (name.empty()) continue;
+                    out.familyFactors.push_back({std::move(name),
+                        std::clamp(numberOr(factor, "damage", 1), 0.0, 10.0),
+                        std::clamp(numberOr(factor, "condition", 1), 0.0, 10.0)});
+                }
+            }
+            if (const auto sky = setup->find("skySun"); sky != setup->end() && sky->is_object()) {
+                out.initialSkySun = std::clamp(numberOr(*sky, "initialSeconds", 0.0), 0.0, 120.0);
+                out.skySunInterval = std::clamp(numberOr(*sky, "intervalSeconds", 0.0), 0.0, 120.0);
+            }
+        }
+        if (const auto goals = profile->find("objectives"); goals != profile->end() && goals->is_array()) {
+            for (const auto& item : *goals) {
+                if (!item.is_object()) continue;
+                const auto kind = stringOr(item, "kind");
+                static constexpr std::string_view supported[] = {"beatLevel", "plantsLost", "timer", "killsInTime",
+                    "conditions", "destroyGridItems", "zombieDistance", "simultaneousPlants", "score", "sunProduced", "protect"};
+                if (std::find(std::begin(supported), std::end(supported), kind) == std::end(supported)) continue;
+                MutatorObjective goal{kind, intOr(item, "value", 0), intOr(item, "seconds", 0),
+                                      stringOr(item, "role") == "mainchallenge", {}};
+                if (const auto filters = item.find("filters"); filters != item.end() && filters->is_array()) {
+                    for (const auto& filter : *filters)
+                        if (filter.is_string()) goal.filters.push_back(filter.get<std::string>());
+                }
+                out.objectives.push_back(std::move(goal));
+            }
+        }
+        if (const auto unapplied = profile->find("unapplied"); unapplied != profile->end() && unapplied->is_array())
+            for (const auto& alias : *unapplied)
+                if (alias.is_string()) out.unapplied.push_back(alias.get<std::string>());
+    }
     if (wrappers > 0) {
         for (auto& entry : unknown) {
             if (entry.kind != "mutators") continue;
@@ -498,11 +565,8 @@ void readMutators(const Json& level, MutatorSpec& out, std::vector<UnknownMechan
 }
 
 /// Present-but-unimplemented modules. `spawners.jittered` is the ordinary wave source and is
-/// covered, `spawners.gravestone` has its own reader, and the seven spawner kinds T66 wires are
-/// read by `readSpawners` - only the kinds that are left (`spawners.spider`, and anything the
-/// sheet grows later) are counted here. Counting instances rather than a bool keeps the report
-/// honest about how much of the level is missing: a level with two spider-rain rows is reported
-/// as two, not "one gap".
+/// covered, `spawners.gravestone` has its own reader, and the known special spawner kinds are
+/// read by `readSpawners`.
 void readUnknowns(const Json& level, std::vector<UnknownMechanic>& out) {
     const auto push = [&out](std::string kind, int count) {
         if (count <= 0) return;
@@ -521,16 +585,7 @@ void readUnknowns(const Json& level, std::vector<UnknownMechanic>& out) {
         for (auto it = spawners->begin(); it != spawners->end(); ++it) {
             const std::string kind = it.key();
             if (kind == "jittered" || kind == "gravestone") continue;
-            // T66: a kind that `readSpawners` runs is no longer a gap. `spider` is the exception
-            // on purpose - the sheet names a spider count, but neither the 55 content zombies nor
-            // the 1127 pack zombies has a spider, so there is no enemy the kernel could place.
-            bool wired = false;
-            for (std::size_t slot = 0; slot < std::size(kSpawnerKeys); ++slot) {
-                if (kind != kSpawnerKeys[slot]) continue;
-                wired = spawnerKindIsWired(kSpawnerKinds[slot]);
-                break;
-            }
-            if (wired) continue;
+            if (std::find(std::begin(kSpawnerKeys), std::end(kSpawnerKeys), kind) != std::end(kSpawnerKeys)) continue;
             if (it->is_array()) {
                 push("spawners." + kind, static_cast<int>(it->size()));
             } else if (it->is_object()) {
@@ -608,6 +663,7 @@ MechanicTier mechanicTierFor(const std::string& kind) {
                                      "spawners.grid",
                                      "spawners.portal",
                                      "spawners.storm",
+                                     "spawners.spider",
                                      "spawners.ground",
                                      "spawners.dino",
                                      "spawners.beach",
@@ -637,13 +693,6 @@ const char* spawnerKindName(SpawnerKind kind) {
     case SpawnerKind::fish: return "spawners.fish";
     }
     return "spawners.grid";
-}
-
-bool spawnerKindIsWired(SpawnerKind kind) {
-    // `spider` has no enemy to place: `spiderCount` is a count of spiders, and no spider exists
-    // in either zombie table. Leaving it unknown keeps `--run-level` honest instead of spawning
-    // 6 generic zombies the sheet never named.
-    return kind != SpawnerKind::spider;
 }
 
 bool LevelMechanics::hasSpawners() const {

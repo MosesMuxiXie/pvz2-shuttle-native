@@ -2,6 +2,7 @@
 // constants the engine ran on before. These tests pin the numbers the pack actually ships and prove
 // that a spawn reads them (rather than just that a table exists).
 #include "catalog.hpp"
+#include "engine/projectile.hpp"
 #include "engine/projectile_table.hpp"
 #include "engine/tuning.hpp"
 #include "engine/world.hpp"
@@ -199,14 +200,13 @@ void testPeaFlightMatchesTable(const Catalog& catalog) {
     for (int i = 0; i < ticks; ++i) world.step();
     const ShotEntity* moved = shotById(world, seen);
     check(moved != nullptr, "the pea died before the flight measurement finished");
-    const double expected = 5.55 * ticks * pvz::engine::tuning::kStepSeconds;
+    const double expected = 8.0 * ticks * pvz::engine::tuning::kStepSeconds;
     check(std::abs((moved->x - startX) - expected) < 0.02,
-          "a pea must cover 5.55 cols/s: expected " + std::to_string(expected) + ", got " +
+          "an ordinary peashooter's calibrated projectile must cover 8 columns/s: expected " +
+              std::to_string(expected) + ", got " +
               std::to_string(moved->x - startX));
 
-    // Damage is measured on a single hand-spawned pea: the peashooter's sheet carries two identical
-    // projectile actions, so a plant-fired volley puts two peas in the air and they both land in the
-    // same window. That is the plant's business (see the S3.2 tests); this one is the shot's.
+    // A hand-spawned pea keeps its supplied damage independently of authored attack overrides.
     World dmg(catalog, lawn(catalog, "s59_damage"), 7);
     dmg.spawnZombie("basic", 0);
     check(!dmg.zombies().empty(), "the damage dummy must exist");
@@ -247,6 +247,29 @@ void testLobLandingZone(const Catalog& catalog) {
           "a lobbed shot must hit the landing zone, hp=" + std::to_string(world.zombieById(late)->hp));
 }
 
+void testShotCrossesTargetsInFlightOrder(const Catalog& catalog) {
+    World world(catalog, lawn(catalog, "shot_flight_order"));
+    check(world.spawnZombieAt("basic", 0, 3.0), "the farther target can spawn first");
+    check(world.spawnZombieAt("basic", 0, 2.0), "the nearer target can spawn second");
+    const double before = world.zombies().front().hp;
+    world.spawnShot(0, 1.0, 30.0, "PeaDefault", 0, 0.0, 0.0, 0);
+    world.mutableShots().back().speed = 120.0;
+    pvz::engine::stepShots(world);
+    check(world.zombies()[0].hp == before, "a non-piercing shot cannot pass through a nearer target");
+    check(world.zombies()[1].hp == before - 30.0, "a shot must hit a target crossed between ticks");
+}
+
+void testPiercingShotOnlyHitsEachTargetOnce(const Catalog& catalog) {
+    World world(catalog, lawn(catalog, "shot_unique_targets"));
+    check(world.spawnZombieAt("basic", 0, 2.0), "the first target can spawn");
+    check(world.spawnZombieAt("basic", 0, 3.0), "the second target can spawn");
+    const double before = world.zombies().front().hp;
+    world.spawnShot(0, 1.8, 30.0, "PeaDefault", 1, 0.0, 0.0, 0);
+    for (int i = 0; i < 20; ++i) pvz::engine::stepShots(world);
+    check(world.zombies()[0].hp == before - 30.0, "the first target must take one hit while the shot overlaps it");
+    check(world.zombies()[1].hp == before - 30.0, "there must still be one hit left for the second target");
+}
+
 void run(const Catalog& catalog) {
     testTableLoads(catalog);
     testPeaUsesTableNumbers();
@@ -256,6 +279,8 @@ void run(const Catalog& catalog) {
     testTableIdReachesTheShot(catalog);
     testPeaFlightMatchesTable(catalog);
     testLobLandingZone(catalog);
+    testShotCrossesTargetsInFlightOrder(catalog);
+    testPiercingShotOnlyHitsEachTargetOnce(catalog);
 }
 
 } // namespace

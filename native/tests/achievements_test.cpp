@@ -25,6 +25,7 @@
 
 #include "achievements_view.hpp"
 #include "catalog.hpp"  // pathUtf8
+#include "engine/world.hpp"
 #include "progress.hpp"
 
 #ifdef PVZ_ENABLE_DESKTOP
@@ -271,6 +272,48 @@ void testJsonShape() {
 // S8-local: every row must end up in exactly one of the two buckets - "the save can answer this"
 // or "the save cannot, and here is why". A row that silently lands in neither is a row the screen
 // would draw as neither done nor unknown.
+void testBattleMilestones() {
+    Progress progress;
+    BattleOutcome attempt;
+    attempt.milestones.snapdragons = 6;
+    recordBattle(progress, "test_1", attempt, {});
+    recordBattle(progress, "test_1", attempt, {});
+    auto state = ruleFor("DRAGON_AGE", "", progress, {});
+    check(state.known && !state.done && state.current == 6 && state.target == 10,
+          "achievement uses the best single battle");
+    attempt.milestones = {10, 3, 5, true, true, true, true};
+    recordBattle(progress, "test_1", attempt, {});
+    progress.daily["2026-11-29"].trialWins.insert("trial_reserve");
+    progress.daily["2026-11-29"].claims.insert("trial_reserve");
+    progress = parseProgress(progressToJson(progress), "milestones");
+    for (const auto* id : {"DRAGON_AGE", "EIGHTIES_BACK_FROM_THE_FUTURE_3", "HIGH_FIVE",
+                           "SHELL_ON_WHEELS", "SPUDOW", "SASQUASH",
+                           "EIGHTIES_VOLUME_GOES_TO_SIXTEEN", "LOCAL_TRIAL_FIRST"}) {
+        check(ruleFor(id, "", progress, {}).done, std::string(id) + " survives a save round trip");
+    }
+    check(!ruleFor("LOCAL_TRIALS_ALL", "", progress, {}).done, "one mode does not complete all modes");
+    check(!ruleFor("LOCAL_DAILY_THREE_DAYS", "", progress, {}).done, "one receipt date is one day");
+}
+
+void testSunAchievementUsesCollectedSun() {
+    Catalog catalog;
+    LevelDefinition level;
+    level.id = "test_1";
+    level.waves = {{100, false, {{"basic", 0, {}}}}};
+    engine::World world(catalog, level);
+    for (int i = 0; i < 10; ++i) {
+        const auto sun = world.spawnSun(0.5, 0, 25);
+        if (i < 9) check(world.collect(sun), "collect test sun through the engine");
+    }
+    Progress progress = recordAttempt({}, level.id, {}, world);
+    auto rule = ruleFor("LOCAL_SUN_HARVEST", "", progress, {});
+    check(rule.known && rule.current == 9 && !rule.done, "uncollected sun cannot earn the achievement");
+    check(world.collect(world.suns().front().id), "collect the tenth sun");
+    progress = recordAttempt(progress, level.id, {}, world);
+    progress = parseProgress(progressToJson(progress), "collected sun round trip");
+    check(ruleFor("LOCAL_SUN_HARVEST", "", progress, {}).done, "ten pickups earn a lasting achievement");
+}
+
 void testLocalRulesCoverTheSave() {
     AchievementsModel model = shipped();
     const Progress save = sampleSave();
@@ -376,7 +419,7 @@ void testLocalJsonShape() {
     const Json local = achievementsLocalJson(model);
     std::set<std::string> keys;
     for (auto it = local.begin(); it != local.end(); ++it) keys.insert(it.key());
-    const std::set<std::string> expected{"done", "unknown", "counters", "rows"};
+    const std::set<std::string> expected{"done", "earned", "unknown", "counters", "rows"};
     check(keys == expected, "the local JSON keys drifted from the agreed set");
     check(local["done"] == model.localDone, "done must repeat the model's count");
     check(local["unknown"] == model.localUnknown, "unknown must repeat the model's count");
@@ -453,13 +496,13 @@ void testRenderWritesPng(const fs::path& assets) {
 
     const Json result = renderAchievementsHeadless(model, options);
     check(result["screen"] == "achievements", "the render must return the same JSON");
-    check(result["total"] == 53, "the render must return total=53");
+    check(result["total"] == 65, "the render includes twelve original achievements");
     check(result["serverOnly"] == 53, "the render must return serverOnly=53");
     // S8-local: the picture's verdicts travel in their own block, and the two buckets must still
     // account for all 53 rows.
     check(result.contains("local"), "the render must publish the local block");
-    check(result["local"]["done"].get<int>() + result["local"]["unknown"].get<int>() == 53,
-          "the rendered local block must cover all 53 rows");
+    check(result["local"]["done"].get<int>() + result["local"]["unknown"].get<int>() == 65,
+          "the rendered local block must cover all 65 rows");
     check(fs::is_regular_file(options.snapshot), "the snapshot must be written");
     check(fs::file_size(options.snapshot) > 10 * 1024,
           "a screen with 12 rows of text must exceed 10 KB, got " +
@@ -542,6 +585,8 @@ int run(int argc, char** argv) {
     testOnlyStarRowsCarryNumbers();
     testEmptySaveShowsZeros();
     testJsonShape();
+    testBattleMilestones();
+    testSunAchievementUsesCollectedSun();
     testLocalRulesCoverTheSave();
     testLocalRulesUseTheShippedIndex();
     testLocalRulesReverseProbes();

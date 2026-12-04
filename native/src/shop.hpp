@@ -5,17 +5,13 @@
 //   * `native/generated/shop_unlock.json` - compiled from the OBB property sheets: what each row
 //                                           is attached to (none / coins / world / mixed / stars)
 //
-// The original sheets carry no price-gate columns at all (the geometer scan looked for ten
-// plausible key names across all 585 rows and found none), so `unlock.kind` is the only gate
-// this model honours. Coins are the only currency `Progress` can spend, so gem/mint-priced rows
-// are reported as unmodelled instead of being handed out for free.
+// The desktop shop uses the gem/mint amounts recorded on each import row and adds a small local
+// stock. The audit catalogue preserves the imported rows and legacy receipt rules.
 //
 // Payload delivery is all-or-nothing: a row is only sold when *every* payload key it carries is
 // modelled (see `Grant`). The shipped catalogue has six such kinds - `plant_id`, `costume_id`,
 // `world_key`, `coins`, `gems`, `plantfood_slots`, `plantfood_refresh` - plus `setting` when the
-// name is a client switch. `seed_pack`, `mint`, `sun_shovel`, `seed_slots`, `mower_charges`,
-// `sun_start_bonus` and resource-counter settings have nowhere to land, so those rows stay
-// refused rather than taking coins for nothing.
+// name is a client switch. The desktop catalogue also supports mint and sprout resource counters.
 //
 // One trap worth naming: the single row whose `unlock.kind` is `world` is a gem-priced pinata
 // bundle for Egypt, not a world key - it is still refused. Keys are granted only by the row
@@ -49,6 +45,10 @@ enum class GrantKind {
   gems,              ///< `Progress::gems`, +amount
   plantfood_slots,   ///< `Progress::plantfoodSlots`, +amount
   plantfood_refresh, ///< `Progress::plantfoodRefresh`, set true
+  mints,
+  sprouts,
+  seed_packets,
+  battle_item,
   setting,           ///< `Progress::settings[text] = amount` (bool stored as 0/1)
 };
 
@@ -74,6 +74,9 @@ struct ShopItem {
   std::string itemType;  ///< plant | costume | pinata | gameupgrade | ...
   std::string currency;  ///< coin | gem | mint | free (exactly what the row says)
   int price = 0;
+  int walletPrice = -1; ///< Actual gem/mint cost in the offline shop.
+  bool offline = false;
+  std::string costumePlant;
   bool implemented = false;
   bool oneTime = false;
   UnlockKind unlock = UnlockKind::none;
@@ -100,9 +103,10 @@ struct ShopItem {
 class Shop {
  public:
   static Shop load(const std::filesystem::path& contentDir,
-                   const std::filesystem::path& unlockFile);
+                   const std::filesystem::path& unlockFile, bool offline = false);
   static Shop parse(const std::string& shopText, const std::string& shopOrigin,
-                    const std::string& unlockText, const std::string& unlockOrigin);
+                    const std::string& unlockText, const std::string& unlockOrigin,
+                    bool offline = false);
 
   const std::vector<ShopItem>& items() const { return items_; }
   const ShopItem* find(const std::string& id) const;
@@ -113,9 +117,7 @@ class Shop {
   const std::map<std::string, std::size_t>& byUnlockCategory() const { return byUnlockCategory_; }
   const std::map<UnlockKind, std::size_t>& byUnlock() const { return byUnlock_; }
   const std::map<std::string, std::size_t>& byCurrency() const { return byCurrency_; }
-  /// Rows a player can actually buy today: implemented, spendable currency, no star gate.
-  /// `gem` and `mint` rows count here: this client cannot settle those currencies, so it hands
-  /// them out for free rather than refusing what the build already downloaded.
+  /// Rows with modelled payloads and valid catalogue prices, before evaluating a player's save.
   std::size_t buyable() const { return buyable_; }
   /// Rows priced in a currency neither `Progress` nor the free-claim rule can handle (anything
   /// that is not `free`, `coin`, `gem` or `mint`). Zero for the shipped catalogue.
@@ -141,6 +143,8 @@ struct BuyResult {
   std::string reason;
   std::string grantedSeed;  ///< first granted seed, kept for callers of the seed-only API
   int coinsSpent = 0;
+  int gemsSpent = 0;
+  int mintsSpent = 0;
   /// Set when the row was priced in a currency this client cannot settle (`gem` / `mint`) and was
   /// therefore handed out for free; holds that currency so the receipt can say "was N gems".
   std::string freeByCurrency;
@@ -152,7 +156,10 @@ struct BuyResult {
 /// Spends coins from `progress` and records the purchase. Every refusal returns a reason
 /// string: a silent `false` is not a valid outcome. Keys are granted only by rows whose payload
 /// says `world_key`, and one_time rows cannot be bought twice.
-BuyResult purchase(const Shop& shop, const std::string& itemId, Progress& progress);
+BuyResult purchase(const Shop& shop, const std::string& itemId, Progress& progress,
+                   const std::string& day = {});
+std::string purchaseRefusal(const ShopItem& item, const Progress& progress);
+bool equipShopCostume(const ShopItem& item, Progress& progress);
 
 /// True when `progress` already owns `itemId`.
 bool owns(const Progress& progress, const std::string& itemId);

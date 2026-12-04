@@ -35,11 +35,24 @@
 #include "settings_view.hpp"
 #include "news.hpp"
 #include "shop_view.hpp"
+#include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_init.h>
 #endif
 #include <iostream>
+#include <memory>
 #include <vector>
 namespace fs = std::filesystem;
 namespace {
+#ifdef PVZ_ENABLE_DESKTOP
+fs::path defaultProgressFile() {
+    const std::unique_ptr<char, decltype(&SDL_free)> location(
+        SDL_GetPrefPath("LocalGames", "ShuttlePC"), SDL_free);
+    if (!location) throw std::runtime_error("cannot open the default save directory");
+    const fs::path directory(reinterpret_cast<const char8_t*>(location.get()));
+    return directory / "progress.json";
+}
+#endif
+
 
 // S7: where the generated tables live. The source tree keeps them in `native/generated`, the
 // install tree in `generated/` next to `content/`. A packaged build must not depend on the
@@ -72,6 +85,14 @@ double parseSecondsValue(const std::string& raw) {
 }
 }  // namespace
 int run(const std::vector<fs::path>& args) {
+#ifdef PVZ_ENABLE_DESKTOP
+    const struct DesktopShutdown {
+        ~DesktopShutdown() {
+            pvz::detachAudio();
+            SDL_Quit();
+        }
+    } shutdown;
+#endif
     try {
 #ifndef PVZ_VERSION
 #define PVZ_VERSION "0.0.0-dev"
@@ -90,7 +111,11 @@ int run(const std::vector<fs::path>& args) {
             pvz::GameLoopOptions options;
             options.verbose = true;
             const fs::path content = pvz::locateContentRoot({}, args.front());
+#ifdef PVZ_ENABLE_DESKTOP
+            return pvz::runGame(content, defaultProgressFile(), pvz::locateAssetRoot(content), options);
+#else
             return pvz::runGame(content, {}, {}, options);
+#endif
         }
         if (args.size() >= 3 && args[1] == "--game") {
             // The loop as one command: `--game` with no `--frames`/`--headless` is the double-click
@@ -146,6 +171,10 @@ int run(const std::vector<fs::path>& args) {
                 // battle, which is the whole chain.
                 options.frames = pvz::kGameLoopDefaultScreens;
             }
+#ifdef PVZ_ENABLE_DESKTOP
+            if (progressPath.empty() && !options.headless && options.frames <= 0)
+                progressPath = defaultProgressFile();
+#endif
             return pvz::runGame(content, progressPath, assetRoot, options);
         }
         if (args.size() == 2 && args[1] == "--help") {
@@ -163,9 +192,9 @@ int run(const std::vector<fs::path>& args) {
                          "<asset directory>\n  --battle-snapshot <content directory> <asset directory> "
                          "<output.bmp>\n  --simulate <content directory> [level id]\n  --run-level <content directory> "
                          "<level id> [--pack <pack>] [--boards <json>] [--script <file>] [--seconds <n>] "
-                         "[--rows <n>] [--cols <n>] [--boss <on|off>] [--progress <file>]\n  --play-script <content directory> <level id> [--pack "
+                         "[--rows <n>] [--cols <n>] [--boss <on|off>] [--variants] [--progress <file>]\n  --play-script <content directory> <level id> [--pack "
                          "<pack>] [--boards <json>] [--script <file>] [--seconds <n>] [--snapshot <out.png|out.bmp>] "
-                         "[--assets <dir>]\n  --art-audit <content directory> [--pack <pack>] [--assets "
+                         "[--variants] [--assets <dir>]\n  --art-audit <content directory> [--pack <pack>] [--assets "
                          "<dir>]\n  --audio-audit <asset directory>\n  --audio-off   mute every screen (screenshots/tests)\n  --volume <0..100>  master volume (0 is silent, default 100)\n  --music-volume <0..100>  trim the music bus (default: inherit the master)\n  --sfx-volume <0..100>  trim the effect bus (default: inherit the master)\n  --mute-bgm    silence the music bus\n  --mute-sfx    silence the effect bus\n  --import-python-save "
                          "<source.json> <new-native.json>\n  --audit-save <native.json>\n  "
                          "--menu <content directory> [--progress <file>] [--assets <dir>] "
@@ -173,7 +202,7 @@ int run(const std::vector<fs::path>& args) {
                          "directory> --world <id> [--progress <file>] [--assets <dir>] "
                          "[--snapshot <out.png>] [--frames <n>]\n  --flow <content directory> [--pack "
                          "<pack>] [--boards <json>] [--progress <file>] [--script <file>] [--seconds "
-                         "<n>] [--assets <dir>]\n  --almanac <content directory> [--kind plant|zombie] "
+                         "<n>] [--assets <dir>]\n  --almanac <content directory> [--kind plant|zombie|localplant] "
                          "[--index <n>] [--progress <file>] [--assets <dir>] [--snapshot <out.png>] "
                          "[--frames <n>]\n  --garden <content directory> [--assets <dir>] [--snapshot "
                          "<out.png>] [--frames <n>]\n  --achievements <content directory> [--progress "
@@ -285,6 +314,8 @@ int run(const std::vector<fs::path>& args) {
                     play.snapshot = args[++i];
                 } else if (flag == "--assets" && i + 1 < args.size()) {
                     play.assetRoot = args[++i];
+                } else if (flag == "--variants") {
+                    play.laneVariants = true;
                 } else {
                     throw std::runtime_error("unknown --play-script option: " + flag);
                 }
@@ -322,6 +353,8 @@ int run(const std::vector<fs::path>& args) {
                     seconds = parseSecondsValue(pvz::pathUtf8(args[++i]));
                 } else if (flag == "--rows" && i + 1 < args.size()) {
                     rows = std::stoi(pvz::pathUtf8(args[++i]));
+                } else if (flag == "--variants") {
+                    worldOptions.laneVariants = true;
                 } else if (flag == "--cols" && i + 1 < args.size()) {
                     cols = std::stoi(pvz::pathUtf8(args[++i]));
                 } else if (flag == "--boss" && i + 1 < args.size()) {
@@ -382,6 +415,14 @@ int run(const std::vector<fs::path>& args) {
             // The boss keys belong to --run-level only, so they are added here instead of in
             // `summarize` (replay.cpp is the captain's file this round). Same JSON shape.
             pvz::Json summary = pvz::engine::summarize(world);
+            if (worldOptions.laneVariants) {
+                const auto challenge = world.challengeProgress();
+                summary["challenge"] = {{"mode", static_cast<int>(challenge.mode)}, {"current", challenge.current},
+                                        {"target", challenge.target}, {"remainingTicks", challenge.remainingTicks},
+                                        {"cells", world.challengeCells()}};
+                summary["tideMode"] = world.tideMode();
+                summary["columnRelay"] = {{"completed", world.columnRelays()}, {"target", world.columnGoal()}};
+            }
             summary["boss"] = world.boss() != nullptr ? world.boss()->id : std::string();
             summary["bossStages"] = world.bossStageCount();
             summary["bossSpawned"] = world.bossSpawned();
@@ -740,6 +781,7 @@ int run(const std::vector<fs::path>& args) {
             std::optional<fs::path> progressPath;
             std::optional<std::string> buy;
             int coins = 0;
+            bool offline = false;
             for (std::size_t i = 3; i < args.size(); ++i) {
                 const std::string flag = pvz::pathUtf8(args[i]);
                 auto value = [&](const char* what) -> fs::path {
@@ -756,11 +798,13 @@ int run(const std::vector<fs::path>& args) {
                     buy = pvz::pathUtf8(value("--buy"));
                 } else if (flag == "--coins") {
                     coins = std::stoi(pvz::pathUtf8(value("--coins")));
+                } else if (flag == "--offline") {
+                    offline = true;
                 } else {
                     throw std::runtime_error("unknown --shop option: " + flag);
                 }
             }
-            const pvz::Shop shop = pvz::Shop::load(content, unlock);
+            const pvz::Shop shop = pvz::Shop::load(content, unlock, offline);
             pvz::Progress progress;
             if (progressPath) {
                 progress = pvz::loadProgress(*progressPath);
@@ -780,7 +824,7 @@ int run(const std::vector<fs::path>& args) {
             out["byUnlock"] = std::move(byUnlock);
             // Everything a purchase can now write into the save, echoed by name so a caller can
             // compare the JSON before and after instead of trusting `ok`.
-            auto writeInventory = [&out](const pvz::Progress& p) {
+            auto writeInventory = [&out, offline](const pvz::Progress& p) {
                 out["coins"] = p.coins;
                 out["keys"] = p.keys;
                 out["gems"] = p.gems;
@@ -790,14 +834,24 @@ int run(const std::vector<fs::path>& args) {
                 out["settings"] = p.settings.size();
                 out["purchases"] = p.purchases.size();
                 out["seeds"] = p.seeds.size();
+                if (offline) {
+                    out["mints"] = p.mints;
+                    out["sprouts"] = p.sprouts;
+                    out["battleItems"] = p.battleItems;
+                    out["seedPackets"] = p.seedPackets;
+                }
             };
             writeInventory(progress);
             if (buy) {
-                const pvz::BuyResult result = pvz::purchase(shop, *buy, progress);
+                const pvz::BuyResult result = pvz::purchase(shop, *buy, progress, offline ? pvz::localToday() : "");
                 out["ok"] = result.ok;
                 out["item"] = result.itemId;
                 out["reason"] = result.reason;
                 out["coinsSpent"] = result.coinsSpent;
+                if (offline) {
+                    out["gemsSpent"] = result.gemsSpent;
+                    out["mintsSpent"] = result.mintsSpent;
+                }
                 writeInventory(progress);
                 out["grantedSeed"] = result.grantedSeed;
                 nlohmann::json granted = nlohmann::json::array();
@@ -889,6 +943,7 @@ if (args.size() >= 3 && args[1] == "--worldmap-screen") {
             int page = 0;
             int frames = 0;
             std::string date;
+            bool offlineShop = false;
             for (std::size_t i = 3; i < args.size(); ++i) {
                 const auto& flag = pvz::pathUtf8(args[i]);
                 const auto value = [&](const char* what) -> fs::path {
@@ -912,6 +967,8 @@ if (args.size() >= 3 && args[1] == "--worldmap-screen") {
                     // S8-local: the calendar day the daily rows are judged against. Without
                     // it the screen uses today, which makes a screenshot unreproducible.
                     date = pvz::pathUtf8(value("--date"));
+                } else if (flag == "--offline" && screen == "--shop-screen") {
+                    offlineShop = true;
                 } else if (flag == "--kind" && screen == "--almanac") {
                     kind = pvz::pathUtf8(value("--kind"));
                 } else if (flag == "--index" &&
@@ -930,6 +987,7 @@ if (args.size() >= 3 && args[1] == "--worldmap-screen") {
                         break;
                     }
                 }
+                if (assetRoot.empty()) assetRoot = pvz::locateAssetRoot(content);
             }
             const fs::path table =
                 metagame.empty() ? generatedTable(content, "metagame.json") : metagame;
@@ -961,13 +1019,14 @@ if (args.size() >= 3 && args[1] == "--worldmap-screen") {
                 options.frames = frames;
                 options.page = page;
                 options.date = date;
+                options.progressFile = progressPath;
                 out = pvz::meta::renderDailyHeadless(model, options);
             } else if (screen == "--shop-screen") {
                 // Preview only: `renderShopHeadless` never writes the save, which is what makes it
                 // safe to run in the gate. `--page` picks the tab, `--index` the cursor row. The
                 // screen loads `shop_unlock.json` through `generatedDir()` itself, so there is no
                 // table to pre-check here; a missing one comes back as its own error message.
-                out = pvz::renderShopHeadless(content, progressPath, frames, snapshot, page, index);
+                out = pvz::renderShopHeadless(content, progressPath, frames, snapshot, page, index, offlineShop);
             } else if (screen == "--news") {
                 // S8-local: the announcements and the version line are read from
                 // `announcements.json` (`CHANGELOG.md` headings + the compiled-in version).
@@ -983,7 +1042,8 @@ if (args.size() >= 3 && args[1] == "--worldmap-screen") {
                 // command only reports them. Persisting belongs to `--menu`, which owns a save.
                 const pvz::Progress progress =
                     progressPath.empty() ? pvz::Progress{} : pvz::loadProgress(progressPath);
-                out = pvz::renderSettingsHeadless(assetRoot, frames, snapshot, progress.audio);
+                out = pvz::renderSettingsHeadless(assetRoot, frames, snapshot, progress.audio,
+                                                  progress.battle, content);
             }
             std::cout << out.dump() << '\n';
             return 0;
@@ -1057,6 +1117,7 @@ if (args.size() >= 3 && args[1] == "--worldmap-screen") {
             } else {
                 pvz::MenuOptions options;
                 options.assetRoot = assetRoot;
+                options.contentRoot = content;
                 options.progressFile = progressPath;
                 options.snapshot = snapshot;
                 options.frames = frames;

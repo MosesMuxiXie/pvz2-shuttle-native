@@ -95,6 +95,15 @@ void AudioRuntime::playMusicForWorld(const std::string& world, bool intro) {
     (void)backend_->playMusic(selection.track, true, 0.55F);
 }
 
+bool AudioRuntime::previewMusic(const std::string& name) {
+    const Sound* sound = catalog_.find(name);
+    if (!sound || !sound->present || sound->kind == SoundKind::sfx || !enabled()) return false;
+    if (!backend_->playMusic(name, false, 0.55F)) return false;
+    musicName_ = name;
+    ++counters_.musicStarts;
+    return true;
+}
+
 void AudioRuntime::playMenuMusic() {
     if (catalog_.sounds.empty()) return;
     musicName_ = "menu";

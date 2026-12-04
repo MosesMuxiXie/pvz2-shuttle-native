@@ -10,6 +10,7 @@
 #include <system_error>
 
 #ifdef PVZ_ENABLE_DESKTOP
+#include "reimagined_ui.hpp"
 #include "sdl_support.hpp"
 #include "text.hpp"
 #endif
@@ -328,6 +329,9 @@ Json renderNewsHeadless(const NewsModel& model, const NewsOptions& options) {
     auto* renderer = display.renderer.get();
     TextRenderer text(renderer, fontFile);
     const Palette palette;
+    reimagined::Skin skin(renderer);
+    using reimagined::Material;
+    constexpr SDL_FRect back{1122, 20, 118, 38};
 
     int frame = 0;
     bool running = true;
@@ -338,14 +342,24 @@ Json renderNewsHeadless(const NewsModel& model, const NewsOptions& options) {
                 running = false;
             } else if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE) {
                 running = false;
+            } else if (!headless && event.type == SDL_EVENT_MOUSE_BUTTON_UP &&
+                       event.button.button == SDL_BUTTON_LEFT &&
+                       SDL_ConvertEventToRenderCoordinates(renderer, &event)) {
+                const SDL_FPoint mouse{event.button.x, event.button.y};
+                if (SDL_PointInRectFloat(&mouse, &back)) running = false;
             }
         }
 
-        fill(renderer, SDL_FRect{0, 0, NewsLayout::kWidth, NewsLayout::kHeight}, palette.page);
-        fill(renderer, SDL_FRect{0, 0, NewsLayout::kWidth, 64}, palette.panel);
-        text.draw(40, 16, 30, palette.ink, "公告");
+        sdl::beginFrame(renderer);
+        skin.face({-15, -15, NewsLayout::kWidth + 30, NewsLayout::kHeight + 30}, Material::dark);
+        skin.band({18, 8, NewsLayout::kWidth - 36, 60});
+        reimagined::title(text, 40, 13, 30, "公告");
         const std::string badge = "本地编译 · 无联网查询";
-        text.draw(1240.0f - text.width(badge, 18), 24, 18, palette.accent, badge);
+        text.draw((headless ? 1240.0f : 1108.0f) - text.width(badge, 18), 24, 18, palette.accent, badge);
+        if (!headless) {
+            skin.face(back, Material::bronze);
+            reimagined::centered(text, back.x + back.w / 2, back.y + 6, 18, reimagined::cream, "返回");
+        }
 
         if (!model.available) {
             text.draw(40, 132, 26, palette.warn, "本地公告表不可用");
@@ -366,7 +380,7 @@ Json renderNewsHeadless(const NewsModel& model, const NewsOptions& options) {
                 const float height = cardHeight(entry);
                 if (y + height > 660.0f) break;  // the footer line stays readable
                 const SDL_FRect card{NewsLayout::kCardLeft, y, NewsLayout::kCardWidth, height};
-                fill(renderer, card, palette.card);
+                skin.tile(card, entry.isBuild() ? Material::bronze : Material::dark, 3);
                 std::string heading = entry.title;
                 if (!entry.version.empty() && !entry.isBuild()) {
                     heading = entry.version + " — " + entry.title;
@@ -405,7 +419,7 @@ Json renderNewsHeadless(const NewsModel& model, const NewsOptions& options) {
         }
 
         if (!options.snapshot.empty()) saveSnapshot(renderer, options.snapshot);
-        sdl::require(SDL_RenderPresent(renderer), "present news");
+        sdl::present(renderer, "present news");
         ++frame;
         if (headless && frame >= options.frames) break;
         if (!headless) SDL_Delay(16);

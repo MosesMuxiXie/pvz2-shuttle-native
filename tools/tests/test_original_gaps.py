@@ -113,7 +113,7 @@ class MeasuredFactsTest(unittest.TestCase):
         self.assertEqual(row["records"], 409)
         self.assertEqual(row["mapped"], 44)
         self.assertEqual(row["clientOnly"], 365)
-        self.assertEqual(row["agree"], 42)
+        self.assertEqual(row["agree"], 41)
 
     def test_zombies_hitpoints_matches_pack_hitpoints(self):
         row = self.rows[("zombies", "Hitpoints")]
