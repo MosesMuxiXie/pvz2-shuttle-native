@@ -260,7 +260,8 @@ class RealSources(unittest.TestCase):
     def test_repository_changelog_shape(self) -> None:
         text = CHANGELOG.read_text(encoding="utf-8")
         headings = [line for line in text.splitlines() if line.startswith("## ")]
-        self.assertEqual(len(headings), 4, headings)
+        self.assertTrue(headings, "the changelog must have at least one release heading")
+        self.assertEqual(len(N.parse_changelog(text)), len(headings))
         self.assertTrue(all(re.match(r"^## \S", line) for line in headings))
 
     def test_product_matches_a_fresh_compile(self) -> None:
