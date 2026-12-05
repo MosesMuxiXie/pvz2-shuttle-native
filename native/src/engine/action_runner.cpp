@@ -1,5 +1,6 @@
 #include "action_runner.hpp"
 #include "../content/model.hpp"
+#include "projectile.hpp"
 #include "registry.hpp"
 #include "tuning.hpp"
 #include "world.hpp"
@@ -165,12 +166,11 @@ double explodeRadiusOf(const ActionSlot& slot, const content::Action* action, co
     return 1.0;
 }
 
-/// `DieAfterExplode`. When the sheet leaves it out, an explosion that cannot repeat is a
-/// one-shot (a mine arms, fires and is gone) while a repeating one is a sustained emanation
-/// and the plant stays.
+/// For an instant action the cooldown can be its fuse time. An explicit lifetime in the
+/// rules takes priority.
 bool selfDestructs(const content::Action* action, int repeat) {
     if (action != nullptr && action->dieAfterExplode) return *action->dieAfterExplode;
-    return repeat <= 0;
+    return repeat <= 0 || (action != nullptr && action->trigger == "instant");
 }
 
 /// The registry families exist for plants whose sheet declares no actions. A `special`
@@ -210,6 +210,7 @@ void runActionSlots(World& world, PlantEntity& plant) {
         auto& slot = plant.slots[index];
         const content::Action* action = packActionOf(world, plant, index);
         if (destroyAfterSlots && !(slot.kind == "explode" && slot.conditions.any())) continue;
+        if (slot.kind == "explode" && slot.trigger == "manual") continue;
         // Secondary projectiles are selected by plant-specific abilities. Giving them an
         // autonomous timer also gives ordinary attacks the ability's projectile.
         if (action && action->kind == content::ActionKind::projectile && action->secondary.value_or(false)) continue;
@@ -232,17 +233,32 @@ void runActionSlots(World& world, PlantEntity& plant) {
                 // This cycle already released its requested volley. Re-arm the remaining
                 // slots together so a duplicate slot cannot fire on the next step.
                 fired = true;
-            } else if (triggerSeesTarget(world, plant, slot, action)) {
+            } else {
                 const double offset =
                     action && action->spawnOffset ? spawnOffsetColumns(action, 0.0) : tuning::kShotStartOffsetCols;
-                world.spawnShot(plant.row, centre + offset, packDamage(world, plant, slot), slot.projectileType,
-                                slot.pierce, slot.splash, slot.conditions, plant.id);
-                ++shots;
-                fired = true;
+                const bool seesGrave = (!action || !action->triggerRect) &&
+                    (slot.trigger.empty() || slot.trigger == "none" || slot.trigger == "row") &&
+                    hasGraveTarget(world, plant.row, centre + offset, slot.projectileType, slot.pierce, slot.splash);
+                if (seesGrave || triggerSeesTarget(world, plant, slot, action)) {
+                    world.spawnShot(plant.row, centre + offset, packDamage(world, plant, slot), slot.projectileType,
+                                    slot.pierce, slot.splash, slot.conditions, plant.id);
+                    ++shots;
+                    fired = true;
+                }
             }
         } else if (slot.kind == "sun") {
-            world.spawnSun(centre + spawnOffsetColumns(action, 0.0), plant.row, sunValue(world, plant), true);
-            fired = true;
+            const double x = centre + spawnOffsetColumns(action, 0.0);
+            const bool singleUse = action && action->cooldownMin == 0.0 &&
+                                   action->cooldownMax.value_or(0.0) == 0.0;
+            const auto* profile = singleUse ? world.catalog().plantActionProfile(plant.type) : nullptr;
+            if (profile && profile->framework == "PlantPowerLily") {
+                // This framework uses a zero-duration sun slot as its resource activation cue.
+                fired = world.plantFoodCapacity() == 0 || world.dropPlantFood(plant.row, x, true);
+            } else {
+                const auto pickup = world.spawnSun(x, plant.row, sunValue(world, plant), true);
+                fired = !singleUse || pickup != 0;
+            }
+            if (singleUse && fired) destroyAfterSlots = true;
         } else if (slot.kind == "explode") {
             const auto area = triggerAreaOf(action);
             if (action && action->explode == "enemy" && slot.conditions.any()) {

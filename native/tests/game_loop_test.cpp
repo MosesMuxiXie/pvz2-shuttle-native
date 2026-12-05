@@ -127,6 +127,7 @@ void testHeadlessBattleLandsInTheSave(const fs::path& content, const fs::path& d
   options.autoPlaySeconds = 240.0;
   options.verbose = false;
   const GameLoopResult result = playGame(content, save, {}, options);
+  check(result.usesRulesPack, "campaign play must load the same rules pack shipped with the game");
   check(result.attempts.size() == 1, "one requested battle must report exactly one attempt, got " +
                                          std::to_string(result.attempts.size()));
   const GameAttempt& attempt = result.attempts.front();

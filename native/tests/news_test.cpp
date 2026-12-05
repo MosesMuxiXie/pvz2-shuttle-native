@@ -3,7 +3,7 @@
 // 两类断言：
 //
 // * **产物测试**：对仓库里已生成的 ``native/generated/announcements.json`` 直接断言条目数、
-//   首条是 ``build`` 且版本来自 ``native/CMakeLists.txt``（0.1.0 / 460.9）、每条 changelog
+//   首条是 ``build`` 且版本来自 ``native/CMakeLists.txt``、每条 changelog
 //   都带日期、备注不超过编译期的 120 字上限。这是「表真的在那儿」的唯一硬证据。
 // * **夹具测试**：在临时目录里造表，钉住「缺表 / 坏表都返回 available:false 而不是抛异常」、
 //   ``newsJson`` 的键集与计数、以及桌面半边的「两次渲染逐字节相同」。
@@ -71,13 +71,6 @@ std::size_t newsGlyphs(const std::string& text) {
     return glyphs;
 }
 
-const NewsEntry* pick(const NewsModel& model, const std::string& id) {
-    for (const NewsEntry& entry : model.entries) {
-        if (entry.id == id) return &entry;
-    }
-    return nullptr;
-}
-
 /// The shipped table, loaded through the same `loadNews()` the CLI will call.
 NewsModel shipped() {
     const NewsModel model = loadNews(gGenerated);
@@ -85,30 +78,30 @@ NewsModel shipped() {
     return model;
 }
 
-// ① 产物本身：5 条（1 build + 4 changelog），首条是 build，版本来自 CMakeLists 而不是硬编码。
+// ① 产物本身：首条是 build，随后是从更新记录编译的条目。
 void testShippedTable() {
     const NewsModel model = shipped();
-    check(model.entries.size() == 5,
-          "the shipped table must hold 1 build + 4 changelog entries, got " +
-              std::to_string(model.entries.size()));
+    check(model.entries.size() >= 2, "the shipped table must hold a build and release notes");
     check(model.entries.front().isBuild(), "the build entry must come first");
     check(model.entries.front().id == "build", "the first entry id must be `build`");
-    check(model.version == "0.1.0",
+    check(model.version == PVZ_VERSION,
           "the build version must come from native/CMakeLists.txt, got " + model.version);
-    check(model.data == "460.9",
+    check(model.data == PVZ_DATA_VERSION,
           "the data version must come from native/CMakeLists.txt, got " + model.data);
     check(model.generated.rfind("sha256:", 0) == 0,
           "the table must carry a content-addressed stamp, got " + model.generated);
     check(model.source == "CHANGELOG.md", "the source must be CHANGELOG.md, got " + model.source);
 
     std::set<std::string> ids;
-    int changelog = 0;
+    std::size_t changelog = 0;
+    std::size_t notes = 0;
     for (const NewsEntry& entry : model.entries) {
         check(ids.insert(entry.id).second, "duplicate entry id " + entry.id);
         check(!entry.title.empty(), "entry " + entry.id + " must have a title");
         check(entry.notes.size() <= 3,
               "no entry may carry more than the compiled 3 notes, " + entry.id + " has " +
                   std::to_string(entry.notes.size()));
+        notes += entry.notes.size();
         if (entry.isBuild()) continue;
         ++changelog;
         check(!entry.date.empty(), "changelog entry " + entry.id + " must carry a date");
@@ -124,14 +117,9 @@ void testShippedTable() {
                       " chars (" + std::to_string(note.size()) + " bytes) in " + entry.id);
         }
     }
-    check(changelog == 4, "CHANGELOG.md has four headings, got " + std::to_string(changelog));
-    const NewsEntry* release = pick(model, "changelog:0:0.1.0");
-    check(release != nullptr, "the 0.1.0 release entry must be present");
-    check(release->date == "2026-11-25", "the 0.1.0 entry must carry its release date");
-    check(release->title == "首次可打包发行", "the 0.1.0 entry title, got " + release->title);
-    check(model.notes == 15,
-          "the build entry and four changelog entries carry 3 notes each, got " +
-              std::to_string(model.notes));
+    check(changelog + 1 == model.entries.size(), "there must be exactly one build entry");
+    check(model.entries[1].version == PVZ_VERSION, "the current release must be listed first");
+    check(static_cast<std::size_t>(model.notes) == notes, "the total must match the loaded notes");
 }
 
 // ② 线格式：键集与计数必须与渲染同源，`entries` 是真数出来的，不是写死的。

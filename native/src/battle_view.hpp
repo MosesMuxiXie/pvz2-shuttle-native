@@ -18,9 +18,7 @@ void runBattlePreview(const Catalog& catalog, const std::filesystem::path& asset
 /// What a `--play-script` run actually achieved. `planted`/`collected`/`shoveled` count the
 /// inputs the world accepted; `rejected` counts inputs the world refused (deck, sun, cooldown,
 /// occupancy), so a script cannot look successful by having its clicks silently dropped.
-struct PlayStats {
-    std::size_t planted = 0, collected = 0, shoveled = 0, rejected = 0;
-};
+using PlayStats = engine::ReplayStats;
 
 struct PlayScriptOptions {
     /// Empty means "probe next to the level content and the executable".

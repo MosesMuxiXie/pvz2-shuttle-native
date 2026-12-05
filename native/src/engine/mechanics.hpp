@@ -74,10 +74,11 @@ struct ProtectSpec {
     int requiredSurvivors() const;
 };
 
-/// A wave-triggered gravestone drop (`spawners.gravestone`).
+/// A wave-triggered change to the board's grid items (`spawners.gravestone`).
 struct GravestoneWave {
     int wave = 0;
     std::vector<GridItemPlacement> positions;
+    std::vector<std::string> destroyTypes;
 };
 
 /// The special spawner modules a level can declare. `jittered` is the ordinary wave table (the
@@ -113,6 +114,8 @@ struct SpawnerRow {
     double betweenGroups = 0.0;
     /// `grid.zombieSpawnWaitTime`: seconds after the wave before the zombies climb out.
     double waitSeconds = 0.0;
+    std::vector<std::string> gridSourceTypes;
+    bool requiresGridSource = false;
     /// `spiderCount` / `beach.zombieCount`; 0 when the kind counts its own `zombies` entries.
     int count = 0;
     std::vector<SpawnerZombie> zombies;

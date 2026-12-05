@@ -17,6 +17,7 @@ ArcadeViewResult runStandaloneArcadeView(const std::filesystem::path& assetRoot,
                                         std::uint32_t seed, int levelIndex,
                                         const std::filesystem::path& preview = {},
                                         ArcadeModifiers modifiers = {},
-                                        const std::string& musicWorld = {});
+                                        const std::string& musicWorld = {},
+                                        const std::filesystem::path& contentRoot = {});
 
 } // namespace pvz

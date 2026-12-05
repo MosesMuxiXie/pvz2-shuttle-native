@@ -22,6 +22,7 @@
 #include <optional>
 #ifdef PVZ_ENABLE_DESKTOP
 #include "battle_view.hpp"
+#include "bloom_circuit_view.hpp"
 #include "launcher.hpp"
 #include "level_select_view.hpp"
 #include "menu_view.hpp"
@@ -35,6 +36,7 @@
 #include "settings_view.hpp"
 #include "news.hpp"
 #include "shop_view.hpp"
+#include "standalone_arcade_view.hpp"
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_init.h>
 #endif
@@ -343,6 +345,37 @@ int run(const std::vector<fs::path>& args) {
             return 0;
 #else
             throw std::runtime_error("desktop support is disabled; rebuild with -DPVZ_ENABLE_DESKTOP=ON");
+#endif
+        }
+        if (args.size() >= 2 && args[1] == "--arcade-preview") {
+#ifdef PVZ_ENABLE_DESKTOP
+            if (args.size() != 5 && !(args.size() == 7 && args[5] == "--assets"))
+                throw std::runtime_error("usage: --arcade-preview <content> <level> <snapshot.bmp> [--assets <dir>]");
+            const auto content = args[2];
+            const auto id = pvz::pathUtf8(args[3]);
+            const auto snapshot = args[4];
+            const auto assets = args.size() == 7 ? args[6] : pvz::locateAssetRoot(content);
+            const auto catalog = pvz::loadCatalog(content);
+            const auto found = catalog.levels.find(id);
+            if (found == catalog.levels.end()) throw std::runtime_error("unknown level: " + id);
+            const auto& level = found->second;
+            std::string mode;
+            if (const auto route = pvz::standaloneArcadeRoute(id)) {
+                mode = pvz::arcadeModeName(route->mode);
+                pvz::runStandaloneArcadeView(assets, route->mode, 1, level.index, snapshot,
+                                             route->modifiers, level.world, content);
+            } else if (pvz::isBloomCircuitLevel(id)) {
+                mode = "bloom_circuit";
+                pvz::runBloomCircuitView(assets, 1, level.index, snapshot, pvz::bloomFrostGoal(id),
+                                         content, level.world);
+            } else {
+                throw std::runtime_error("level does not use an independent battle screen: " + id);
+            }
+            std::cout << pvz::Json{{"level", id}, {"mode", mode},
+                                   {"snapshot", pvz::pathUtf8(snapshot)}}.dump() << '\n';
+            return 0;
+#else
+            throw std::runtime_error("arcade preview requires desktop support");
 #endif
         }
         if (args.size() >= 4 && args[1] == "--run-level") {

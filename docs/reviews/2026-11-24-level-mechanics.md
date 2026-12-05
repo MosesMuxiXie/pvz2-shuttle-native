@@ -56,7 +56,7 @@
 
 `WaveManagerProperties.Waves` 是 `list[list[RTID(alias@CurrentLevel)]]`，`Waves[i]` 就是第 `i+1` 波的 action 列表，所以 alias -> 波号是直接映射。alias 不符合 `Wave<N>` 形态再退回正则取第一个数字。
 
-- 解析成功 26914 个对象，失败 195 个（`wave: null`，进 `unknowns`）。
+- 解析成功 28936 个对象，失败 195 个（`wave: null`，进 `unknowns`）。
 - 失败集中在 `DinoWaveActionProps`（alias 如 `sweep1`）与 `SpawnGravestonesWaveActionProps`（alias 如 `GraveSpawnEventX`）：这些 action 由模块自己的脚本触发，不在 `Waves` 里。
 
 ## 四、哨兵值与数值字符串

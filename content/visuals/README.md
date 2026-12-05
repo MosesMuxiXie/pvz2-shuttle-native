@@ -63,3 +63,16 @@ Use case: illustration-story. One wide 16:9 environment plate for an original 2D
 `reimagined/portraits.json` 记录角色标识、图集页、透明裁切和脚点。26 张图集共有 1,651 个原创绘制结果，覆盖图鉴、本地植物、商店种子包、首领、完整数据表中的角色及关卡征召。图鉴优先使用专属双姿势立绘与条目插画。战斗可用的准确骨骼保留完整动作，缺动作素材的角色使用对应插画和程序化过渡。
 
 用 `python tools/draw_reimagined_portraits.py` 更新图集。Pillow 用于从零绘制曲线、颜色和形状。命令加 `--check` 会重绘并逐页比较像素，检查每个条目的裁切边距与轮廓唯一性。
+
+## 战斗地表和立绘覆层
+
+以下图像由内置 ImageGen 制作。
+
+| 文件 | 生成说明 |
+| --- | --- |
+| `desert-observatory.png` | 斜俯视水粉画。暖色沙岩和灌溉观测台围住开阔沙地，留出棋盘和角色的阅读空间。 |
+| `battle-terrain.png` | 3×3 原创地表图集。依次绘制温室草地、砂岩、潮湿木板、氧化金属、紫灰遗迹、冰霜、森林土层、云间石台和旧砖。颜色与明暗以棋盘可读性为准。 |
+| `battle-props.png` | 透明 2×2 道具图集。琥珀玻璃阳光、风纹石碑、向右的沙地铲车和向右的湿地扫地车。 |
+| `reimagined/battle-actors.png` | 透明 3×2 图集。四种植物采用玻璃聚光叶、橙色喇叭花、层叠软木盾和回旋种翅。两种沙漠敌人采用蓝布围巾的双足采集机与铜甲变体。透明提取保留原各格造型。 |
+
+`battle-art.json` 记录世界的地表、底景和场景道具。普通战斗和独立玩法共用地表。角色图集的裁切、足点和卸甲图由 `reimagined/battle-actors.json` 定位。

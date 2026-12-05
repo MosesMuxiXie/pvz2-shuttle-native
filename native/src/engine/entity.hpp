@@ -2,6 +2,7 @@
 #include "armor.hpp"            // ArmorLayerState: per-zombie armor layers in sheet order
 #include "projectile_table.hpp" // Trajectory carried by every shot
 #include "vase.hpp"             // VaseContent: what a vasebreaker vase holds
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -132,6 +133,18 @@ struct ZombieEntity {
     EntityId target = 0; // plant being eaten
     double slowUntilTick = 0;
     std::uint64_t frozenUntil = 0;
+    std::uint64_t freezeBeganTick = 0;
+    std::uint64_t completedFreezeTicks = 0;
+    void freezeThrough(std::uint64_t tick, std::uint64_t until) {
+        if (frozenUntil <= tick) {
+            completedFreezeTicks += frozenUntil - freezeBeganTick;
+            freezeBeganTick = tick;
+        }
+        frozenUntil = std::max(frozenUntil, until);
+    }
+    std::uint64_t motionTick(std::uint64_t tick) const {
+        return tick - completedFreezeTicks - (std::min(tick, frozenUntil) - freezeBeganTick);
+    }
     std::uint64_t stunnedUntil = 0;
     std::uint64_t bossRallyUntil = 0;
     std::uint64_t vulnerableUntil = 0;
@@ -187,6 +200,7 @@ struct ShotEntity {
     double splashRadius = 0.6; // columns a neighbour-row splash reaches
     double splashDamage = 0;   // <= 0 falls back to damage * tuning::kSplashNeighbourFactor
     double launchX = 0;        // x at release, retained if the firing plant leaves the board
+    double launchYRows = 0;    // presentation offset at release, in lawn rows
     double landX = 0;          // arc/drop: the column the shot returns to the ground at
     bool lobbed = false;       // arc/drop: only the landing zone can be hit
     std::vector<EntityId> hitZombies;
@@ -254,6 +268,7 @@ struct ZombieView {
     std::vector<std::string> elements;
     bool frozen = false;
     bool visible = true;
+    std::uint64_t motionTick = 0;
 };
 struct ShotView {
     EntityId id;

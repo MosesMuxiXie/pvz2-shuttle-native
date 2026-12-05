@@ -47,6 +47,10 @@ static void checkActorMotionProfiles() {
     if (dropped.x != 0 || dropped.y != 0 || dropped.angle != 0 || metal.x >= light.x ||
         metal.y <= light.y || metal.angle >= light.angle)
         throw std::runtime_error("equipment needs a stable release point and material-specific fall");
+    const auto landed = equipmentFall(.86f, false);
+    const auto settled = equipmentFall(1.f, false);
+    if (landed.y != 1.f || settled.y != 1.f || landed.x != settled.x || landed.angle != settled.angle)
+        throw std::runtime_error("equipment must reach the ground and settle before fading out");
 }
 
 static void checkProjectileArtRoles() {
@@ -218,14 +222,17 @@ static void checkSkySunDescent(const pvz::Catalog& catalog, const fs::path& root
     play.assetRoot = assets;
     const pvz::engine::Script script;
     std::array<fs::path, 4> frames;
+    std::array<pvz::Json, 4> pickups;
     constexpr std::array ages{0, 35, 125, 175};
     for (std::size_t i = 0; i < frames.size(); ++i) {
         frames[i] = root / ("sky-sun-" + std::to_string(ages[i]) + ".png");
         play.seconds = static_cast<double>(world.tick() + ages[i]) * pvz::engine::World::stepSeconds;
         play.snapshot = frames[i];
         const auto stats = pvz::runPlayScript(catalog, "frontyard_1", script, play);
-        if (stats.value("suns", 0) != 1)
-            throw std::runtime_error("each descent frame must contain one live sky sun");
+        const auto& visible = stats.at("visuals").at("sunPickups");
+        if (stats.value("suns", 0) != 1 || visible.size() != 1)
+            throw std::runtime_error("each descent frame must render one live sky sun");
+        pickups[i] = visible.front();
     }
 
     const pvz::sdl::Context context(true);
@@ -234,21 +241,150 @@ static void checkSkySunDescent(const pvz::Catalog& catalog, const fs::path& root
         pvz::sdl::Surface frame(IMG_Load(pvz::pathUtf8(frames[i]).c_str()), SDL_DestroySurface);
         pvz::sdl::require(bool(frame), "read sky sun frame");
         int pixels = 0;
-        int totalY = 0;
-        for (int y = 111; y < 655; y += 2)
-            for (int x = 175; x < 1210; x += 2) {
+        centerY[i] = pickups[i].at("y").get<float>();
+        const int centerX = static_cast<int>(pickups[i].at("x").get<float>());
+        const int yCenter = static_cast<int>(centerY[i]);
+        const int half = static_cast<int>(pickups[i].at("radius").get<float>() * .65f);
+        for (int y = std::max(108, yCenter - half); y <= std::min(frame->h - 1, yCenter + half); y += 2)
+            for (int x = std::max(0, centerX - half); x <= std::min(frame->w - 1, centerX + half); x += 2) {
                 Uint8 r = 0, g = 0, b = 0, a = 0;
                 pvz::sdl::require(SDL_ReadSurfacePixel(frame.get(), x, y, &r, &g, &b, &a), "sample sky sun frame");
-                if (r != 255 || g != 211 || b != 66) continue;
-                totalY += y;
-                ++pixels;
+                if (r >= 222 && g >= 110 && r - b >= 70) ++pixels;
             }
-        if (pixels < 60) throw std::runtime_error("the fallback sky sun is not visible");
-        centerY[i] = static_cast<float>(totalY) / static_cast<float>(pixels);
+        if (pixels < 12) throw std::runtime_error("the painted sky sun is not visible at its projected position");
     }
     if (centerY[1] <= centerY[0] + 20 || centerY[2] <= centerY[1] + 20 ||
         std::abs(centerY[3] - centerY[2]) >= 3)
         throw std::runtime_error("sky sun must fall over battle ticks and settle on the lawn");
+}
+
+static void checkProjectileContact(const pvz::Catalog& catalog, const fs::path& root,
+                                   const fs::path& assets) {
+    const auto script = pvz::engine::parseScript(pvz::Json::parse(R"({"level":"frontyard_1","inputs":[
+        {"tick":0,"op":"plant","type":"peashooter","row":2,"col":2},
+        {"tick":0,"op":"spawn","type":"basic","row":2}]})"));
+    pvz::engine::World world(catalog, catalog.levels.at(script.level), script.seed);
+    if (!world.plant("peashooter", 2, 2).empty() || !world.spawnZombie("basic", 2))
+        throw std::runtime_error("the projectile fixture could not place its actors");
+    int lastX = -1;
+    int impactX = -1;
+    while (world.tick() < 240) {
+        if (!world.shots().empty()) lastX = 190 + static_cast<int>(world.shots().front().x * 100);
+        world.step();
+        for (auto event = world.events().rbegin(); event != world.events().rend(); ++event) {
+            if (event->at("tick") != world.tick()) break;
+            if (event->at("type") == "shot_hit") {
+                impactX = 190 + static_cast<int>(event->at("details").at("x").get<float>() * 100);
+                break;
+            }
+        }
+        if (impactX >= 0) break;
+    }
+    if (lastX < 0 || impactX < 0) throw std::runtime_error("the projectile fixture never reached the target");
+
+    pvz::PlayScriptOptions play;
+    play.assetRoot = assets;
+    play.seconds = static_cast<double>(world.tick() - 1) * pvz::engine::World::stepSeconds;
+    const auto flight = root / "projectile-flight.png";
+    play.snapshot = flight;
+    const auto before = pvz::runPlayScript(catalog, script.level, script, play);
+    play.seconds = static_cast<double>(world.tick()) * pvz::engine::World::stepSeconds;
+    play.snapshot = root / "projectile-contact.png";
+    const auto contact = pvz::runPlayScript(catalog, script.level, script, play);
+    if (before.value("shots", 0) != 1 || contact.value("shots", -1) != 0)
+        throw std::runtime_error("the contact frames must straddle the shot's collision tick");
+
+    const pvz::sdl::Context context(true);
+    const auto centerY = [](const fs::path& path, int centerX) {
+        pvz::sdl::Surface frame(IMG_Load(pvz::pathUtf8(path).c_str()), SDL_DestroySurface);
+        pvz::sdl::require(bool(frame), "read projectile frame");
+        int count = 0;
+        int sum = 0;
+        for (int y = 340; y < 431; ++y)
+            for (int x = centerX - 9; x <= centerX + 9; ++x) {
+                Uint8 r = 0, g = 0, b = 0, a = 0;
+                pvz::sdl::require(SDL_ReadSurfacePixel(frame.get(), x, y, &r, &g, &b, &a), "sample projectile frame");
+                if (g < 170 || g < r + 27 || g < b + 38) continue;
+                ++count;
+                sum += y;
+            }
+        if (count < 8) throw std::runtime_error("the projectile cue is not visible");
+        return static_cast<float>(sum) / static_cast<float>(count);
+    };
+    const float airborne = centerY(flight, lastX);
+    const float impact = centerY(play.snapshot, impactX);
+    if (std::abs(airborne - impact) > 8.f)
+        throw std::runtime_error("the projectile impact jumps off its flight path: " + std::to_string(airborne) +
+                                 " -> " + std::to_string(impact));
+}
+
+static void checkEnergyLeafLanding(const pvz::Catalog& catalog, const fs::path& root,
+                                   const fs::path& assets) {
+    const auto& level = catalog.levels.at("egypt_2");
+    pvz::BattleRunOptions run;
+    run.assetRoot = assets;
+    run.headless = true;
+    run.world.laneVariants = true;
+    run.world.plantFoodCapacity = 3;
+    pvz::engine::World world(catalog, level, run.seed, run.world);
+    while (world.plantFoodPickups().empty() && world.tick() < 1500 && !world.finished()) world.step();
+    if (world.plantFoodPickups().size() != 1)
+        throw std::runtime_error("the first Egypt wave did not drop its energy leaf");
+
+    constexpr std::array ages{0, 9, 27, 45};
+    std::array<fs::path, ages.size()> frames;
+    for (std::size_t i = 0; i < ages.size(); ++i) {
+        frames[i] = root / ("energy-leaf-" + std::to_string(ages[i]) + ".png");
+        run.snapshot = frames[i];
+        run.autoPlaySeconds = static_cast<double>(world.tick() + ages[i]) * pvz::engine::World::stepSeconds;
+        pvz::runBattleLevel(catalog, level.id, run);
+    }
+    const auto clearBoard = root / "egypt-without-grid-items.png";
+    run.snapshot = clearBoard;
+    run.world.mechanics = false;
+    run.autoPlaySeconds = static_cast<double>(world.tick()) * pvz::engine::World::stepSeconds;
+    pvz::runBattleLevel(catalog, level.id, run);
+
+    const pvz::sdl::Context context(true);
+    pvz::sdl::Surface clear(IMG_Load(pvz::pathUtf8(clearBoard).c_str()), SDL_DestroySurface);
+    pvz::sdl::require(bool(clear), "read the desert board without grid items");
+    std::array<float, ages.size()> centerY{};
+    for (std::size_t i = 0; i < frames.size(); ++i) {
+        pvz::sdl::Surface frame(IMG_Load(pvz::pathUtf8(frames[i]).c_str()), SDL_DestroySurface);
+        pvz::sdl::require(bool(frame), "read energy leaf frame");
+        if (i == 0) {
+            // The ordinary Egypt opening occupies column four with five real blockers.
+            // Their solid face must appear in all five lanes, even with only a font installed.
+            for (int row = 0; row < 5; ++row) {
+                int stone = 0;
+                for (int y = 180 + 97 * row; y < 240 + 97 * row; ++y)
+                    for (int x = 477; x < 585; ++x) {
+                        std::array<Uint8, 4> a{}, b{};
+                        pvz::sdl::require(SDL_ReadSurfacePixel(frame.get(), x, y, &a[0], &a[1], &a[2], &a[3]) &&
+                                          SDL_ReadSurfacePixel(clear.get(), x, y, &b[0], &b[1], &b[2], &b[3]),
+                                          "sample opening graves");
+                        if (std::abs(a[0] - b[0]) + std::abs(a[1] - b[1]) + std::abs(a[2] - b[2]) >= 48)
+                            ++stone;
+                    }
+                if (stone < 80) throw std::runtime_error("an ordinary Egypt grave is invisible");
+            }
+        }
+        int count = 0;
+        int sum = 0;
+        for (int y = 200; y < 355; ++y)
+            for (int x = 325; x < 750; ++x) {
+                Uint8 r = 0, g = 0, b = 0, a = 0;
+                pvz::sdl::require(SDL_ReadSurfacePixel(frame.get(), x, y, &r, &g, &b, &a), "sample energy leaf frame");
+                if (r != 156 || g != 233 || b != 128) continue;
+                ++count;
+                sum += y;
+            }
+        if (count < 12) throw std::runtime_error("the energy leaf is not visible");
+        centerY[i] = static_cast<float>(sum) / static_cast<float>(count);
+    }
+    if (centerY[1] >= centerY[0] - 9 || centerY[2] <= centerY[1] + 9 ||
+        std::abs(centerY[2] - centerY[3]) > 4.f)
+        throw std::runtime_error("the energy leaf must arc from its drop and settle on the lawn");
 }
 
 static void checkRiftBattleFrame(pvz::Catalog& catalog, const fs::path& root, const fs::path& assets) {
@@ -357,6 +493,8 @@ int main(int argc, char** argv) {
         if (fs::file_size(proceduralFrame) <= 1000)
             throw std::runtime_error("the interface-only battle did not render a frame");
         checkSkySunDescent(catalog, root, interfaceAssets);
+        checkProjectileContact(catalog, root, interfaceAssets);
+        checkEnergyLeafLanding(catalog, root, interfaceAssets);
 
         // ---- S4.0: `--play-script` drives the same kernel end to end and captures a frame. ----
         const auto repo = fs::path(argv[1]).parent_path();
@@ -368,6 +506,23 @@ int main(int argc, char** argv) {
             std::cerr << "warning: " << pvz::pathUtf8(packPath) << " missing; the script run uses JSON "
                       << "parameters only\n";
         auto scriptCatalog = pvz::loadCatalog(fs::path(argv[1]), options);
+        pvz::PlayScriptOptions painted;
+        painted.assetRoot = interfaceAssets;
+        painted.snapshot = root / "painted-desert.png";
+        painted.seconds = 0;
+        const auto desert = pvz::runPlayScript(scriptCatalog, "egypt_2", {}, painted);
+        const auto art = desert.value("visuals", pvz::Json::object());
+        if (art.value("lawn", std::string{}) != "visuals/desert-observatory.png" ||
+            art.value("terrain", std::string{}) != "sandstone" ||
+            art.value("sun", std::string{}) != "painted" ||
+            art.value("sweeper", std::string{}) != "sand" ||
+            art.value("units", pvz::Json::object()).value("plant:peashooter", std::string{}) != "painted") {
+            throw std::runtime_error("desert battle must load the bundled painted scene, props and card art");
+        }
+        painted.snapshot = root / "painted-desert-track.png";
+        const auto track = pvz::runPlayScript(scriptCatalog, "egypt_6", {}, painted);
+        if (track.at("visuals").value("railTracks", 0) == 0)
+            throw std::runtime_error("a cart lane must render its track");
         const auto script = pvz::engine::loadScript(repo / "native" / "tests" / "scripts" / "play_frontyard.json");
         pvz::PlayScriptOptions play;
         play.assetRoot = assets;

@@ -94,7 +94,16 @@ World::World(const Catalog& catalog, const LevelDefinition& level, std::uint32_t
         mowers_.push_back(mower);
     }
     director_ = Director(level_, rows_, rng_);
-    if (level_.wavePacing) waveInitialHealth_.resize(level_.waves.size());
+    if (const auto& pacing = level_.wavePacing) {
+        waveInitialHealth_.resize(level_.waves.size());
+        waveHealthThresholds_.resize(level_.waves.size(), pacing->remainingHealthRatio);
+        const double maximum = pacing->remainingHealthRatioMax.value_or(pacing->remainingHealthRatio);
+        if (maximum > pacing->remainingHealthRatio) {
+            std::mt19937 pacingRng(seed_ ^ 0x1ce9d25bu);
+            std::uniform_real_distribution<double> threshold(pacing->remainingHealthRatio, maximum);
+            for (auto& value : waveHealthThresholds_) value = threshold(pacingRng);
+        }
+    }
     // T66: 460.9 taught `WaveManagerProperties` a per-level `SuppressFlagZombie` switch, and the
     // patch sheet has a real value for 271 levels (215 true / 56 false). This is the game's own
     // field, not something invented here: when it is true the level's flag waves must arrive as
@@ -658,9 +667,11 @@ void World::tickWaves() {
                 if (zombie.alive && zombie.waveIndex == eligible) remainingHealth += zombie.hp + zombie.armorHp;
             }
             const double ratio = remainingHealth / waveInitialHealth_[*eligible];
-            if (ratio <= pacing->remainingHealthRatio) {
+            const double threshold = waveHealthThresholds_[*eligible];
+            if (ratio <= threshold) {
                 director_.advanceNextWave(combatTick);
-                event("wave_advanced", Json{{"wave", *eligible + 1}, {"remainingHealthRatio", ratio}});
+                event("wave_advanced", Json{{"wave", *eligible + 1}, {"remainingHealthRatio", ratio},
+                                            {"threshold", threshold}});
             }
         }
     }
@@ -686,8 +697,8 @@ void World::tickWaves() {
         if (mechanics_ != nullptr) {
             if (const SpawnerSpec* portals = mechanics_->spawner(SpawnerKind::portal); portals != nullptr) {
                 for (const SpawnerRow& portal : portals->rows) {
-                    if (!portal.scheduled() || portal.wave != static_cast<int>(spawn.wave)) continue;
-                    if (portal.row < 0 || portal.columnEnd < 0) continue;
+                    if (!portal.scheduled() || static_cast<std::size_t>(portal.wave - 1) != spawn.wave) continue;
+                    if (!inBounds(portal.row, portal.columnEnd)) continue;
                     row = portal.row;
                     x = spawnerColumnFor(portal);
                     if (portalWavesServed_.insert(spawn.wave).second) {
@@ -1474,10 +1485,11 @@ EntityId World::addGridItem(const std::string& type, int row, int col) {
     item.type = type;
     item.row = row;
     item.col = col;
-    // The sheet names the species but no hit points (a gravestone is a `GridItemType`, not a
-    // zombie), so one tuning constant covers every item. It is deliberately low enough that one
-    // Cherry Bomb clears a cell, which is what "可被炸" means in practice.
-    item.hp = tuning::kGridItemHitPoints;
+    // The default Egypt, tutorial and dark gravestone sheets and both reward variants declare 700.
+    const bool standardGrave = type == "gravestone_egypt" || type == "gravestone_tutorial" ||
+                               type == "gravestone_dark" || type == "gravestoneSunOnDestruction" ||
+                               type == "gravestonePlantfoodOnDestruction";
+    item.hp = standardGrave ? 700.0 : tuning::kGridItemHitPoints;
     item.maxHp = item.hp;
     gridItems_.push_back(item);
     event("grid_item_spawned", Json{{"id", item.id}, {"type", type}, {"row", row}, {"col", col}});
@@ -1491,6 +1503,14 @@ void World::damageGridItem(GridItemEntity& item, double amount) {
     item.hp = 0;
     item.alive = false;
     event("grid_item_destroyed", Json{{"id", item.id}, {"type", item.type}, {"row", item.row}, {"col", item.col}});
+    if (item.type == "gravestoneSunOnDestruction") {
+        constexpr int amount = 100;
+        if (spawnSun(centerOf(item.col), item.row, amount, false) != 0) {
+            event("grid_item_reward", Json{{"id", item.id}, {"kind", "sun"}, {"amount", amount}});
+        }
+    } else if (item.type == "gravestonePlantfoodOnDestruction" && dropPlantFood(item.row, centerOf(item.col), true)) {
+        event("grid_item_reward", Json{{"id", item.id}, {"kind", "plantfood"}, {"amount", 1}});
+    }
 }
 
 void World::spawnGravestonesForWave(std::size_t wave) {
@@ -1500,6 +1520,16 @@ void World::spawnGravestonesForWave(std::size_t wave) {
     gravestonesServedWave_ = asInt;
     for (const GravestoneWave& drop : mechanics_->gravestones) {
         if (drop.wave != asInt) continue;
+        if (!drop.destroyTypes.empty()) {
+            int removed = 0;
+            for (auto& item : gridItems_) {
+                if (!item.alive || std::find(drop.destroyTypes.begin(), drop.destroyTypes.end(), item.type) ==
+                                       drop.destroyTypes.end()) continue;
+                damageGridItem(item, item.hp);
+                if (!item.alive) ++removed;
+            }
+            event("grid_item_wave_clear", Json{{"wave", asInt}, {"removed", removed}});
+        }
         for (const GridItemPlacement& placement : drop.positions) {
             addGridItem(placement.item, placement.gridY, placement.gridX);
         }
@@ -1612,17 +1642,52 @@ void World::scheduleSpawnerRow(const SpawnerRow& row) {
     } else if (pool.empty()) {
         return;
     }
+    std::vector<const GridItemEntity*> gridOrigins;
+    if (!row.gridSourceTypes.empty()) {
+        for (const auto& item : gridItems_) {
+            if (item.alive && std::find(row.gridSourceTypes.begin(), row.gridSourceTypes.end(), item.type) !=
+                                  row.gridSourceTypes.end()) {
+                gridOrigins.push_back(&item);
+            }
+        }
+    }
+    int skipped = 0;
     for (int index = 0; index < count; ++index) {
         const SpawnerZombie& zombie = pool[static_cast<std::size_t>(index) % pool.size()];
+        const GridItemEntity* origin = nullptr;
+        if (!gridOrigins.empty()) {
+            const std::size_t start = gridOrigins.size() == 1 ? 0 : spawnerRng_() % gridOrigins.size();
+            for (std::size_t offset = 0; offset < gridOrigins.size(); ++offset) {
+                const auto* item = gridOrigins[(start + offset) % gridOrigins.size()];
+                if (zombie.row < 0 || item->row == zombie.row) {
+                    origin = item;
+                    break;
+                }
+            }
+        }
+        if (origin == nullptr && row.requiresGridSource) {
+            ++skipped;
+            continue;
+        }
         // A spawner row may pin each zombie's row (ground/fish/storm do); when it does not, the
         // arrival is drawn from the spawner generator so a level's first run is not the only run.
-        const int target = zombie.row >= 0 ? zombie.row : spawnerRowFor(row);
+        const int target = origin ? origin->row : zombie.row >= 0 ? zombie.row : spawnerRowFor(row);
+        const double x = origin ? centerOf(origin->col) : spawnerColumnFor(row);
+        if (origin != nullptr) {
+            event("grid_spawner_origin", Json{{"id", origin->id}, {"type", origin->type}, {"row", target},
+                                              {"col", origin->col}, {"alias", row.alias}, {"wave", row.wave}});
+        }
         double delay = 0.0;
         if (row.kind == SpawnerKind::grid) delay = row.waitSeconds * static_cast<double>(index);
         else if (row.kind == SpawnerKind::storm) {
-            delay = row.betweenGroups * static_cast<double>(index);
+            delay = row.betweenGroups * static_cast<double>(index / std::max(row.groupSize, 1));
         }
-        queueSpawnerZombie(spawnerKindName(row.kind), zombie.type, target, spawnerColumnFor(row), delay);
+        queueSpawnerZombie(spawnerKindName(row.kind), zombie.type, target, x, delay);
+    }
+    if (skipped > 0) {
+        event("spawner_row_skipped", Json{{"kind", spawnerKindName(row.kind)}, {"wave", row.wave},
+                                          {"level", level_.id}, {"alias", row.alias}, {"count", skipped},
+                                          {"reason", "no matching grid source"}});
     }
 }
 
@@ -1669,9 +1734,14 @@ int World::spawnerRowFor(const SpawnerRow& row) {
     return static_cast<int>(draw);
 }
 
-double World::spawnerColumnFor(const SpawnerRow& row) const {
+double World::spawnerColumnFor(const SpawnerRow& row) {
     int col = row.columnEnd >= 0 ? row.columnEnd : row.columnStart;
     if (col < 0) return static_cast<double>(cols_) + 0.6;
+    if ((row.kind == SpawnerKind::storm || row.kind == SpawnerKind::ground) && row.columnStart >= 0) {
+        const int low = std::min(std::min(row.columnStart, col), cols_ - 1);
+        const int high = std::min(std::max(row.columnStart, col), cols_ - 1);
+        if (low < high) col = std::uniform_int_distribution<int>{low, high}(spawnerRng_);
+    }
     if (col >= cols_) col = cols_ - 1;
     return centerOf(col);
 }
@@ -1793,13 +1863,14 @@ void World::dropWavePlantFood(int wave) {
     }
 }
 
-void World::dropPlantFood(int row, double x, bool scheduled) {
-    if (!scheduled && levelFood_ != nullptr && !levelFood_->waves.empty()) return;
-    if (plantFoodCapacity() == 0 || plantFoodPickups_.size() >= 8) return;
+bool World::dropPlantFood(int row, double x, bool scheduled) {
+    if (!scheduled && levelFood_ != nullptr && !levelFood_->waves.empty()) return false;
+    if (plantFoodCapacity() == 0 || plantFoodPickups_.size() >= 8) return false;
     x = std::clamp(x, 0.5, static_cast<double>(cols_) - 0.5);
     const EntityId id = nextId_++;
     plantFoodPickups_.push_back({id, row, x, tick_ + ticksOf(15.0)});
     event("plant_food_dropped", Json{{"id", id}, {"row", row}, {"x", x}});
+    return true;
 }
 
 bool World::collectPlantFood(EntityId id) {
@@ -1843,7 +1914,7 @@ bool World::useBattleItem(const std::string& item, EntityId id) {
     auto* zombie = zombieById(id);
     event("battle_item_used", Json{{"item", item}, {"id", id}, {"row", zombie->row}, {"x", zombie->x}});
     if (item == "ice_charge") {
-        zombie->frozenUntil = std::max(zombie->frozenUntil, tick_ + ticksOf(4.0));
+        zombie->freezeThrough(tick_, tick_ + ticksOf(4.0));
     } else if (item == "gust_charge") {
         zombie->x = std::min(zombie->x + 2.0, static_cast<double>(cols_) + 0.6);
         zombie->state = ZombieState::walking;
@@ -2924,7 +2995,7 @@ void World::applyZombieCondition(ZombieEntity& zombie, std::string_view kind, do
     bool newlyActive = false;
     if (kind == "freeze") {
         newlyActive = zombie.frozenUntil <= tick_;
-        zombie.frozenUntil = std::max(zombie.frozenUntil, tick_ + ticksOf(seconds));
+        zombie.freezeThrough(tick_, tick_ + ticksOf(seconds));
     } else if (kind == "chill") {
         newlyActive = zombie.slowUntilTick <= static_cast<double>(tick_);
         zombie.slowUntilTick = std::max(zombie.slowUntilTick, static_cast<double>(tick_ + ticksOf(seconds)));
@@ -3093,12 +3164,12 @@ EntityId World::spawnShot(int row, double x, double damage, const std::string& p
     shot.conditions = conditions;
     shot.owner = owner;
     shot.projectileType = projectileType;
-    // C4: count this shot when its plant declares a vertical spawn offset (`SpawnOffset.y`).
-    // The number itself is the view's business - `ShotEntity` has no height and the kernel
-    // integrates columns only - but the tally is what `--run-level` prints as
-    // `spawnOffsetsApplied`, so "every shot in this level is lifted" and "none is" differ.
+    // Keep the launch offset for presentation when the firing plant leaves the board.
     if (const PlantEntity* shooter = plantById(owner); shooter != nullptr) {
-        noteSpawnOffsetApplied(spawnOffsetsTable().launchYPixels(shooter->type));
+        const auto& offsets = spawnOffsetsTable();
+        const double launchY = offsets.launchYPixels(shooter->type);
+        shot.launchYRows = launchY / offsets.pxPerRow();
+        noteSpawnOffsetApplied(launchY);
         if (elementRules_ != nullptr) shot.element = elementRules_->plantElement(shooter->type, findPlant(shooter->type));
     }
     shot.speed = tuning::kShotSpeedColsPerSec;
@@ -3408,7 +3479,8 @@ Snapshot World::snapshot() const {
     for (const auto& zombie : zombies_) {
         ZombieView view{zombie.id, zombie.type, zombie.className, zombie.family, zombie.row,
                         zombie.x, zombie.hp, zombie.maxHp, zombie.armorHp, zombie.state == ZombieState::eating,
-                        zombie.damagePulse, zombie.deathTick, 0.0, {}, zombie.frozenUntil > tick_, true};
+                        zombie.damagePulse, zombie.deathTick, 0.0, {}, zombie.frozenUntil > tick_, true,
+                        zombie.motionTick(tick_)};
         if (zombie.airborne(tick_)) {
             view.airborneProgress = static_cast<double>(zombie.airborneUntil - tick_) /
                                     static_cast<double>(zombie.airborneUntil - zombie.spawnTick);

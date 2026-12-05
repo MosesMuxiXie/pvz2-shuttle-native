@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "sheetWidth": 1536,
+  "sheetHeight": 1024,
+  "image": "battle-actors.png",
+  "portraits": {
+    "plant:sunflower": {
+      "sheet": 0,
+      "rect": [
+        40,
+        2,
+        438,
+        493
+      ],
+      "foot": 219,
+      "artwork": "dedicated"
+    },
+    "plant:peashooter": {
+      "sheet": 0,
+      "rect": [
+        537,
+        31,
+        453,
+        458
+      ],
+      "foot": 153,
+      "artwork": "dedicated"
+    },
+    "plant:wallnut": {
+      "sheet": 0,
+      "rect": [
+        1024,
+        100,
+        496,
+        384
+      ],
+      "foot": 248,
+      "artwork": "dedicated"
+    },
+    "plant:bloomerang": {
+      "sheet": 0,
+      "rect": [
+        15,
+        543,
+        480,
+        465
+      ],
+      "foot": 143,
+      "artwork": "dedicated"
+    },
+    "zombie:mummy": {
+      "sheet": 0,
+      "rect": [
+        531,
+        515,
+        405,
+        494
+      ],
+      "foot": 213,
+      "artwork": "dedicated"
+    },
+    "zombie:egypt": {
+      "sheet": 0,
+      "rect": [
+        531,
+        515,
+        405,
+        494
+      ],
+      "foot": 213,
+      "artwork": "dedicated"
+    },
+    "zombie:mummy_armor1": {
+      "sheet": 0,
+      "rect": [
+        1037,
+        515,
+        420,
+        493
+      ],
+      "foot": 210,
+      "artwork": "dedicated",
+      "unarmored": "mummy"
+    },
+    "zombie:mummy_armor2": {
+      "sheet": 0,
+      "rect": [
+        1037,
+        515,
+        420,
+        493
+      ],
+      "foot": 210,
+      "artwork": "dedicated",
+      "unarmored": "mummy"
+    },
+    "zombie:egypt_armor1": {
+      "sheet": 0,
+      "rect": [
+        1037,
+        515,
+        420,
+        493
+      ],
+      "foot": 210,
+      "artwork": "dedicated",
+      "unarmored": "mummy"
+    },
+    "zombie:egypt_armor2": {
+      "sheet": 0,
+      "rect": [
+        1037,
+        515,
+        420,
+        493
+      ],
+      "foot": 210,
+      "artwork": "dedicated",
+      "unarmored": "mummy"
+    }
+  }
+}

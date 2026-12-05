@@ -1,6 +1,6 @@
 # 机制 unknown 的实体解析（A9）
 
-生成：`python tools/contentc/mechanic_entity_resolution.py`  产物：`native/generated/mechanic_entity_resolution.json`（sha256:3742916456198d07）
+生成：`python tools/contentc/mechanic_entity_resolution.py`  产物：`native/generated/mechanic_entity_resolution.json`（sha256:ceaf385660e54e0d）
 
 ## 一、结论摘要
 
@@ -102,11 +102,11 @@ CreatureType 每条都自带美术与属性绑定（`AnimRigClass`/`HomeWorld`/`
 
 | kind | objclass | 记录数 | wave=null | 涉及关卡 | 不同 alias | 分档 |
 |---|---|---|---|---|---|---|
-| `grid` | `SpawnZombiesFromGridItemSpawnerProps` | 705 | **21** | 13 | 17 | in-waves 0 / digitless 0 / **orphan 21** |
-| `portal` | `SpawnModernPortalsWaveActionProps` | 684 | **17** | 5 | 5 | in-waves 0 / digitless 0 / **orphan 17** |
-| `storm` | `StormZombieSpawnerProps` | 375 | **1** | 1 | 1 | in-waves 0 / digitless 0 / **orphan 1** |
-| `ground` | `SpawnZombiesFromGroundSpawnerProps` | 323 | **22** | 7 | 13 | in-waves 0 / digitless 0 / **orphan 22** |
-| `dino` | `DinoWaveActionProps` | 887 | **64** | 9 | 44 | in-waves 0 / digitless 0 / **orphan 64** |
+| `grid` | `SpawnZombiesFromGridItemSpawnerProps` | 1052 | **21** | 13 | 17 | in-waves 0 / digitless 0 / **orphan 21** |
+| `portal` | `SpawnModernPortalsWaveActionProps` | 760 | **17** | 5 | 5 | in-waves 0 / digitless 0 / **orphan 17** |
+| `storm` | `StormZombieSpawnerProps` | 446 | **1** | 1 | 1 | in-waves 0 / digitless 0 / **orphan 1** |
+| `ground` | `SpawnZombiesFromGroundSpawnerProps` | 598 | **22** | 7 | 13 | in-waves 0 / digitless 0 / **orphan 22** |
+| `dino` | `DinoWaveActionProps` | 1196 | **64** | 9 | 44 | in-waves 0 / digitless 0 / **orphan 64** |
 
 **全部 125 条都在 `orphan` 档**（in-waves 0、digitless 0）——即没有任何一条是「alias 在波里但抽取器没认出来」，也没有「带数字却没被正则兜住」。所以 `wave: null` 是数据事实：这些 spawner 由别的动作（`Move`/`PWTap`/`CA2`/`Fog1`… 这类命名事件）或「任意波」触发。
 

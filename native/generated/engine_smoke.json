@@ -74,7 +74,7 @@
   },
   {
    "cols": 9,
-   "hash": "0x4e4fef1ddf0d4e5b",
+   "hash": "0x22d7518f94ffa933",
    "killed": 0,
    "leaked": 0,
    "level": "dark_1",
@@ -236,11 +236,11 @@
   },
   {
    "cols": 9,
-   "hash": "0x343011ed61761d71",
+   "hash": "0xdd7026b3d844436c",
    "killed": 0,
    "leaked": 0,
    "level": "kongfu_1",
-   "mowerKills": 6,
+   "mowerKills": 11,
    "name": "world kongfu",
    "rejectedSpawns": 0,
    "removed": 0,
@@ -344,7 +344,7 @@
   },
   {
    "cols": 9,
-   "hash": "0x3cf689da783be339",
+   "hash": "0x62c562fe3ea38c7c",
    "killed": 0,
    "leaked": 0,
    "level": "modern_1",
@@ -416,7 +416,7 @@
   },
   {
    "cols": 9,
-   "hash": "0x3a45205d74d921dc",
+   "hash": "0x96ed6843fc94a3a0",
    "killed": 0,
    "leaked": 0,
    "level": "renai_1",
@@ -542,7 +542,7 @@
   },
   {
    "cols": 9,
-   "hash": "0x741d5fb1a7a7408f",
+   "hash": "0x79659222d94b8565",
    "killed": 0,
    "leaked": 1,
    "level": "kongfu_1",
@@ -552,9 +552,9 @@
    "removed": 0,
    "rows": 5,
    "seconds": 240,
-   "spawned": 17,
+   "spawned": 21,
    "status": "lost",
-   "tick": 8785,
+   "tick": 9925,
    "unwiredPlants": 0,
    "unwiredZombies": 0
   },

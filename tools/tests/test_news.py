@@ -3,7 +3,7 @@
 两类断言：
 
 * **产物测试**：对仓库里已生成的 ``native/generated/announcements.json`` 直接断言
-  1 条 build + 4 条 changelog、版本 ``0.1.0``/``460.9`` 与 ``native/CMakeLists.txt`` 一致、
+  1 条 build 和已编译的 changelog、版本与 ``native/CMakeLists.txt`` 一致、
   时间戳是内容寻址的 ``sha256:<16>``、整份产物里没有任何 URL/协议串（本地化就是要 0 网络）。
 * **夹具测试**：在临时目录里造 changelog 与 CMakeLists，钉住标题解析（破折号 / 括号日期 /
   无标题）、备注上限与换行续行合并、``-n`` 条数上限、``--clip`` 截断、``--check`` 的
@@ -99,17 +99,19 @@ class ShippedProduct(unittest.TestCase):
         entries = self.payload["entries"]
         self.assertEqual(self.payload["format"], 1)
         self.assertEqual(self.payload["source"], "CHANGELOG.md")
-        self.assertEqual(len(entries), 5, "1 build + the 4 CHANGELOG.md headings")
+        published = N.parse_changelog(CHANGELOG.read_text(encoding="utf-8"))
+        self.assertEqual(len(entries), 1 + min(len(published), N.DEFAULT_ENTRIES))
         self.assertEqual(entries[0]["id"], "build")
         self.assertEqual(entries[0]["kind"], "build")
         self.assertEqual(self.payload["counts"]["build"], 1)
-        self.assertEqual(self.payload["counts"]["changelog"], 4)
+        self.assertEqual(self.payload["counts"]["changelog"], len(entries) - 1)
+        self.assertEqual(self.payload["counts"]["changelogTotal"], len(published))
 
     def test_versions_come_from_the_cmake_file(self) -> None:
         version, data = N.read_versions(CMAKE)
         self.assertEqual(self.payload["build"], {"version": version, "data": data})
         self.assertEqual(self.payload["entries"][0]["version"], version)
-        self.assertEqual(version, "0.1.0")
+        self.assertEqual(self.payload["entries"][1]["version"], version)
         self.assertEqual(data, "460.9")
 
     def test_stamp_is_content_addressed(self) -> None:

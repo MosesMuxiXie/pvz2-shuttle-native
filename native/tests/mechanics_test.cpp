@@ -96,10 +96,9 @@ std::pair<int, int> freeCell(World& world) {
 // 1. The sheet, read the way the pack means it.
 //
 // The counts here are *not* the `counts` block of the JSON: that block counts levels that declare
-// a module, while these count the levels whose module the kernel can act on. 690 levels declare
-// `initialGridItems`, of which 466 name their items in `placements[]` and 117 more only in
-// `gravestones`; the remaining 67 name the module but not what stands in it, and those are counted
-// under `initialGridItems.unresolved` instead of vanishing. 350 levels declare a conveyor but only
+// a module, while these count the levels whose module the kernel can act on. Opening items can
+// name a type directly or inherit a stage's gravestone default. `initialGridItems.unresolved`
+// counts forced placements whose type is still unknown. 350 levels declare a conveyor but only
 // 348 can deal a hand - `dark_33` and `frontyard_173` provide neither `slots` nor `changes`.
 void testTableShape() {
     const LevelMechanicsTable& table = LevelMechanicsTable::shared();
@@ -107,15 +106,15 @@ void testTableShape() {
     check(table.withConveyor() == 348, "levels with cards, got " + std::to_string(table.withConveyor()));
     check(table.withInitialPlants() == 249,
           "levels that open with plants, got " + std::to_string(table.withInitialPlants()));
-    check(table.withInitialGridItems() == 583,
-          "levels that open with named grid items, got " + std::to_string(table.withInitialGridItems()));
+    check(table.withInitialGridItems() == 625,
+          "levels that open with resolved grid items, got " + std::to_string(table.withInitialGridItems()));
     check(table.withProtect() == 286, "protect missions, got " + std::to_string(table.withProtect()));
     check(table.withGravestones() == 353, "levels with gravestone drops, got " + std::to_string(table.withGravestones()));
     // T66 wired the eight `spawners.*` generators into the kernel, so the level counts that used
     // to include them are now the ones that actually deal arrivals: a row with no `wave` (grid 21,
     // portal 17, storm 1, ground 22, dino 64) is still counted as unwired rather than guessed, and
     // a row whose RTID names no zombie type keeps its own `nonzombie`/`creatures` entry.
-    check(table.withSpawners(pvz::engine::SpawnerKind::grid) == 217,
+    check(table.withSpawners(pvz::engine::SpawnerKind::grid) == 218,
           "levels whose grid rows name a zombie type, got " + std::to_string(table.withSpawners(pvz::engine::SpawnerKind::grid)));
     check(table.withSpawners(pvz::engine::SpawnerKind::portal) == 125,
           "levels with a portal, got " + std::to_string(table.withSpawners(pvz::engine::SpawnerKind::portal)));
@@ -131,7 +130,7 @@ void testTableShape() {
           "levels with fish, got " + std::to_string(table.withSpawners(pvz::engine::SpawnerKind::fish)));
     check(table.withSpawners(pvz::engine::SpawnerKind::spider) == 118,
           "levels with a spider rain, got " + std::to_string(table.withSpawners(pvz::engine::SpawnerKind::spider)));
-    check(table.withUnknown() == 183, "levels with an unwired mechanic, got " + std::to_string(table.withUnknown()));
+    check(table.withUnknown() == 114, "levels with an unwired mechanic, got " + std::to_string(table.withUnknown()));
     check(table.withEvents() == 123, "levels with an Events module, got " + std::to_string(table.withEvents()));
     check(table.withBoardGrid() == 49, "levels with a board mask, got " + std::to_string(table.withBoardGrid()));
     check(table.withSunCap() == 8, "levels with a sun cap, got " + std::to_string(table.withSunCap()));
@@ -232,6 +231,110 @@ void testGridItemsBlockAndBreak(const Catalog& catalog) {
         check(countEvents(world, "grid_item_destroyed") == 1, "destroying a grid item must be logged");
         check(world.plant("sunflower", 0, 5).empty(), "the cleared cell must accept a plant");
     }
+}
+
+void testRewardGravesDropOnlyOnDestruction(const Catalog& catalog) {
+    pvz::engine::WorldOptions options;
+    options.plantFoodCapacity = 3;
+    World world(catalog, catalog.levels.at("dark_20"), 73, options);
+    const auto find = [&](const std::string& name) {
+        const auto item = std::find_if(world.gridItems().begin(), world.gridItems().end(), [&](const auto& it) {
+            return it.alive && it.type == name;
+        });
+        check(item != world.gridItems().end(), "missing reward grave " + name);
+        return *item;
+    };
+    const auto sun = find("gravestoneSunOnDestruction");
+    const auto food = find("gravestonePlantfoodOnDestruction");
+    check(sun.hp == 700.0 && food.hp == 700.0, "reward graves must use their declared base health");
+    const auto blast = [&](const GridItemEntity& item, double damage) {
+        world.explode(item.row, item.col + .5, .25, damage, 0.0);
+    };
+    blast(sun, 400.0);
+    check(world.gridItemAt(sun.row, sun.col) != nullptr && world.suns().empty(),
+          "a damaged but living grave must not release its reward");
+    blast(sun, 300.0);
+    blast(sun, 300.0);
+    check(world.suns().size() == 1 && world.suns().front().value == 100,
+          "breaking the grave must release 100 sun exactly once");
+    const auto balance = world.sun();
+    check(world.collect(world.suns().front().id) && world.sun() == balance + 100,
+          "the grave's sun must use the normal collection path");
+    blast(food, 700.0);
+    blast(food, 700.0);
+    check(world.plantFoodPickups().size() == 1 &&
+              world.collectPlantFood(world.plantFoodPickups().front().id) && world.plantFoodCharges() == 1,
+          "breaking the other grave must provide one collectible plant-food charge");
+    const auto removable = find("gravestoneSunOnDestruction");
+    check(world.shovel(removable.row, removable.col) && world.suns().empty(),
+          "shovelling a reward grave must not grant its destruction reward");
+}
+
+void testOpeningGravesUseTheStageDefault(const Catalog& catalog) {
+    World world(catalog, catalog.levels.at("egypt_2"), 73);
+    check(world.gridItems().size() == 5, "Egypt's five opening graves must be present at tick zero");
+    check(world.mechanicUnknown().count("initialGridItems.unresolved") == 0,
+          "a stage default resolves the opening grave type");
+    for (const GridItemEntity& grave : world.gridItems()) {
+        check(grave.type == "gravestone_egypt", "the grave must use its stage's declared type");
+        check(world.plant("sunflower", grave.row, grave.col) == "cell occupied",
+              "an opening grave must block planting");
+    }
+    World local(catalog, catalog.levels.at("memorytour_3"), 73);
+    check(local.gridItems().size() == 10 && std::all_of(local.gridItems().begin(), local.gridItems().end(),
+        [](const GridItemEntity& grave) { return grave.type == "gravestone_egypt"; }),
+        "the uniquely referenced local stage must resolve all ten opening graves");
+    check(!local.mechanicUnknown().contains("initialGridItems.unresolved"),
+          "the local stage's opening graves must no longer report an unresolved type");
+}
+
+void testStraightShotsRespectGraves(const Catalog& catalog) {
+    auto level = catalog.levels.at("egypt_2");
+    level.waves.assign(1, {100, false, {{"basic", 0, {}}}});
+    World world(catalog, level, 73);
+    const auto* grave = world.gridItemAt(0, 3);
+    check(grave != nullptr, "the opening grave must be visible to a shooter");
+    const double openingHp = grave->hp;
+    check(world.plant("peashooter", 0, 0).empty(), "the shooter can be planted behind the grave");
+    world.advance(1);
+    check(world.zombies().empty() && world.gridItemAt(0, 3)->hp < openingHp,
+          "an empty lane with a grave ahead must still trigger a pea attack");
+    check(openingHp == 700, "the ancient grave must use its declared base hit points");
+
+    World contact(catalog, level, 73);
+    check(contact.spawnZombieAt("basic", 0, 4.2), "the zombie behind the grave must be available");
+    const auto rear = contact.zombies().back().id;
+    const double rearHp = contact.zombieById(rear)->hp;
+    const auto pea = [&] {
+        check(contact.spawnShot(0, 2.0, 20, "PeaDefault") != 0, "the pea must spawn");
+        contact.mutableShots().back().speed = 180;
+        contact.step();
+    };
+    pea();
+    check(contact.gridItemAt(0, 3)->hp == 680 && contact.zombieById(rear)->hp == rearHp,
+          "the first physical contact must shield a farther zombie even during a long step");
+    check(firstEvent(contact, "shot_hit").contains("gridItem"),
+          "a hit on a grave must create a projectile impact at the obstacle");
+    check(contact.spawnZombieAt("basic", 0, 2.7), "the closer zombie must be available");
+    const auto front = contact.zombies().back().id;
+    const double frontHp = contact.zombieById(front)->hp;
+    pea();
+    check(contact.zombieById(front)->hp < frontHp && contact.gridItemAt(0, 3)->hp == 680,
+          "a zombie in front of the grave must intercept the shot first");
+    check(contact.shovel(0, 3), "the cleared path is needed for the follow-up shot");
+    contact.removeZombie(front);
+    pea();
+    check(contact.zombieById(rear)->hp < rearHp, "the shot must reach the zombie once the path is free");
+
+    World piercing(catalog, level, 73);
+    check(piercing.spawnZombieAt("basic", 0, 4.2), "the piercing control needs a zombie");
+    const auto target = piercing.zombies().back().id;
+    const double targetHp = piercing.zombieById(target)->hp;
+    check(piercing.spawnShot(0, 2.0, 20, "PeaDefault", 1) != 0, "the piercing control must spawn");
+    piercing.mutableShots().back().speed = 180;
+    piercing.step();
+    check(piercing.zombieById(target)->hp < targetHp && piercing.gridItemAt(0, 3)->hp == 700,
+          "the new straight collision rule must preserve piercing shots");
 }
 
 // Living protected plants, left to right, top to bottom - the order the sheet lists them in.
@@ -654,10 +757,7 @@ void testUnknownMechanicsAreCounted(const Catalog& catalog) {
         check(!world.conveyorLevel(), "frontyard_1 has a seed bank");
     }
     {
-        // 67 levels name `initialGridItems` without saying what stands in them: the sheet leaves
-        // `type` null because the module only names the item inside its own package. The cells are
-        // blocked in the original, so this is reported as a gap rather than dropped - a level that
-        // quietly opens empty is exactly what this task exists to prevent.
+        // The Puddles module has no item type. Its stage default applies to gravestones only.
         World world(catalog, catalog.levels.at("dark_63"), 83);
         const auto& unknown = world.mechanicUnknown();
         check(unknown.count("initialGridItems.unresolved") == 1,
@@ -715,6 +815,130 @@ void testSpawnersLandOnTheLawn(const Catalog& catalog) {
     World plain(catalog, catalog.levels.at("frontyard_1"), 7);
     check(!plain.spawnerLevel(), "frontyard_1 must not report itself as a spawner level");
     check(plain.spawnerSpawned().empty(), "a level without special spawners must report no arrivals");
+}
+
+void testGridSpawnerUsesLiveSource(const Catalog& catalog) {
+    World world(catalog, catalog.levels.at("dark_8"), 7);
+    world.advance(46);
+    const auto arrival = std::find_if(world.events().begin(), world.events().end(), [](const auto& entry) {
+        return entry.at("type") == "spawner_spawn" && entry.at("details").at("kind") == "spawners.grid";
+    });
+    check(arrival != world.events().end(), "the second wave must spawn from a matching grid item");
+    const auto& details = arrival->at("details");
+    const int row = details.at("row").get<int>();
+    const double x = details.at("x").get<double>();
+    const auto* item = world.gridItemAt(row, static_cast<int>(x));
+    check(item != nullptr && item->type == "gravestone_dark" && x == item->col + .5,
+          "the grid spawner must place the zombie at a surviving dark gravestone");
+}
+
+void testGridSpawnerCanRequireSource(const Catalog& catalog) {
+    auto level = catalog.levels.at("frontyard_33");
+    level.waves.assign(5, {1, false, {{"basic", 0, {}}}});
+    World world(catalog, level, 7);
+    std::vector<std::pair<int, int>> cells;
+    for (const auto& item : world.gridItems()) {
+        if (item.alive && item.type == "gravestone_tutorial") cells.emplace_back(item.row, item.col);
+    }
+    for (const auto [row, col] : cells) check(world.shovel(row, col), "the fixture can clear source cells");
+    world.advance(6);
+    check(std::any_of(world.events().begin(), world.events().end(), [](const auto& entry) {
+        if (entry.at("type") != "spawner_row_skipped") return false;
+        return entry.at("details").value("alias", std::string{}) == "timeover";
+    }), "the required-source action must skip its arrivals if the source is gone");
+}
+
+void testGridSpawnerUsesResolvedLocalType(const Catalog& catalog) {
+    auto level = catalog.levels.at("egypt_77");
+    level.waves.assign(5, {1, false, {{"basic", 0, {}}}});
+    pvz::engine::WorldOptions options;
+    options.laneVariants = true;
+    World world(catalog, level, 7, options);
+    check(world.startLastStand(), "the setup mode must enter combat for the source action");
+    world.advance(25);
+    std::vector<int> arrivals;
+    for (const auto& entry : world.events()) {
+        if (entry.at("type") != "spawner_spawn") continue;
+        const auto& details = entry.at("details");
+        if (details.at("kind") != "spawners.grid" || details.at("type") != "egypt_gargantuar") continue;
+        const int row = details.at("row").get<int>();
+        const double x = details.at("x").get<double>();
+        const auto* cell = world.gridItemAt(row, static_cast<int>(x));
+        check(cell != nullptr && cell->type == "potholepuddle" && x == cell->col + .5,
+              "the resolved heavy enemy must enter from a matching source cell");
+        arrivals.push_back(row);
+    }
+    std::sort(arrivals.begin(), arrivals.end());
+    check(arrivals == std::vector<int>{0, 1, 2, 3, 4},
+          "the first enabled source action must spawn its five resolved enemies in the authored lanes");
+    check(!world.mechanicUnknown().contains("spawners.grid.nonzombie"),
+          "equivalent local zombie references must no longer be diagnosed as unresolved");
+}
+
+void testPortalUsesDeclaredWave(const Catalog& catalog) {
+    const auto& level = catalog.levels.at("fairy_31");
+    World world(catalog, level, 7);
+    world.advance(level.waves.front().delay + 1.0);
+    const auto firstWave = firstEvent(world, "wave_spawn");
+    check(firstWave.at("wave") == 0 && firstWave.at("row") == 3,
+          "the portal assigned to wave one must reroute the first ordinary spawn");
+    check(countEvents(world, "portal_opened") == 1 && firstEvent(world, "portal_opened").at("column") == 1,
+          "every spawn in the same wave must share the portal opening");
+}
+
+void testStormBatches(const Catalog& catalog) {
+    const auto& level = catalog.levels.at("egypt_28");
+    World world(catalog, level, 7);
+    world.advance(level.waves.front().delay + 12.0);
+    std::vector<std::uint64_t> arrivals;
+    for (const auto& record : world.events()) {
+        if (record.at("type") == "spawner_spawn" && record.at("details").at("kind") == "spawners.storm") {
+            arrivals.push_back(record.at("tick").get<std::uint64_t>());
+        }
+    }
+    check(arrivals.size() == 6, "during the first 12 seconds of the storm, three pairs must land");
+    for (std::size_t i = 0; i < arrivals.size(); ++i) {
+        check(arrivals[i] == arrivals.front() + (i / 2) * 300, "the storm must apply its delay between pairs");
+    }
+}
+
+void testGravestonePoolUsesEachType() {
+    const auto* sheet = LevelMechanicsTable::shared().find("egypt_43");
+    check(sheet != nullptr, "egypt_43 must have a level mechanics row");
+    for (const auto& drop : sheet->gravestones) {
+        if (drop.wave != 12) continue;
+        int future = 0;
+        int egypt = 0;
+        for (const auto& position : drop.positions) {
+            if (position.item == "zombieportal_future") ++future;
+            if (position.item == "zombieportal_egypt") ++egypt;
+        }
+        check(drop.positions.size() == 4 && future == 2 && egypt == 2,
+              "wave 12 must consume two placements from each pool entry");
+        return;
+    }
+    fail("egypt_43 must have a gravestone pool on wave 12");
+}
+
+void testWaveClearsOnlyItsGridClasses(const Catalog& catalog) {
+    auto level = catalog.levels.at("lostcity_47");
+    level.waves.assign(11, {1, false, {{"basic", 0, {}}}});
+    World world(catalog, level, 7);
+    const auto count = [&world](const std::string& type) {
+        return std::count_if(world.gridItems().begin(), world.gridItems().end(),
+                             [&](const GridItemEntity& item) { return item.alive && item.type == type; });
+    };
+    const auto openingGold = count("goldtile");
+    check(openingGold > 0 && count("gravestone_dark") > 0, "the fixture needs both grid classes");
+    world.advance(2);
+    check(count("gravestone_dark") > 0 && countEvents(world, "grid_item_destroyed") > 0,
+          "the first wave must clear the original graves and place replacements");
+    world.advance(14);
+    check(world.wave() == 11 && count("gravestone_dark") == 0 && count("gravestone_tutorial") == 0,
+          "the final clear-only action must leave no graves of the cleared class");
+    check(count("goldtile") == openingGold, "a class-specific clear must leave gold tiles intact");
+    check(!world.mechanicUnknown().contains("spawners.gravestone.unpositioned"),
+          "a clear-only action does not need spawn positions");
 }
 
 // T88-1: the tide is a wave-triggered row, not a timer. beach_2 states two absolute changes:
@@ -1093,6 +1317,8 @@ void run(const fs::path& content, const fs::path& pack) {
     testLevelPlantFoodSchedule(catalog);
     testRiftMoldBlocksTheAuthoredCells(catalog);
     testVaseObjectiveAllowsTheDeclaredGraves(catalog);
+    testOpeningGravesUseTheStageDefault(catalog);
+    testStraightShotsRespectGraves(catalog);
     testTableShape();
     // T88: the Events module, the board mask and the sun cap. These run early because they are
     // self-contained (one level each) and because the protect-stack block below exercises the
@@ -1105,6 +1331,7 @@ void run(const fs::path& content, const fs::path& pack) {
     testConveyorNeedsNoSun(catalog);
     testInitialPlantsAreLaid(catalog);
     testGridItemsBlockAndBreak(catalog);
+    testRewardGravesDropOnlyOnDestruction(catalog);
     testProtectMission(catalog);
     testProtectThresholds(catalog);
     testProtectCapacityShortfall(catalog);
@@ -1114,6 +1341,13 @@ void run(const fs::path& content, const fs::path& pack) {
     testProtectLevelsInitialize(catalog);
     testSuppressFlagZombie(catalog);
     testSpawnersLandOnTheLawn(catalog);
+    testGridSpawnerUsesLiveSource(catalog);
+    testGridSpawnerCanRequireSource(catalog);
+    testGridSpawnerUsesResolvedLocalType(catalog);
+    testPortalUsesDeclaredWave(catalog);
+    testStormBatches(catalog);
+    testGravestonePoolUsesEachType();
+    testWaveClearsOnlyItsGridClasses(catalog);
     testUnknownMechanicsAreCounted(catalog);
     testMechanicsOffKeepsTheOldWorld(catalog);
 }

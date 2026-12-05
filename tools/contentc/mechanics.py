@@ -211,8 +211,8 @@ class Stats:
         except TypeError:  # pragma: no cover - 不可哈希的怪值
             return
 
-    def hit_wave(self, cls: str) -> None:
-        self.wave_hit[cls] += 1
+    def hit_wave(self, cls: str, count: int = 1) -> None:
+        self.wave_hit[cls] += count
 
     def miss_wave(self, cls: str, alias: str | None) -> None:
         self.wave_miss[cls] += 1
@@ -329,6 +329,40 @@ class Package:
                         mapping[name] = wave_no
         return mapping
 
+    def local_action_waves(self) -> dict[int, list[int]]:
+        """Keep every wave that refers to a uniquely named local action."""
+        managers = self.all_of(WAVE_MANAGER_CLS)
+        if len(managers) != 1:
+            return {}
+        waves = self.objdata(managers[0][0]).get("Waves")
+        if not isinstance(waves, list):
+            return {}
+        owners = self.object_indices_by_alias()
+        uses: dict[int, set[int]] = {}
+        for wave, actions in enumerate(waves, 1):
+            if not isinstance(actions, list):
+                continue
+            for value in actions:
+                match = RTID_RE.fullmatch(value) if isinstance(value, str) else None
+                if match is None or match[2] not in (".", "CurrentLevel"):
+                    continue
+                indices = owners.get(match[1], [])
+                if len(indices) == 1:
+                    uses.setdefault(indices[0], set()).add(wave)
+        return {index: sorted(numbers) for index, numbers in uses.items()}
+
+    def object_indices_by_alias(self) -> dict[str, list[int]]:
+        owners: dict[str, list[int]] = {}
+        for index, obj in enumerate(self.objects):
+            for alias in self.object_aliases(obj):
+                owners.setdefault(alias, []).append(index)
+        return owners
+
+    @staticmethod
+    def object_aliases(obj: dict[str, Any]) -> set[str]:
+        values = obj.get("aliases")
+        return {name for name in values if isinstance(name, str) and name} if isinstance(values, list) else set()
+
     def declared_modules(self) -> set[str]:
         for index, _obj in enumerate(self.objects):
             if self.objects[index].get("objclass") != "LevelDefinition":
@@ -353,6 +387,15 @@ def wave_number(
             return int(match.group(1))
     stats.miss_wave(objclass, alias)
     return None
+
+
+def wave_bindings(
+    alias: str | None, waves: dict[str, int], objclass: str, stats: Stats, linked: list[int] | None,
+) -> list[int | None]:
+    if linked:
+        stats.hit_wave(objclass, len(linked))
+        return list(linked)
+    return [wave_number(alias, waves, objclass, stats)]
 
 
 # --------------------------------------------------------------------------- #
@@ -512,8 +555,38 @@ def extract_initial_plants(
     return payload
 
 
+def stage_gravestone_default(
+    package: Package, global_objects: dict[str, tuple[str, dict[str, Any], str]]
+) -> str | None:
+    definition = package.one("LevelDefinition")
+    if definition is None:
+        return None
+    data = package.objdata(definition[0])
+    modules = data.get("Modules")
+    if not isinstance(modules, list) or "RTID(Gravestones@CurrentLevel)" not in modules:
+        return None
+    stage = RTID_RE.fullmatch(pick_str(data.get("StageModule")) or "")
+    if stage is None:
+        return None
+    name, namespace = stage.groups()
+    if namespace == "LevelModules":
+        shared_stage = global_objects.get(name)
+        if shared_stage is None:
+            return None
+        stage_properties = shared_stage[1]
+    elif namespace in (".", "CurrentLevel"):
+        matches = [i for i, obj in enumerate(package.objects) if name in package.object_aliases(obj)]
+        if len(matches) != 1:
+            return None
+        stage_properties = package.objdata(matches[0])
+    else:
+        return None
+    return pick_str(stage_properties.get("GravestoneDefaultTypeName"))
+
+
 def extract_initial_grid_items(
-    package: Package, stats: Stats, sources: dict[str, list[str]]
+    package: Package, stats: Stats, sources: dict[str, list[str]],
+    gravestone_default: str | None,
 ) -> dict[str, Any] | None:
     placements: list[dict[str, Any]] = []
     aliases: list[str] = []
@@ -543,28 +616,34 @@ def extract_initial_grid_items(
             stats.empty_objdata[GRAVESTONE_CLS] += 1
             grave_objects.append({"alias": package.alias(index), "empty": True})
             continue
-        grave_objects.append(
+        force_spawn = [
             {
-                "alias": package.alias(index),
-                "forceSpawn": [
-                    {
-                        "gridX": stats.num(GRAVESTONE_CLS, "GridX", raw.get("GridX")),
-                        "gridY": stats.num(GRAVESTONE_CLS, "GridY", raw.get("GridY")),
-                        "type": pick_str(raw.get("TypeName")),
-                    }
-                    for raw in dicts(data.get("ForceSpawnData"))
-                ],
-                "gravestoneCount": stats.num(
-                    GRAVESTONE_CLS, "GravestoneCount", data.get("GravestoneCount")
-                ),
-                "spawnColumnStart": stats.num(
-                    GRAVESTONE_CLS, "SpawnColumnStart", data.get("SpawnColumnStart")
-                ),
-                "spawnColumnEnd": stats.num(
-                    GRAVESTONE_CLS, "SpawnColumnEnd", data.get("SpawnColumnEnd")
-                ),
+                "gridX": stats.num(GRAVESTONE_CLS, "GridX", raw.get("GridX")),
+                "gridY": stats.num(GRAVESTONE_CLS, "GridY", raw.get("GridY")),
+                "type": pick_str(raw.get("TypeName")),
             }
-        )
+            for raw in dicts(data.get("ForceSpawnData"))
+        ]
+        alias = package.alias(index)
+        grave_object = {
+            "alias": alias,
+            "forceSpawn": force_spawn,
+            "gravestoneCount": stats.num(
+                GRAVESTONE_CLS, "GravestoneCount", data.get("GravestoneCount")
+            ),
+            "spawnColumnStart": stats.num(
+                GRAVESTONE_CLS, "SpawnColumnStart", data.get("SpawnColumnStart")
+            ),
+            "spawnColumnEnd": stats.num(
+                GRAVESTONE_CLS, "SpawnColumnEnd", data.get("SpawnColumnEnd")
+            ),
+        }
+        # `GravestoneProperties` is also used by Puddles. The stage default names a grave.
+        if gravestone_default is not None and alias == "Gravestones" and any(
+            cell["type"] is None for cell in force_spawn
+        ):
+            grave_object["defaultType"] = gravestone_default
+        grave_objects.append(grave_object)
     if grave_objects:
         gravestones = {"objects": grave_objects}
 
@@ -657,9 +736,75 @@ SPAWNER_FIELDS: dict[str, tuple[str, ...]] = {
     "jittered": ("Row", "WaveStartMessage", "AdditionalPlantfood"),
 }
 
+# These enemy classes use the supported walking and heavy-enemy behaviors.
+# Plant summons, statues and stationary actors need their own runtime rules.
+REUSABLE_SPAWNER_CLASSES = {"ZombieBasic", "ZombieImp", "ZombieGargantuar"}
+ZOMBIE_CATALOG_METADATA = {"Comment", "Placeable", "IntegerID", "AlmanacBackdropName", "HomeWorld"}
+LOCAL_RTID_RE = re.compile(r"RTID\(\s*[^@)\s]+\s*@(?:\.|CurrentLevel)\s*\)")
+
+
+def load_global_zombie_types(obb_dir: Path) -> dict[str, list[dict[str, Any]]]:
+    definitions: dict[str, list[dict[str, Any]]] = {}
+    for path in sorted(obb_dir.glob("pkg_*_ZombieType.json")):
+        package = Package(path, load_package(path) or {})
+        for index, _ in package.all_of("ZombieType"):
+            data = package.objdata(index)
+            name = pick_str(data.get("TypeName"))
+            if name:
+                definitions.setdefault(name, []).append(data)
+    return definitions
+
+
+def equivalent_zombie_aliases(
+    package: Package, global_types: dict[str, list[dict[str, Any]]],
+) -> dict[str, str]:
+    if not package.all_of("ZombieType"):
+        return {}
+    resolved: dict[str, str] = {}
+    for alias, indices in package.object_indices_by_alias().items():
+        if len(indices) != 1 or package.objects[indices[0]].get("objclass") != "ZombieType":
+            continue
+        local = package.objdata(indices[0])
+        name = pick_str(local.get("TypeName"))
+        if name is None or pick_str(local.get("ZombieClass")) not in REUSABLE_SPAWNER_CLASSES:
+            continue
+        candidates = global_types.get(name, [])
+        properties = RTID_RE.fullmatch(pick_str(local.get("Properties")) or "")
+        if len(candidates) != 1 or properties is None or properties[2] != "ZombieProperties":
+            continue
+        definition = {k: v for k, v in local.items() if k not in ZOMBIE_CATALOG_METADATA}
+        global_definition = {k: v for k, v in candidates[0].items() if k not in ZOMBIE_CATALOG_METADATA}
+        # A matching scoped reference can point to a different definition in each package.
+        if definition == global_definition and not LOCAL_RTID_RE.search(json.dumps(definition, ensure_ascii=False)):
+            resolved[alias] = name
+    return resolved
+
+
+def load_grid_types_by_class(obb_dir: Path) -> dict[str, list[str]]:
+    classes_by_type: dict[str, set[str]] = {}
+    for path in sorted(obb_dir.glob("pkg_*_GridItemType.json")):
+        package = Package(path, load_package(path) or {})
+        for index, obj in package.all_of("GridItemType"):
+            data = package.objdata(index)
+            grid_class = pick_str(data.get("GridItemClass"))
+            if not grid_class:
+                continue
+            names = package.object_aliases(obj)
+            if name := pick_str(data.get("TypeName")):
+                names.add(name)
+            for name in names:
+                classes_by_type.setdefault(name, set()).add(grid_class)
+    types_by_class: dict[str, list[str]] = {}
+    for name, classes in sorted(classes_by_type.items()):
+        if len(classes) == 1:
+            types_by_class.setdefault(next(iter(classes)), []).append(name)
+    return types_by_class
+
 
 def extract_spawners(
-    package: Package, waves: dict[str, int], stats: Stats, sources: dict[str, list[str]]
+    package: Package, waves: dict[str, int], linked: dict[int, list[int]],
+    stats: Stats, sources: dict[str, list[str]], zombie_aliases: dict[str, str],
+    grid_types_by_class: dict[str, list[str]],
 ) -> dict[str, Any] | None:
     buckets: dict[str, Any] = {}
     for kind, cls in SPAWNER_CLASSES.items():
@@ -668,28 +813,43 @@ def extract_spawners(
             data = package.objdata(index)
             alias = package.alias(index)
             sources.setdefault("spawners", []).append(package.ref(index))
+            bound = wave_bindings(alias, waves, cls, stats, None if kind == "jittered" else linked.get(index))
             record: dict[str, Any] = {
-                "wave": wave_number(alias, waves, cls, stats),
                 "alias": alias,
             }
             for field_name in SPAWNER_FIELDS[kind]:
                 if field_name not in data:
                     continue
-                record[field_name[0].lower() + field_name[1:]] = stats.num(
-                    cls, field_name, data.get(field_name)
-                )
+                key = field_name[0].lower() + field_name[1:]
+                value = data[field_name]
+                if field_name == "GridTypes" and isinstance(value, list):
+                    record[key] = [name for item in value if (name := pick_str(item))]
+                else:
+                    record[key] = stats.num(cls, field_name, value)
             if kind == "spider" and "SpiderZombieName" in data:
                 record["spiderZombieName"] = pick_str(data["SpiderZombieName"])
+            classes = data.get("GridClassesToDestroy")
+            if kind == "gravestone" and isinstance(classes, list):
+                record["gridClassesToDestroy"] = [name for item in classes if (name := pick_str(item))]
+                record["gridTypesToDestroy"] = {
+                    name: grid_types_by_class[name] for name in record["gridClassesToDestroy"]
+                    if name in grid_types_by_class
+                }
             for key in ("Zombies", "Fishes", "GravestonePool", "SpawnPositionsPool"):
                 if key in data:
                     record[key[0].lower() + key[1:]] = _spawn_entries(cls, key, data.get(key), stats)
+            if zombie_aliases and kind != "jittered":
+                for entry in record.get("zombies", []):
+                    ref = RTID_RE.fullmatch(pick_str(entry.get("type")) or "")
+                    if ref and ref[2] in (".", "CurrentLevel") and ref[1] in zombie_aliases:
+                        entry["resolvedZombieType"] = zombie_aliases[ref[1]]
             for key in ("AdditionalPlantfood", "DynamicPlantfood", "WaveStartMessage"):
                 if key in data:
                     raw = data.get(key)
                     record[key[0].lower() + key[1:]] = (
                         pick_str(raw) if isinstance(raw, str) else stats.num(cls, key, raw)
                     )
-            records.append(record)
+            records.extend({**record, "wave": wave} for wave in bound)
         if not records:
             continue
         if kind == "jittered":
@@ -809,7 +969,8 @@ def _looks_numeric(text: str) -> bool:
 
 
 def extract_events(
-    package: Package, waves: dict[str, int], stats: Stats, sources: dict[str, list[str]]
+    package: Package, waves: dict[str, int], linked: dict[int, list[int]],
+    stats: Stats, sources: dict[str, list[str]],
 ) -> dict[str, Any] | None:
     tide: list[dict[str, Any]] = []
     for index, _obj in package.all_of(TIDE_CLS):
@@ -817,32 +978,25 @@ def extract_events(
         alias = package.alias(index)
         sources.setdefault("events", []).append(package.ref(index))
         change = data.get("TidalChange") if isinstance(data.get("TidalChange"), dict) else {}
-        tide.append(
-            {
-                "wave": wave_number(alias, waves, TIDE_CLS, stats),
-                "alias": alias,
-                "changeAmount": stats.num(TIDE_CLS, "ChangeAmount", change.get("ChangeAmount")),
-                "changeType": pick_str(change.get("ChangeType")),
-            }
-        )
+        record = {
+            "alias": alias,
+            "changeAmount": stats.num(TIDE_CLS, "ChangeAmount", change.get("ChangeAmount")),
+            "changeType": pick_str(change.get("ChangeType")),
+        }
+        tide.extend({**record, "wave": wave} for wave in wave_bindings(alias, waves, TIDE_CLS, stats, linked.get(index)))
 
     frost: list[dict[str, Any]] = []
     for index, _obj in package.all_of(FROST_CLS):
         data = package.objdata(index)
         alias = package.alias(index)
         sources.setdefault("events", []).append(package.ref(index))
-        frost.append(
-            {
-                "wave": wave_number(alias, waves, FROST_CLS, stats),
-                "alias": alias,
-                "winds": [
-                    {
-                        "direction": pick_str(raw.get("Direction")),
-                        "row": stats.num(FROST_CLS, "Winds.Row", raw.get("Row")),
-                    }
-                    for raw in dicts(data.get("Winds"))
-                ],
-            }
+        winds = [
+            {"direction": pick_str(raw.get("Direction")), "row": stats.num(FROST_CLS, "Winds.Row", raw.get("Row"))}
+            for raw in dicts(data.get("Winds"))
+        ]
+        frost.extend(
+            {"wave": wave, "alias": alias, "winds": winds}
+            for wave in wave_bindings(alias, waves, FROST_CLS, stats, linked.get(index))
         )
 
     if not tide and not frost:
@@ -1132,6 +1286,8 @@ def build(
     index = package_index if package_index is not None else index_packages(obb_dir)
     stats = Stats()
     mutator_objects_by_alias = load_mutator_objects(obb_dir)
+    global_zombie_types = load_global_zombie_types(obb_dir)
+    grid_types_by_class = load_grid_types_by_class(obb_dir)
 
     records: dict[str, dict[str, Any]] = {}
     counters: Counter = Counter()
@@ -1165,6 +1321,7 @@ def build(
             continue
         package = Package(path, doc)
         waves = package.wave_map()
+        linked = package.local_action_waves()
         sources: dict[str, list[str]] = {}
         record["source"] = {"package": path.name, "objects": sources}
 
@@ -1172,10 +1329,15 @@ def build(
         if package.one(CONVEYOR_CLS) is not None:
             counters["conveyorSeedBank"] += 1
         record["initialPlants"] = extract_initial_plants(package, stats, sources)
-        record["initialGridItems"] = extract_initial_grid_items(package, stats, sources)
+        record["initialGridItems"] = extract_initial_grid_items(
+            package, stats, sources, stage_gravestone_default(package, mutator_objects_by_alias)
+        )
         record["protectThePlant"] = extract_protect(package, stats, sources)
-        record["spawners"] = extract_spawners(package, waves, stats, sources)
-        record["events"] = extract_events(package, waves, stats, sources)
+        record["spawners"] = extract_spawners(
+            package, waves, linked, stats, sources, equivalent_zombie_aliases(package, global_zombie_types),
+            grid_types_by_class,
+        )
+        record["events"] = extract_events(package, waves, linked, stats, sources)
         record["mutators"] = extract_mutators(package, stats, sources)
         if (profile := extract_mutator_profile(package, mutator_objects_by_alias)) is not None:
             record["mutatorProfile"] = profile

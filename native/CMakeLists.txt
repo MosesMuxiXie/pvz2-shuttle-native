@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(PvZ2SHUTTLE VERSION 0.2.1 LANGUAGES CXX)
+project(PvZ2SHUTTLE VERSION 0.2.2 LANGUAGES CXX)
 
 # S7: static CRT so the shipped exe needs no vc_redist on the target machine. Every
 # dependency here is built from source in this tree (SDL3 static, SDL3_image static,
@@ -303,6 +303,8 @@ if(BUILD_TESTING)
     add_executable(news_test tests/news_test.cpp src/news.cpp)
     target_include_directories(news_test PRIVATE src)
     target_link_libraries(news_test PRIVATE nlohmann_json::nlohmann_json)
+    target_compile_definitions(news_test PRIVATE PVZ_VERSION="${PROJECT_VERSION}"
+        PVZ_DATA_VERSION="${PVZ_DATA_VERSION}")
     pvz_warnings(news_test)
     add_test(NAME news COMMAND news_test "${CMAKE_CURRENT_SOURCE_DIR}/generated" "${PVZ_TEST_TEMP}")
     set_tests_properties(news PROPERTIES TIMEOUT 60)
@@ -334,6 +336,10 @@ if(BUILD_TESTING)
     pvz_warnings(game_loop_test)
     add_test(NAME game_loop COMMAND game_loop_test "${PVZ_TEST_CONTENT}" "${PVZ_TEST_TEMP}")
     set_tests_properties(game_loop PROPERTIES TIMEOUT 300)
+
+    add_executable(campaign_audit tests/campaign_audit.cpp)
+    target_link_libraries(campaign_audit PRIVATE pvz_game_loop)
+    pvz_warnings(campaign_audit)
 
     # S5.7 runtime mechanics: plant food (buff + the six sheet-declared actions) and the 85
     # fusion recipes, plus the proof that switching them off leaves the hash untouched.
@@ -640,7 +646,8 @@ set_tests_properties(audio_device PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
     # as five. `news.cpp` is already in pvz_launcher, but compiling it here keeps the test target
     # self-contained the way `achievements_render_test` does.
     add_executable(news_render_test tests/news_test.cpp src/news.cpp)
-    target_compile_definitions(news_render_test PRIVATE PVZ_ENABLE_DESKTOP=1)
+    target_compile_definitions(news_render_test PRIVATE PVZ_ENABLE_DESKTOP=1
+        PVZ_VERSION="${PROJECT_VERSION}" PVZ_DATA_VERSION="${PVZ_DATA_VERSION}")
     target_link_libraries(news_render_test PRIVATE pvz_launcher nlohmann_json::nlohmann_json)
     pvz_warnings(news_render_test)
     add_test(NAME news_render COMMAND news_render_test "${CMAKE_CURRENT_SOURCE_DIR}/generated"

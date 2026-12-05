@@ -563,6 +563,7 @@ void testShippedRiftCanBeRetriedAndCleared(const pvz::Catalog& catalog) {
     pvz::engine::WorldOptions options;
     options.elements = true;
     options.laneVariants = true;
+    options.plantFoodCapacity = 3;
     constexpr unsigned seed = 71;
     {
         pvz::engine::World loss(catalog, level, seed, options);
@@ -583,41 +584,30 @@ void testShippedRiftCanBeRetriedAndCleared(const pvz::Catalog& catalog) {
           "a retry must start with a fresh setup and no battery from the failed attempt");
     check(!retry.mechanicUnknown().contains("mutators"),
           "the five-stage encounter and its easy battery must satisfy the two declared rules");
-    for (int row = 0; row < retry.rows(); ++row) {
-        const int back = row % 2 == 0 ? 1 : 0;
-        check(retry.plant("peashooter", row, back).empty() &&
-              retry.plant("peashooter", row, back + 2).empty(),
-              "each row must accept its starting fire support");
-        // The random initial gravestones may already occupy these defensive cells.
-        if (retry.gridItemAt(row, 4) == nullptr)
-            check(retry.plant("wallnut", row, 4).empty(), "open front cells accept a wall-nut");
-        if (retry.gridItemAt(row, 5) == nullptr)
-            check(retry.plant("sunflower", row, 5).empty(), "open front cells accept a sunflower");
-    }
-    check(retry.startLastStand(), "the retry must be playable with the normal deck");
-    const auto replace = [&](const char* plant, int row, int col) {
-        if (retry.plantAt(row, col) == nullptr && retry.gridItemAt(row, col) == nullptr &&
-            retry.cooldown(plant) <= retry.tick()) (void)retry.plant(plant, row, col);
+    const auto plantRow = [&](int row) {
+        for (int col = 0; col < retry.cols() && col < static_cast<int>(level.deck.size()); ++col) {
+            if (retry.plantAt(row, col) == nullptr) (void)retry.plant(level.deck[col], row, col);
+        }
     };
-    for (int second = 0; second < 700 && !retry.finished(); ++second) {
+    for (int row = 0; row < retry.rows(); ++row) plantRow(row);
+    check(retry.startLastStand(), "the retry must be playable with the normal deck");
+    // Refill open cells in row order so grouped storm arrivals can change which defenses
+    // need replacing without relying on one damage pattern or direct engine test attacks.
+    for (int turn = 0; turn < 1400 && !retry.finished(); ++turn) {
         while (!retry.suns().empty()) {
             check(retry.collect(retry.suns().front().id), "each available sun must be collectable");
         }
-        for (int row = 0; row < retry.rows(); ++row) {
-            const int back = row % 2 == 0 ? 1 : 0;
-            if (second >= 13 + 5 * row && (second - 13 - 5 * row) % 29 == 0)
-                replace("peashooter", row, back);
-            if (second >= 16 + 5 * row && (second - 16 - 5 * row) % 29 == 0)
-                replace("peashooter", row, back + 2);
-            if (second >= 30 + 5 * row && (second - 30 - 5 * row) % 28 == 0)
-                replace("bloomerang", row, 4);
-            if (second == 268 + 6 * row) replace("bloomerang", row, 5);
-        }
-        retry.advance(1);
+        while (!retry.plantFoodPickups().empty() &&
+               retry.collectPlantFood(retry.plantFoodPickups().front().id)) {}
+        plantRow(turn % retry.rows());
+        retry.advance(.5);
     }
     const auto& battery = retry.riftBattery();
     check(retry.status() == "won" && retry.wave() == level.waves.size() && retry.removedZombies() == 0,
-          "the retry must beat every wave and the boss through plant attacks and mowers");
+          "the retry must beat every wave and the boss through plant attacks and mowers; status=" +
+              retry.status() + ", tick=" + std::to_string(retry.tick()) + ", waves=" +
+              std::to_string(retry.wave()) +
+              ", last event=" + (retry.events().empty() ? std::string{} : retry.events().back().dump()));
     std::vector<int> stages;
     std::set<int> resolved;
     for (const auto& event : retry.events()) {
@@ -810,13 +800,15 @@ void testBossOffKeepsBaseline(const pvz::Catalog& catalog) {
     // (`spawners.dino` / `spawners.storm`), which now put zombies on the lawn over the 120 s
     // window. Its pin moved with that wiring; `beach_19` and `egypt_14` carry no special
     // spawners and kept theirs, which is exactly the check that the wiring is level-scoped.
+    // Grouped storm arrivals and their column range update the `mausoleum_40` control again.
+    // The declared durability of the gravestones also affects this level with the boss disabled.
     struct Baseline {
         const char* level;
         const char* hash;
     };
     const Baseline baselines[] = {{"beach_19", "0xd19e8983839045d1"},
                                   {"egypt_14", "0x59d4f87dd42ec2f4"},
-                                  {"mausoleum_40", "0x50b67347cf5adc08"}};
+                                  {"mausoleum_40", "0x44361ea1f0667721"}};
     pvz::engine::WorldOptions off;
     off.boss = false;
     for (const auto& baseline : baselines) {
@@ -831,7 +823,8 @@ void testBossOffKeepsBaseline(const pvz::Catalog& catalog) {
         std::snprintf(buffer, sizeof(buffer), "0x%016llx", static_cast<unsigned long long>(world.hash()));
         check(std::string(buffer) == baseline.hash,
               std::string("--boss off must reproduce the pre-boss hash for ") + baseline.level + ", got " + buffer +
-                  " want " + baseline.hash);    }
+                  " want " + baseline.hash);
+    }
     // A level without a boss marker hashes identically either way, which is what makes the
     // option safe to default on.
     const auto plain = catalog.levels.at("frontyard_1");

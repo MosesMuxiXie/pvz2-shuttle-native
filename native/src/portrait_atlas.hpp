@@ -18,16 +18,23 @@ enum class AtlasArtwork { missing, dedicated, variant };
 
 class PortraitAtlas {
   public:
-    PortraitAtlas(SDL_Renderer* renderer, const std::filesystem::path& contentRoot)
+    PortraitAtlas(SDL_Renderer* renderer, const std::filesystem::path& contentRoot,
+                  const char* file = "portraits.json")
         : renderer_(renderer), directory_(contentRoot / "visuals/reimagined") {
-        std::ifstream stream(directory_ / "portraits.json");
+        std::ifstream stream(directory_ / file);
         if (!stream) return;
         const Json manifest = Json::parse(stream, nullptr, false);
         if (!manifest.is_object() || !manifest.contains("version") || manifest["version"] != 1 ||
-            !manifest.contains("sheetSize") || !manifest["sheetSize"].is_number_integer() ||
             !manifest.contains("portraits") || !manifest["portraits"].is_object()) return;
-        extent_ = manifest.value("sheetSize", 0);
-        if (extent_ < 1 || extent_ > 4096) return;
+        const int extent = integer(manifest, "sheetSize");
+        width_ = integer(manifest, "sheetWidth", extent);
+        height_ = integer(manifest, "sheetHeight", extent);
+        if (width_ < 1 || width_ > 4096 || height_ < 1 || height_ > 4096) return;
+        if (const auto image = manifest.find("image"); image != manifest.end() && image->is_string()) {
+            const auto candidate = std::filesystem::path(image->get<std::string>());
+            if (candidate.filename() != candidate || candidate.extension() != ".png") return;
+            image_ = candidate;
+        }
         for (const auto& [id, record] : manifest["portraits"].items()) {
             if (!record.is_object() || !record.contains("rect") || !record.contains("sheet") ||
                 !record["sheet"].is_number_unsigned() ||
@@ -38,12 +45,16 @@ class PortraitAtlas {
             const SDL_FRect crop{rect[0].get<float>(), rect[1].get<float>(),
                                  rect[2].get<float>(), rect[3].get<float>()};
             const float foot = record["foot"].get<float>();
-            if (crop.x < 0 || crop.y < 0 || crop.w < 1 || crop.h < 1 || crop.x + crop.w > extent_ ||
-                crop.y + crop.h > extent_ || foot < 0 || foot > crop.w) continue;
+            if (crop.x < 0 || crop.y < 0 || crop.w < 1 || crop.h < 1 || crop.x + crop.w > width_ ||
+                crop.y + crop.h > height_ || foot < 0 || foot > crop.w ||
+                (!image_.empty() && record["sheet"] != 0)) continue;
             const auto role = record.find("artwork");
             const auto artwork = role != record.end() && *role == "dedicated"
                                      ? AtlasArtwork::dedicated : AtlasArtwork::variant;
-            frames_.emplace(id, Frame{record["sheet"].get<unsigned>(), crop, foot, artwork});
+            const auto alternate = record.find("unarmored");
+            frames_.emplace(id, Frame{record["sheet"].get<unsigned>(), crop, foot, artwork,
+                                      alternate != record.end() && alternate->is_string()
+                                          ? alternate->get<std::string>() : std::string{}});
         }
     }
 
@@ -54,6 +65,11 @@ class PortraitAtlas {
     AtlasArtwork artwork(bool plant, std::string_view id) {
         const Frame* frame = find(plant, id);
         return frame && texture(frame->sheet) && frame->visible ? frame->artwork : AtlasArtwork::missing;
+    }
+
+    std::string_view unarmoredVariant(std::string_view id) const {
+        const auto* frame = find(false, id);
+        return frame ? std::string_view(frame->unarmored) : std::string_view{};
     }
 
     bool drawFit(bool plant, std::string_view id, const SDL_FRect& box) {
@@ -83,11 +99,17 @@ class PortraitAtlas {
     }
 
   private:
+    static int integer(const Json& doc, const char* key, int fallback = 0) {
+        const auto found = doc.find(key);
+        return found != doc.end() && found->is_number_integer() ? found->get<int>() : fallback;
+    }
+
     struct Frame {
         unsigned sheet;
         SDL_FRect crop;
         float foot;
         AtlasArtwork artwork;
+        std::string unarmored;
         bool visible = false;
         SDL_FPoint head{.5f, .20f};
     };
@@ -105,8 +127,9 @@ class PortraitAtlas {
             char name[32];
             std::snprintf(name, sizeof name, "portraits-%02u.png", sheet);
             try {
-                const auto image = sdl::loadArtwork(directory_ / name);
-                if (image && image->w == extent_ && image->h == extent_) {
+                const auto path = directory_ / (image_.empty() ? std::filesystem::path{name} : image_);
+                const auto image = sdl::loadArtwork(path);
+                if (image && image->w == width_ && image->h == height_) {
                     sdl::Surface rgba(SDL_ConvertSurface(image.get(), SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface);
                     if (rgba && SDL_LockSurface(rgba.get())) {
                         for (auto& [id, frame] : frames_) {
@@ -190,7 +213,8 @@ class PortraitAtlas {
 
     SDL_Renderer* renderer_;
     std::filesystem::path directory_;
-    int extent_ = 0;
+    std::filesystem::path image_;
+    int width_ = 0, height_ = 0;
     std::map<std::string, Frame, std::less<>> frames_;
     std::map<unsigned, sdl::Texture> sheets_;
 };

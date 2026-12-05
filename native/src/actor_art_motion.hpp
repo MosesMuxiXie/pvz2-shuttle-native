@@ -9,6 +9,7 @@ namespace pvz {
 
 struct ActorArtAnchors {
     SDL_FPoint head;
+    bool integratedArmor = false;
 };
 
 inline bool drawActorArt(SDL_Renderer* renderer, SDL_Texture* texture, const SDL_FRect& crop,

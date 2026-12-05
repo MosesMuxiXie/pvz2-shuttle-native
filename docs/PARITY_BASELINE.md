@@ -640,6 +640,11 @@ desktop **38**，三项 ledger 一致，`[ok] content, build, tests and parity a
 | 2026-12-04T10:52:10Z | `battle-beach-six` | `8f70430f9ed497084c9d102feb04bb41832fc6be329e4968d6d9532be357f891` | `5481191c9ebe2110702c10f90a095886c3f6f12dfc8213a088c28b8dfcb26da6` | 统一钱包与战斗状态条，精简地图、商店、花园和活动页面文案 |
 | 2026-12-04T10:56:45Z | `almanac` | `9284c9d3c6cc876acf4ad534ee553c238f9085f35ee54335697c44d412846733` | `64d8b317b4110cec2da0891c2622867c04fcc34e21649736b443ebea4fcdabc2` | 图鉴仅保留数值、状态和可操作入口 |
 | 2026-12-04T10:56:45Z | `almanac-zombies` | `b7c75c8e4f2daf0e48c880bd8fbbfc08347b19cf3bc2c54698bb020c2a5c994c` | `495af0c62b0164554ac51d10170bbc034c3e01bb432e843eb8710c800814a11e` | 图鉴仅保留数值、状态和可操作入口 |
+| 2026-12-05T04:16:50Z | `battle-beach-six` | `5481191c9ebe2110702c10f90a095886c3f6f12dfc8213a088c28b8dfcb26da6` | `767bee15fe109eb692fe94cf6be274a4a074ef347a6a700e5235b82356695373` | 统一拾取物落点阴影与战斗障碍渲染 |
+| 2026-12-05T09:20:11Z | `battle-pirate_1` | `160ad978b471c4b274ca2eb62ccf9659031478da9ea5ecb425da1d4d577359ca` | `70a0d6737946e5d74457fff57a3808bcf9c542fc8f99ddb15897f1f6a7d3638a` | 原创战场地表、阳光、扫地车和轨道 |
+| 2026-12-05T09:20:11Z | `battle-egypt_1` | `c8c63b778eb9c926d703dd581cc7d6154410470673eb32b793d8a40eb79f8cb9` | `77f44b375bdc3d44ca6025c319d4d07449e17ed1e416acafb038127b47c24599` | 原创战场地表、阳光、扫地车和轨道 |
+| 2026-12-05T09:20:11Z | `battle-beach-six` | `767bee15fe109eb692fe94cf6be274a4a074ef347a6a700e5235b82356695373` | `72f3ef5da5b9f9c16fc41d9fd57af0161964b0166f5255097afc8611100a0401` | 原创战场地表、阳光、扫地车和轨道 |
+| 2026-12-05T10:06:01Z | `news` | `0ebed6ced01f6a454d93af9cdb31c34f6cfb629c464b756af43140aa4ecccd92` | `28c29f61ead001cdffd36ade7dec486d73aef353ad08a376041fbccc0da4f896` | 本地公告同步到 0.2.2，并在当前构建下显示新增的发行记录 |
 
 
 ## 冒烟基线变更记录
@@ -662,3 +667,10 @@ desktop **38**，三项 ledger 一致，`[ok] content, build, tests and parity a
 | 2026-12-04T10:55:33Z | `world memorytour` | `0x18cef11ac3dc5bb1` | `0xcb8c0d15fa1bd76d` | 前院开场节奏、波次推进与明确对照的僵尸速度调整 |
 | 2026-12-04T10:55:33Z | `frontyard_1 5x9` | `0x5ae9046e3d2e0528` | `0xa0b16c37167db31c` | 前院开场节奏、波次推进与明确对照的僵尸速度调整 |
 | 2026-12-04T10:55:33Z | `frontyard_1 6x10` | `0x1937dc728a709752` | `0x9f1a076d04c19a6e` | 前院开场节奏、波次推进与明确对照的僵尸速度调整 |
+| 2026-12-05T05:09:59Z | `world kongfu` | `0x343011ed61761d71` | `0xdd7026b3d844436c` | 传送入口使用配置的一基波号，与普通出怪波次同步 |
+| 2026-12-05T05:09:59Z | `world modern` | `0x3cf689da783be339` | `0x62c562fe3ea38c7c` | 传送入口使用配置的一基波号，与普通出怪波次同步 |
+| 2026-12-05T05:09:59Z | `kongfu_1 5x9` | `0x741d5fb1a7a7408f` | `0x79659222d94b8565` | 传送入口使用配置的一基波号，与普通出怪波次同步 |
+| 2026-12-05T07:51:42Z | `world dark` | `0x4e4fef1ddf0d4e5b` | `0xd485ccaca29929db` | 奖励墓碑使用 700 基础耐久，击破时发放资源 |
+| 2026-12-05T07:51:42Z | `world renai` | `0x3a45205d74d921dc` | `0xa6f8d1220d065ff8` | 奖励墓碑使用 700 基础耐久，击破时发放资源 |
+| 2026-12-05T08:18:20Z | `world dark` | `0xd485ccaca29929db` | `0x22d7518f94ffa933` | 统一普通墓碑耐久为 700，空场波次和结算统计保持原值 |
+| 2026-12-05T08:18:20Z | `world renai` | `0xa6f8d1220d065ff8` | `0x96ed6843fc94a3a0` | 统一普通墓碑耐久为 700，空场波次和结算统计保持原值 |

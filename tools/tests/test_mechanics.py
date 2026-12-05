@@ -247,6 +247,38 @@ class WaveTest(FixtureCase):
         self.assertEqual(len(unresolved), 1)
         self.assertIn("sweep1", unresolved[0]["samples"])
 
+    def test_reused_spawner_runs_on_each_referenced_wave(self) -> None:
+        self.fx.package("pkg_0020", [
+            level_def([]),
+            wave_manager([["Sweep", "Sweep"], ["Other"], ["Sweep"]]),
+            obj("DinoWaveActionProps", {"DinoRow": 2}, alias="Sweep"),
+        ])
+        rows = self.fx.build().records["w_1"]["spawners"]["dino"]
+        self.assertEqual([(r["wave"], r["dinoRow"]) for r in rows], [(1, 2), (3, 2)])
+
+    def test_ambiguous_action_alias_is_not_repeated(self) -> None:
+        self.fx.package("pkg_0020", [
+            level_def([]),
+            wave_manager([["Sweep"], ["Sweep"]]),
+            obj("DinoWaveActionProps", {"DinoRow": 1}, alias="Sweep"),
+            obj("DinoWaveActionProps", {"DinoRow": 2}, alias="Sweep"),
+        ])
+        rows = self.fx.build().records["w_1"]["spawners"]["dino"]
+        self.assertEqual([r["wave"] for r in rows], [1, 1])
+
+    def test_environment_actions_repeat_on_later_waves(self) -> None:
+        self.fx.package("pkg_0020", [
+            level_def([]),
+            wave_manager([["Tide", "Wind"], [], ["Wind", "Tide"]]),
+            obj("TidalChangeWaveActionProps", {"TidalChange": {
+                "ChangeAmount": 3, "ChangeType": "absolute",
+            }}, "Tide"),
+            obj("FrostWindWaveActionProps", {"Winds": [{"Direction": "left", "Row": 1}]}, "Wind"),
+        ])
+        events = self.fx.build().records["w_1"]["events"]
+        self.assertEqual([row["wave"] for row in events["tide"]], [1, 3])
+        self.assertEqual([row["wave"] for row in events["frost"]], [1, 3])
+
 
 # --------------------------------------------------------------------------- #
 # 各机制形状
@@ -254,6 +286,82 @@ class WaveTest(FixtureCase):
 
 
 class MechanicShapeTest(FixtureCase):
+    def test_gravestone_action_resolves_declared_grid_classes(self) -> None:
+        (self.fx.obb / "pkg_0022_GridItemType.json").write_text(json.dumps({
+            "objects": [
+                obj("GridItemType", {"TypeName": "marker", "GridItemClass": "Marker"}, "markerAlias"),
+                obj("GridItemType", {"TypeName": "barrier", "GridItemClass": "Barrier"}),
+                obj("GridItemType", {"TypeName": "changed", "GridItemClass": "Marker"}),
+                obj("GridItemType", {"TypeName": "changed", "GridItemClass": "Other"}),
+            ],
+        }), encoding="utf-8")
+        self.fx.level("demo_1", "pkg_0100")
+        self.fx.package("pkg_0100", [
+            level_def([]),
+            wave_manager([[], ["Clear"]]),
+            obj("SpawnGravestonesWaveActionProps", {"GridClassesToDestroy": ["Marker", "Missing"]}, "Clear"),
+        ])
+        action = self.fx.build().records["demo_1"]["spawners"]["gravestone"][0]
+        self.assertEqual(action["wave"], 2)
+        self.assertEqual(action["gridClassesToDestroy"], ["Marker", "Missing"])
+        self.assertEqual(action["gridTypesToDestroy"], {"Marker": ["marker", "markerAlias"]})
+
+    def test_local_spawner_alias_resolves_only_to_equivalent_zombie(self) -> None:
+        enemy = {
+            "TypeName": "walker",
+            "ZombieClass": "ZombieBasic",
+            "Properties": "RTID(WalkerDefault@ZombieProperties)",
+        }
+        other = {
+            "TypeName": "scout",
+            "ZombieClass": "ZombieBasic",
+            "Properties": "RTID(ScoutDefault@.)",
+        }
+        (self.fx.obb / "pkg_0021_ZombieType.json").write_text(json.dumps({
+            "objects": [obj("ZombieType", enemy, "walker"), obj("ZombieType", other, "scout")],
+        }), encoding="utf-8")
+        self.fx.level("demo_1", "pkg_0100")
+        self.fx.package("pkg_0100", [
+            level_def([]),
+            wave_manager([["Rise"]]),
+            obj("ZombieType", enemy, "same"),
+            obj("ZombieType", enemy | {"Properties": "RTID(Custom@.)"}, "custom"),
+            obj("ZombieType", enemy, "dupe"),
+            obj("ZombieType", enemy, "dupe"),
+            obj("ZombieType", other, "localProperties"),
+            obj("InitialGridItemProperties", {}, "tile"),
+            obj("SpawnZombiesFromGroundSpawnerProps", {
+                "Zombies": [
+                    {"Type": "RTID(same@.)", "Row": 2},
+                    {"Type": "RTID(same@CurrentLevel)"},
+                    {"Type": "RTID(custom@.)"},
+                    {"Type": "RTID(dupe@.)"},
+                    {"Type": "RTID(localProperties@.)"},
+                    {"Type": "RTID(tile@.)"},
+                    {"Type": "RTID(walker@ZombieTypes)"},
+                ],
+            }, "Rise"),
+        ])
+        rows = self.fx.build().records["demo_1"]["spawners"]["ground"][0]["zombies"]
+        self.assertEqual(rows[0], {"type": "RTID(same@.)", "row": 2, "resolvedZombieType": "walker"})
+        self.assertEqual(rows[1], {"type": "RTID(same@CurrentLevel)", "resolvedZombieType": "walker"})
+        self.assertTrue(all("resolvedZombieType" not in row for row in rows[2:]))
+
+    def test_grid_spawner_keeps_source_types(self) -> None:
+        self.fx.level("demo_1", "pkg_0100")
+        self.fx.package("pkg_0100", [
+            level_def([]),
+            wave_manager([["Rise"]]),
+            obj("SpawnZombiesFromGridItemSpawnerProps", {
+                "GridTypes": ["RTID(stone@GridItemTypes)", "RTID(beacon@GridItemTypes)"],
+                "SuppressActionIfNoGridItemsFound": True,
+                "Zombies": [{"Type": "RTID(walker@ZombieTypes)"}],
+            }, "Rise"),
+        ])
+        row = self.fx.build().records["demo_1"]["spawners"]["grid"][0]
+        self.assertEqual(row["gridTypes"], ["RTID(stone@GridItemTypes)", "RTID(beacon@GridItemTypes)"])
+        self.assertTrue(row["suppressActionIfNoGridItemsFound"])
+
     def test_mutator_goals_keep_their_thresholds_and_filters(self) -> None:
         self.fx.level("demo_1", "pkg_0100")
         self.fx.package("pkg_0100", [
@@ -360,6 +468,47 @@ class MechanicShapeTest(FixtureCase):
         self.assertEqual(body["gravestoneCount"], 5)
         self.assertEqual(body["forceSpawn"][0]["gridX"], 4)
         self.assertEqual(inv.counts["withGravestones"], 1)
+
+    def test_gravestones_use_the_referenced_stage_default(self) -> None:
+        self.fx.level("test_1", "pkg_0031")
+        (self.fx.obb / "pkg_0100_DisableSkipLevelModuleProperties.json").write_text(
+            json.dumps({"objects": [obj("StageModuleProperties", {
+                "GravestoneDefaultTypeName": "test_grave",
+            }, alias="TestStage")]}), encoding="utf-8"
+        )
+        self.fx.package("pkg_0031", [
+            obj("LevelDefinition", {
+                "StageModule": "RTID(TestStage@LevelModules)",
+                "Modules": ["RTID(Gravestones@CurrentLevel)", "RTID(Puddles@CurrentLevel)"],
+            }),
+            obj("GravestoneProperties", {"ForceSpawnData": [
+                {"GridX": 1, "GridY": 1},
+                {"GridX": 2, "GridY": 3, "TypeName": "test_bonus_grave"},
+            ]}, alias="Gravestones"),
+            obj("GravestoneProperties", {"ForceSpawnData": [
+                {"GridX": 3, "GridY": 1},
+            ]}, alias="Puddles"),
+        ])
+        result = self.fx.build().records["test_1"]["initialGridItems"]["gravestones"]["objects"]
+        graves, puddles = result
+        self.assertEqual(graves.get("defaultType"), "test_grave")
+        self.assertEqual([cell["type"] for cell in graves["forceSpawn"]], [None, "test_bonus_grave"])
+        self.assertNotIn("defaultType", puddles)
+
+    def test_gravestones_use_unique_local_stage_default(self) -> None:
+        self.fx.level("test_1", "pkg_0031")
+        for namespace in (".", "CurrentLevel"):
+            with self.subTest(namespace=namespace):
+                self.fx.package("pkg_0031", [
+                    obj("LevelDefinition", {
+                        "StageModule": f"RTID(LocalStage@{namespace})",
+                        "Modules": ["RTID(Gravestones@CurrentLevel)"],
+                    }),
+                    obj("StageModuleProperties", {"GravestoneDefaultTypeName": "local_grave"}, "LocalStage"),
+                    obj("GravestoneProperties", {"ForceSpawnData": [{"GridX": 1, "GridY": 2}]}, "Gravestones"),
+                ])
+                entry = self.fx.build().records["test_1"]["initialGridItems"]["gravestones"]["objects"][0]
+                self.assertEqual(entry.get("defaultType"), "local_grave")
 
     def test_protect_the_plant_payload(self) -> None:
         self.fx.level("pt_1", "pkg_0032")

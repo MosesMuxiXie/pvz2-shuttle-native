@@ -14,7 +14,47 @@ double splashDamageOf(const ShotEntity& shot) {
     return shot.damage * tuning::kSplashNeighbourFactor;
 }
 
+bool hitsGraves(Trajectory trajectory, int pierce, double splash) {
+    return trajectory == Trajectory::straight && pierce <= 0 && splash <= 0;
+}
+
+struct GraveContact {
+    const GridItemEntity* item = nullptr;
+    double x = 0;
+};
+
+GraveContact firstGraveContact(const World& world, int row, double low, double high, bool forward) {
+    // The Standard Gravestone sheet narrows the cell-wide hit rectangle by 30 px.
+    constexpr double halfWidth = .35;
+    GraveContact first;
+    for (const auto& item : world.gridItems()) {
+        if (!item.alive || item.row != row || !item.type.starts_with("gravestone")) continue;
+        const double center = world.centerOf(item.col);
+        if (center + halfWidth < low || center - halfWidth > high) continue;
+        const double edge = forward ? std::max(low, center - halfWidth) : std::min(high, center + halfWidth);
+        if (first.item == nullptr || (forward ? edge < first.x : edge > first.x)) first = {&item, edge};
+    }
+    return first;
+}
+
+void emitImpact(World& world, const ShotEntity& shot, const char* target, EntityId id, double x) {
+    // The shot can be reaped this tick. Preserve its flight and appearance for the impact cue.
+    world.emitEffect("shot_hit", Json{{"shot", shot.id}, {target, id}, {"row", shot.row}, {"x", x},
+                                     {"projectile", shot.projectileType}, {"trajectory", shot.trajectory},
+                                     {"launchX", shot.launchX}, {"launchYRows", shot.launchYRows},
+                                     {"landX", shot.landX}, {"damage", shot.damage}, {"element", shot.element}});
+}
+
 } // namespace
+
+bool hasGraveTarget(const World& world, int row, double launchX, std::string_view projectile,
+                    int pierce, double splash) {
+    if (world.gridItems().empty()) return false;
+    const auto* spec = world.options().projectiles ? ProjectileTable::shared().find(projectile) : nullptr;
+    if (spec != nullptr && (spec->hasSplash || (spec->hasPierce && spec->pierceHits > 0))) return false;
+    if (!hitsGraves(spec ? spec->trajectory : Trajectory::straight, pierce, splash)) return false;
+    return firstGraveContact(world, row, launchX, static_cast<double>(world.cols()), true).item != nullptr;
+}
 
 void stepShots(World& world) {
     const double dt = tuning::kStepSeconds;
@@ -54,6 +94,20 @@ void stepShots(World& world) {
             const double second = distance(b);
             return first == second ? a->id < b->id : first < second;
         });
+        if (hitsGraves(shot.trajectory, shot.pierce, shot.splash) && shot.hitZombies.empty()) {
+            const bool forward = shot.x >= previousX;
+            const auto grave = firstGraveContact(world, shot.row, low, high, forward);
+            const bool graveFirst = targets.empty() || (forward
+                ? grave.x <= std::max(low, targets.front()->x - shot.hitRadius)
+                : grave.x >= std::min(high, targets.front()->x + shot.hitRadius));
+            if (grave.item != nullptr && graveFirst) {
+                auto* item = world.gridItemAt(grave.item->row, grave.item->col);
+                world.damageGridItem(*item, shot.damage);
+                emitImpact(world, shot, "gridItem", item->id, grave.x);
+                shot.alive = false;
+                continue;
+            }
+        }
         for (auto* zombie : targets) {
             if (!shot.alive) break;
             if (!zombie->alive) continue;
@@ -61,11 +115,7 @@ void stepShots(World& world) {
                                              std::min(high, zombie->x + shot.hitRadius));
             world.strikeZombie(zombie->id, shot.damage, shot.element);
             world.applyZombieConditions(*zombie, shot.conditions);
-            // Presentation-only hook (T38 audio): name the hit so a sound can follow it.
-            world.emitEffect("shot_hit",
-                                 Json{{"shot", shot.id}, {"zombie", zombie->id},
-                                      {"row", shot.row}, {"x", impactX},
-                                      {"damage", shot.damage}, {"element", shot.element}});
+            emitImpact(world, shot, "zombie", zombie->id, impactX);
             if (shot.splash > 0) {
                 const int rows = world.rows();
                 const int splashRow = shot.row;

@@ -51,6 +51,7 @@ struct WaveDefinition {
 struct WavePacing {
     double minimumGapSeconds;
     double remainingHealthRatio;
+    std::optional<double> remainingHealthRatioMax = std::nullopt;
 };
 struct LevelDefinition {
     std::string id, world, title;

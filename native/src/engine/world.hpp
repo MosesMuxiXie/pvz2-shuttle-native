@@ -451,6 +451,7 @@ class World {
     /// is behind it and is not a target.
     ZombieEntity* firstZombieAhead(int row, double from, double range);
     void damagePlant(EntityId id, double amount);
+    void damageGridItem(GridItemEntity& item, double amount);
     // `countsAsKill` keeps lawn-mower kills out of `killed()`, which is the plants'
     // score: with an unconditional increment a 26-world smoke showed
     // `killed == mowerKills` everywhere, i.e. nothing died to a plant.
@@ -464,6 +465,7 @@ class World {
     EntityId spawnShot(int row, double x, double damage, const std::string& projectileType,
                        int pierce = 0, double splash = 0, ZombieConditions conditions = {}, EntityId owner = 0);
     EntityId spawnSun(double x, int row, int value, bool producedByPlant = false);
+    bool dropPlantFood(int row, double x, bool scheduled = false);
     void applyZombieCondition(ZombieEntity& zombie, std::string_view kind, double seconds);
     void applyZombieConditions(ZombieEntity& zombie, const ZombieConditions& conditions);
     bool moldAt(int row, int col) const;
@@ -497,7 +499,6 @@ class World {
     double levelDamage(const std::string& type, double current) const;
 
   private:
-    void dropPlantFood(int row, double x, bool scheduled = false);
     void dropWavePlantFood(int wave);
     void applyGardenBoost(const PlantEntity& plant);
 
@@ -569,7 +570,7 @@ class World {
     /// wave schedule of the level it happens in).
     int spawnerRowFor(const SpawnerRow& row);
     /// The column a spawner row lands on, in grid units (`centerOf` of the band's far column).
-    double spawnerColumnFor(const SpawnerRow& row) const;
+    double spawnerColumnFor(const SpawnerRow& row);
     // Vaulting lives next to eating, not in the family hook: this loop resolves eating
     // first, so a pole vaulter that was handed a plant to chew would never vault it.
     bool tryVault(ZombieEntity& zombie);
@@ -603,7 +604,6 @@ class World {
     /// Put one grid item on the lawn unless the cell is taken. Returns 0 when it was skipped.
     EntityId addGridItem(const std::string& type, int row, int col);
     /// Damage a grid item the way a hit damages a zombie: a gravestone breaks, a puddle dries up.
-    void damageGridItem(GridItemEntity& item, double amount);
     /// Gravestone drops declared for the wave that just spawned (`spawners.gravestone`).
     void spawnGravestonesForWave(std::size_t wave);
     /// Deal the conveyor's hand up to `kConveyorHandSize`, weighted by the sheet's slot weights.
@@ -794,6 +794,7 @@ class World {
     std::size_t railMoved_ = 0, railHits_ = 0;
     Director director_;
     std::vector<double> waveInitialHealth_;
+    std::vector<double> waveHealthThresholds_;
     Json events_ = Json::array();
 };
 

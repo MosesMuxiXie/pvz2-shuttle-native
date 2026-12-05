@@ -1,5 +1,6 @@
 #include "standalone_arcade_view.hpp"
 #include "audio/audio_runtime.hpp"
+#include "battle_art.hpp"
 
 #include "projectile_art.hpp"
 #include "reimagined_ui.hpp"
@@ -191,12 +192,13 @@ void cellMarks(SDL_Renderer* renderer, TextRenderer& text, const ArcadeCell& val
 
 void draw(SDL_Renderer* renderer, TextRenderer& text, ArcadeMode mode, const ArcadeRound& game,
           const ArcadeSnapshot& board, const BoardGeometry& layout, int cursor, bool started,
-          const ArcadeModifiers& modifiers, reimagined::Skin& skin) {
+          const ArcadeModifiers& modifiers, reimagined::Skin& skin, const BattleArtwork& art) {
     const auto& theme = themeFor(mode);
     using reimagined::Material;
     const bool shoreline = modifiers.tide && mode == ArcadeMode::bank;
     sdl::beginFrame(renderer);
     fill(renderer, {0, 0, 1280, 720}, theme.page);
+    paintBattleTerrain(renderer, art, {0, 0, 1280, 720}, {126, 136, 139, 112});
     reimagined::glow(renderer, 830, 157, 770, 480, reimagined::mix(theme.accent, theme.page, .57f));
     skin.band({40, 27, 1199, 104});
     reimagined::title(text, 65, 41, 40, theme.title);
@@ -220,6 +222,12 @@ void draw(SDL_Renderer* renderer, TextRenderer& text, ArcadeMode mode, const Arc
             value.face == ArcadeFace::choice ? Material::bronze :
             value.face == ArcadeFace::secured ? Material::leaf : ground;
         skin.face(rect, material, .8f);
+        if (!launchCell && value.face != ArcadeFace::secured) {
+            const SDL_FRect surface{rect.x + 4, rect.y + 4, rect.w - 8, rect.h - 8};
+            paintBattleTerrain(renderer, art, surface,
+                               shoreline && col < board.tideColumn ? SDL_Color{246, 235, 202, 117}
+                                                                  : SDL_Color{160, 185, 187, 69});
+        }
         if (col == board.tideColumn) {
             tideStrip(renderer, rect, static_cast<float>(game.tick() % 240) * std::numbers::pi_v<float> / 120.f);
             text.drawCentered(rect.x + rect.w * .5f, rect.y + rect.h - 21, 16, cream,
@@ -315,11 +323,12 @@ void savePreview(SDL_Renderer* renderer, const std::filesystem::path& path) {
 ArcadeViewResult runStandaloneArcadeView(const std::filesystem::path& assetRoot, ArcadeMode mode,
                                         std::uint32_t seed, int levelIndex,
                                         const std::filesystem::path& preview, ArcadeModifiers modifiers,
-                                        const std::string& musicWorld) {
+                                        const std::string& musicWorld, const std::filesystem::path& contentRoot) {
     sdl::Display display(!preview.empty(), themeFor(mode).title);
     auto* renderer = display.renderer.get();
     TextRenderer text(renderer, assetRoot / "ui/font_zh.ttc");
     reimagined::Skin skin(renderer);
+    const auto artwork = loadBattleArtwork(renderer, contentRoot / "visuals", musicWorld);
     ArcadeRound game(mode, seed, levelIndex, modifiers);
     const auto initial = game.snapshot();
     const auto layout = geometry(mode, initial);
@@ -327,7 +336,7 @@ ArcadeViewResult runStandaloneArcadeView(const std::filesystem::path& assetRoot,
     int col = 0;
     bool started = false;
     if (!preview.empty()) {
-        draw(renderer, text, mode, game, initial, layout, 0, false, modifiers, skin);
+        draw(renderer, text, mode, game, initial, layout, 0, false, modifiers, skin, artwork);
         savePreview(renderer, preview);
         return {};
     }
@@ -391,7 +400,8 @@ ArcadeViewResult runStandaloneArcadeView(const std::filesystem::path& assetRoot,
             }
         }
         last = now;
-        draw(renderer, text, mode, game, game.snapshot(), layout, row * initial.columns + col, started, modifiers, skin);
+        draw(renderer, text, mode, game, game.snapshot(), layout, row * initial.columns + col, started,
+             modifiers, skin, artwork);
         sdl::present(renderer, "present arcade");
         SDL_Delay(10);
     }

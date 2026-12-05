@@ -1,5 +1,6 @@
 #include "registry.hpp"
 #include "content/model.hpp"
+#include "projectile.hpp"
 #include "tuning.hpp"
 #include "world.hpp"
 #include <array>
@@ -197,14 +198,17 @@ void familyShoot(World& world, EntityId id) {
     p->actionTimer += actionStep(*p);
     if (p->actionTimer + 1e-9 < interval) return;
     const double centre = world.centerOf(p->col);
-    if (!world.firstZombieAhead(p->row, centre, static_cast<double>(world.cols()))) return;
-    p->actionTimer = 0;
+    const bool seesZombie = world.firstZombieAhead(p->row, centre, static_cast<double>(world.cols())) != nullptr;
+    if (!seesZombie && world.gridItems().empty()) return;
     // S5.9: prefer the sheet's projectile id (what the shot table is keyed by); the plant id is the
     // old fallback and simply resolves to the global constants.
     const std::string type = action && action->projectile ? action->projectile->name : (def ? def->id : p->type);
-    world.spawnShot(p->row, centre + spawnOffsetOf(action, tuning::kShotStartOffsetCols),
-                    damageOf(world, *p, action, kShotDamage), type,
-                    static_cast<int>(param(*p, catalog, "pierce", 0)), def ? def->raw.value("splash", 0.0) : 0.0,
+    const double launchX = centre + spawnOffsetOf(action, tuning::kShotStartOffsetCols);
+    const int pierce = static_cast<int>(param(*p, catalog, "pierce", 0));
+    const double splash = def ? def->raw.value("splash", 0.0) : 0.0;
+    if (!seesZombie && !hasGraveTarget(world, p->row, launchX, type, pierce, splash)) return;
+    p->actionTimer = 0;
+    world.spawnShot(p->row, launchX, damageOf(world, *p, action, kShotDamage), type, pierce, splash,
                     ZombieConditions{.chill = def ? def->raw.value("slow", 0.0) : 0.0}, p->id);
 }
 

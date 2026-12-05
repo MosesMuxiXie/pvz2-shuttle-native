@@ -80,7 +80,9 @@ Script loadScript(const std::filesystem::path& path) {
     return parseScript(Json::parse(buffer.str()));
 }
 
-void applyInputs(World& world, const Script& script, std::size_t& cursor) {
+namespace {
+
+void applyInputs(World& world, const Script& script, std::size_t& cursor, ReplayStats& stats) {
     while (cursor < script.inputs.size() && script.inputs[cursor].tick <= world.tick()) {
         const auto& input = script.inputs[cursor++];
         // An input meant for an earlier tick still gets applied (dropping a click is
@@ -91,18 +93,25 @@ void applyInputs(World& world, const Script& script, std::size_t& cursor) {
         if (input.op == "plant") {
             const auto error = world.plant(input.type, input.row, input.col);
             if (!error.empty()) {
+                ++stats.rejected;
                 world.event("input_rejected", Json{{"op", "plant"}, {"type", input.type}, {"row", input.row},
                                                    {"col", input.col}, {"reason", error}});
+            } else {
+                ++stats.planted;
             }
         } else if (input.op == "start_last_stand") {
-            if (!world.startLastStand()) world.event("input_rejected", Json{{"op", input.op}});
+            if (!world.startLastStand()) {
+                ++stats.rejected;
+                world.event("input_rejected", Json{{"op", input.op}});
+            }
         } else if (input.op == "shovel") {
-            world.shovel(input.row, input.col);
+            if (world.shovel(input.row, input.col)) ++stats.shoveled;
+            else ++stats.rejected;
         } else if (input.op == "collect") {
             if (input.id == 0) {
-                for (const auto& sun : world.suns()) world.collect(sun.id);
-            } else {
-                world.collect(input.id);
+                while (!world.suns().empty() && world.collect(world.suns().front().id)) ++stats.collected;
+            } else if (world.collect(input.id)) {
+                ++stats.collected;
             }
         } else if (input.op == "spawn") {
             world.spawnZombie(input.type, input.row);
@@ -110,27 +119,34 @@ void applyInputs(World& world, const Script& script, std::size_t& cursor) {
             // S5.7: plant food exists in the world but a replay had no way to trigger it,
             // which made the feature unreachable from every non-SDL path.
             if (!world.feed(input.id)) {
+                ++stats.rejected;
                 world.event("input_rejected", Json{{"op", "feed"}, {"id", input.id}, {"reason", "feed refused"}});
             }
         } else if (input.op == "fuse") {
             if (!world.tryFuse(input.id, input.id2)) {
+                ++stats.rejected;
                 world.event("input_rejected", Json{{"op", "fuse"}, {"id", input.id}, {"id2", input.id2},
                                                    {"reason", "fusion refused"}});
             }
         } else {
+            ++stats.rejected;
             world.event("input_rejected", Json{{"op", input.op}, {"reason", "unknown op"}});
         }
     }
 }
 
-void runScript(World& world, const Script& script, double seconds) {
+} // namespace
+
+ReplayStats runScript(World& world, const Script& script, double seconds) {
+    ReplayStats stats;
     std::size_t cursor = 0;
     const auto limit = static_cast<std::uint64_t>(seconds / World::stepSeconds + 0.5);
     while (!world.finished() && world.tick() < limit) {
-        applyInputs(world, script, cursor);
+        applyInputs(world, script, cursor, stats);
         world.step();
     }
-    applyInputs(world, script, cursor);
+    applyInputs(world, script, cursor, stats);
+    return stats;
 }
 
 Json summarize(const World& world) {

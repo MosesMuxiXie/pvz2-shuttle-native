@@ -13,7 +13,7 @@
 | OBB Wwise 音轨（21 首） | PopCap / EA / SHUTTLE | 从 OBB 提取，版权归原权利人 |
 | PvZ2 Fandom 维基曲目（19 首） | PopCap / EA；维基页面由社区整理 | 版权归原权利人 |
 
-历史 Python 发行包使用了上述素材。0.2.1 原生预览包包含运行数据、项目原创插画与开放字体。`packaging/audio/` 内的配乐与音效由项目的 `tools/compose_release_audio.py` 从音符和合成波形生成，项目按 MIT 许可分发这些原创录音。额外美术和音频可从用户的本地素材目录读取。
+历史 Python 发行包使用了上述素材。0.2.2 原生预览包包含运行数据、项目原创插画与开放字体。`packaging/audio/` 内的配乐与音效由项目的 `tools/compose_release_audio.py` 从音符和合成波形生成，项目按 MIT 许可分发这些原创录音。额外美术和音频可从用户的本地素材目录读取。
 详见 `docs/LEGAL.md`。
 
 ## 2. 运行时与工具（未随仓库分发，仅构建/运行时依赖）

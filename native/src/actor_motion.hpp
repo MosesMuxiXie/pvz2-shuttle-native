@@ -125,11 +125,12 @@ class ActorMotion {
     float swing_ = 0, breath_ = 0;
 };
 
+// y interpolates from the actor's head to the lawn at the release location.
 struct EquipmentFall { float x, y, angle; };
 
 inline EquipmentFall equipmentFall(float elapsed, bool metal) {
-    const float t = std::clamp(elapsed, 0.f, 1.f);
-    return {(metal ? .26f : .43f) * t, t * ((metal ? .67f : .54f) * t - .28f),
+    const float t = std::clamp(elapsed / (metal ? .68f : .83f), 0.f, 1.f);
+    return {(metal ? .26f : .43f) * t, t * t - .33f * t * (1 - t),
             (metal ? 2.8f : 5.1f) * t};
 }
 

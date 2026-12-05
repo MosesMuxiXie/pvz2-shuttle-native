@@ -156,6 +156,11 @@ int main(int argc, char** argv) {
         fails("negative sun", [](auto& f) { f.level["sun"] = -1; }, "sun", "yard_1.json");
         fails("negative delay", [](auto& f) { f.level["waves"][0]["delay"] = -1; }, "delay", "yard_1.json");
         fails(
+            "inverted wave threshold range", [](auto& f) {
+                f.level["wave_pacing"] = {{"minimum_gap_seconds", 5.0}, {"remaining_health_ratio", 0.6},
+                                          {"remaining_health_ratio_max", 0.4}};
+            }, "remaining_health_ratio_max", "yard_1.json");
+        fails(
             "invalid row", [](auto& f) { f.level["waves"][0]["zombies"][0]["row"] = 5; }, "row",
             "yard_1.json");
         fails("invalid flag", [](auto& f) { f.level["waves"][0]["flag"] = "false"; }, "flag", "yard_1.json");

@@ -1,4 +1,5 @@
 #include "battle_view.hpp"
+#include "battle_art.hpp"
 #include "actor_view.hpp"
 #include "assets.hpp"
 #include "audio/audio_runtime.hpp"
@@ -10,7 +11,6 @@
 #include "battle_setup.hpp"
 #include "drag_plant.hpp"    // T50: drag-to-plant state machine (SDL-free, unit tested)
 #include "engine/armor.hpp"  // S5.11: armor layer -> gear armature
-#include "engine/spawn_offsets.hpp" // C4: SpawnOffset.y -> projectile draw height
 #include "loc.hpp"
 #include "projectile_art.hpp"
 #include "reimagined_ui.hpp"
@@ -21,6 +21,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <optional>
@@ -40,6 +41,7 @@ constexpr SDL_FRect kTidePumpButton{18, 112, 144, 34};
 constexpr std::uint64_t kAttackTicks = 18;
 constexpr float kPoseFadeTicks = 5;
 constexpr std::uint64_t kExitTicks = 22;
+constexpr std::uint64_t kPickupTossTicks = 24;
 enum class LawnTool { none, food, fusion, ice, gust, shock };
 struct ToolButton {
     LawnTool tool;
@@ -72,8 +74,11 @@ const SDL_Color leaf{126, 196, 108, 255};
 const SDL_Color gold{255, 214, 92, 255};
 constexpr SDL_FRect kSunHudIcon{19, 24, 54, 54};
 
-struct VisibleSun {
+enum class PickupKind { sun, energyLeaf };
+
+struct VisiblePickup {
     engine::EntityId id;
+    PickupKind kind;
     SDL_FPoint center;
     float radius;
 
@@ -85,9 +90,16 @@ struct VisibleSun {
     }
 };
 
-struct CollectedSun {
+struct CollectedPickup {
+    PickupKind kind;
     SDL_FPoint origin;
+    float radius;
     std::uint64_t tick;
+};
+
+struct ArmorDropOrigin {
+    SDL_FPoint head;
+    float groundY;
 };
 
 enum class BossEffect { shell, flame, beam, wind, frost, water, movement, leap, drop, portal, supply, rally };
@@ -233,6 +245,26 @@ SDL_Color projectileTint(std::string_view element, std::string_view attack = {})
     return {161, 232, 95, 255};
 }
 
+struct ShotFlight {
+    engine::Trajectory trajectory;
+    float row, launchX, launchYRows, landX;
+
+    bool lobbed() const {
+        return trajectory == engine::Trajectory::arc || trajectory == engine::Trajectory::drop;
+    }
+
+    float heightAt(float column, float boardY, float cellH, float top, float bottom) const {
+        const float laneY = boardY + (row + .62f) * cellH;
+        const float muzzle = std::clamp(laneY + launchYRows * cellH - 24.f, top, bottom);
+        if (!lobbed()) return muzzle;
+        const float phase = std::clamp((column - launchX) / std::max(.01f, landX - launchX), 0.f, 1.f);
+        const float arc = trajectory == engine::Trajectory::drop
+            ? cellH * 1.25f * (1 - phase * phase)
+            : cellH * 2.4f * phase * (1 - phase);
+        return std::max(top, std::lerp(muzzle, laneY, phase) - arc);
+    }
+};
+
 void impactFlare(SDL_Renderer* r, float x, float y, float progress, float spread, SDL_Color tint) {
     tint.a = static_cast<Uint8>(220 * (1 - progress));
     const float radius = spread * (.25f + .75f * progress);
@@ -264,6 +296,18 @@ void bossPanel(SDL_Renderer* renderer, const std::array<SDL_FPoint, N>& points, 
     }
     sdl::require(SDL_RenderGeometry(renderer, nullptr, vertices.data(), static_cast<int>(N),
                                    indices.data(), static_cast<int>(indices.size())), "draw boss panel");
+}
+
+void drawEnergyLeaf(SDL_Renderer* renderer, SDL_FPoint center, float radius) {
+    const auto point = [&](float x, float y) { return SDL_FPoint{center.x + x * radius, center.y + y * radius}; };
+    reimagined::glow(renderer, center.x, center.y, radius * 1.55f, radius * 1.55f, {135, 226, 120, 80});
+    circle(renderer, center.x, center.y, static_cast<int>(radius), {20, 45, 31, 255});
+    circle(renderer, center.x, center.y - radius * .06f, static_cast<int>(radius * .83f), {78, 146, 82, 255});
+    bossPanel(renderer, std::array{point(-.66f, .34f), point(-.52f, -.26f), point(-.02f, -.55f),
+                                   point(.65f, -.65f), point(.44f, .03f), point(.07f, .42f)}, {156, 233, 128, 255});
+    bossPanel(renderer, std::array{point(-.66f, .34f), point(.56f, -.55f), point(.22f, -.05f),
+                                   point(-.25f, .35f)}, {205, 246, 148, 255});
+    cueLine(renderer, point(-.70f, .51f), point(.31f, -.31f), {51, 108, 66, 255});
 }
 
 void drawFallbackGear(SDL_Renderer* renderer, SDL_FPoint center, float size, float angle,
@@ -461,18 +505,6 @@ std::string reportOnce(std::set<std::string>& reported, std::string message) {
     return message;
 }
 
-sdl::Texture loadSupplement(SDL_Renderer* renderer, const std::filesystem::path& file) {
-    std::error_code error;
-    if (std::filesystem::is_regular_file(file, error)) {
-        try {
-            return sdl::texture(renderer, file);
-        } catch (const std::exception& failure) {
-            std::fprintf(stderr, "warning: %s\n", failure.what());
-        }
-    }
-    return sdl::Texture(nullptr, SDL_DestroyTexture);
-}
-
 bool drawSupplement(SDL_Renderer* renderer, SDL_Texture* texture, const SDL_FRect& source,
                     const ActorPose& pose, float width, float angle = 0) {
     if (texture == nullptr) return false;
@@ -612,16 +644,23 @@ struct LawnArt {
 };
 
 LawnArt loadLawn(SDL_Renderer* renderer, const std::filesystem::path& assetRoot,
-                 const LevelDefinition& level, const Catalog& catalog) {
+                 const LevelDefinition& level, const Catalog& catalog, const BattleArtwork& art) {
     const auto visuals = level.file.parent_path().parent_path() / "visuals";
+    const bool hasInterface = std::filesystem::is_regular_file(assetRoot / "ui/font_zh.ttc");
+    if (hasInterface && !art.plate.empty()) {
+        if (auto painted = loadBattleTexture(renderer, visuals / art.plate))
+            return LawnArt{std::move(painted), "visuals/" + art.plate};
+    }
     if (level.world == "pirate") {
-        if (auto art = loadSupplement(renderer, visuals / "harbor.png"))
+        if (auto art = loadBattleTexture(renderer, visuals / "harbor.png"))
             return LawnArt{std::move(art), "visuals/harbor.png"};
     }
     if (level.world == "beach") {
-        if (auto art = loadSupplement(renderer, visuals / "reimagined-shore.png"))
+        if (auto art = loadBattleTexture(renderer, visuals / "reimagined-shore.png"))
             return LawnArt{std::move(art), "visuals/reimagined-shore.png"};
     }
+    if (hasInterface && art.ground)
+        return LawnArt{sdl::Texture(nullptr, SDL_DestroyTexture), "visuals/battle-terrain.png"};
     std::string relative = "lawn/frontyard.png";
     const auto world = catalog.worlds.find(level.world);
     if (world != catalog.worlds.end() && !world->second.lawn.empty())
@@ -659,14 +698,17 @@ class BattleScene {
                 bool headless, const char* title, std::uint32_t seed, const engine::WorldOptions& options = {})
         : catalog_(catalog), level_(level), worldOptions_(options),
           world_(std::make_unique<engine::World>(catalog, level, seed, worldOptions_)),
-          seed_(seed), display_(headless, title), skin_(display_.renderer.get()),
-          lawn_(loadLawn(display_.renderer.get(), assetRoot, level, catalog)),
-          sunArt_(loadSupplement(display_.renderer.get(), assetRoot / "ui/sun.png")),
-          standbyArt_(loadSupplement(display_.renderer.get(), level.file.parent_path().parent_path() /
+          seed_(seed), auditArtwork_(headless), display_(headless, title), skin_(display_.renderer.get()),
+          battleArt_(loadBattleArtwork(display_.renderer.get(), level.file.parent_path().parent_path() / "visuals",
+                                       level.world)),
+          lawn_(loadLawn(display_.renderer.get(), assetRoot, level, catalog, battleArt_)),
+          sunArt_(loadBattleTexture(display_.renderer.get(), assetRoot / "ui/sun.png")),
+          standbyArt_(loadBattleTexture(display_.renderer.get(), level.file.parent_path().parent_path() /
                                      "visuals/battle-atlas.png")),
-          trolleyArt_(loadSupplement(display_.renderer.get(), level.file.parent_path().parent_path() /
+          trolleyArt_(loadBattleTexture(display_.renderer.get(), level.file.parent_path().parent_path() /
                                      "visuals/rail-trolley.png")),
           dedicatedArt_(loadDedicatedArt(display_.renderer.get(), level.file.parent_path().parent_path())),
+          paintedActors_(display_.renderer.get(), level.file.parent_path().parent_path(), "battle-actors.json"),
           illustrations_(display_.renderer.get(), level.file.parent_path().parent_path()),
           assets_(display_.renderer.get(), assetRoot),
           text_(display_.renderer.get(), assetRoot / "ui/font_zh.ttc"),
@@ -782,8 +824,8 @@ class BattleScene {
         audioCursor_ = 0;
         armorDropOrigins_.clear();
         bites_.clear();
-        visibleSuns_.clear();
-        collectedSuns_.clear();
+        visiblePickups_.clear();
+        collectedPickups_.clear();
     }
 
     std::string starterHint() const {
@@ -839,6 +881,20 @@ class BattleScene {
     }
 
     void drawSunIcon(SDL_Renderer* renderer, const SDL_FRect& box) const {
+        if (const auto* frame = battleArt_.prop("sun")) {
+            const float x = box.x + box.w * .5f, y = box.y + box.h * .5f;
+            const float radius = std::min(box.w, box.h) * .5f;
+            reimagined::glow(renderer, x, y, radius * 1.16f, radius * 1.16f, {255, 226, 99, 112});
+            const float scale = std::min(box.w / frame->w, box.h / frame->h);
+            const SDL_FRect target{box.x + (box.w - frame->w * scale) * .5f,
+                                   box.y + (box.h - frame->h * scale) * .5f,
+                                   frame->w * scale, frame->h * scale};
+            auto* texture = battleArt_.props.get();
+            sdl::require(SDL_SetTextureColorMod(texture, 255, 255, 255), "reset sun tint");
+            sdl::require(SDL_SetTextureAlphaMod(texture, 255), "reset sun opacity");
+            sdl::require(SDL_RenderTexture(renderer, texture, frame, &target), "draw painted sun");
+            return;
+        }
         if (sunArt_) {
             sdl::require(SDL_RenderTexture(renderer, sunArt_.get(), nullptr, &box), "draw sun");
             return;
@@ -851,9 +907,71 @@ class BattleScene {
         circle(renderer, x - 2, y - 2, std::max(1, radius / 3), {255, 243, 157, 255});
     }
 
+    Json artworkSummary() const {
+        Json suns = Json::array();
+        for (const auto& pickup : visiblePickups_) {
+            if (pickup.kind == PickupKind::sun)
+                suns.push_back(Json{{"x", pickup.center.x}, {"y", pickup.center.y}, {"radius", pickup.radius}});
+        }
+        return Json{{"lawn", lawn_.relative}, {"terrain", battleArt_.terrain},
+                    {"sun", battleArt_.prop("sun") ? "painted" : sunArt_ ? "texture" : "drawn"},
+                    {"gravestone", battleArt_.prop("stone") ? "painted" : "drawn"},
+                    {"sweeper", battleArt_.prop(battleArt_.sweeper) ? battleArt_.sweeper : "garden"},
+                    {"units", drawnArtwork_}, {"sunPickups", std::move(suns)}, {"railTracks", drawnRailTracks_}};
+    }
+
+    void drawTerrainTile(SDL_Renderer* renderer, const SDL_FRect& tile, int row, int col) const {
+        auto* texture = battleArt_.ground.get();
+        if (!texture || (lawn_.texture && level_.world != "egypt")) return;
+        const auto& crop = battleArt_.terrainCrop;
+        const bool sandstone = battleArt_.terrain == "sandstone";
+        const float tileWidth = crop.w * .80f / world_->cols();
+        const float tileHeight = crop.h * .80f / world_->rows();
+        SDL_FRect source{crop.x + crop.w * .10f + col * tileWidth, crop.y + crop.h * .10f + row * tileHeight,
+                         tileWidth, tileHeight};
+        if (sandstone) {
+            const float u = static_cast<float>((row * 7 + col * 5) % 9) / 8.f;
+            const float v = static_cast<float>((row * 5 + col * 3) % 9) / 8.f;
+            source = {crop.x + crop.w * .49f * u, crop.y + crop.h * .49f * v, crop.w * .51f, crop.h * .51f};
+        }
+        const bool light = (row + col) % 2 == 0;
+        const SDL_Color shade = sandstone
+                                    ? (light ? SDL_Color{255, 243, 222, 255} : SDL_Color{217, 208, 180, 255})
+                                    : (light ? SDL_Color{255, 255, 248, 255} : SDL_Color{217, 225, 222, 255});
+        sdl::require(SDL_SetTextureColorMod(texture, shade.r, shade.g, shade.b), "tint terrain tile");
+        sdl::require(SDL_SetTextureAlphaMod(texture, 255), "show terrain tile");
+        sdl::require(SDL_RenderTexture(renderer, texture, &source, &tile), "draw painted terrain tile");
+        rect(renderer, tile.x + 1, tile.y + 1, tile.w - 2, 2, {255, 244, 212, 35});
+        rect(renderer, tile.x + 1, tile.y + tile.h - 3, tile.w - 2, 2, {28, 23, 20, 46});
+    }
+
+    void drawRailTracks(SDL_Renderer* renderer, const engine::Snapshot& snap) {
+        std::set<int> rows;
+        for (const auto& cart : snap.carts) rows.insert(cart.row);
+        drawnRailTracks_ = static_cast<int>(rows.size());
+        const float width = snap.cols * cellW - 8.f;
+        for (const int row : rows) {
+            const float edgeY = boardY + (row + .94f) * cellH;
+            const float separation = cellH * .14f;
+            const float left = boardX + 4.f;
+            rect(renderer, left, edgeY - separation - 4, width, separation + 9, {36, 26, 24, 86});
+            for (int col = 0; col < snap.cols; ++col) {
+                const float x = boardX + col * cellW;
+                for (const auto offset : {.22f, .56f, .86f}) {
+                    rect(renderer, x + offset * cellW, edgeY - separation - 3, 5, separation + 7,
+                         {108, 71, 46, 204});
+                }
+            }
+            for (const float y : {edgeY - separation, edgeY}) {
+                rect(renderer, left, y - 1, width, 3, {52, 43, 41, 239});
+                rect(renderer, left, y - 1, width, 1, {196, 158, 111, 236});
+            }
+        }
+    }
+
     void drawFrame() {
         const auto snap = world_->snapshot();
-        visibleSuns_.clear();
+        visiblePickups_.clear();
         auto* r = display_.renderer.get();
         sdl::beginFrame(r);
         color(r, 15, 22, 24);
@@ -861,6 +979,15 @@ class BattleScene {
         sdl::require(SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND), "set blend mode");
         if (lawn_.texture) {
             sdl::require(SDL_RenderTexture(r, lawn_.texture.get(), nullptr, &lawnRect_), "draw world lawn");
+        } else if (battleArt_.ground) {
+            auto* texture = battleArt_.ground.get();
+            sdl::require(SDL_SetTextureColorMod(texture, 171, 182, 174), "tint terrain surroundings");
+            sdl::require(SDL_SetTextureAlphaMod(texture, 255), "show terrain surroundings");
+            const SDL_FRect surround{0, 94, 1280, 580};
+            sdl::require(SDL_RenderTexture(r, texture, &battleArt_.terrainCrop, &surround),
+                         "draw terrain surroundings");
+            rect(r, boardX - 7, boardY - 6, snap.cols * cellW + 14, snap.rows * cellH + 12,
+                 {37, 41, 35, 180});
         } else {
             const float width = static_cast<float>(snap.cols) * cellW;
             const float height = static_cast<float>(snap.rows) * cellH;
@@ -868,11 +995,11 @@ class BattleScene {
             rect(r, boardX - 10, boardY - 10, width + 20, height + 20, {120, 111, 74, 255});
             rect(r, boardX, boardY, width, height, {93, 125, 77, 255});
         }
-        if (world_->nightMode()) rect(r, 0, 108, 1280, 553, SDL_Color{24, 38, 76, 76});
         for (int row = 0; row < snap.rows; ++row)
             for (int col = 0; col < snap.cols; ++col) {
                 const SDL_FRect tile{boardX + static_cast<float>(col) * cellW,
                                      boardY + static_cast<float>(row) * cellH, cellW, cellH};
+                drawTerrainTile(r, tile, row, col);
                 if ((row + col) % 2 == 0) {
                     color(r, 255, 255, 230, 16);
                     sdl::require(SDL_RenderFillRect(r, &tile), "draw tile fill");
@@ -884,6 +1011,8 @@ class BattleScene {
                 if (world_->columnCharged(col))
                     rect(r, tile.x + tile.w - 6, tile.y + 3, 4, tile.h - 6, {142, 250, 143, 145});
             }
+        drawRailTracks(r, snap);
+        if (world_->nightMode()) rect(r, 0, 108, 1280, 553, SDL_Color{24, 38, 76, 76});
         if (world_->challengeProgress().mode == engine::ChallengeMode::guard) {
             const float x = boardX + static_cast<float>(engine::World::guardLineColumn) * cellW;
             rect(r, x - 2, boardY, 4, snap.rows * cellH, {253, 105, 71, 215});
@@ -895,19 +1024,82 @@ class BattleScene {
             circle(r, x + 15, y + 13, 6, {250, 203, 91, 255});
         }
         for (const auto& item : world_->gridItems()) {
-            if (item.alive && vaseOnly() && item.type.starts_with("gravestone")) {
-                const float x = boardX + (static_cast<float>(item.col) + .5f) * cellW;
-                const float y = boardY + (static_cast<float>(item.row) + .86f) * cellH;
-                const float width = std::min(50.f, cellW * .60f);
-                groundShadow(r, x, y + 1, width * .58f, {25, 30, 30, 100});
-                bossPanel(r, std::array<SDL_FPoint, 4>{{{x - width * .52f, y}, {x - width * .38f, y - 44},
-                              {x + width * .28f, y - 46}, {x + width * .52f, y}}}, {93, 101, 119, 255});
-                rect(r, x - width * .22f, y - 36, width * .42f, 3, {170, 179, 180, 240});
-                continue;
-            }
-            if (!item.alive || item.type != "mold") continue;
+            if (!item.alive) continue;
             const float x = boardX + static_cast<float>(item.col) * cellW;
             const float y = boardY + static_cast<float>(item.row) * cellH;
+            if (item.type.starts_with("gravestone")) {
+                const float centre = x + cellW * .5f;
+                const float foot = y + cellH * .86f;
+                const auto* paintedStone = battleArt_.prop("stone");
+                const float width = std::min(72.f, cellW * .70f);
+                const float height = std::min(96.f, cellH * .95f);
+                const auto stone = [=](float dx, float dy) {
+                    return SDL_FPoint{centre + width * dx, foot + height * dy};
+                };
+                groundShadow(r, centre, foot + 1, width * .66f, {25, 30, 30, 115});
+                if (paintedStone) {
+                    auto* texture = battleArt_.props.get();
+                    const SDL_Color tint = battleArt_.terrain == "sandstone"
+                                                ? SDL_Color{255, 255, 255, 255} : SDL_Color{193, 211, 222, 255};
+                    const SDL_FRect target{centre - width * .5f, foot - height, width, height};
+                    sdl::require(SDL_SetTextureColorMod(texture, tint.r, tint.g, tint.b), "tint painted stone");
+                    sdl::require(SDL_SetTextureAlphaMod(texture, 255), "show painted stone");
+                    sdl::require(SDL_RenderTexture(r, texture, paintedStone, &target), "draw painted stone");
+                } else {
+                    bossPanel(r, std::array{stone(-.52f, 0), stone(-.39f, -.90f), stone(.25f, -1.f),
+                                       stone(.54f, -.74f), stone(.56f, 0)}, {93, 101, 119, 255});
+                    bossPanel(r, std::array{stone(.25f, -1.f), stone(.54f, -.74f), stone(.56f, 0),
+                                       stone(.30f, -.1f)}, {55, 63, 78, 255});
+                    bossPanel(r, std::array{stone(-.39f, -.90f), stone(.25f, -1.f), stone(.29f, -.84f),
+                                       stone(-.29f, -.74f)}, {169, 176, 181, 255});
+                }
+                if (item.type == "gravestoneSunOnDestruction") {
+                    const float size = height * .44f;
+                    drawSunIcon(r, {centre - size * .54f, foot - height * .76f, size, size});
+                } else if (item.type == "gravestonePlantfoodOnDestruction") {
+                    drawEnergyLeaf(r, {centre - width * .04f, foot - height * .54f}, height * .22f);
+                } else if (!paintedStone) {
+                    rect(r, centre - width * .22f, foot - height * .58f, width * .39f, 2.f, {159, 167, 171, 255});
+                    rect(r, centre - width * .19f, foot - height * .45f, width * .28f, 2.f, {62, 69, 84, 255});
+                }
+                if (item.hp < item.maxHp * .8) {
+                    sdl::require(SDL_SetRenderDrawColor(r, 40, 44, 55, 232), "set gravestone crack color");
+                    const std::array crack{stone(-.39f, -.86f), stone(-.21f, -.68f), stone(-.27f, -.50f),
+                                           stone(-.15f, -.33f)};
+                    sdl::require(SDL_RenderLines(r, crack.data(), static_cast<int>(crack.size())), "draw gravestone crack");
+                    if (item.hp < item.maxHp * .45) {
+                        const std::array branch{stone(-.27f, -.50f), stone(.01f, -.42f), stone(.12f, -.24f),
+                                                stone(.32f, -.23f)};
+                        sdl::require(SDL_RenderLines(r, branch.data(), static_cast<int>(branch.size())),
+                                     "draw deep gravestone crack");
+                    }
+                }
+                continue;
+            }
+            if (item.type.find("puddle") != std::string::npos || item.type == "crater") {
+                const bool crater = item.type == "crater";
+                const float centre = x + cellW * .5f;
+                const float base = y + cellH * .72f;
+                groundShadow(r, centre, base, cellW * .40f,
+                             crater ? SDL_Color{42, 29, 31, 210} : SDL_Color{32, 89, 113, 216});
+                groundShadow(r, centre - cellW * .07f, base - 5, cellW * .27f,
+                             crater ? SDL_Color{119, 89, 67, 165} : SDL_Color{101, 194, 199, 190});
+                continue;
+            }
+            if (item.type == "boss_ice_shard") {
+                const float centre = x + cellW * .5f;
+                const float base = y + cellH * .85f;
+                groundShadow(r, centre, base, cellW * .27f, {24, 48, 65, 135});
+                const auto ice = [=](float dx, float dy) {
+                    return SDL_FPoint{centre + cellW * dx, base + cellH * dy};
+                };
+                bossPanel(r, std::array{ice(-.23f, 0), ice(-.13f, -.48f), ice(.07f, -.68f),
+                                       ice(.25f, -.17f), ice(.21f, 0)}, {87, 158, 198, 255});
+                bossPanel(r, std::array{ice(-.13f, -.48f), ice(.07f, -.68f), ice(.05f, -.12f),
+                                       ice(-.15f, 0)}, {180, 231, 235, 255});
+                continue;
+            }
+            if (item.type != "mold") continue;
             rect(r, x + 2, y + 2, cellW - 4, cellH - 4, {44, 61, 39, 125});
             for (int i = 0; i < 5; ++i) {
                 const float px = x + cellW * (.18f + .16f * i);
@@ -941,8 +1133,9 @@ class BattleScene {
         std::vector<const Json*> reactions;
         std::vector<const Json*> deathBlasts, shotImpacts, rangedImpacts, armorDrops;
         std::map<std::pair<int, int>, std::uint64_t> producedSun;
+        std::map<engine::EntityId, std::uint64_t> foodDropAges;
         std::set<engine::EntityId> droppedArmor;
-        std::map<engine::EntityId, SDL_FPoint> equipmentHeads;
+        std::map<engine::EntityId, ArmorDropOrigin> equipmentHeads;
         std::map<engine::EntityId, const Json*> rangedCasts;
         for (auto event = world_->events().rbegin(); event != world_->events().rend(); ++event) {
             const auto age = snap.tick - event->at("tick").get<std::uint64_t>();
@@ -967,6 +1160,8 @@ class BattleScene {
             if (event->at("type") == "plant_died" && age < kExitTicks)
                 plantDeaths.push_back(&*event);
             if (event->at("type") == "shot_hit" && age < 16) shotImpacts.push_back(&*event);
+            if (event->at("type") == "plant_food_dropped" && age < kPickupTossTicks)
+                foodDropAges.emplace(details.at("id").get<engine::EntityId>(), age);
             if (event->at("type") == "zombie_ranged_cast" && snap.tick < details.at("impactTick").get<std::uint64_t>())
                 rangedCasts.try_emplace(details.at("id").get<engine::EntityId>(), &*event);
             if (event->at("type") == "zombie_ranged_impact" && age < 26) rangedImpacts.push_back(&*event);
@@ -974,6 +1169,48 @@ class BattleScene {
                 armorDrops.push_back(&*event);
                 droppedArmor.insert(details.at("id").get<engine::EntityId>());
             }
+        }
+        // Ground shadows sit below the actors and their own shadows.
+        for (const auto& sun : snap.suns) {
+            // A sky sun and a plant sun have the same lifetime in the engine. Their entry
+            // animations use battle ticks so pause, game speed and scripted frames agree.
+            const auto remaining = sun.expires > snap.tick ? sun.expires - snap.tick : 0;
+            const auto ticksLeft = std::min(remaining,
+                static_cast<std::uint64_t>(engine::tuning::kSunLifetimeTicks));
+            const float age = static_cast<float>((engine::tuning::kSunLifetimeTicks - ticksLeft) *
+                                                  engine::World::stepSeconds);
+            float x = boardX + static_cast<float>(sun.x) * cellW;
+            float y = boardY + static_cast<float>(sun.y) * cellH;
+            float landingY = y;
+            if (sun.row < 0) {
+                const float phase = std::min(age / 1.65f, 1.f);
+                const float descent = phase * phase * (3.f - 2.f * phase);
+                const float landing = .23f + .055f * static_cast<float>(sun.id % 5);
+                landingY += cellH * static_cast<float>(snap.rows) * landing;
+                y = std::lerp(y, landingY, descent);
+                const float direction = sun.id % 2 == 0 ? 1.f : -1.f;
+                x += direction * cellW * .17f * std::sin(phase * 6.2831853f) * (1.f - phase);
+            } else {
+                const float phase = std::min(age / .45f, 1.f);
+                y -= 4.f * phase * (1.f - phase) * std::min(cellH * .24f, 22.f);
+            }
+            const float radius = 27.f + 1.6f * std::sin(age * 3.f + static_cast<float>(sun.id % 7));
+            const float groundX = boardX + static_cast<float>(sun.x) * cellW;
+            groundShadow(r, groundX, landingY + radius * .82f, radius * .82f,
+                         {44, 37, 22, static_cast<Uint8>(74.f / (1.f + (landingY - y) / 25.f))});
+            visiblePickups_.push_back({sun.id, PickupKind::sun, {x, y}, radius});
+        }
+        for (const auto& pickup : world_->plantFoodPickups()) {
+            const auto drop = foodDropAges.find(pickup.id);
+            const float phase = drop == foodDropAges.end() ? 1.f : static_cast<float>(drop->second) / kPickupTossTicks;
+            const float lift = std::min(30.f, cellH * .30f) * 4.f * phase * (1.f - phase);
+            const float radius = 18.f + 2.f * phase * (1.f - phase);
+            const float x = boardX + static_cast<float>(pickup.x) * cellW;
+            const float y = boardY + (static_cast<float>(pickup.row) + .44f) * cellH;
+            groundShadow(r, x, y + radius * .88f, radius * .89f,
+                         {23, 47, 29, static_cast<Uint8>(110.f / (1.f + lift / 18.f))});
+            const SDL_FPoint center{x, y - lift};
+            visiblePickups_.push_back({pickup.id, PickupKind::energyLeaf, center, radius});
         }
         const auto spread = crowdOffsets(snap.zombies, cellW);
         for (const auto& boss : bossStates) drawBossEffects(r, snap, boss);
@@ -1077,14 +1314,10 @@ class BattleScene {
                 const auto boss = std::find_if(bossStates.begin(), bossStates.end(),
                     [id = z.id](const auto& state) { return state.id == id; });
                 const bool staged = boss != bossStates.end() && boss->stages > 0;
-                const float spriteColumn = static_cast<float>(staged ? boss->renderColumn : z.x);
-                const float spriteRow = static_cast<float>(staged ? boss->renderRow : z.row);
-                if (static_cast<int>(std::lround(spriteRow)) != lane) continue;
-                const auto crowd = spread.find(z.id);
-                const float anchorX = boardX + spriteColumn * cellW +
-                                      (crowd == spread.end() ? 0.f : crowd->second);
-                const float groundY = boardY + (spriteRow + 1.0f) * cellH - 10.0f;
-                const float anchorY = groundY - static_cast<float>(z.airborneProgress) * 48.0f;
+                const auto placement = projectZombie(z, staged ? &*boss : nullptr, spread);
+                if (static_cast<int>(std::lround(placement.row)) != lane) continue;
+                const auto [anchorX, anchorY] = placement.feet;
+                const float groundY = placement.groundY;
                 const bool artillery = z.type == engine::kArtilleryBoss;
                 const bool rift = z.type == engine::kRiftBoss;
                 if (z.family == "boss" && (artillery || rift) && (staged || z.hp <= 0)) {
@@ -1103,14 +1336,15 @@ class BattleScene {
                     }
                     continue;
                 }
-                const int groundCol = std::clamp(static_cast<int>(std::floor(spriteColumn)), 0, snap.cols - 1);
+                const int groundCol = std::clamp(static_cast<int>(std::floor(placement.column)), 0, snap.cols - 1);
                 actorShadow(r, anchorX, groundY, cellW * .35f, groundY - anchorY, world_->waterlogged(groundCol));
                 ActorPose pose;
                 pose.model = zombieModel(z.type);
                 pose.x = anchorX;
                 pose.y = anchorY;
                 // The supplied walking rigs already face into the board.
-                pose.seconds = seconds + static_cast<float>(z.id % 11) * 0.37f;
+                const float walkSeconds = static_cast<float>(z.motionTick) / 60.f + static_cast<float>(z.id % 11) * .37f;
+                pose.seconds = walkSeconds;
                 const auto walk = zombieWalkOf(z.type);
                 const std::string idle = staged ? bossClip(pose.model, "idle").name : std::string{};
                 const std::string reference = !idle.empty() ? idle : walk.empty() ? std::string{"Walk"} : walk;
@@ -1131,11 +1365,12 @@ class BattleScene {
                                        battleHeight(false, z.type) * life, 52 * (1 - life));
                     continue;
                 }
-                const float stride = std::sin(pose.seconds * (z.eating ? 15 : 9));
+                const bool biting = z.eating && !z.frozen;
+                const float stride = std::sin(pose.seconds * (biting ? 15 : 9));
                 float effort = 0;
-                if (!staged) applyBitePose(pose, z.id, z.eating, snap.tick);
-                if (z.eating) effort = (stride + 1) * .5f;
-                if (const auto cast = rangedCasts.find(z.id); cast != rangedCasts.end()) {
+                if (!staged && !z.frozen) applyBitePose(pose, z.id, biting, snap.tick);
+                if (biting) effort = (stride + 1) * .5f;
+                if (const auto cast = rangedCasts.find(z.id); !z.frozen && cast != rangedCasts.end()) {
                     const auto start = cast->second->at("tick").get<std::uint64_t>();
                     const auto impact = cast->second->at("details").at("impactTick").get<std::uint64_t>();
                     const float elapsed = static_cast<float>(snap.tick - start);
@@ -1147,7 +1382,7 @@ class BattleScene {
                         applyFiniteAttackPose(pose, attack, elapsed, duration);
                     }
                 }
-                if (!staged) applyHitPose(pose, snap.tick, z.damagePulse);
+                if (!staged && !z.frozen) applyHitPose(pose, snap.tick, z.damagePulse);
                 else if (damageFlash(snap.tick, z.damagePulse)) pose.tint = {255, 191, 168, 255};
                 if (z.frozen) pose.tint = SDL_Color{143, 202, 253, 255};
                 const bool armored = z.armor > 0;
@@ -1159,7 +1394,7 @@ class BattleScene {
                     if (share < 1) {
                         ActorPose rest = pose;
                         rest.animation = reference;
-                        rest.seconds = seconds + static_cast<float>(z.id % 11) * .37f;
+                        rest.seconds = walkSeconds;
                         rest.alpha *= 1 - share;
                         drawnActor = drawBattleUnit(r, false, z.type, rest, reference, false, bossAngle, enemyScale);
                     }
@@ -1172,8 +1407,10 @@ class BattleScene {
                     drawnActor = drawBattleUnit(r, false, z.type, pose, reference,
                                                effort > .35f,
                                                staged ? bossAngle : 4 * stride, enemyScale, &rig, 0, 0,
-                                               effort, !staged && !z.eating && effort == 0 && !z.frozen &&
-                                               z.airborneProgress <= 0, hurtAmount(snap.tick, z.damagePulse), &anchors);
+                                               effort, !staged && !biting && effort == 0 &&
+                                               z.airborneProgress <= 0,
+                                               z.frozen ? 0.f : hurtAmount(snap.tick, z.damagePulse), &anchors,
+                                               armored);
                 }
                 if (!drawnActor) {
                     const bool drawn = drawSupplement(r, standbyArt_.get(), kIntruderArt, pose,
@@ -1185,7 +1422,7 @@ class BattleScene {
                                                   !definition->second.name.empty() ? definition->second.name : z.type;
                         drawSupplementLabel(r, staged ? pose.x : anchorX, staged ? pose.y : anchorY, label);
                     } else {
-                        SDL_Color tint = staged ? pose.tint : SDL_Color{112, 140, 104, 255};
+                        SDL_Color tint = staged || z.frozen ? pose.tint : SDL_Color{112, 140, 104, 255};
                         tint.a = static_cast<Uint8>(255 * pose.alpha);
                         rect(r, (staged ? pose.x : anchorX) - 18, (staged ? pose.y : anchorY) - 60, 36, 60, tint);
                     }
@@ -1203,10 +1440,10 @@ class BattleScene {
                     const auto head = attached ? SDL_FPoint{gear.x, gear.y - size * .22f} :
                         drawnActor && !staged && rig.model.empty() ? anchors.head : SDL_FPoint{
                         pose.x - size * .24f, pose.y - std::min(battleHeight(false, z.type), pose.y - kActorTop) * .82f};
-                    if (droppedArmor.contains(z.id)) equipmentHeads.emplace(z.id, head);
-                    if (armored) {
+                    if (droppedArmor.contains(z.id)) equipmentHeads.emplace(z.id, ArmorDropOrigin{head, groundY});
+                    if (armored && !anchors.integratedArmor) {
                         bool metal = false;
-                        gear.armature = zombieArmorArmature(z, metal);
+                        gear.armature = zombieArmorArmature(z, pose.model, metal);
                         gear.scale = rig.scale;
                         if (!attached || drawActor(r, assets_, gear) == 0) drawFallbackGear(r, head, size, 0, metal, 255);
                     }
@@ -1229,41 +1466,21 @@ class BattleScene {
             }
         }
         std::erase_if(bites_, [&](const auto& entry) { return entry.second.sampleTick != snap.tick; });
-        // C4: `SpawnOffset.y` is the vertical muzzle offset the sheet gives a plant's action
-        // (art pixels; 116 make one lawn row). `ShotView` carries no owner, so this loop reads
-        // the live `ShotEntity` list - the same vector `snapshot()` projects - to reach it.
-        // Only the drawing moves: the kernel's `row` is untouched, so every recorded state hash
-        // stays where it was. A launch height taller than the lawn is clamped into the board
-        // instead of drawing over the HUD (`DandelionDefault` declares -1000 px, -8.6 rows).
-        const engine::SpawnOffsets& offsets = engine::SpawnOffsets::shared();
-        std::map<engine::EntityId, std::string> plantTypeById;
-        for (const auto& plant : snap.plants) plantTypeById.emplace(plant.id, plant.type);
+        // Flight, trails and impact project the same swept lane coordinates into the view.
         const float shotTop = boardY + 12.0f;
         const float shotBottom =
             boardY + static_cast<float>(snap.rows > 0 ? snap.rows : 5) * cellH - 12.0f;
         for (const auto& shot : world_->shots()) {
             if (!shot.alive) continue;
-            float lift = 0.0f;
-            const auto owner = plantTypeById.find(shot.owner);
-            if (owner != plantTypeById.end()) {
-                lift = static_cast<float>(offsets.launchYPixels(owner->second) *
-                                          (cellH / offsets.pxPerRow()));
-            }
-            const float laneY = boardY + (static_cast<float>(shot.row) + .62f) * cellH;
+            const ShotFlight flight{shot.trajectory, static_cast<float>(shot.row), static_cast<float>(shot.launchX),
+                                    static_cast<float>(shot.launchYRows), static_cast<float>(shot.landX)};
             const auto heightAt = [&](float column) {
-                const float muzzle = std::clamp(laneY + lift, shotTop, shotBottom) - 24;
-                if (!shot.lobbed) return muzzle;
-                const float phase = std::clamp((column - static_cast<float>(shot.launchX)) /
-                    std::max(.01f, static_cast<float>(shot.landX - shot.launchX)), 0.f, 1.f);
-                const float arc = shot.trajectory == engine::Trajectory::drop
-                    ? cellH * 1.25f * (1 - phase * phase)
-                    : cellH * 2.4f * phase * (1 - phase);
-                return std::max(shotTop, std::lerp(muzzle, laneY, phase) - arc);
+                return flight.heightAt(column, boardY, cellH, shotTop, shotBottom);
             };
             const float column = static_cast<float>(shot.x);
             const float x = boardX + column * cellW;
             const float y = heightAt(column);
-            const auto style = projectileArtStyle(shot.projectileType, shot.element, shot.lobbed);
+            const auto style = projectileArtStyle(shot.projectileType, shot.element, flight.lobbed());
             const auto tone = projectileArtColor(style, projectileTint(shot.element));
             const float radius = shot.lobbed ? 10.f : 7.f;
             const auto headingAt = [&](float sample) {
@@ -1285,10 +1502,14 @@ class BattleScene {
         for (const auto* event : shotImpacts) {
             const auto& detail = event->at("details");
             const float age = static_cast<float>(snap.tick - event->at("tick").get<std::uint64_t>()) / 16;
-            const float x = boardX + detail.at("x").get<float>() * cellW;
-            const float y = boardY + (detail.at("row").get<float>() + .58f) * cellH;
+            const ShotFlight flight{detail.at("trajectory").get<engine::Trajectory>(), detail.at("row").get<float>(),
+                detail.at("launchX").get<float>(), detail.at("launchYRows").get<float>(), detail.at("landX").get<float>()};
+            const float column = detail.at("x").get<float>();
+            const float x = boardX + column * cellW;
+            const float y = flight.heightAt(column, boardY, cellH, shotTop, shotBottom);
             const auto element = detail.value("element", "");
-            const auto style = projectileArtStyle({}, element, false);
+            const auto style = projectileArtStyle(detail.at("projectile").get_ref<const std::string&>(),
+                                                  element, flight.lobbed());
             auto tone = projectileArtColor(style, projectileTint(element));
             if (style == ProjectileArtStyle::seed) {
                 impactFlare(r, x, y, age, 23, tone);
@@ -1350,9 +1571,11 @@ class BattleScene {
                     const auto owner = std::find_if(snap.zombies.begin(), snap.zombies.end(),
                         [id](const auto& z) { return z.id == id; });
                     if (owner == snap.zombies.end() || !owner->visible) continue;
-                    origin = armorDropOrigins_.emplace(key, SDL_FPoint{
-                        boardX + static_cast<float>(owner->x) * cellW,
-                        boardY + (static_cast<float>(owner->row) + .86f) * cellH - battleHeight(false, owner->type) * .79f}).first;
+                    const float x = boardX + static_cast<float>(owner->x) * cellW;
+                    const float groundY = boardY + (static_cast<float>(owner->row) + 1.f) * cellH - 10.f;
+                    const float lift = static_cast<float>(owner->airborneProgress) * 48.f;
+                    const float headY = groundY - lift - battleHeight(false, owner->type) * .79f;
+                    origin = armorDropOrigins_.emplace(key, ArmorDropOrigin{{x, headY}, groundY}).first;
                 }
             }
             const auto armor = detail.value("armor", std::string{});
@@ -1361,8 +1584,14 @@ class BattleScene {
             const float age = static_cast<float>(snap.tick - tick) / 26;
             const auto fall = equipmentFall(age, metal);
             const float size = std::clamp(cellW * .15f, 8.f, 20.f);
-            drawFallbackGear(r, {origin->second.x + fall.x * cellW, origin->second.y + fall.y * cellH * 1.9f},
-                             size, fall.angle, metal, static_cast<Uint8>(230 * (1 - age * age)));
+            const auto& start = origin->second;
+            const float x = start.head.x + fall.x * cellW;
+            const float y = std::lerp(start.head.y, start.groundY - size * .42f, fall.y);
+            const float opacity = 1 - age * age;
+            if (fall.y > .65f)
+                groundShadow(r, x, start.groundY + 2.f, size * .74f,
+                             {26, 23, 16, static_cast<Uint8>(opacity * 88 * fall.y)});
+            drawFallbackGear(r, {x, y}, size, fall.angle, metal, static_cast<Uint8>(230 * opacity));
         }
         for (const auto& mower : snap.mowers)
             if (mower.state < 2) {
@@ -1372,6 +1601,11 @@ class BattleScene {
                 pose.x = x;
                 pose.y = y + 10;
                 const float tilt = mower.state == 1 ? 4 * std::sin(seconds * 20) : 0;
+                if (const auto* frame = battleArt_.prop(battleArt_.sweeper)) {
+                    const float width = std::min(cellW * .94f, cellH * .74f * frame->w / frame->h);
+                    groundShadow(r, pose.x, pose.y + 1, width * .45f, {32, 26, 17, 116});
+                    if (drawSupplement(r, battleArt_.props.get(), *frame, pose, width, tilt)) continue;
+                }
                 if (drawSupplement(r, standbyArt_.get(), kSweeperArt, pose,
                                    std::clamp(cellW * 0.84f, 32.0f, 78.0f), tilt))
                     continue;
@@ -1380,35 +1614,15 @@ class BattleScene {
                 circle(r, x - 14, y + 10, 7, SDL_Color{34, 34, 34, 255});
                 circle(r, x + 14, y + 10, 7, SDL_Color{34, 34, 34, 255});
             }
-        for (const auto& sun : snap.suns) {
-            // A sky sun and a plant sun have the same lifetime in the engine. Only the sky
-            // origin moves, using battle ticks so pause, game speed and scripted frames agree.
-            const auto remaining = sun.expires > snap.tick ? sun.expires - snap.tick : 0;
-            const auto ticksLeft = std::min(remaining,
-                static_cast<std::uint64_t>(engine::tuning::kSunLifetimeTicks));
-            const float age = static_cast<float>((engine::tuning::kSunLifetimeTicks - ticksLeft) *
-                                                  engine::World::stepSeconds);
-            float x = boardX + static_cast<float>(sun.x) * cellW;
-            float y = boardY + static_cast<float>(sun.y) * cellH;
-            if (sun.row < 0) {
-                const float phase = std::min(age / 1.65f, 1.f);
-                const float descent = phase * phase * (3.f - 2.f * phase);
-                const float landing = .23f + .055f * static_cast<float>(sun.id % 5);
-                y += cellH * static_cast<float>(snap.rows) * landing * descent;
-                const float direction = sun.id % 2 == 0 ? 1.f : -1.f;
-                x += direction * cellW * .17f * std::sin(phase * 6.2831853f) * (1.f - phase);
+        for (const auto& pickup : visiblePickups_) {
+            const auto [x, y] = pickup.center;
+            const float radius = pickup.radius;
+            if (pickup.kind == PickupKind::sun) {
+                reimagined::glow(r, x, y, radius * 1.42f, radius * 1.4f, {255, 199, 83, 82});
+                drawSunIcon(r, {x - radius, y - radius, 2.f * radius, 2.f * radius});
+            } else {
+                drawEnergyLeaf(r, pickup.center, radius);
             }
-            const float radius = 27.f + 1.6f * std::sin(age * 3.f + static_cast<float>(sun.id % 7));
-            visibleSuns_.push_back({sun.id, {x, y}, radius});
-            const SDL_FRect body{x - radius, y - radius, 2.f * radius, 2.f * radius};
-            reimagined::glow(r, x, y, radius * 1.42f, radius * 1.4f, {255, 199, 83, 82});
-            drawSunIcon(r, body);
-        }
-        for (const auto& pickup : world_->plantFoodPickups()) {
-            const auto point = foodPoint(pickup);
-            circle(r, point.x, point.y, 18, SDL_Color{20, 45, 31, 255});
-            circle(r, point.x, point.y, 14, SDL_Color{156, 233, 128, 255});
-            text_.drawCentered(point.x, point.y - 11, 16, ink, "叶");
         }
         for (const auto* reaction : reactions) {
             const auto& detail = reaction->at("details");
@@ -1448,19 +1662,6 @@ class BattleScene {
         const int sunSize = text_.width(sunText, 30) > 58 ? 22 : 30;
         reimagined::label(text_, 134 - text_.width(sunText, sunSize), 33, sunSize,
                           reimagined::cream, sunText);
-        constexpr std::uint64_t collectTicks = 18;
-        std::erase_if(collectedSuns_, [&snap](const CollectedSun& sun) {
-            return snap.tick - sun.tick >= collectTicks;
-        });
-        for (const auto& sun : collectedSuns_) {
-            const float t = static_cast<float>(snap.tick - sun.tick) / collectTicks;
-            const float travel = t * (2.f - t);
-            const float x = std::lerp(sun.origin.x, kSunHudIcon.x + kSunHudIcon.w * .5f, travel);
-            const float y = std::lerp(sun.origin.y, kSunHudIcon.y + kSunHudIcon.h * .5f, travel) -
-                            48.f * t * (1.f - t);
-            const float radius = std::lerp(23.f, 7.f, t);
-            drawSunIcon(r, {x - radius, y - radius, radius * 2.f, radius * 2.f});
-        }
         // A1 (T80): a vasebreaker board has no seed bank - the engine refuses every plant call
         // with "no seed bank" - so the strip would only offer cards that cannot be played. It is
         // drawn empty and a hint takes its place. `count` is the only thing the loop below keys
@@ -1586,6 +1787,7 @@ class BattleScene {
         text_.draw(20, 692, 16, gold, message_);
         const bool toolsVisible = world_->plantFoodCapacity() > 0 && !lightTrial;
         if (toolsVisible) drawTools();
+        drawCollectedPickups(r, snap.tick);
         if (!started_ || world_->paused() || snap.status != "playing") {
             rect(r, 0, 112, 1280, 548, SDL_Color{12, 16, 14, 117});
             skin_.frame({300, 240, 680, 290}, Material::recess, 13);
@@ -1664,6 +1866,23 @@ class BattleScene {
         circle(renderer, x - 1, y - 2, radius / 3, cream);
     }
 
+    struct ZombiePlacement {
+        float row;
+        float column;
+        float groundY;
+        SDL_FPoint feet;
+    };
+
+    ZombiePlacement projectZombie(const engine::ZombieView& zombie, const engine::BossState* staged,
+                                  const std::map<engine::EntityId, float>& spread) const {
+        const float row = static_cast<float>(staged ? staged->renderRow : zombie.row);
+        const float column = static_cast<float>(staged ? staged->renderColumn : zombie.x);
+        const auto crowd = spread.find(zombie.id);
+        const float x = boardX + column * cellW + (crowd == spread.end() ? 0.f : crowd->second);
+        const float groundY = boardY + (row + 1.f) * cellH - 10.f;
+        return {row, column, groundY, {x, groundY - static_cast<float>(zombie.airborneProgress) * 48.f}};
+    }
+
     bool largeEnemy(std::string_view id) const {
         return id.find("garg") != std::string_view::npos || id.find("boss") != std::string_view::npos;
     }
@@ -1688,14 +1907,18 @@ class BattleScene {
                         const std::string& reference, bool action, float angle, float size = 1,
                         ActorPose* fitted = nullptr, float maxWidth = 0, float maxHeight = 0,
                         float effort = 0, bool walking = false, float hit = 0,
-                        ActorArtAnchors* anchors = nullptr) {
+                        ActorArtAnchors* anchors = nullptr, bool armored = true) {
         const float height = maxHeight > 0 ? maxHeight :
                              std::min(battleHeight(plant, id) * size, std::max(32.f, ground.y - kActorTop));
         const float width = maxWidth > 0 ? maxWidth :
                             cellW * (plant ? 1.12f : largeEnemy(id) ? 1.58f : 1.25f) * size;
+        const auto remember = [&](std::string_view source) {
+            if (auditArtwork_) drawnArtwork_.insert_or_assign((plant ? "plant:" : "zombie:") + std::string(id), source);
+            return true;
+        };
         if (drawDedicatedUnit(renderer, dedicatedArt_, plant, id, action, ground, height, angle, width, effort,
                               walking, hit, true, anchors))
-            return true;
+            return remember("dedicated");
         if (!ground.model.empty()) {
             // Size and placement come from the same fixed frame throughout an action. Using the
             // current frame here would resize and move the feet every time a limb extends.
@@ -1716,12 +1939,21 @@ class BattleScene {
                 pose.y -= (bounds->y + bounds->h) * pose.scale;
                 if (drawActor(renderer, assets_, pose)) {
                     if (fitted) *fitted = std::move(pose);
-                    return true;
+                    return remember("rig");
                 }
             }
         }
-        return illustrations_.drawActor(plant, id, ground, height, width, angle, effort, walking, hit,
-                                        actorFamily(plant, id), anchors);
+        const auto family = actorFamily(plant, id);
+        const auto unarmored = plant ? std::string_view{} : paintedActors_.unarmoredVariant(id);
+        const auto painting = !armored && !unarmored.empty() ? unarmored : id;
+        if (paintedActors_.drawActor(plant, painting, ground, height, width, angle, effort, walking, hit, family, anchors)) {
+            if (anchors) anchors->integratedArmor = armored && !unarmored.empty();
+            return remember("painted");
+        }
+        if (illustrations_.drawActor(plant, id, ground, height, width, angle, effort, walking, hit, family, anchors))
+            return remember("illustrated");
+        remember("stand-in");
+        return false;
     }
 
     const std::string& actionClip(std::map<std::string, std::string>& cache, const std::string& model,
@@ -2364,7 +2596,7 @@ class BattleScene {
         if (resolution.hit())
             return resolution.dir;
         reportOnce(reported_, std::string(plant ? "plant " : "zombie ") + type +
-                                  ": no artwork for " +
+                                  ": no skeletal artwork for " +
                                   (art.empty() ? std::string{"<no art key>"} : art) +
                                   (popAnim.empty() ? std::string{} : " / " + popAnim));
         return {};
@@ -2388,7 +2620,7 @@ class BattleScene {
     /// `armature`; otherwise the pre-S5.11 default. 13 of the 102 armors carry no ArmorLayers at
     /// all (`counts.withoutArmorLayer`) and 45 of the 55 content zombies have no bridge row, so
     /// the content fallback is the common path, not the exception.
-    std::string zombieArmorArmature(const engine::ZombieView& z, bool& metallic) {
+    std::string zombieArmorArmature(const engine::ZombieView& z, const std::string& model, bool& metallic) {
         metallic = false;
         std::string contentArmature;
         const auto definition = catalog_.zombies.find(z.type);
@@ -2413,8 +2645,8 @@ class BattleScene {
         if (layers.empty()) return fallback;
         const engine::ArmorLayer& outer = layers.front(); // sheet order, never sorted
         metallic = metallic || outer.metallic();
-        if (!outer.artLayer.empty()) {
-            const auto asset = assets_.model(zombieModel(z.type));
+        if (!outer.artLayer.empty() && !model.empty()) {
+            const auto asset = assets_.tryModel(model);
             if (asset.model != nullptr && asset.model->findArmature(outer.artLayer) != nullptr)
                 return outer.artLayer;
         }
@@ -2601,9 +2833,23 @@ class BattleScene {
         }
     }
 
-    SDL_FPoint foodPoint(const engine::PlantFoodPickup& pickup) const {
-        return {boardX + static_cast<float>(pickup.x) * cellW,
-                boardY + (static_cast<float>(pickup.row) + .44f) * cellH};
+    void drawCollectedPickups(SDL_Renderer* renderer, std::uint64_t tick) {
+        constexpr std::uint64_t duration = 18;
+        std::erase_if(collectedPickups_, [tick](const CollectedPickup& pickup) {
+            return tick - pickup.tick >= duration;
+        });
+        for (const auto& pickup : collectedPickups_) {
+            const auto hud = pickup.kind == PickupKind::sun ? kSunHudIcon : toolBounds(0);
+            const float t = static_cast<float>(tick - pickup.tick) / duration;
+            const float travel = t * (2.f - t);
+            const float x = std::lerp(pickup.origin.x, hud.x + hud.w * .5f, travel);
+            const float y = std::lerp(pickup.origin.y, hud.y + hud.h * .5f, travel) - 48.f * t * (1.f - t);
+            const float radius = std::lerp(pickup.radius, 5.f, t);
+            if (pickup.kind == PickupKind::sun)
+                drawSunIcon(renderer, {x - radius, y - radius, radius * 2.f, radius * 2.f});
+            else
+                drawEnergyLeaf(renderer, {x, y}, radius);
+        }
     }
 
     bool showTool(const ToolButton& button) const {
@@ -2728,13 +2974,24 @@ class BattleScene {
                                        [this](const ToolButton& button) { return button.tool == tool_; });
         if (tool == kTools.end()) return;
         engine::EntityId target = 0;
-        float best = 46.0f;
-        for (const auto& zombie : world_->snapshot().zombies) {
-            if (!zombie.visible) continue;
-            const float anchorX = boardX + static_cast<float>(zombie.x) * cellW;
-            const float anchorY = boardY + (static_cast<float>(zombie.row) + 1.0f) * cellH - 35.0f;
-            const float distance = std::hypot(x - anchorX, (y - anchorY) * .65f);
-            if (distance >= best || !world_->canUseBattleItem(tool->item, zombie.id)) continue;
+        float best = 1.f;
+        const auto snap = world_->snapshot();
+        const auto spread = crowdOffsets(snap.zombies, cellW);
+        const auto bosses = worldOptions_.laneVariants || world_->riftEncounter()
+            ? world_->bossStates() : std::vector<engine::BossState>{};
+        for (const auto& zombie : snap.zombies) {
+            if (!zombie.visible || !world_->canUseBattleItem(tool->item, zombie.id)) continue;
+            const auto boss = std::find_if(bosses.begin(), bosses.end(), [&](const auto& state) {
+                return state.id == zombie.id && state.stages > 0;
+            });
+            const auto position = projectZombie(zombie, boss == bosses.end() ? nullptr : &*boss, spread);
+            const float size = boss == bosses.end() ? static_cast<float>(world_->outsizeScale()) : 1.f;
+            const float height = std::min(battleHeight(false, zombie.type) * size,
+                                          std::max(32.f, position.feet.y - kActorTop));
+            const float width = cellW * (largeEnemy(zombie.type) ? .79f : .52f) * size;
+            const float distance = std::hypot((x - position.feet.x) / width,
+                                              (y - (position.feet.y - height * .5f)) / (height * .62f));
+            if (distance >= best) continue;
             target = zombie.id;
             best = distance;
         }
@@ -2883,22 +3140,21 @@ class BattleScene {
         }
         const bool usingItem = tool_ == LawnTool::ice || tool_ == LawnTool::gust || tool_ == LawnTool::shock;
         if (!usingItem) {
-            for (const auto& pickup : world_->plantFoodPickups()) {
-                const auto point = foodPoint(pickup);
-                if (std::hypot(x - point.x, y - point.y) >= 20) continue;
-                message_ = world_->collectPlantFood(pickup.id) ? "收集能量叶 · 可为植物充能。" :
-                                                                 "能量叶已满，先使用一片。";
-                return;
-            }
-        }
-        if (!usingItem) {
-            // Events are polled before simulating the next frame. Pick from the last drawn
-            // positions, front to back, including the radius used by that frame's pulse.
-            for (auto sun = visibleSuns_.rbegin(); sun != visibleSuns_.rend(); ++sun) {
-                if (sun->contains(mouse) && world_->collect(sun->id)) {
-                    collectedSuns_.push_back({sun->center, world_->tick()});
-                    return;
+            // Resolve overlaps in reverse draw order, using the last presented position and size.
+            for (auto pickup = visiblePickups_.rbegin(); pickup != visiblePickups_.rend(); ++pickup) {
+                if (!pickup->contains(mouse)) continue;
+                if (pickup->kind == PickupKind::energyLeaf) {
+                    if (!world_->collectPlantFood(pickup->id)) {
+                        message_ = "能量叶已满，先使用一片。";
+                        return;
+                    }
+                    message_ = "收集能量叶 · 可为植物充能。";
+                } else if (!world_->collect(pickup->id)) {
+                    continue;
                 }
+                collectedPickups_.push_back({pickup->kind, pickup->center, pickup->radius, world_->tick()});
+                visiblePickups_.erase(std::next(pickup).base());
+                return;
             }
         }
         const std::size_t count = activeCards().size();
@@ -2911,6 +3167,10 @@ class BattleScene {
             return;
         }
         const int col = int(std::floor((x - boardX) / cellW)), row = int(std::floor((y - boardY) / cellH));
+        if (usingItem) {
+            applyTool(x, y, row, col);
+            return;
+        }
         if (col >= 0 && col < world_->cols() && row >= 0 && row < world_->rows()) {
             if (tidePumpSelected_) {
                 if (world_->pumpTideColumn(col)) {
@@ -2974,10 +3234,12 @@ class BattleScene {
     engine::WorldOptions worldOptions_;
     std::unique_ptr<engine::World> world_;
     std::uint32_t seed_ = 1;
+    bool auditArtwork_ = false;
     sdl::Display display_;
     reimagined::Skin skin_;
     // Artwork is resolved before the asset cache and the font on purpose: a missing artwork
     // tree must fail with the lawn diagnostic, not with whichever texture came first.
+    BattleArtwork battleArt_;
     LawnArt lawn_;
     SDL_FRect lawnRect_{};
     /// P0-3: per-world board rect (pixels) and cell size, resolved from the stage art.
@@ -2987,9 +3249,12 @@ class BattleScene {
     float cellH = kCellH;
     sdl::Texture sunArt_, standbyArt_, trolleyArt_;
     DedicatedArt dedicatedArt_;
+    PortraitAtlas paintedActors_;
     PortraitAtlas illustrations_;
+    std::map<std::string, std::string> drawnArtwork_;
+    int drawnRailTracks_ = 0;
     std::map<std::tuple<std::string, std::string, std::string, bool>, std::optional<SDL_FRect>> restBounds_;
-    std::map<std::pair<engine::EntityId, std::uint64_t>, SDL_FPoint> armorDropOrigins_;
+    std::map<std::pair<engine::EntityId, std::uint64_t>, ArmorDropOrigin> armorDropOrigins_;
     std::map<engine::EntityId, BiteMotion> bites_;
     std::string sceneTitle_;
     /// How `boardRect` was measured (lawn_geometry.json `method`); empty = frontyard default.
@@ -3014,8 +3279,8 @@ class BattleScene {
     std::map<std::pair<std::string, std::string>, BossClip> bossCastClips_;
     std::map<std::string, std::string> zombieWalk_;
     std::set<std::string> reported_;
-    std::vector<VisibleSun> visibleSuns_;
-    std::vector<CollectedSun> collectedSuns_;
+    std::vector<VisiblePickup> visiblePickups_;
+    std::vector<CollectedPickup> collectedPickups_;
     int selected_ = -1;
     /// T50 drag-to-plant: armed by a press on a card, resolved by the release.
     ui::DragController drag_;
@@ -3061,50 +3326,6 @@ Json playScriptSummary(const engine::World& world, const PlayStats& stats) {
     return summary;
 }
 
-namespace {
-/// The same script semantics as `engine::applyInputs`, but every accepted or refused input is
-/// counted so `--play-script` can report what the timeline actually did.
-void runScriptCounted(engine::World& world, const engine::Script& script, double seconds, PlayStats& stats) {
-    std::size_t cursor = 0;
-    const auto limit = static_cast<std::uint64_t>(seconds / engine::World::stepSeconds + 0.5);
-    const auto apply = [&world, &script, &cursor, &stats]() {
-        while (cursor < script.inputs.size() && script.inputs[cursor].tick <= world.tick()) {
-            const auto& input = script.inputs[cursor++];
-            if (input.op == "plant") {
-                if (world.plant(input.type, input.row, input.col).empty())
-                    ++stats.planted;
-                else
-                    ++stats.rejected;
-            } else if (input.op == "shovel") {
-                if (world.shovel(input.row, input.col))
-                    ++stats.shoveled;
-                else
-                    ++stats.rejected;
-            } else if (input.op == "collect") {
-                if (input.id == 0) {
-                    std::vector<engine::EntityId> ids;
-                    for (const auto& sun : world.suns()) ids.push_back(sun.id);
-                    for (auto id : ids)
-                        if (world.collect(id)) ++stats.collected;
-                } else if (world.collect(input.id)) {
-                    ++stats.collected;
-                }
-            } else if (input.op == "spawn") {
-                world.spawnZombie(input.type, input.row);
-            } else {
-                world.event("input_rejected", Json{{"op", input.op}, {"reason", "unknown op"}});
-                ++stats.rejected;
-            }
-        }
-    };
-    while (!world.finished() && world.tick() < limit) {
-        apply();
-        world.step();
-    }
-    apply();
-}
-} // namespace
-
 void runBattlePreview(const Catalog& catalog, const std::filesystem::path& assetRoot, bool smokeTest,
                       const std::filesystem::path& snapshot) {
     const auto& level = catalog.levels.at("frontyard_1");
@@ -3134,8 +3355,7 @@ Json runPlayScript(const Catalog& catalog, const std::string& levelId, const eng
     worldOptions.laneVariants = options.laneVariants;
     if (options.snapshot.empty()) {
         engine::World world(catalog, level, script.seed, worldOptions);
-        PlayStats stats;
-        runScriptCounted(world, script, options.seconds, stats);
+        const auto stats = engine::runScript(world, script, options.seconds);
         return playScriptSummary(world, stats);
     }
     auto assetRoot = options.assetRoot;
@@ -3146,12 +3366,12 @@ Json runPlayScript(const Catalog& catalog, const std::string& levelId, const eng
     if (assetRoot.empty())
         throw std::runtime_error("cannot locate battle assets (lawn/frontyard.png); pass --assets <dir>");
     BattleScene scene(catalog, level, assetRoot, true, "PvZ 2 SHUTTLE - play script", script.seed, worldOptions);
-    PlayStats stats;
-    runScriptCounted(scene.world(), script, options.seconds, stats);
+    const auto stats = engine::runScript(scene.world(), script, options.seconds);
     Json summary = playScriptSummary(scene.world(), stats);
     scene.drawFrame();
     scene.writeSnapshot(options.snapshot);
     summary["snapshot"] = pathUtf8(options.snapshot);
+    summary["visuals"] = scene.artworkSummary();
     std::error_code ec;
     const auto bytes = std::filesystem::file_size(options.snapshot, ec);
     summary["snapshotBytes"] = ec ? 0 : static_cast<std::uint64_t>(bytes);

@@ -418,6 +418,17 @@ void testInputScript(const Catalog& catalog) {
     runScript(world, script, 40);
     check(world.plants().size() >= 2, "scripted plants must be on the lawn");
     check(world.spawnedZombies() >= 1, "scripted spawns must be honoured");
+
+    World pickups(catalog, catalog.levels.at("frontyard_1"), script.seed);
+    const auto openingSun = pickups.sun();
+    pickups.spawnSun(2, -1, 25);
+    pickups.spawnSun(3, 1, 50);
+    pickups.spawnSun(4, -1, 25);
+    Script collection;
+    collection.inputs.push_back(ScriptInput{0, "collect", {}});
+    const auto stats = runScript(pickups, collection, 0);
+    check(stats.collected == 3 && pickups.suns().empty() && pickups.sun() == openingSun + 100,
+          "collect-all must collect each live sun exactly once");
 }
 
 void testSunEconomy(const Catalog& catalog) {
@@ -427,11 +438,13 @@ void testSunEconomy(const Catalog& catalog) {
     check(world.sun() < sunBefore, "planting must spend sun");
     world.advance(40);
     check(!world.suns().empty(), "a sunflower must drop sun within 40 seconds");
-    std::size_t collected = 0;
+    int collected = 0;
+    std::vector<pvz::engine::EntityId> ids;
     for (const auto& sun : world.suns()) {
         if (sun.row >= 0) collected += sun.value;
-        world.collect(sun.id);
+        ids.push_back(sun.id);
     }
+    for (const auto id : ids) world.collect(id);
     check(collected > 0, "dropped sun must carry a positive value");
     check(world.sun() > sunBefore - 50, "collected sun must reach the bank");
 }
@@ -454,6 +467,41 @@ LevelDefinition actionLawn(const Catalog& catalog, const std::string& id) {
     LevelDefinition level = synthetic(catalog.levels.at("frontyard_1"), 5, 9, id);
     level.deck.clear();
     return level;
+}
+
+void testZeroCooldownResourceOnlyFiresOnce(const Catalog& catalog) {
+    auto level = actionLawn(catalog, "one_shot_resource");
+    level.sun = 9999;
+    World world(catalog, level, 71, WorldOptions{.plantFoodCapacity = 3});
+    check(world.plant("goldbloom", 0, 0).empty(), "the one-shot sun card must plant");
+    check(world.plant("powerlily", 0, 1).empty(), "the one-shot leaf card must plant");
+    check(world.plant("enchantmint", 0, 2).empty(), "the matching framework must plant");
+    world.advance(2.0);
+    check(world.suns().size() == 1, "the zero-cooldown sun action must produce once");
+    check(world.plantFoodPickups().size() == 2, "each leaf card must yield one plant food");
+    check(world.plants().empty(), "single-use resource cards must vacate their cells");
+}
+
+void testExplosionTriggerDoesNotLoop(const Catalog& catalog) {
+    auto level = actionLawn(catalog, "explosion_trigger");
+    level.sun = 9999;
+    World world(catalog, level, 71);
+    check(world.plant("puffball1", 0, 4).empty(), "the timed stun card must plant");
+    check(world.plant("torchwood", 1, 1).empty(), "the manual explosion card must plant");
+    check(world.spawnZombieAt("basic", 0, 4.5), "the stun must have a target");
+    world.advance(4.0);
+    int stunBlasts = 0;
+    int manualBlasts = 0;
+    for (const auto& event : world.events()) {
+        if (event.at("type") != "plant_blast") continue;
+        const auto type = event.at("details").at("type");
+        if (type == "puffball1") ++stunBlasts;
+        if (type == "torchwood") ++manualBlasts;
+    }
+    check(stunBlasts == 1 && world.plantAt(0, 4) == nullptr,
+          "a timed instant explosion must detonate once and clear its cell");
+    check(manualBlasts == 0 && world.plantAt(1, 1) != nullptr,
+          "manual explosions must stay inactive without player input");
 }
 
 void testSecondaryShotIsNotAutonomous(const Catalog& catalog) {
@@ -604,6 +652,56 @@ void testWavePacingCountsHealthAndArmor(const Catalog& catalog) {
           "damage to the body or armor must advance the wave before the walker dies");
 }
 
+void testWavePacingRangeFromCatalog(const Catalog& catalog) {
+    auto level = catalog.levels.at("egypt_2");
+    level.id = "ranged_wave_pacing";
+    level.waves = {{2, false, {{"basic", 0, {}}}}, {24, false, {{"basic", 1, {}}}}};
+    const auto thresholdFor = [&](std::uint32_t seed) {
+        World world(catalog, level, seed);
+        world.advance(2);
+        const auto zombie = world.zombies().front().id;
+        world.damageZombie(zombie, world.zombies().front().hp * .50);
+        world.advance(13);
+        check(!hasEvent(world, "wave_advanced"), "the ranged threshold must still honor the minimum gap");
+        world.advance(1);
+        const auto advanced = std::find_if(world.events().begin(), world.events().end(), [](const auto& event) {
+            return event.at("type") == "wave_advanced";
+        });
+        check(advanced != world.events().end(), "a hit below the entire range must release the next wave");
+        return advanced->at("details").at("threshold").get<double>();
+    };
+    const double first = thresholdFor(12);
+    const double second = thresholdFor(13);
+    check(first >= .55 && first <= .7 && second >= .55 && second <= .7 && first != second,
+          "the authored range must select a threshold inside its bounds for each seed");
+    check(first == thresholdFor(12), "the same seed must reproduce the sampled threshold");
+}
+
+void testFrozenActorClock(const Catalog& catalog) {
+    auto level = actionLawn(catalog, "frozen_actor_clock");
+    level.waves.clear();
+    World world(catalog, level, 12);
+    check(world.spawnZombieAt("basic", 0, 7.5), "the ice tool needs a live target");
+    world.advance(.5);
+    const auto before = world.snapshot().zombies.front();
+    check(before.motionTick == world.tick(), "ordinary walking must use the battle clock");
+    check(world.useBattleItem("ice_charge", before.id), "the ice tool must accept a normal walker");
+    world.advance(2);
+    auto held = world.snapshot().zombies.front();
+    check(held.frozen && held.motionTick == before.motionTick && held.x == before.x,
+          "the animation clock and movement must both pause during the freeze");
+    check(world.useBattleItem("ice_charge", before.id), "a second ice tool can extend the freeze");
+    world.advance(3);
+    held = world.snapshot().zombies.front();
+    check(held.frozen && held.motionTick == before.motionTick,
+          "extending the freeze must keep the same animation frame");
+    world.advance(1);
+    world.step();
+    const auto resumed = world.snapshot().zombies.front();
+    check(!resumed.frozen && resumed.motionTick == before.motionTick + 1 && resumed.x < before.x,
+          "thawing must resume the animation from the held frame");
+}
+
 void testDeclaredProjectileCondition(const Catalog& catalog, const std::string& plant,
                                      const std::string& projectile, double seconds) {
     auto level = actionLawn(catalog, "projectile_condition");
@@ -644,7 +742,7 @@ void testDeclaredAreaCondition(const Catalog& catalog) {
     for (int tick = 0; tick < 60; ++tick) world.step();
     const double position = world.zombieById(affected)->x;
     const double hp = world.zombieById(affected)->hp;
-    check(world.shovel(2, 3), "the source can be removed after the first pulse");
+    check(world.plantAt(2, 3) == nullptr, "the one-shot source must clear its cell at the first pulse");
     for (int tick = 0; tick < 179; ++tick) world.step();
     check(world.zombieById(affected)->x == position && hp == world.zombieById(affected)->maxHp,
           "the declared three-second column stun must stop movement without dealing damage");
@@ -1015,10 +1113,14 @@ int main(int argc, char** argv) {
         testMatchedZombieStats(catalog);
         testMainlinePacing(catalog);
         testWavePacingCountsHealthAndArmor(catalog);
+        testWavePacingRangeFromCatalog(catalog);
+        testFrozenActorClock(catalog);
         testShotsAndEating(catalog);
         testVaultSkipsPlantAndMowerIsNotAPlantKill(catalog);
         testPackOnlyPlant(catalog);
         testSunEconomy(catalog);
+        testZeroCooldownResourceOnlyFiresOnce(catalog);
+        testExplosionTriggerDoesNotLoop(catalog);
         testInputScript(catalog);
         testSnapshotContract(catalog);
         testArmorLayers(catalog);

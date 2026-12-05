@@ -78,6 +78,7 @@ struct GameLoopOptions {
 
 struct GameLoopResult {
     bool launched = true;
+    bool usesRulesPack = false;
     /// The screens visited, in order: `menu`, `worldmap`, `levelselect`, `battle`.
     std::vector<std::string> screens;
     std::vector<GameAttempt> attempts;
@@ -117,6 +118,9 @@ int settleAttempt(const std::filesystem::path& progressPath, Progress& progress,
 /// matches — a client that cannot find its own content must say so instead of opening an empty menu.
 std::filesystem::path locateContentRoot(const std::filesystem::path& explicitRoot = {},
                                         const std::filesystem::path& executableHint = {});
+
+/// Load the campaign's registries and the rules pack present in the installed or checkout layout.
+Catalog loadCampaignCatalog(const std::filesystem::path& contentRoot);
 
 /// Runs the loop and returns what it did. Prints the JSON lines when `options.verbose`.
 GameLoopResult playGame(const std::filesystem::path& contentRoot,

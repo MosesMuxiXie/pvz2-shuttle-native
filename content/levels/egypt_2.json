@@ -6,7 +6,8 @@
  "sun": 100,
  "wave_pacing": {
   "minimum_gap_seconds": 14,
-  "remaining_health_ratio": 0.6
+  "remaining_health_ratio": 0.55,
+  "remaining_health_ratio_max": 0.7
  },
  "deck": [
   "sunflower",

@@ -28,27 +28,27 @@
    "width": 1280
   },
   "battle-beach-six": {
-   "bytes": 1827709,
+   "bytes": 1813781,
    "command": "build/desktop-gate/Release/PvZ2SHUTTLE.exe --play-script content beach_10 --boards native/generated/board_sizes.json --seconds 55 --assets ../../PvZ2SHUTTLE/assets --snapshot build/snapshots/battle-beach-six.png",
    "height": 720,
    "note": "原创海岸棋盘六行矿车关，含植物、敌人和轨道推车",
-   "sha256": "5481191c9ebe2110702c10f90a095886c3f6f12dfc8213a088c28b8dfcb26da6",
+   "sha256": "72f3ef5da5b9f9c16fc41d9fd57af0161964b0166f5255097afc8611100a0401",
    "width": 1280
   },
   "battle-egypt_1": {
-   "bytes": 1882529,
+   "bytes": 1810441,
    "command": "build/desktop-gate/Release/PvZ2SHUTTLE.exe --play-script content egypt_1 --seconds 2 --assets ../../PvZ2SHUTTLE/assets --snapshot build/snapshots/battle-egypt_1.png",
    "height": 720,
    "note": "埃及首关第 2 秒：石板舞台与实测棋盘矩形（188,124,884,496）",
-   "sha256": "c8c63b778eb9c926d703dd581cc7d6154410470673eb32b793d8a40eb79f8cb9",
+   "sha256": "77f44b375bdc3d44ca6025c319d4d07449e17ed1e416acafb038127b47c24599",
    "width": 1280
   },
   "battle-pirate_1": {
-   "bytes": 1921221,
+   "bytes": 1926883,
    "command": "build/desktop-gate/Release/PvZ2SHUTTLE.exe --play-script content pirate_1 --seconds 2 --assets ../../PvZ2SHUTTLE/assets --snapshot build/snapshots/battle-pirate_1.png",
    "height": 720,
    "note": "海盗首关第 2 秒：两株预置火龙草 + 甲板舞台 + 按 lawn_geometry 铺的格线",
-   "sha256": "160ad978b471c4b274ca2eb62ccf9659031478da9ea5ecb425da1d4d577359ca",
+   "sha256": "70a0d6737946e5d74457fff57a3808bcf9c542fc8f99ddb15897f1f6a7d3638a",
    "width": 1280
   },
   "battle-snapshot": {
@@ -93,11 +93,11 @@
    "width": 1280
   },
   "news": {
-   "bytes": 159058,
+   "bytes": 159284,
    "command": "build/desktop-gate/Release/PvZ2SHUTTLE.exe --news native/generated --assets ../../PvZ2SHUTTLE/assets --frames 3 --snapshot build/snapshots/news.png",
    "height": 720,
    "note": "公告页（S8-local）：条目来自 CHANGELOG.md 编译的 announcements.json，零网络",
-   "sha256": "0ebed6ced01f6a454d93af9cdb31c34f6cfb629c464b756af43140aa4ecccd92",
+   "sha256": "28c29f61ead001cdffd36ade7dec486d73aef353ad08a376041fbccc0da4f896",
    "width": 1280
   },
   "settings": {

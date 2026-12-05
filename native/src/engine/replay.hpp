@@ -27,11 +27,12 @@ struct Script {
 Script parseScript(const Json& json);
 Script loadScript(const std::filesystem::path& path);
 
-/// Applies every input whose tick is `<= world.tick()` before each step.
-void applyInputs(World& world, const Script& script, std::size_t& cursor);
+struct ReplayStats {
+    std::size_t planted = 0, collected = 0, shoveled = 0, rejected = 0;
+};
 
 /// Steps the world until it finishes or `seconds` of simulated time elapse.
-void runScript(World& world, const Script& script, double seconds);
+ReplayStats runScript(World& world, const Script& script, double seconds);
 
 /// `{"level":..,"status":..,"tick":..,"hash":"0x..."}` plus counters.
 Json summarize(const World& world);

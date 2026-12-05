@@ -1,4 +1,5 @@
 #include "bloom_circuit_view.hpp"
+#include "battle_art.hpp"
 #include "audio/audio_runtime.hpp"
 #include "reimagined_ui.hpp"
 #include "sdl_support.hpp"
@@ -114,7 +115,8 @@ struct Selection {
     }
 };
 
-void draw(SDL_Renderer* r, TextRenderer& text, const BloomCircuit& board, const Selection& selection) {
+void draw(SDL_Renderer* r, TextRenderer& text, const BloomCircuit& board, const Selection& selection,
+          const BattleArtwork& artwork) {
     reimagined::Skin skin(r);
     using reimagined::Material;
     sdl::beginFrame(r);
@@ -125,6 +127,7 @@ void draw(SDL_Renderer* r, TextRenderer& text, const BloomCircuit& board, const 
         const SDL_FRect strip{0, static_cast<float>(band * 15), 1280, 15};
         SDL_RenderFillRect(r, &strip);
     }
+    paintBattleTerrain(r, artwork, {0, 0, 1280, 720}, {112, 146, 138, 110});
     reimagined::title(text, 125, 48, 45, "花芽回路");
     text.draw(128, 111, 21, muted, "交换相邻花芽，连成三个或更多同色花芽。");
     skin.frame({121, 150, 497, 497}, Material::dark, 8);
@@ -183,15 +186,17 @@ void draw(SDL_Renderer* r, TextRenderer& text, const BloomCircuit& board, const 
 } // namespace
 
 BloomCircuitViewResult runBloomCircuitView(const std::filesystem::path& assetRoot, std::uint32_t seed,
-                                           int levelIndex, const std::filesystem::path& preview, int frostGoal) {
+                                           int levelIndex, const std::filesystem::path& preview, int frostGoal,
+                                           const std::filesystem::path& contentRoot, const std::string& world) {
     sdl::Display display(!preview.empty(), "花芽回路");
     auto* renderer = display.renderer.get();
     TextRenderer text(renderer, assetRoot / "ui" / "font_zh.ttc");
     sdl::require(SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND), "set puzzle blend mode");
     BloomCircuit board(seed, levelIndex, frostGoal);
+    const auto artwork = loadBattleArtwork(renderer, contentRoot / "visuals", world);
     Selection selection;
     if (!preview.empty()) {
-        draw(renderer, text, board, selection);
+        draw(renderer, text, board, selection, artwork);
         sdl::snapshot(renderer, preview);
         return {};
     }
@@ -201,7 +206,7 @@ BloomCircuitViewResult runBloomCircuitView(const std::filesystem::path& assetRoo
     std::uint64_t resultTime = 0;
     bool done = false;
     while (!done) {
-        draw(renderer, text, board, selection);
+        draw(renderer, text, board, selection, artwork);
         pumpAudio();
         SDL_Event event{};
         while (SDL_PollEvent(&event)) {

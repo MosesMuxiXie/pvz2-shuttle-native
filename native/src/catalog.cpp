@@ -148,7 +148,14 @@ LevelDefinition parseLevel(const fs::path& p) {
         const double gap = number(pacing, "minimum_gap_seconds", p, 0.0, true);
         const double ratio = number(pacing, "remaining_health_ratio", p, 0.0);
         if (ratio >= 1.0) fail(p, "wave_pacing remaining_health_ratio must be less than 1");
-        l.wavePacing = WavePacing{gap, ratio};
+        WavePacing rule{gap, ratio};
+        if (pacing.contains("remaining_health_ratio_max")) {
+            const double maximum = number(pacing, "remaining_health_ratio_max", p, ratio);
+            if (maximum < ratio || maximum >= 1.0)
+                fail(p, "wave_pacing remaining_health_ratio_max must be at least the minimum and less than 1");
+            rule.remainingHealthRatioMax = maximum;
+        }
+        l.wavePacing = rule;
     }
     if (j.contains("extra")) {
         object(j.at("extra"), p, "extra");

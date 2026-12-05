@@ -105,16 +105,15 @@ void readGridItems(const Json& parent, std::vector<GridItemPlacement>& out, int&
         for (const Json* block : blocks) {
             const auto spawn = block->find("forceSpawn");
             if (spawn == block->end() || !spawn->is_array()) continue;
+            const std::string defaultType = stringOr(*block, "defaultType");
             for (const auto& entry : *spawn) {
                 if (!entry.is_object()) continue;
                 GridItemPlacement placement;
-                placement.item = bareName(stringOr(entry, "type"));
+                placement.item = bareName(stringOr(entry, "type", defaultType));
                 placement.gridX = intOr(entry, "gridX");
                 placement.gridY = intOr(entry, "gridY");
                 if (placement.item.empty()) {
-                    // The sheet could not resolve what the cell holds (the module names it only in
-                    // the source package). The cell is still blocked in the original, so this is a
-                    // gap rather than nothing - counted, never silently dropped.
+                    // A placement needs an explicit type or a default from its stage.
                     ++unresolved;
                     continue;
                 }
@@ -216,10 +215,8 @@ std::string rtidCategory(const std::string& raw) {
     return category;
 }
 
-/// Read one `zombies[]` array of a spawner row. Entries whose RTID category is not
-/// `ZombieTypes` (the sheet also names `@.` and `@CurrentLevel` objects there) are not zombies
-/// and are returned through `nonZombie` so the level can report them instead of spawning a
-/// zombie the data never asked for.
+/// The compiler supplies a canonical type for a local reference whose definition
+/// matches a supported global enemy. Keep reporting unresolved references.
 void readSpawnerZombies(const Json& entry, std::vector<SpawnerZombie>& out, int& nonZombie) {
     const auto found = entry.find("zombies");
     if (found == entry.end() || !found->is_array()) return;
@@ -227,14 +224,18 @@ void readSpawnerZombies(const Json& entry, std::vector<SpawnerZombie>& out, int&
         if (!row.is_object()) continue;
         const std::string raw = stringOr(row, "type");
         if (raw.empty()) continue;
-        if (rtidCategory(raw) != "ZombieTypes") {
+        const std::string category = rtidCategory(raw);
+        std::string type;
+        if (category == "ZombieTypes") type = bareName(raw);
+        else if (category == "." || category == "CurrentLevel") type = stringOr(row, "resolvedZombieType");
+        if (type.empty()) {
             ++nonZombie;
             continue;
         }
-        SpawnerZombie zombie;
-        zombie.type = bareName(raw);
-        zombie.row = intOr(row, "row", -1);
-        out.push_back(std::move(zombie));
+        // Special wave sheets number lanes from one. Missing or negative rows
+        // still leave the choice to the spawner.
+        const int lane = intOr(row, "row", -1);
+        out.push_back({std::move(type), lane > 0 ? lane - 1 : lane});
     }
 }
 
@@ -285,6 +286,15 @@ void readSpawners(const Json& level, std::vector<SpawnerSpec>& out, std::vector<
             row.waitSeconds = numberOr(entry, "zombieSpawnWaitTime");
             row.count = intOr(entry, "spiderCount", intOr(entry, "zombieCount"));
             readSpawnerZombies(entry, row.zombies, nonZombie);
+            if (kind == SpawnerKind::grid) {
+                row.requiresGridSource = boolOr(entry, "suppressActionIfNoGridItemsFound") ||
+                                         intOr(entry, "suppressActionIfNoGridItemsFound") != 0;
+                if (const auto types = entry.find("gridTypes"); types != entry.end() && types->is_array()) {
+                    for (const auto& type : *types) {
+                        if (type.is_string()) row.gridSourceTypes.push_back(bareName(type.get<std::string>()));
+                    }
+                }
+            }
             if (kind == SpawnerKind::spider) {
                 row.fallSeconds = numberOr(entry, "zombieFallTime");
                 row.waveStartMessage = stringOr(entry, "waveStartMessage");
@@ -318,46 +328,84 @@ void readSpawners(const Json& level, std::vector<SpawnerSpec>& out, std::vector<
     }
 }
 
-void readGravestones(const Json& parent, std::vector<GravestoneWave>& out, int& unpositioned) {
+void readGravestones(const Json& parent, std::vector<GravestoneWave>& out,
+                     std::vector<UnknownMechanic>& unknown) {
     const auto spawners = parent.find("spawners");
     if (spawners == parent.end() || !spawners->is_object()) return;
     const auto found = spawners->find("gravestone");
     if (found == spawners->end() || !found->is_array()) return;
+    int unpositioned = 0;
+    int unknownDestroyClass = 0;
+    int unscheduledDestruction = 0;
     for (const auto& entry : *found) {
         if (!entry.is_object()) continue;
         GravestoneWave wave;
         wave.wave = intOr(entry, "wave");
-        std::string type;
-        int wanted = 0;
-        if (const auto pool = entry.find("gravestonePool"); pool != entry.end() && pool->is_array()) {
-            for (const auto& row : *pool) {
-                if (!row.is_object()) continue;
-                if (type.empty()) type = bareName(stringOr(row, "type"));
-                wanted += intOr(row, "count");
+        const auto classes = entry.find("gridClassesToDestroy");
+        const bool destroys = classes != entry.end() && classes->is_array() && !classes->empty();
+        if (destroys) {
+            if (intOr(entry, "wave", -1) < 0) {
+                ++unscheduledDestruction;
+            } else {
+                const auto typesByClass = entry.find("gridTypesToDestroy");
+                for (const auto& name : *classes) {
+                    if (!name.is_string()) continue;
+                    if (typesByClass != entry.end() && typesByClass->is_object()) {
+                        const auto types = typesByClass->find(name.get_ref<const std::string&>());
+                        if (types != typesByClass->end() && types->is_array() && !types->empty()) {
+                            for (const auto& type : *types) {
+                                if (type.is_string()) wave.destroyTypes.push_back(type.get<std::string>());
+                            }
+                            continue;
+                        }
+                    }
+                    ++unknownDestroyClass;
+                }
             }
         }
-        if (type.empty()) type = "gravestone";
         if (const auto positions = entry.find("spawnPositionsPool");
             positions != entry.end() && positions->is_array()) {
             for (const auto& row : *positions) {
                 if (!row.is_object()) continue;
-                if (wanted > 0 && static_cast<int>(wave.positions.size()) >= wanted) break;
                 GridItemPlacement placement;
-                placement.item = type;
-                placement.gridX = intOr(row, "mX");
-                placement.gridY = intOr(row, "mY");
+                placement.gridX = intOr(row, "mX", -1);
+                placement.gridY = intOr(row, "mY", -1);
+                if (placement.gridX < 0 || placement.gridY < 0) continue;
                 placement.wave = wave.wave;
                 wave.positions.push_back(placement);
             }
         }
-        if (!wave.positions.empty()) out.push_back(wave);
-        else {
-            // Twenty-seven waves name a gravestone pool but no cells: the original reads the cells
-            // from the board instead. The wave is kept, so the level is still a gravestone level,
-            // and the unplaceable count is reported as a gap rather than dropped on the floor.
-            ++unpositioned;
-            out.push_back(wave);
+        if (wave.positions.empty()) {
+            const auto pool = entry.find("gravestonePool");
+            const bool spawns = pool != entry.end() && pool->is_array() && !pool->empty();
+            if (!destroys || spawns) ++unpositioned;
+            out.push_back(std::move(wave));
+            continue;
         }
+        std::string fallback;
+        std::size_t placed = 0;
+        if (const auto pool = entry.find("gravestonePool"); pool != entry.end() && pool->is_array()) {
+            for (const auto& row : *pool) {
+                if (!row.is_object()) continue;
+                const auto type = bareName(stringOr(row, "type"));
+                if (fallback.empty()) fallback = type;
+                const auto requested = static_cast<std::size_t>(std::max(0, intOr(row, "count")));
+                const auto count = std::min(requested, wave.positions.size() - placed);
+                for (std::size_t i = 0; i < count; ++i) {
+                    wave.positions[placed++].item = type.empty() ? "gravestone" : type;
+                }
+            }
+        }
+        if (placed > 0) wave.positions.resize(placed);
+        else {
+            for (auto& placement : wave.positions) placement.item = fallback.empty() ? "gravestone" : fallback;
+        }
+        out.push_back(std::move(wave));
+    }
+    if (unpositioned > 0) unknown.push_back({"spawners.gravestone.unpositioned", unpositioned});
+    if (unknownDestroyClass > 0) unknown.push_back({"spawners.gravestone.destroy_class", unknownDestroyClass});
+    if (unscheduledDestruction > 0) {
+        unknown.push_back({"spawners.gravestone.destroy_unscheduled", unscheduledDestruction});
     }
 }
 
@@ -603,21 +651,17 @@ LevelMechanics parseLevel(const std::string& id, const Json& level) {
     if (!level.is_object()) return mechanics;
     readPlacements(level, "initialPlants", mechanics.initialPlants);
     int unresolvedGridItems = 0;
-    int unpositionedGravestones = 0;
     readGridItems(level, mechanics.initialGridItems, unresolvedGridItems);
     if (unresolvedGridItems > 0) {
         mechanics.unknownMechanics.push_back({"initialGridItems.unresolved", unresolvedGridItems});
     }
     readConveyor(level, mechanics.conveyor);
     readProtect(level, mechanics.protect);
-    readGravestones(level, mechanics.gravestones, unpositionedGravestones);
+    readGravestones(level, mechanics.gravestones, mechanics.unknownMechanics);
     readSpawners(level, mechanics.spawners, mechanics.unknownMechanics);
     readEvents(level, mechanics.events, mechanics.unknownMechanics);
     readBoardGrid(level, mechanics.boardGrid, mechanics.unknownMechanics);
     readMutators(level, mechanics.mutators, mechanics.unknownMechanics);
-    if (unpositionedGravestones > 0) {
-        mechanics.unknownMechanics.push_back({"spawners.gravestone.unpositioned", unpositionedGravestones});
-    }
     readUnknowns(level, mechanics.unknownMechanics);
     std::sort(mechanics.unknownMechanics.begin(), mechanics.unknownMechanics.end(),
               [](const UnknownMechanic& a, const UnknownMechanic& b) { return a.kind < b.kind; });

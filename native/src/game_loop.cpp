@@ -114,6 +114,20 @@ std::string continueLevelId(const Catalog& catalog, const Progress& progress) {
     return best;
 }
 
+Catalog loadCampaignCatalog(const std::filesystem::path& contentRoot) {
+    CatalogOptions options;
+    const auto parent = contentRoot.parent_path();
+    for (const auto& dir : {contentRoot / "generated", parent / "generated", parent / "native/generated"}) {
+        const auto pack = dir / "content.pack";
+        std::error_code error;
+        if (std::filesystem::is_regular_file(pack, error)) {
+            options.contentPack = pack;
+            break;
+        }
+    }
+    return loadCatalog(contentRoot, options);
+}
+
 BattleOutcome autoPlayLevel(const Catalog& catalog, const std::string& levelId, double seconds,
                             std::uint32_t seed, std::string* status, const Progress* progress) {
     const auto found = catalog.levels.find(levelId);
@@ -228,7 +242,8 @@ GameAttempt playBattle(const Catalog& catalog, Progress& progress, const std::fi
         const auto& level = catalog.levels.at(levelId);
         const auto root = assetRoot.empty() ? locateAssetRoot(level.file.parent_path().parent_path()) : assetRoot;
         const auto result = runStandaloneArcadeView(root, arcade->mode, options.seed, level.index, {},
-                                                   arcade->modifiers, level.world);
+                                                   arcade->modifiers, level.world,
+                                                   level.file.parent_path().parent_path());
         attempt.status = arcadeStatusName(result.status);
         attempt.outcome.won = result.status == ArcadeStatus::won;
         attempt.outcome.tick = result.ticks;
@@ -237,7 +252,8 @@ GameAttempt playBattle(const Catalog& catalog, Progress& progress, const std::fi
         const auto& level = catalog.levels.at(levelId);
         auto root = assetRoot;
         if (root.empty()) root = locateAssetRoot(level.file.parent_path().parent_path());
-        const auto result = runBloomCircuitView(root, options.seed, level.index, {}, bloomFrostGoal(levelId));
+        const auto result = runBloomCircuitView(root, options.seed, level.index, {}, bloomFrostGoal(levelId),
+                                               level.file.parent_path().parent_path(), level.world);
         attempt.status = bloomStatusName(result.status);
         attempt.outcome.won = result.status == BloomStatus::won;
         attempt.outcome.tick = result.ticks;
@@ -512,7 +528,8 @@ GameLoopResult playGame(const std::filesystem::path& contentRoot,
                         const std::filesystem::path& progressPath,
                         const std::filesystem::path& assetRoot, const GameLoopOptions& options) {
     GameLoopResult result;
-    const Catalog catalog = loadCatalog(contentRoot);
+    const Catalog catalog = loadCampaignCatalog(contentRoot);
+    result.usesRulesPack = static_cast<bool>(catalog.rules);
     if (!options.level.empty() && !catalog.levels.contains(options.level)) {
         throw std::runtime_error("game loop: the catalog ships no level named " + options.level);
     }
@@ -552,7 +569,8 @@ GameLoopResult playGame(const std::filesystem::path& contentRoot,
         // receipt read as "zero levels" on a fresh save, which is not what it meant.
         Json line{{"screen", "game"},        {"launched", true},
                   {"levels", catalog.levels.size()}, {"cleared", progress.clearedLevels()},
-                  {"lastLevel", progress.lastLevel}, {"headless", options.headless || options.frames > 0}};
+                  {"lastLevel", progress.lastLevel}, {"headless", options.headless || options.frames > 0},
+                  {"rules", result.usesRulesPack ? "pack" : "json"}};
         if (result.progressUnreadable) {
             line["progress"] = "unreadable";
             line["progressNote"] = result.progressNote;
