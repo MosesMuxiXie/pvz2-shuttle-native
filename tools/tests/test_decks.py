@@ -33,8 +33,8 @@ ASSETS = REPO.parent.parent / "PvZ2SHUTTLE" / "assets"
 
 EXPECTED_LEVELS = 1809
 EXPECTED_WORLDS = 26
-EXPECTED_SLOTS = 7194
-EXPECTED_USED_PLANTS = 41
+EXPECTED_SLOTS = 7198
+EXPECTED_USED_PLANTS = 42
 
 
 def run_main(argv: list[str]) -> tuple[int, str, str]:
@@ -67,6 +67,8 @@ class DeckReportTest(unittest.TestCase):
         self.assertEqual(self.report.totals.slots, EXPECTED_SLOTS)
         self.assertEqual(self.report.totals.plants, EXPECTED_USED_PLANTS)
         self.assertEqual(len(self.report.used_plants), EXPECTED_USED_PLANTS)
+        loan_levels = {row.name for row in self.report.levels if "vamporcini" in row.deck}
+        self.assertEqual(loan_levels, {"frontyard_3", "frontyard_4", "frontyard_6", "frontyard_11"})
 
     def test_deck_ids_all_exist_in_plants_json(self) -> None:
         self.assertEqual(self.report.unknown, ())

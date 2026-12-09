@@ -135,7 +135,7 @@ BattleOutcome autoPlayLevel(const Catalog& catalog, const std::string& levelId, 
         throw std::runtime_error("game loop: the catalog ships no level named " + levelId);
     }
     if (const auto arcade = standaloneArcadeRoute(levelId)) {
-        ArcadeRound round(arcade->mode, seed, found->second.index, arcade->modifiers);
+        ArcadeRound round(arcade->mode, standaloneLevelSeed(seed, levelId), found->second.index, arcade->modifiers);
         const auto limit = ticksOf(seconds > 0 ? std::min(seconds, 3600.0) : 0.0);
         while (round.status() == ArcadeStatus::playing && round.tick() < limit) {
             if (round.tick() % 10 == 0) {
@@ -146,11 +146,12 @@ BattleOutcome autoPlayLevel(const Catalog& catalog, const std::string& levelId, 
         BattleOutcome outcome;
         outcome.tick = round.tick();
         outcome.won = round.status() == ArcadeStatus::won;
+        outcome.mode = ModePerformance{round.snapshot().remaining, 0};
         if (status != nullptr) *status = arcadeStatusName(round.status());
         return outcome;
     }
     if (isBloomCircuitLevel(levelId)) {
-        BloomCircuit board(seed, found->second.index, bloomFrostGoal(levelId));
+        BloomCircuit board(standaloneLevelSeed(seed, levelId), found->second.index, bloomFrostGoal(levelId));
         BattleOutcome outcome;
         const auto limit = seconds > 0.0 ? ticksOf(seconds) : 0;
         const auto turnTicks = ticksOf(1.0);
@@ -159,7 +160,9 @@ BattleOutcome autoPlayLevel(const Catalog& catalog, const std::string& levelId, 
             if (!move || !board.play(*move)) break;
             outcome.tick += turnTicks;
         }
+        if (board.canFinish()) (void)board.finish();
         outcome.won = board.status() == BloomStatus::won;
+        outcome.mode = ModePerformance{board.movesLeft(), board.frostedCells()};
         if (status != nullptr) *status = bloomStatusName(board.status());
         return outcome;
     }
@@ -241,22 +244,26 @@ GameAttempt playBattle(const Catalog& catalog, Progress& progress, const std::fi
     if (arcade && windowed && options.autoPlaySeconds <= 0 && !options.abandonBattle) {
         const auto& level = catalog.levels.at(levelId);
         const auto root = assetRoot.empty() ? locateAssetRoot(level.file.parent_path().parent_path()) : assetRoot;
-        const auto result = runStandaloneArcadeView(root, arcade->mode, options.seed, level.index, {},
+        const auto result = runStandaloneArcadeView(root, arcade->mode, standaloneLevelSeed(options.seed, levelId),
+                                                   level.index, {},
                                                    arcade->modifiers, level.world,
                                                    level.file.parent_path().parent_path());
         attempt.status = arcadeStatusName(result.status);
         attempt.outcome.won = result.status == ArcadeStatus::won;
         attempt.outcome.tick = result.ticks;
+        attempt.outcome.mode = ModePerformance{result.remaining, 0};
         attempt.quit = result.quit;
     } else if (puzzle && windowed && options.autoPlaySeconds <= 0 && !options.abandonBattle) {
         const auto& level = catalog.levels.at(levelId);
         auto root = assetRoot;
         if (root.empty()) root = locateAssetRoot(level.file.parent_path().parent_path());
-        const auto result = runBloomCircuitView(root, options.seed, level.index, {}, bloomFrostGoal(levelId),
+        const auto result = runBloomCircuitView(root, standaloneLevelSeed(options.seed, levelId), level.index, {},
+                                               bloomFrostGoal(levelId),
                                                level.file.parent_path().parent_path(), level.world);
         attempt.status = bloomStatusName(result.status);
         attempt.outcome.won = result.status == BloomStatus::won;
         attempt.outcome.tick = result.ticks;
+        attempt.outcome.mode = ModePerformance{result.movesLeft, result.frostedCells};
         attempt.quit = result.quit;
     } else if (!arcade && !puzzle && windowed) {
         BattleRunOptions run;
@@ -343,6 +350,10 @@ GameAttempt playBattle(const Catalog& catalog, Progress& progress, const std::fi
                       {"stars", attempt.stars},
                       {"saved", attempt.saved},
                       {"next", pick.level}};
+            if (attempt.outcome.mode) {
+                line["modePerformance"] = {{"remaining", attempt.outcome.mode->remaining},
+                                           {"frostedCells", attempt.outcome.mode->frostedCells}};
+            }
             emit(line);
         }
     } else if (options.verbose) {

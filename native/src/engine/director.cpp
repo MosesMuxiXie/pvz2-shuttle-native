@@ -29,6 +29,7 @@ bool isHeavy(const std::string& type) {
 Director::Director(const LevelDefinition& level, int rows, std::mt19937& rng) {
     waveCount_ = level.waves.size();
     remaining_.assign(waveCount_, 0);
+    emptyWaveTicks_.resize(waveCount_);
     if (level.wavePacing) waveStarts_.resize(waveCount_);
     schedule_.reserve(level.waves.size() * 8);
     double clock = 0;
@@ -38,6 +39,7 @@ Director::Director(const LevelDefinition& level, int rows, std::mt19937& rng) {
         const auto base = ticksOf(clock);
         const double spread = wave.flag ? tuning::kFlagWaveSpreadSeconds : 0.0;
         const std::size_t count = wave.zombies.size();
+        if (count == 0) emptyWaveTicks_[w] = base;
         for (std::size_t i = 0; i < count; ++i) {
             const auto& spawn = wave.zombies[i];
             double offset = 0;
@@ -69,25 +71,29 @@ Director::Director(const LevelDefinition& level, int rows, std::mt19937& rng) {
             if (!waveStarts_[spawn.wave]) waveStarts_[spawn.wave] = spawn.tick;
         }
     }
-    if (schedule_.empty() && waveCount_ > 0) {
-        // A level whose waves carry no zombies still counts as fully spawned.
-        spawnedWaves_ = 0;
-    }
 }
 
 void Director::retimeOpening(double seconds) {
-    if (schedule_.empty() || cursor_ != 0 || seconds <= 0) return;
-    const auto previous = schedule_.front().tick;
+    if (cursor_ != 0 || spawnedWaves_ != 0 || seconds <= 0) return;
+    std::optional<std::uint64_t> previous;
+    if (!schedule_.empty()) previous = schedule_.front().tick;
+    for (const auto time : emptyWaveTicks_) {
+        if (time && (!previous || *time < *previous)) previous = time;
+    }
+    if (!previous) return;
     const auto next = ticksOf(seconds);
-    for (auto& spawn : schedule_) spawn.tick = next + (spawn.tick - previous);
+    for (auto& spawn : schedule_) spawn.tick = next + (spawn.tick - *previous);
     for (auto& start : waveStarts_) {
-        if (start) *start = next + (*start - previous);
+        if (start) *start = next + (*start - *previous);
+    }
+    for (auto& time : emptyWaveTicks_) {
+        if (time) *time = next + (*time - *previous);
     }
 }
 
 std::optional<std::size_t> Director::waveEligibleForAdvance(std::uint64_t tick,
                                                            std::uint64_t minimumGap) const {
-    if (waveStarts_.empty() || allSpawned()) return std::nullopt;
+    if (waveStarts_.empty() || cursor_ >= schedule_.size()) return std::nullopt;
     const auto& next = schedule_[cursor_];
     if (next.wave == 0 || next.wave != spawnedWaves_ || tick >= next.tick ||
         waveStarts_[next.wave] != next.tick) return std::nullopt;
@@ -101,11 +107,16 @@ std::optional<std::size_t> Director::waveEligibleForAdvance(std::uint64_t tick,
 }
 
 void Director::advanceNextWave(std::uint64_t tick) {
-    const auto skipped = schedule_[cursor_].tick - tick;
+    const auto scheduledTick = schedule_[cursor_].tick;
+    const auto skipped = scheduledTick - tick;
     const auto nextWave = schedule_[cursor_].wave;
     for (auto i = cursor_; i < schedule_.size(); ++i) schedule_[i].tick -= skipped;
     for (auto wave = nextWave; wave < waveStarts_.size(); ++wave) {
         if (waveStarts_[wave]) *waveStarts_[wave] -= skipped;
+    }
+    for (auto wave = nextWave; wave < emptyWaveTicks_.size(); ++wave) {
+        auto& time = emptyWaveTicks_[wave];
+        if (time) *time = tick + (std::max(*time, scheduledTick) - scheduledTick);
     }
 }
 
@@ -119,8 +130,18 @@ std::vector<Spawn> Director::takeDue(std::uint64_t tick) {
         }
         ++cursor_;
     }
-    while (spawnedWaves_ < waveCount_ && remaining_[spawnedWaves_] == 0) ++spawnedWaves_;
+    while (spawnedWaves_ < waveCount_ && remaining_[spawnedWaves_] == 0) {
+        const auto time = emptyWaveTicks_[spawnedWaves_];
+        if (time && *time > tick) break;
+        ++spawnedWaves_;
+    }
     return due;
+}
+
+std::uint64_t Director::lastTick() const {
+    auto last = schedule_.empty() ? std::uint64_t{0} : schedule_.back().tick;
+    for (const auto time : emptyWaveTicks_) if (time) last = std::max(last, *time);
+    return last;
 }
 
 } // namespace pvz::engine

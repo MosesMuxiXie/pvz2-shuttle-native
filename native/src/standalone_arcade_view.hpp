@@ -11,6 +11,9 @@ struct ArcadeViewResult {
     ArcadeStatus status = ArcadeStatus::playing;
     std::uint64_t ticks = 0;
     bool quit = false;
+    int score = 0;
+    int target = 0;
+    int remaining = 0;
 };
 
 ArcadeViewResult runStandaloneArcadeView(const std::filesystem::path& assetRoot, ArcadeMode mode,

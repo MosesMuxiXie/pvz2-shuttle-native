@@ -349,9 +349,9 @@ class ShapeTest(unittest.TestCase):
             self.assertIn("hp", row, row["id"])
             self.assertIn("behavior", row, row["id"])
             self.assertIsNotNone(row.get("cost"), row["id"])
-        # 原版的 PlantType 表只给英文名，中文名一个都没有：合并器不编造中文，
-        # 只把 name_en 留下（引擎的 name_zh 可缺省，catalog 会退回 name_en）。
-        self.assertEqual(sum(1 for row in rows if not row.get("name_zh")), PACK_ONLY)
+        # 战役借用卡使用显式命名，其余派生行仍使用生成器原有的英文名回退。
+        localized = {row["id"]: row["name_zh"] for row in rows if row.get("name_zh")}
+        self.assertEqual(localized, {"vamporcini": "照夜菇"})
         self.assertEqual(sum(1 for row in rows if not row.get("name_en")), 0)
 
     def test_rows_without_art_are_still_valid_and_counted(self) -> None:

@@ -286,6 +286,12 @@
  ],
  "flags": 1,
  "seed_bank": 6,
+ "pc_conveyor_supply": {
+  "cabbagepult": 45,
+  "lightningreed": 200,
+  "bowlingbulb": 140,
+  "tallnut": 42
+ },
  "extra": {
   "source": "obb",
   "package": "pkg_1882",

@@ -439,6 +439,14 @@ void drawBossCellEffect(SDL_Renderer* renderer, BossEffect effect, SDL_FPoint at
 }
 
 std::string zhName(const Catalog& catalog, const std::string& type) {
+    if (type == "tool_projectile_bowlingbulb1") return "轻滚球";
+    if (type == "tool_projectile_bowlingbulb2") return "中滚球";
+    if (type == "tool_projectile_bowlingbulb3") return "重滚球";
+    if (type == "tool_projectile_bowlingbulb_mega") return "贯穿球";
+    if (type == "tool_projectile_bowlingbulb_explode") return "爆裂球";
+    if (type == "tool_powertile_alpha") return "甲型共鸣格";
+    if (type == "tool_powertile_beta") return "乙型共鸣格";
+    if (type == "tool_powertile_gamma") return "丙型共鸣格";
     const auto found = catalog.plants.find(type);
     if (found == catalog.plants.end())
         return type;
@@ -548,6 +556,8 @@ std::string localized(const std::string& code) {
         return "这里还没有这种植物。";
     if (code == "cart occupied")
         return "这辆车上已经有一株植物了。";
+    if (code == "courier cart already parked")
+        return "请给行进中的矿车装载。";
     if (code == "no cart")
         return "这里没有铁轨车。";
     return code;
@@ -1027,6 +1037,28 @@ class BattleScene {
             if (!item.alive) continue;
             const float x = boardX + static_cast<float>(item.col) * cellW;
             const float y = boardY + static_cast<float>(item.row) * cellH;
+            if (const auto* crate = engine::marketCrateOf(item.type); crate && item.expires > snap.tick) {
+                const float width = cellW * .65f;
+                const float left = x + (cellW - width) * .5f;
+                const float life = std::clamp(static_cast<float>(item.expires - snap.tick) /
+                    static_cast<float>(engine::kMarketCrateLifetime / engine::World::stepSeconds), 0.f, 1.f);
+                const float arrival = std::clamp((1.f - life) * 40.f, 0.f, 1.f);
+                const float floor = y + cellH * .83f;
+                const float top = floor - cellH * (.47f + (1.f - arrival) * .35f);
+                const float front = cellH * .32f;
+                const SDL_Color trim = crate->favorable ? SDL_Color{91, 229, 179, 255}
+                                                       : SDL_Color{237, 157, 108, 255};
+                groundShadow(r, left + width * .5f, floor, width * .64f, {24, 30, 38, 150});
+                rect(r, left, top, width, front, {36, 47, 59, 250});
+                rect(r, left, top, width, 4.f, trim);
+                rect(r, left + width * .80f, top + 4.f, width * .20f, front - 4.f, {23, 31, 45, 255});
+                text_.drawCentered(left + width * .48f, top + front * .55f, 12, {236, 242, 236, 255}, std::string(crate->label));
+                text_.drawCentered(left + width * .5f, top - 10.f, 11, trim, "75 阳光");
+                rect(r, left, top + front + 3.f, width * life, 2.f, trim);
+                rect(r, left, top + front + 7.f, width * static_cast<float>(item.hp / item.maxHp),
+                     3.f, {255, 214, 143, 255});
+                continue;
+            }
             if (item.type.starts_with("gravestone")) {
                 const float centre = x + cellW * .5f;
                 const float foot = y + cellH * .86f;
@@ -1076,14 +1108,19 @@ class BattleScene {
                 }
                 continue;
             }
-            if (item.type.find("puddle") != std::string::npos || item.type == "crater") {
-                const bool crater = item.type == "crater";
+            if (item.type.find("puddle") != std::string::npos || item.type == "crater" || item.type == "market_crater") {
+                const bool crater = item.type == "crater" || item.type == "market_crater";
                 const float centre = x + cellW * .5f;
                 const float base = y + cellH * .72f;
                 groundShadow(r, centre, base, cellW * .40f,
                              crater ? SDL_Color{42, 29, 31, 210} : SDL_Color{32, 89, 113, 216});
                 groundShadow(r, centre - cellW * .07f, base - 5, cellW * .27f,
                              crater ? SDL_Color{119, 89, 67, 165} : SDL_Color{101, 194, 199, 190});
+                continue;
+            }
+            if (item.type == "market_frost_plate") {
+                rect(r, x + 5, y + cellH * .72f, cellW - 10, cellH * .18f, {69, 150, 204, 85});
+                rect(r, x + cellW * .4f, y + cellH * .79f, cellW * .20f, 2.f, {182, 226, 255, 155});
                 continue;
             }
             if (item.type == "boss_ice_shard") {
@@ -1106,6 +1143,39 @@ class BattleScene {
                 const float py = y + cellH * (.23f + .12f * ((i + item.row + item.col) % 4));
                 circle(r, px, py, 7, {127, 149, 83, 135});
                 circle(r, px - 2, py - 2, 3, {191, 187, 111, 145});
+            }
+        }
+        const float fogLeft = static_cast<float>(world_->fogBankTicksLeft() * engine::World::stepSeconds);
+        if (fogLeft > 0.0f) {
+            const float age = static_cast<float>(engine::tuning::kFogBankSeconds) - fogLeft;
+            const float envelope = std::clamp(std::min(age, fogLeft) / .9f, 0.0f, 1.0f);
+            const float width = cellW * static_cast<float>(snap.cols);
+            const float height = cellH * static_cast<float>(snap.rows);
+            constexpr int bands = 32;
+            const float band = width / bands;
+            for (int i = 0; i < bands; ++i) {
+                const float across = static_cast<float>(i) / (bands - 1);
+                const float drift = .85f + .15f * std::sin(age * 2.1f - across * 9.0f);
+                const auto alpha = static_cast<Uint8>(96 * across * across * drift * envelope);
+                rect(r, boardX + i * band, boardY, band, height, {191, 217, 211, alpha});
+            }
+        }
+        constexpr std::array<SDL_Color, 3> relayColors{{{95, 217, 177, 186}, {180, 145, 247, 186},
+                                                       {248, 184, 103, 186}}};
+        for (int row = 0; row < snap.rows; ++row) {
+            for (int col = 0; col < snap.cols; ++col) {
+                const int group = world_->relayTileGroup(row, col);
+                if (group == 0) continue;
+                const auto accent = relayColors[static_cast<std::size_t>(group - 1)];
+                const float x = boardX + col * cellW + 7.0f;
+                const float y = boardY + row * cellH + 7.0f;
+                const float width = cellW - 14.0f;
+                const float height = cellH - 14.0f;
+                rect(r, x, y, width, height, {30, 42, 44, 112});
+                rect(r, x, y, width, 3.0f, accent);
+                rect(r, x, y + height - 3.0f, width, 3.0f, accent);
+                for (int marker = 0; marker < group; ++marker)
+                    circle(r, x + 9.0f + marker * 9.0f, y + 10.0f, 3.0f, accent);
             }
         }
         const auto bossStates = worldOptions_.laneVariants || world_->riftEncounter()
@@ -1131,7 +1201,7 @@ class BattleScene {
         std::map<engine::EntityId, std::uint64_t> firingAge;
         std::vector<const Json*> plantDeaths;
         std::vector<const Json*> reactions;
-        std::vector<const Json*> deathBlasts, shotImpacts, rangedImpacts, armorDrops;
+        std::vector<const Json*> deathBlasts, shotImpacts, rangedImpacts, armorDrops, lightningChains;
         std::map<std::pair<int, int>, std::uint64_t> producedSun;
         std::map<engine::EntityId, std::uint64_t> foodDropAges;
         std::set<engine::EntityId> droppedArmor;
@@ -1160,9 +1230,14 @@ class BattleScene {
             if (event->at("type") == "plant_died" && age < kExitTicks)
                 plantDeaths.push_back(&*event);
             if (event->at("type") == "shot_hit" && age < 16) shotImpacts.push_back(&*event);
+            if (event->at("type") == "lightning_chain" && age < kAttackTicks) {
+                firingAge.try_emplace(details.at("plant").get<engine::EntityId>(), age);
+                if (age < 12) lightningChains.push_back(&*event);
+            }
             if (event->at("type") == "plant_food_dropped" && age < kPickupTossTicks)
                 foodDropAges.emplace(details.at("id").get<engine::EntityId>(), age);
-            if (event->at("type") == "zombie_ranged_cast" && snap.tick < details.at("impactTick").get<std::uint64_t>())
+            if ((event->at("type") == "zombie_ranged_cast" || event->at("type") == "zombie_smash_windup") &&
+                snap.tick < details.at("impactTick").get<std::uint64_t>())
                 rangedCasts.try_emplace(details.at("id").get<engine::EntityId>(), &*event);
             if (event->at("type") == "zombie_ranged_impact" && age < 26) rangedImpacts.push_back(&*event);
             if (event->at("type") == "armor_dropped" && age < 26) {
@@ -1315,6 +1390,9 @@ class BattleScene {
                     [id = z.id](const auto& state) { return state.id == id; });
                 const bool staged = boss != bossStates.end() && boss->stages > 0;
                 const auto placement = projectZombie(z, staged ? &*boss : nullptr, spread);
+                if (const auto* actor = world_->zombieById(z.id); actor && actor->marketAllyUntil != 0) {
+                    groundShadow(r, placement.feet.x, placement.feet.y, cellW * .39f, {77, 235, 164, 205});
+                }
                 if (static_cast<int>(std::lround(placement.row)) != lane) continue;
                 const auto [anchorX, anchorY] = placement.feet;
                 const float groundY = placement.groundY;
@@ -1466,6 +1544,7 @@ class BattleScene {
             }
         }
         std::erase_if(bites_, [&](const auto& entry) { return entry.second.sampleTick != snap.tick; });
+        drawVolcanoCues(r, snap.tick);
         // Flight, trails and impact project the same swept lane coordinates into the view.
         const float shotTop = boardY + 12.0f;
         const float shotBottom =
@@ -1498,6 +1577,24 @@ class BattleScene {
             }
             const float roll = style == ProjectileArtStyle::pelt ? (column - static_cast<float>(shot.launchX)) * 1.8f : 0.f;
             drawProjectileArt(r, style, {x, y}, radius, headingAt(column) + roll, tone);
+        }
+        for (const auto* event : lightningChains) {
+            const auto& points = event->at("details").at("points");
+            const auto age = snap.tick - event->at("tick").get<std::uint64_t>();
+            const auto alpha = static_cast<Uint8>(220 - 15 * age);
+            const auto project = [&](const Json& point) {
+                return SDL_FPoint{boardX + point[1].get<float>() * cellW,
+                                  boardY + (point[0].get<float>() + .5f) * cellH};
+            };
+            for (std::size_t index = 1; index < points.size(); ++index) {
+                const auto from = project(points[index - 1]);
+                const auto to = project(points[index]);
+                const SDL_FPoint bend{std::lerp(from.x, to.x, .45f),
+                                      std::lerp(from.y, to.y, .45f) - cellH * .12f};
+                cueLine(r, from, bend, {140, 224, 255, alpha});
+                cueLine(r, bend, to, {219, 249, 255, alpha});
+                circle(r, to.x, to.y, 3, {232, 251, 255, alpha});
+            }
         }
         for (const auto* event : shotImpacts) {
             const auto& detail = event->at("details");
@@ -1537,6 +1634,12 @@ class BattleScene {
             const float y0 = boardY + (detail.at("row").get<float>() + .32f) * cellH;
             const float x1 = boardX + (detail.at("targetColumn").get<float>() + .5f) * cellW;
             const float y1 = boardY + (detail.at("targetRow").get<float>() + .77f) * cellH;
+            if (attack == "heavy_strike") {
+                if (caster->windingUpSmash)
+                    groundShadow(r, x1, y1, cellW * (.22f + phase * .14f),
+                                 {255, 147, 66, static_cast<Uint8>(70 + phase * 110)});
+                continue;
+            }
             groundShadow(r, x1, y1, cellW * .23f, {tint.r, tint.g, tint.b, static_cast<Uint8>(70 + phase * 85)});
             for (int i = 3; i >= 0; --i) {
                 const float t = std::max(0.f, phase - .065f * static_cast<float>(i));
@@ -1687,6 +1790,8 @@ class BattleScene {
             const SDL_FRect portrait{compact ? x + 4 : x + 5, compact ? 36.0f : 23.0f,
                                     compact ? body - 8 : body * .43f, compact ? 36.0f : 62.0f};
             drawCardPortrait(r, card, reference, portrait, seconds);
+            if (belt && world_->conveyorCardBoosted(i))
+                drawEnergyLeaf(r, {x + body - 11, 33}, 8);
 
             const std::string name = zhName(catalog_, card);
             const auto price = std::to_string(cost);
@@ -2310,6 +2415,36 @@ class BattleScene {
             const SDL_Color tint = phase < boss.stageIndex ? SDL_Color{77, 123, 117, 255} :
                 phase == boss.stageIndex ? SDL_Color{247, 183, 100, 255} : SDL_Color{67, 78, 101, 255};
             rect(renderer, 748 + static_cast<float>(phase) * spacing, 105, spacing - 3, 3, tint);
+        }
+    }
+
+    void drawVolcanoCues(SDL_Renderer* renderer, std::uint64_t tick) const {
+        constexpr SDL_Color orange{255, 153, 77, 255};
+        for (const auto& strike : world_->volcanoStrikes()) {
+            const SDL_FRect area{boardX + static_cast<float>(strike.col) * cellW + 3,
+                                 boardY + static_cast<float>(strike.row) * cellH + 3, cellW - 6, cellH - 6};
+            const float centerX = area.x + area.w * .5f;
+            if (tick >= strike.impactTick) {
+                const float progress = static_cast<float>(tick - strike.impactTick) /
+                                       static_cast<float>(strike.visibleUntil - strike.impactTick);
+                rect(renderer, area.x, area.y, area.w, area.h,
+                     {255, 177, 83, static_cast<Uint8>(170 * (1 - progress))});
+                impactFlare(renderer, centerX, area.y + area.h * .60f, progress, area.w * .36f, orange);
+                continue;
+            }
+
+            const float progress = static_cast<float>(tick - strike.warningTick) /
+                                   static_cast<float>(strike.impactTick - strike.warningTick);
+            const float pulse = .5f + .5f * std::sin(progress * 18.85f);
+            rect(renderer, area.x, area.y, area.w, area.h,
+                 {107, 43, 27, static_cast<Uint8>(34 + 38 * progress + 28 * pulse)});
+            color(renderer, orange.r, orange.g, orange.b);
+            sdl::require(SDL_RenderRect(renderer, &area), "draw volcano target");
+            rect(renderer, area.x + 4, area.y + area.h - 6, (area.w - 8) * (1 - progress), 3, orange);
+            const float markY = area.y + 12;
+            circle(renderer, centerX, markY, 9, {67, 33, 24, 235});
+            rect(renderer, centerX - 1.5f, markY - 5, 3, 6, orange);
+            rect(renderer, centerX - 1.5f, markY + 3, 3, 2, orange);
         }
     }
 
@@ -3221,8 +3356,21 @@ class BattleScene {
                 message_ = localized(reason);
                 if (reason.empty())
                     selected_ = -1;
+            } else if (const auto* item = world_->gridItemAt(row, col);
+                       item && item->expires > world_->tick() && engine::marketCrateOf(item->type)) {
+                const auto result = world_->openMarketCrate(row, col);
+                if (result.empty()) message_ = "已花费 75 阳光开箱。";
+                else if (result == "not enough sun") message_ = "开箱需要 75 阳光，也可用植物击破。";
+                else message_ = localized(result);
             } else {
-                message_ = "先点一张卡，再点草坪格子。";
+                const auto result = world_->activatePlant(row, col);
+                if (result.empty()) message_ = "棱镜草已发射。";
+                else if (result == "plant ability cooling down") message_ = "棱镜草正在冷却。";
+                else if (result == "plant frozen") message_ = "棱镜草被冻住了。";
+                else if (result == "battle not running") message_ = "战斗开始后可点击发射。";
+                else if (result == "too many shots") message_ = "请稍后再点击发射。";
+                else if (result == "no plant ability") message_ = "先点一张卡，再点草坪格子。";
+                else message_ = localized(result);
             }
         }
     }

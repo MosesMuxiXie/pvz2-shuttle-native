@@ -59,6 +59,7 @@ struct LevelDefinition {
     std::vector<std::string> deck;
     std::vector<WaveDefinition> waves;
     std::optional<WavePacing> wavePacing;
+    std::map<std::string, double> pcConveyorSupply;
     Json extra = Json::object(), raw;
     std::filesystem::path file;
     bool synthesized() const;

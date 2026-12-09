@@ -104,6 +104,14 @@ void applyInputs(World& world, const Script& script, std::size_t& cursor, Replay
                 ++stats.rejected;
                 world.event("input_rejected", Json{{"op", input.op}});
             }
+        } else if (input.op == "activate" || input.op == "open_crate") {
+            const auto error = input.op == "activate" ? world.activatePlant(input.row, input.col) :
+                                                       world.openMarketCrate(input.row, input.col);
+            if (!error.empty()) {
+                ++stats.rejected;
+                world.event("input_rejected", Json{{"op", input.op}, {"row", input.row},
+                                                   {"col", input.col}, {"reason", error}});
+            }
         } else if (input.op == "shovel") {
             if (world.shovel(input.row, input.col)) ++stats.shoveled;
             else ++stats.rejected;

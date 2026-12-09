@@ -10,7 +10,7 @@ namespace pvz::engine {
 /// One player action scheduled at a tick, as written in a replay script.
 struct ScriptInput {
     std::uint64_t tick = 0;
-    std::string op; // plant | shovel | collect | spawn | feed | fuse
+    std::string op; // plant | activate | open_crate | shovel | collect | spawn | feed | fuse
     std::string type;
     int row = 0, col = 0;
     EntityId id = 0;

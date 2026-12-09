@@ -5,6 +5,7 @@
 #include <optional>
 #include <random>
 #include <string>
+#include <string_view>
 
 namespace pvz {
 
@@ -24,6 +25,13 @@ struct ArcadeRoute {
     ArcadeMode mode;
     ArcadeModifiers modifiers;
 };
+
+/// Give each campaign board its own reproducible shuffle, including equal indices in different worlds.
+constexpr std::uint32_t standaloneLevelSeed(std::uint32_t seed, std::string_view levelId) {
+    std::uint32_t hash = 2166136261u;
+    for (const unsigned char ch : levelId) hash = (hash ^ ch) * 16777619u;
+    return seed ^ hash;
+}
 
 /// The packaged tags choose the board and its independent Arcade rules.
 std::optional<ArcadeRoute> standaloneArcadeRoute(const std::string& levelId);

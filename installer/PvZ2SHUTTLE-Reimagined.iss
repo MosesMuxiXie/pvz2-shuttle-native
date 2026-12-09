@@ -6,17 +6,21 @@
 #ifndef ReleaseStage
   #error ReleaseStage is required
 #endif
+#ifndef ReleaseLabel
+  #define ReleaseLabel ReleaseVersion
+#endif
 
 [Setup]
 AppId={{98500517-D322-4443-AB08-F60FDF85BC54}
 AppName={#AppName}
 AppVersion={#ReleaseVersion}
+AppVerName={#AppName} {#ReleaseLabel}
 AppPublisher=PvZ Shuttle Reimagined contributors
 AppPublisherURL=https://github.com/MosesMuxiXie/pvz2-shuttle-reimagined
 AppSupportURL=https://github.com/MosesMuxiXie/pvz2-shuttle-reimagined/issues
 DefaultDirName={localappdata}\Programs\{#AppName}
 DefaultGroupName={#AppName}
-OutputBaseFilename=PvZ2SHUTTLE-Reimagined-Setup-{#ReleaseVersion}-win64
+OutputBaseFilename=PvZ2SHUTTLE-Reimagined-Setup-{#ReleaseLabel}-win64
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible

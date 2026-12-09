@@ -7,6 +7,7 @@
 #include "entity.hpp"
 #include "fusion.hpp"
 #include "mechanics.hpp"
+#include "market_crates.hpp"
 #include "plantfood.hpp"
 #include "rail.hpp"
 #include "tuning.hpp"
@@ -49,7 +50,7 @@ struct WorldOptions {
     bool rail = true;
     /// Use the authored elemental reactions for plant attacks.
     bool elements = false;
-    /// Apply the per-level Last Stand, Invisighoul and death explosion rules.
+    /// Apply Reimagined's per-level rules, including Last Stand, Invisighoul and volcano strikes.
     bool laneVariants = false;
     /// A1 (T80): the vasebreaker arcade. On by default. The mode itself is chosen by the level's own
     /// `extra.vasebreaker` flag, so switching this off replays such a level as an ordinary seed-bank
@@ -74,6 +75,12 @@ struct PlantFoodPickup {
     int row = 0;
     double x = 0;
     std::uint64_t expires = 0;
+};
+
+struct VolcanoStrike {
+    int row = 0, col = 0;
+    int wave = 0;
+    std::uint64_t warningTick = 0, impactTick = 0, visibleUntil = 0;
 };
 
 /// What a feed does to one plant, as the view needs to read it.
@@ -136,6 +143,9 @@ class World {
 
     // ---- player input -----------------------------------------------------
     std::string plant(const std::string& type, int row, int col);
+    /// Click a deployed plant with an active ability. Returns a reason if the shot is refused.
+    std::string activatePlant(int row, int col);
+    std::string openMarketCrate(int row, int col);
     bool shovel(int row, int col);
     bool collect(EntityId id);
     bool spawnZombie(const std::string& type, int row);
@@ -212,10 +222,18 @@ class World {
     }
     /// The cards currently on the belt, oldest first. Taken by `plant()`.
     const std::vector<std::string>& conveyorCards() const { return conveyorCards_; }
+    bool conveyorCardBoosted(std::size_t index) const {
+        return index < conveyorBoosts_.size() && conveyorBoosts_[index];
+    }
+    bool isConveyorTool(std::string_view type) const;
+    bool canUseConveyorTool(std::string_view type, int row, int col) const;
+    int relayTileGroup(int row, int col) const;
     /// Grid items standing on the lawn (gravestones, puddles). Not plants: they block a cell and
     /// are removed by `shovel()` or `explode()`.
     const std::vector<GridItemEntity>& gridItems() const { return gridItems_; }
     std::size_t gridItemsSpawned() const { return gridItems_.size(); }
+    const std::vector<VolcanoStrike>& volcanoStrikes() const { return volcanoStrikes_; }
+    std::uint64_t fogBankTicksLeft() const { return fogBankEnd_ > tick_ ? fogBankEnd_ - tick_ : 0; }
     /// Plants the level placed itself (initial plants and the protect mission's targets). They are
     /// not counted as `planted` and cost no sun - see `layInitialField`.
     std::size_t initialPlantsLaid() const { return initialPlantsLaid_; }
@@ -457,6 +475,7 @@ class World {
     // `killed == mowerKills` everywhere, i.e. nothing died to a plant.
     void damageZombie(EntityId id, double amount, bool ignoreArmor = false, bool countsAsKill = true);
     void strikeZombie(EntityId id, double amount, std::string_view element);
+    void strikeZombie(EntityId id, double amount, std::string_view element, bool lobbed);
     void plantStrikeZombie(EntityId id, double amount, EntityId sourcePlant);
     void removePlant(EntityId id);
     void removeZombie(EntityId id);
@@ -499,6 +518,7 @@ class World {
     double levelDamage(const std::string& type, double current) const;
 
   private:
+    void damageZombie(EntityId id, double amount, bool ignoreArmor, bool countsAsKill, bool bypassShovel);
     void dropWavePlantFood(int wave);
     void applyGardenBoost(const PlantEntity& plant);
 
@@ -527,6 +547,12 @@ class World {
     void tickSkySun();
     void tickPlants();
     void tickZombies();
+    void tickSupportSpirit(ZombieEntity& spirit);
+    void tickMarketAlly(ZombieEntity& ally);
+    void tickMarketCrates();
+    void applyMarketCrate(const GridItemEntity& crate);
+    bool marketEffectActive(MarketEffect effect) const;
+    double marketPlantDamage() const;
     bool tickRangedZombie(ZombieEntity& zombie);
     void tickShots();
     void tickSuns();
@@ -606,11 +632,15 @@ class World {
     /// Damage a grid item the way a hit damages a zombie: a gravestone breaks, a puddle dries up.
     /// Gravestone drops declared for the wave that just spawned (`spawners.gravestone`).
     void spawnGravestonesForWave(std::size_t wave);
+    bool queueVolcanoStrike(int wave, int row, int col);
+    void tickVolcanoStrikes();
     /// Deal the conveyor's hand up to `kConveyorHandSize`, weighted by the sheet's slot weights.
     void refillConveyor();
+    void setupConveyor();
+    void applyConveyorWave(int wave);
     /// Plant one card that came off the belt. No sun, no recharge - the belt is the economy - but
     /// the card has to be in the hand.
-    std::string plantFromConveyor(const std::string& type, int row, int col);
+    std::string plantFromConveyor(const std::string& type, int row, int col, RailCartEntity* cart = nullptr);
 
     // ---- vasebreaker (A1 / T80) -------------------------------------------
     /// Lay the level's vases down. The sheet gives a count per content type and a column band, never
@@ -691,7 +721,15 @@ class World {
     const LevelMechanicsTable* mechanicsTable_ = nullptr;
     const LevelMechanics* mechanics_ = nullptr;
     std::vector<GridItemEntity> gridItems_;
+    std::vector<GridItemEntity> pendingMarketCrates_;
+    std::array<std::uint64_t, static_cast<std::size_t>(MarketEffect::count)> marketEffects_{};
+    std::vector<VolcanoStrike> volcanoStrikes_;
+    std::uint64_t fogBankEnd_ = 0;
     std::vector<std::string> conveyorCards_;
+    std::vector<bool> conveyorBoosts_;
+    std::vector<ConveyorSlotRow> conveyorPool_;
+    int conveyorOpeningWave_ = -1;
+    std::map<std::pair<int, int>, int> relayTiles_;
     /// The belt draws from its own generator: dealing a hand must not consume the wave RNG, or
     /// every conveyor level would also shift its own zombie schedule.
     std::mt19937 conveyorRng_;

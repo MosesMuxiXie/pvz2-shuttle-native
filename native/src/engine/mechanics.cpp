@@ -2,6 +2,7 @@
 // silent empty table: an empty table would make all 1809 levels look like plain levels, which is
 // exactly the bug ("the level finished anyway") this file exists to remove.
 #include "mechanics.hpp"
+#include "market_crates.hpp"
 
 #include "plantfood.hpp" // generatedDir(): same resolver as the other generated tables
 
@@ -127,39 +128,34 @@ void readConveyor(const Json& parent, ConveyorSpec& out) {
     const auto found = parent.find("conveyor");
     if (found == parent.end() || !found->is_object()) return;
     out.alias = stringOr(*found, "alias");
-    if (const auto slots = found->find("slots"); slots != found->end() && slots->is_array()) {
-        for (const auto& entry : *slots) {
+    const auto readSlots = [](const Json& entries, std::vector<ConveyorSlotRow>& slots) {
+        if (!entries.is_array()) return;
+        for (const auto& entry : entries) {
             if (!entry.is_object()) continue;
             ConveyorSlotRow row;
             row.plant = bareName(stringOr(entry, "plant"));
             row.weight = numberOr(entry, "weight", 1.0);
+            row.boosted = boolOr(entry, "forceBoosted");
             if (row.plant.empty()) continue;
             if (row.weight <= 0.0) row.weight = 1.0;
-            out.totalWeight += static_cast<int>(row.weight * 100.0 + 0.5);
-            out.slots.push_back(row);
+            slots.push_back(std::move(row));
         }
-    }
-    // Three conveyor levels carry no `slots` at all and instead add packets through
-    // `changes[].add[]` (`lostcity_67`). Without this the belt would be an empty table and the
-    // level would look like a seed-bank level again. Two more levels name the class and provide
-    // neither path (`dark_33`, `frontyard_173`), so they read as a belt with no cards and are
-    // counted under `withConveyor` only - which is why that count (350) is larger than the number
-    // of levels that can actually deal a hand (348).
+    };
+    if (const auto slots = found->find("slots"); slots != found->end()) readSlots(*slots, out.slots);
     if (const auto changes = found->find("changes"); changes != found->end() && changes->is_array()) {
-        for (const auto& change : *changes) {
-            if (!change.is_object()) continue;
-            const auto added = change.find("add");
-            if (added == change.end() || !added->is_array()) continue;
-            for (const auto& entry : *added) {
-                if (!entry.is_object()) continue;
-                ConveyorSlotRow row;
-                row.plant = bareName(stringOr(entry, "plant"));
-                row.weight = numberOr(entry, "weight", 1.0);
-                if (row.plant.empty()) continue;
-                if (row.weight <= 0.0) row.weight = 1.0;
-                out.totalWeight += static_cast<int>(row.weight * 100.0 + 0.5);
-                out.slots.push_back(row);
+        for (const auto& source : *changes) {
+            if (!source.is_object()) continue;
+            ConveyorChange change;
+            change.wave = intOr(source, "wave", -1);
+            if (const auto added = source.find("add"); added != source.end()) readSlots(*added, change.add);
+            if (const auto removed = source.find("remove"); removed != source.end() && removed->is_array()) {
+                for (const auto& entry : *removed) {
+                    const auto type = bareName(entry.is_string() ? entry.get<std::string>() :
+                                               stringOr(entry, "plant"));
+                    if (!type.empty()) change.remove.push_back(type);
+                }
             }
+            if (!change.add.empty() || !change.remove.empty()) out.changes.push_back(std::move(change));
         }
     }
     if (const auto delays = found->find("dropDelayConditions"); delays != found->end() && delays->is_array()) {
@@ -171,8 +167,6 @@ void readConveyor(const Json& parent, ConveyorSpec& out) {
         std::sort(out.dropDelays.begin(), out.dropDelays.end());
         out.dropDelays.erase(std::unique(out.dropDelays.begin(), out.dropDelays.end()), out.dropDelays.end());
     }
-    // An empty slot table means "declared but not a conveyor level" (5 of the 350 declare only a
-    // wave modifier); the caller must not build a hand for those.
 }
 
 void readProtect(const Json& parent, ProtectSpec& out) {
@@ -196,11 +190,12 @@ void readProtect(const Json& parent, ProtectSpec& out) {
     }
 }
 
-/// The eight special spawner modules, in the order the report prints them.
+/// The special spawner modules, in the order the report prints them.
 constexpr SpawnerKind kSpawnerKinds[] = {SpawnerKind::grid,    SpawnerKind::portal, SpawnerKind::storm,
                                          SpawnerKind::spider,  SpawnerKind::ground, SpawnerKind::dino,
-                                         SpawnerKind::beach,   SpawnerKind::fish};
-constexpr const char* kSpawnerKeys[] = {"grid", "portal", "storm", "spider", "ground", "dino", "beach", "fish"};
+                                         SpawnerKind::beach,   SpawnerKind::fish,  SpawnerKind::distributedZombies};
+constexpr const char* kSpawnerKeys[] = {"grid", "portal", "storm", "spider", "ground", "dino", "beach", "fish",
+                                        "distributedZombies"};
 static_assert(std::size(kSpawnerKinds) == std::size(kSpawnerKeys), "spawner kind/key tables must match");
 
 /// `RTID(carnie@ZombieTypes)` -> `ZombieTypes`; a bare name (no RTID wrapper) counts as a zombie.
@@ -274,6 +269,10 @@ void readSpawners(const Json& level, std::vector<SpawnerSpec>& out, std::vector<
             row.columnStart = intOr(entry, "columnStart", -1);
             row.columnEnd = intOr(entry, "columnEnd", -1);
             row.row = intOr(entry, "dinoRow", -1);
+            if (kind == SpawnerKind::distributedZombies) {
+                const int lane = intOr(entry, "row", -1);
+                row.row = lane > 0 ? lane - 1 : lane;
+            }
             if (kind == SpawnerKind::portal) {
                 // A portal names a cell, not a band: `portalRow`/`portalColumn` are the only
                 // placement facts it carries, so they feed the row/column the kernel reads.
@@ -316,7 +315,7 @@ void readSpawners(const Json& level, std::vector<SpawnerSpec>& out, std::vector<
             // kept even with an empty `zombies` list.
             const bool needsZombies = kind == SpawnerKind::grid || kind == SpawnerKind::storm ||
                                       kind == SpawnerKind::ground || kind == SpawnerKind::beach ||
-                                      kind == SpawnerKind::fish;
+                                      kind == SpawnerKind::fish || kind == SpawnerKind::distributedZombies;
             if (needsZombies && row.zombies.empty() && kind != SpawnerKind::beach) continue;
             if (row.scheduled()) ++scheduled;
             else ++unscheduled;
@@ -328,6 +327,12 @@ void readSpawners(const Json& level, std::vector<SpawnerSpec>& out, std::vector<
     }
 }
 
+bool supportedRegionalGridType(const std::string& type) {
+    return type == "gravestone_dark" || type == "gravestone_egypt" || type == "gravestone_tutorial" ||
+           type == "gravestoneSunOnDestruction" || type == "gravestonePlantfoodOnDestruction" ||
+           type == "volcano_blast" || marketCrateOf(type) != nullptr;
+}
+
 void readGravestones(const Json& parent, std::vector<GravestoneWave>& out,
                      std::vector<UnknownMechanic>& unknown) {
     const auto spawners = parent.find("spawners");
@@ -337,14 +342,18 @@ void readGravestones(const Json& parent, std::vector<GravestoneWave>& out,
     int unpositioned = 0;
     int unknownDestroyClass = 0;
     int unscheduledDestruction = 0;
+    int unscheduledPlacement = 0;
+    int unsupportedRegionTypes = 0;
+    int volcanoHazards = 0;
     for (const auto& entry : *found) {
         if (!entry.is_object()) continue;
         GravestoneWave wave;
-        wave.wave = intOr(entry, "wave");
+        // Only an explicit zero can occupy the opening slot. A missing schedule is diagnostic.
+        wave.wave = intOr(entry, "wave", -1);
         const auto classes = entry.find("gridClassesToDestroy");
         const bool destroys = classes != entry.end() && classes->is_array() && !classes->empty();
         if (destroys) {
-            if (intOr(entry, "wave", -1) < 0) {
+            if (wave.wave < 0) {
                 ++unscheduledDestruction;
             } else {
                 const auto typesByClass = entry.find("gridTypesToDestroy");
@@ -378,10 +387,35 @@ void readGravestones(const Json& parent, std::vector<GravestoneWave>& out,
         if (wave.positions.empty()) {
             const auto pool = entry.find("gravestonePool");
             const bool spawns = pool != entry.end() && pool->is_array() && !pool->empty();
-            if (!destroys || spawns) ++unpositioned;
+            const auto rect = entry.find("spawnPositionsRect");
+            if (wave.wave >= 0 && spawns && rect != entry.end() && rect->is_object()) {
+                GridItemRegion region;
+                region.col = intOr(*rect, "mX", -1);
+                region.row = intOr(*rect, "mY", -1);
+                region.width = intOr(*rect, "mWidth");
+                region.height = intOr(*rect, "mHeight");
+                if (region.col >= 0 && region.row >= 0 && region.width > 0 && region.height > 0) {
+                    bool warnsOfVolcano = false;
+                    for (const auto& row : *pool) {
+                        if (!row.is_object()) continue;
+                        const auto type = bareName(stringOr(row, "type"));
+                        const int count = intOr(row, "count");
+                        if (count <= 0 || !supportedRegionalGridType(type)) {
+                            ++unsupportedRegionTypes;
+                            continue;
+                        }
+                        warnsOfVolcano = warnsOfVolcano || type == "volcano_blast";
+                        region.drops.push_back({type, count});
+                    }
+                    if (warnsOfVolcano) ++volcanoHazards;
+                    if (!region.drops.empty()) wave.region = std::move(region);
+                }
+            }
+            if (!wave.region && (!destroys || spawns)) ++unpositioned;
             out.push_back(std::move(wave));
             continue;
         }
+        if (wave.wave < 0) ++unscheduledPlacement;
         std::string fallback;
         std::size_t placed = 0;
         if (const auto pool = entry.find("gravestonePool"); pool != entry.end() && pool->is_array()) {
@@ -407,6 +441,9 @@ void readGravestones(const Json& parent, std::vector<GravestoneWave>& out,
     if (unscheduledDestruction > 0) {
         unknown.push_back({"spawners.gravestone.destroy_unscheduled", unscheduledDestruction});
     }
+    if (unscheduledPlacement > 0) unknown.push_back({"spawners.gravestone.unscheduled", unscheduledPlacement});
+    if (unsupportedRegionTypes > 0) unknown.push_back({"spawners.gravestone.region_type", unsupportedRegionTypes});
+    if (volcanoHazards > 0) unknown.push_back({"spawners.gravestone.volcano_hazard", volcanoHazards});
 }
 
 /// T88: the Events module. Two kinds carry a meaning the kernel can honour - a tide change names
@@ -670,6 +707,11 @@ LevelMechanics parseLevel(const std::string& id, const Json& level) {
 
 } // namespace
 
+bool ConveyorSpec::empty() const {
+    return slots.empty() && std::none_of(changes.begin(), changes.end(),
+        [](const auto& change) { return !change.add.empty(); });
+}
+
 // Resolved outside the anonymous namespace: the helpers above are file-local, this is part of the
 // type the rest of the engine sees.
 int BoardGridSpec::marked() const {
@@ -712,6 +754,7 @@ MechanicTier mechanicTierFor(const std::string& kind) {
                                      "spawners.dino",
                                      "spawners.beach",
                                      "spawners.fish",
+                                     "spawners.distributedZombies",
                                      // T88: the Events module's two documented kinds, the board
                                      // mask (carried as data) and the one mutator that states a
                                      // rule. Everything else in those modules stays unknown.
@@ -735,6 +778,7 @@ const char* spawnerKindName(SpawnerKind kind) {
     case SpawnerKind::dino: return "spawners.dino";
     case SpawnerKind::beach: return "spawners.beach";
     case SpawnerKind::fish: return "spawners.fish";
+    case SpawnerKind::distributedZombies: return "spawners.distributedZombies";
     }
     return "spawners.grid";
 }

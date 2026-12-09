@@ -10,6 +10,7 @@
 #include "engine/spawn_offsets.hpp" // C4: spawnOffsetsApplied() for --run-level
 #include "flow.hpp"
 #include "game_loop.hpp"
+#include "playtest.hpp"
 #include "progress.hpp"
 #include "rewards.hpp"
 #include "worldmap.hpp"
@@ -119,6 +120,18 @@ int run(const std::vector<fs::path>& args) {
             return pvz::runGame(content, {}, {}, options);
 #endif
         }
+        if (args.size() >= 2 && args[1] == "--playtest") {
+            if (args.size() != 4 && (args.size() != 6 || args[4] != "--progress"))
+                throw std::runtime_error("usage: --playtest <content> <level> [--progress <existing file>]");
+            const auto catalog = pvz::loadCampaignCatalog(args[2]);
+            pvz::Progress progress;
+            if (args.size() == 6) {
+                if (!fs::is_regular_file(args[5])) throw std::runtime_error("playtest progress file is missing");
+                progress = pvz::loadProgress(args[5]);
+            }
+            pvz::runPlaytest(catalog, pvz::pathUtf8(args[3]), progress, std::cin, std::cout);
+            return 0;
+        }
         if (args.size() >= 3 && args[1] == "--game") {
             // The loop as one command: `--game` with no `--frames`/`--headless` is the double-click
             // path (window, main menu, manual battles); the headless flags are what the gate drives.
@@ -187,7 +200,9 @@ int run(const std::vector<fs::path>& args) {
                          "      with Esc walking back one screen at a time; --headless walks the same screens without a window\n"
                          "      (--frames defaults to 4: menu, map, list, battle), --auto-play settles the battle on a clock,\n"
                          "      --level skips the map, --abandon stands in for closing the window (nothing is written),\n"
-                         "      --quiet drops the per-screen JSON\n  --audit-content <content directory> "
+                         "      --quiet drops the per-screen JSON\n"
+                         "  --playtest <content> <level> [--progress <existing file>]  interactive JSON lines\n"
+                         "  --audit-content <content directory> "
                          "[rules.pack]\n  --worldmap <content directory> [--progress <file>]\n  --shop <content directory> [--unlock <json>] [--progress <file>] [--coins <n>] [--buy <item id>]\n  --worldmap-screen <content directory> [--progress <file>] [--assets <dir>] [--snapshot <out.png>] [--frames <n>]\n  "
                          "--launcher <asset directory>\n  --launcher-smoke <asset directory>\n  "
                          "--launcher-snapshot <asset directory> <output.bmp>\n  --play <content directory> "
@@ -359,14 +374,15 @@ int run(const std::vector<fs::path>& args) {
             const auto found = catalog.levels.find(id);
             if (found == catalog.levels.end()) throw std::runtime_error("unknown level: " + id);
             const auto& level = found->second;
+            const auto seed = pvz::standaloneLevelSeed(1, id);
             std::string mode;
             if (const auto route = pvz::standaloneArcadeRoute(id)) {
                 mode = pvz::arcadeModeName(route->mode);
-                pvz::runStandaloneArcadeView(assets, route->mode, 1, level.index, snapshot,
+                pvz::runStandaloneArcadeView(assets, route->mode, seed, level.index, snapshot,
                                              route->modifiers, level.world, content);
             } else if (pvz::isBloomCircuitLevel(id)) {
                 mode = "bloom_circuit";
-                pvz::runBloomCircuitView(assets, 1, level.index, snapshot, pvz::bloomFrostGoal(id),
+                pvz::runBloomCircuitView(assets, seed, level.index, snapshot, pvz::bloomFrostGoal(id),
                                          content, level.world);
             } else {
                 throw std::runtime_error("level does not use an independent battle screen: " + id);

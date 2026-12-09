@@ -1,5 +1,6 @@
 #include "action_runner.hpp"
 #include "../content/model.hpp"
+#include "plant_levels.hpp"
 #include "projectile.hpp"
 #include "registry.hpp"
 #include "tuning.hpp"
@@ -66,7 +67,7 @@ bool triggerSeesTarget(World& world, const PlantEntity& plant, const ActionSlot&
     const auto area = triggerAreaOf(action);
     if (area.active) {
         for (const auto& zombie : world.zombies()) {
-            if (!zombie.alive || zombie.airborne(world.tick())) continue;
+            if (!zombie.alive || zombie.marketAllyUntil != 0 || zombie.airborne(world.tick())) continue;
             if (covers(area, zombie.x - centre, static_cast<double>(zombie.row - plant.row))) return true;
         }
         return false;
@@ -74,7 +75,7 @@ bool triggerSeesTarget(World& world, const PlantEntity& plant, const ActionSlot&
     if (slot.trigger == "column") {
         // `column` fires on whatever stands in the plant's own cell.
         for (const auto& zombie : world.zombies()) {
-            if (!zombie.alive || zombie.airborne(world.tick()) || zombie.row != plant.row) continue;
+            if (!zombie.alive || zombie.marketAllyUntil != 0 || zombie.airborne(world.tick()) || zombie.row != plant.row) continue;
             if (std::abs(zombie.x - centre) <= 0.5) return true;
         }
         return false;
@@ -143,6 +144,53 @@ double packDamage(World& world, const PlantEntity& plant, const ActionSlot& slot
     return damage;
 }
 
+bool fireLightningReed(World& world, const PlantEntity& plant, const ActionSlot& slot,
+                       const content::Action* action) {
+    const auto area = triggerAreaOf(action);
+    const double centre = world.centerOf(plant.col);
+    const auto eligible = [&](const ZombieEntity& zombie) {
+        return zombie.alive && !zombie.supportSpirit && zombie.marketAllyUntil == 0 && zombie.bossOwner == 0 && !zombie.airborne(world.tick());
+    };
+    const ZombieEntity* target = nullptr;
+    for (const auto& zombie : world.zombies()) {
+        if (!eligible(zombie) || std::abs(zombie.row - plant.row) > 1 ||
+            !covers(area, zombie.x - centre, static_cast<double>(zombie.row - plant.row)))
+            continue;
+        if (target == nullptr || zombie.x < target->x || (zombie.x == target->x && zombie.id < target->id))
+            target = &zombie;
+    }
+    if (target == nullptr) return false;
+    const auto* ladder = PlantLevelTable::shared().find(plant.type);
+    const int bounces = ladder == nullptr ? 3 : static_cast<int>(ladder->value(
+        "LightningReed_NumShotBounces", world.plantLevel(plant.type)).value_or(3.0));
+    const double damage = packDamage(world, plant, slot);
+    std::vector<EntityId> hits;
+    std::vector<std::pair<int, double>> points{{plant.row, centre}};
+    for (int hop = 0; target != nullptr && hop <= bounces; ++hop) {
+        hits.push_back(target->id);
+        const int row = target->row;
+        const double x = target->x;
+        points.emplace_back(row, x);
+        world.plantStrikeZombie(target->id, damage, plant.id);
+        target = nullptr;
+        double bestDistance = 0.0;
+        for (const auto& zombie : world.zombies()) {
+            const auto dx = std::abs(zombie.x - x);
+            const auto dy = std::abs(zombie.row - row);
+            if (!eligible(zombie) || dx > 1.0 || dy > 1 ||
+                std::ranges::find(hits, zombie.id) != hits.end()) continue;
+            const double distance = dx * dx + dy * dy;
+            if (target == nullptr || distance < bestDistance ||
+                (distance == bestDistance && zombie.id < target->id)) {
+                target = &zombie;
+                bestDistance = distance;
+            }
+        }
+    }
+    world.event("lightning_chain", Json{{"plant", plant.id}, {"targets", hits}, {"points", points}});
+    return true;
+}
+
 /// Sun value comes from content (`sun_value`), never from the engine.
 int sunValue(const World& world, const PlantEntity& plant) {
     const auto* def = world.findPlant(plant.type);
@@ -199,6 +247,37 @@ bool idlesOnCooldown(const std::string& kind) {
 void runActionSlots(World& world, PlantEntity& plant) {
     if (plant.slots.empty() || !plant.alive) return;
     const double centre = world.centerOf(plant.col);
+    if (world.options().laneVariants && plant.type == "blover") {
+        if (world.tick() < plant.born + static_cast<std::uint64_t>(ticksOf(0.35))) return;
+        int displaced = 0;
+        int staggered = 0;
+        for (auto& zombie : world.mutableZombies()) {
+            if (!zombie.alive || zombie.isBoss || zombie.x < centre - 0.45) continue;
+            const int lanesAway = std::abs(zombie.row - plant.row);
+            if (lanesAway <= 1 && (zombie.family == "fly" || zombie.airborne(world.tick()))) {
+                world.removeZombie(zombie.id);
+                ++displaced;
+            } else if (lanesAway == 0 && zombie.x <= centre + 1.5) {
+                world.applyZombieConditions(zombie, ZombieConditions{.stun = 0.75});
+                ++staggered;
+            }
+        }
+        world.event("wind_gust", Json{{"plant", plant.id}, {"row", plant.row}, {"col", plant.col},
+                                      {"displaced", displaced}, {"staggered", staggered}});
+        world.removePlant(plant.id);
+        return;
+    }
+    if (world.options().laneVariants && plant.type == "stallia") {
+        const auto* contact = packActionOf(world, plant, 0);
+        const bool charged = plant.plantFoodTicks > 0;
+        if (!charged && !triggerSeesTarget(world, plant, plant.slots.front(), contact)) return;
+        const double radius = contact ? contact->explodeRadius.value_or(2.0) : 2.0;
+        const double chill = charged ? 5.0 : 3.0;
+        world.explode(plant.row, centre, radius, 0, 1.0, plant.id, ZombieConditions{.chill = chill},
+                      charged ? "board" : "");
+        world.removePlant(plant.id);
+        return;
+    }
     int shotLimit = 0;
     if (const auto* def = world.findPlant(plant.type); def != nullptr && def->raw.is_object()) {
         const auto extra = def->raw.find("extra");
@@ -233,6 +312,11 @@ void runActionSlots(World& world, PlantEntity& plant) {
                 // This cycle already released its requested volley. Re-arm the remaining
                 // slots together so a duplicate slot cannot fire on the next step.
                 fired = true;
+            } else if (world.options().laneVariants && plant.type == "lightningreed" &&
+                       slot.projectileType.empty() && action && action->trigger == "rect_grid" &&
+                       action->triggerRect) {
+                fired = fireLightningReed(world, plant, slot, action);
+                if (fired) ++shots;
             } else {
                 const double offset =
                     action && action->spawnOffset ? spawnOffsetColumns(action, 0.0) : tuning::kShotStartOffsetCols;

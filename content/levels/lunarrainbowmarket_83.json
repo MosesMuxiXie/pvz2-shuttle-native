@@ -280,6 +280,11 @@
  ],
  "flags": 1,
  "seed_bank": 6,
+ "pc_conveyor_supply": {
+  "missiletoast": 1.3,
+  "electricitea": 1.0,
+  "wallnut": 0.25
+ },
  "extra": {
   "source": "obb",
   "package": "pkg_0848",

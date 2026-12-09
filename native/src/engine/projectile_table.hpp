@@ -33,6 +33,7 @@ struct ProjectileSpec {
     double damage = 0.0;         // 0 = no direct damage declared
     bool hasDamage = false;      // false for null / 2147483647 sentinel rows
     bool damageSentinel = false;
+    double lifetimeSeconds = 0.0; // 0 = the row declares no positive lifetime
     double stunSeconds = 0.0;
 
     bool hasSplash = false;

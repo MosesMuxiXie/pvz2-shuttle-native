@@ -315,6 +315,41 @@ void testBossSummonsFromItsStageRoster(const pvz::Catalog& catalog) {
           }), "the boss skill should publish presentation feedback");
 }
 
+void testFutureBossFinishesItsOwnReinforcements(const pvz::Catalog& catalog) {
+    const auto level = bossArena(catalog.levels.at("future_28"));
+    pvz::engine::WorldOptions options;
+    options.laneVariants = true;
+    pvz::engine::World world(catalog, level, 1, options);
+    const auto clearSupport = [&] {
+        for (const auto& zombie : world.zombies())
+            if (!zombie.isBoss) world.removeZombie(zombie.id);
+    };
+    int queued = 0;
+    for (int tick = 0; tick < 3600 && !queued; ++tick) {
+        const auto start = world.events().size();
+        world.step();
+        for (std::size_t i = start; i < world.events().size(); ++i) {
+            const auto& event = world.events()[i];
+            if (event.at("type") != "boss_skill_resolved") continue;
+            const auto& details = event.at("details");
+            if (details.at("action") == "ZombossSpawnActionDefinition" && details.at("affected") >= 8)
+                queued = details.at("affected").get<int>();
+        }
+        clearSupport();
+    }
+    check(queued >= 8, "future boss must schedule a long reinforcement volley");
+    const auto countCasts = [&] {
+        return std::count_if(world.events().begin(), world.events().end(),
+            [](const auto& entry) { return entry.at("type") == "boss_skill"; });
+    };
+    const auto before = countCasts();
+    for (int tick = 0; tick < (queued - 1) * 30 - 1; ++tick) {
+        world.step();
+        clearSupport();
+    }
+    check(countCasts() == before, "a staged boss must finish deploying its own reinforcements before another cast");
+}
+
 void testBossRushCanBeInterrupted(const pvz::Catalog& catalog) {
     const auto level = bossArena(catalog.levels.at(firstBossLevel(catalog, "egypt")));
     pvz::engine::World world(catalog, level, 20);
@@ -449,18 +484,60 @@ void testVaseThenBoss(const pvz::Catalog& catalog) {
           "pirate_41 must keep the covered cells unavailable");
     world.step();
     check(!world.bossSpawned(), "pirate_41 must clear the open-vase phase before its boss");
-    for (const auto& vase : vases)
-        check(world.breakVase(vase.row, vase.col).ok, "all 35 vases must open on the live board");
+    const auto emptyRow = std::find_if(vases.begin(), vases.end(), [](const auto& vase) { return vase.row == 4; });
+    check(emptyRow != vases.end() && world.breakVase(emptyRow->row, emptyRow->col).ok,
+          "a vase can open in an undefended lane");
+    check(stepUntil(world, 60 * 120, [&] { return world.mowers()[4].state == 2; }) != 0,
+          "a real vase enemy can spend the lane mower before the boss");
+    check(!world.finished() && !world.bossSpawned(), "the first mower is spent during the vase phase");
+    for (const auto& vase : world.snapshot().vases)
+        check(world.breakVase(vase.row, vase.col).ok, "the remaining vases must open on the live board");
     for (const auto& zombie : world.zombies()) world.removeZombie(zombie.id);
     check(stepUntil(world, 180, [&] { return world.bossSpawned(); }) != 0,
           "clearing the vase enemies must start the boss phase");
     check(!world.finished() && world.bossStates().front().type == "zombossmech_modern_pirate",
           "the vase phase must never count as victory by itself");
+    check(world.mowers()[4].state == 0 && world.mowers()[4].x == -0.5,
+          "the encounter transition repairs the spent mower for the boss phase");
     const auto id = world.bossStates().front().id;
+    const auto clearSupport = [&] {
+        for (const auto& zombie : world.zombies())
+            if (!zombie.isBoss) world.removeZombie(zombie.id);
+    };
+    int queued = 0;
+    for (int tick = 0; tick < 3600 && !queued; ++tick) {
+        const auto start = world.events().size();
+        world.step();
+        for (std::size_t i = start; i < world.events().size(); ++i) {
+            const auto& entry = world.events()[i];
+            if (entry.at("type") != "boss_skill_resolved") continue;
+            const auto& details = entry.at("details");
+            const auto type = details.at("action").get<std::string>();
+            const int count = details.at("affected").get<int>();
+            if ((type == "ZombossSpawnActionDefinition" || type == "ZombossImpCannonActionDefinition") && count >= 8)
+                queued = count;
+        }
+        clearSupport();
+    }
+    check(queued >= 8, "pirate boss must have a multi-second reinforcement volley");
+    const auto countCasts = [&] {
+        return std::count_if(world.events().begin(), world.events().end(),
+                             [](const auto& entry) { return entry.at("type") == "boss_skill"; });
+    };
+    const auto before = countCasts();
+    for (int tick = 0; tick < (queued - 1) * 30 - 1; ++tick) {
+        world.step();
+        clearSupport();
+    }
+    check(countCasts() == before, "pirate boss must finish deploying its volley before beginning another cast");
     for (int i = 0; i < 3; ++i)
         world.damageZombie(id, world.zombieById(id)->hp);
-    check(stepUntil(world, 180, [&] { return world.finished(); }) != 0 &&
-          world.snapshot().status == "won", "defeating the staged boss must settle the combined route");
+    const auto settled = stepUntil(world, 1800, [&] {
+        clearSupport();
+        return world.finished();
+    });
+    check(settled != 0 && world.snapshot().status == "won",
+          "defeating the staged boss must settle after its remaining summons clear");
 }
 
 void testRiftDefaultEncounterAndBatteryClocks(const pvz::Catalog& catalog) {
@@ -856,6 +933,7 @@ int main(int argc, char** argv)
         testStageProgression(catalog);
         testFireActionHitsColumns(catalog);
         testBossSummonsFromItsStageRoster(catalog);
+        testFutureBossFinishesItsOwnReinforcements(catalog);
         testBossRushCanBeInterrupted(catalog);
         testDiveGuardsThenChangesLane(catalog);
         testModernRocketHasALaunchAndSingleContact(catalog);

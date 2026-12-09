@@ -1,6 +1,10 @@
 # Package a configured x64 Release build with the public runtime assets.
 [CmdletBinding()]
-param([string]$BuildDirectory = 'build/native')
+param(
+    [string]$BuildDirectory = 'build/native',
+    [ValidatePattern('^rc\.[1-9][0-9]*$')]
+    [string]$Candidate
+)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
@@ -9,6 +13,7 @@ $cache = Join-Path $build 'CMakeCache.txt'
 $cmake = ((Select-String -LiteralPath $cache -Pattern '^CMAKE_COMMAND:INTERNAL=' -List).Line -split '=', 2)[1]
 $source = Get-Content -LiteralPath (Join-Path $repo 'native/CMakeLists.txt') -Raw
 $version = [regex]::Match($source, 'project\(PvZ2SHUTTLE VERSION ([\d.]+)').Groups[1].Value
+$releaseLabel = if ($Candidate) { "$version-$Candidate" } else { $version }
 $exe = Join-Path $build 'Release/PvZ2SHUTTLE.exe'
 
 function Invoke-Checked([string]$Command, [string[]]$Arguments) {
@@ -34,7 +39,7 @@ if (-not $inno) { throw 'Inno Setup 6 compiler (ISCC.exe) was not found.' }
 $work = Join-Path $repo 'build/windows-release-input'
 $fontCache = Join-Path $work 'noto-font'
 $stage = Join-Path $work ("stage-" + [guid]::NewGuid().ToString('N'))
-$dist = Join-Path $repo "dist/reimagined-$version"
+$dist = Join-Path $repo "dist/reimagined-$releaseLabel"
 New-Item -ItemType Directory -Force -Path $fontCache, $stage, $dist | Out-Null
 
 Invoke-Checked $cmake @('--install', $build, '--config', 'Release', '--component', 'ShuttleRuntime', '--prefix', $stage)
@@ -90,11 +95,11 @@ foreach ($name in $dependencyNotices.Keys) {
     Copy-Item -LiteralPath $path -Destination (Join-Path $licenses $name)
 }
 
-$portable = Join-Path $dist "PvZ2SHUTTLE-Reimagined-$version-win64.zip"
-$setup = Join-Path $dist "PvZ2SHUTTLE-Reimagined-Setup-$version-win64.exe"
+$portable = Join-Path $dist "PvZ2SHUTTLE-Reimagined-$releaseLabel-win64.zip"
+$setup = Join-Path $dist "PvZ2SHUTTLE-Reimagined-Setup-$releaseLabel-win64.exe"
 if (Test-Path -LiteralPath $portable) { Remove-Item -LiteralPath $portable }
 [IO.Compression.ZipFile]::CreateFromDirectory($stage, $portable, 'Optimal', $false)
-Invoke-Checked $inno @('/Qp', "/O$dist", "/DReleaseVersion=$version", "/DReleaseStage=$stage",
+Invoke-Checked $inno @('/Qp', "/O$dist", "/DReleaseVersion=$version", "/DReleaseLabel=$releaseLabel", "/DReleaseStage=$stage",
     (Join-Path $repo 'installer/PvZ2SHUTTLE-Reimagined.iss'))
 
 $checksums = foreach ($file in $setup, $portable) {

@@ -25,10 +25,10 @@
 | plants | plantfood | PlantFoodDurationSeconds | 409 | 17 | 6 | 380 | 1 |
 | plants | art | PopAnim | 409 | 44 | 0 | 348 | 0 |
 | zombies | armor | ArmorType | 55 | 0 | 0 | 16 | 0 |
-| zombies | eat_dps | EatDPS | 55 | 28 | 0 | 27 | 24 |
+| zombies | eat_dps | EatDPS | 55 | 28 | 0 | 27 | 25 |
 | zombies | hp | Hitpoints | 55 | 28 | 0 | 27 | 28 |
 | zombies | art | PopAnim | 55 | 28 | 0 | 27 | 0 |
-| zombies | speed | Speed | 55 | 28 | 0 | 27 | 26 |
+| zombies | speed | Speed | 55 | 28 | 0 | 27 | 28 |
 | levels | flags | FlagCount | 1809 | 179 | 0 | 1630 | 0 |
 | levels | deck | InitialPlantList | 1809 | 345 | 0 | 1464 | 0 |
 | levels | extra.level_number | LevelNumber | 1809 | 1777 | 0 | 32 | 0 |

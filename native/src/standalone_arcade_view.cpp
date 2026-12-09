@@ -161,12 +161,13 @@ void cellMarks(SDL_Renderer* renderer, TextRenderer& text, const ArcadeCell& val
         case ArcadeFace::armored:
             if (shoreline) {
                 shellBarrier(renderer, x, y - 4, value.face == ArcadeFace::armored);
-                break;
+            } else {
+                shape(renderer, x, y, 30, 6, theme.accent);
+                shape(renderer, x, y, 22, 6, theme.panel);
+                if (value.face == ArcadeFace::armored) shape(renderer, x, y, 15, 6, theme.accent);
+                shape(renderer, x, y, 7, 6, theme.page);
             }
-            shape(renderer, x, y, 30, 6, theme.accent);
-            shape(renderer, x, y, 22, 6, theme.panel);
-            if (value.face == ArcadeFace::armored) shape(renderer, x, y, 15, 6, theme.accent);
-            shape(renderer, x, y, 7, 6, theme.page);
+            if (value.glyph > 2) text.drawCentered(x, y + 24, 16, cream, std::to_string(value.glyph));
             break;
         case ArcadeFace::target:
             shape(renderer, x, y, 34, 24, theme.accent);
@@ -405,7 +406,9 @@ ArcadeViewResult runStandaloneArcadeView(const std::filesystem::path& assetRoot,
         sdl::present(renderer, "present arcade");
         SDL_Delay(10);
     }
-    return {game.status(), std::max<std::uint64_t>(1, game.tick()), game.status() == ArcadeStatus::playing};
+    const auto result = game.snapshot();
+    return {game.status(), std::max<std::uint64_t>(1, game.tick()), game.status() == ArcadeStatus::playing,
+            result.score, result.target, result.remaining};
 }
 
 } // namespace pvz

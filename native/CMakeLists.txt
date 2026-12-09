@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(PvZ2SHUTTLE VERSION 0.2.2 LANGUAGES CXX)
+project(PvZ2SHUTTLE VERSION 0.3.0 LANGUAGES CXX)
 
 # S7: static CRT so the shipped exe needs no vc_redist on the target machine. Every
 # dependency here is built from source in this tree (SDL3 static, SDL3_image static,
@@ -120,7 +120,7 @@ pvz_warnings(pvz_shop)
 # T46: the S4 loop as a library — pick the level a save points at, play it, fold the result back.
 # P0: the game loop (menu -> map -> level -> battle -> settle -> save). It is SDL-free; the windowed
 # branch is compiled out behind PVZ_ENABLE_DESKTOP, so `game_loop_test` runs in the audit build.
-add_library(pvz_game_loop src/game_loop.cpp src/bloom_circuit.cpp src/standalone_arcade.cpp)
+add_library(pvz_game_loop src/game_loop.cpp src/bloom_circuit.cpp src/standalone_arcade.cpp src/playtest.cpp)
 target_link_libraries(pvz_game_loop PUBLIC pvz_flow pvz_progress pvz_catalog pvz_engine)
 pvz_warnings(pvz_game_loop)
 

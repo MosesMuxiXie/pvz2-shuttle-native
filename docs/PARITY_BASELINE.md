@@ -255,8 +255,8 @@ synthesized_vasebreaker=44
 | run | tests |
 | --- | --- |
 | audit | 40 |
-| python | 1020 |
-| desktop | 57 |
+| python | 1028 |
+| desktop | 58 |
 <!-- /test-counts -->
 ## 恢复轮：护甲接线落地 + 构建环境 blocker（2026-11-23 08:10）
 

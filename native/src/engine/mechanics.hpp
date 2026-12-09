@@ -49,16 +49,23 @@ struct GridItemPlacement {
 struct ConveyorSlotRow {
     std::string plant;
     double weight = 1.0;
+    bool boosted = false;
+};
+
+struct ConveyorChange {
+    int wave = 0;
+    std::vector<ConveyorSlotRow> add;
+    std::vector<std::string> remove;
 };
 
 struct ConveyorSpec {
     std::string alias;
     std::vector<ConveyorSlotRow> slots;
+    std::vector<ConveyorChange> changes;
     /// `dropDelayConditions[].delay` in seconds: when the belt is empty, the next packet
     /// arrives after this many seconds. Sorted ascending; the first entry is the base rate.
     std::vector<int> dropDelays;
-    int totalWeight = 0;
-    bool empty() const { return slots.empty(); }
+    bool empty() const;
 };
 
 struct ProtectSpec {
@@ -75,15 +82,28 @@ struct ProtectSpec {
 };
 
 /// A wave-triggered change to the board's grid items (`spawners.gravestone`).
+struct GridItemRegion {
+    struct Drop {
+        std::string type;
+        int count = 0;
+    };
+    int col = 0;
+    int row = 0;
+    int width = 0;
+    int height = 0;
+    std::vector<Drop> drops;
+};
+
 struct GravestoneWave {
     int wave = 0;
     std::vector<GridItemPlacement> positions;
     std::vector<std::string> destroyTypes;
+    std::optional<GridItemRegion> region;
 };
 
 /// The special spawner modules a level can declare. `jittered` is the ordinary wave table (the
 /// director already runs it) and `gravestone` is `GravestoneWave` above, so neither is here.
-enum class SpawnerKind { grid, portal, storm, spider, ground, dino, beach, fish };
+enum class SpawnerKind { grid, portal, storm, spider, ground, dino, beach, fish, distributedZombies };
 
 /// `SpawnerKind::grid` -> "spawners.grid", the key the report and `--run-level` print.
 const char* spawnerKindName(SpawnerKind kind);
@@ -239,7 +259,7 @@ struct LevelMechanics {
     /// Kinds present in the sheet that this kernel does not run. Sorted by kind.
     std::vector<UnknownMechanic> unknownMechanics;
 
-    bool hasConveyor() const { return !conveyor.slots.empty(); }
+    bool hasConveyor() const { return !conveyor.empty(); }
     bool hasProtect() const { return !protect.plants.empty(); }
     bool hasGravestones() const { return !gravestones.empty(); }
     bool hasSpawners() const;

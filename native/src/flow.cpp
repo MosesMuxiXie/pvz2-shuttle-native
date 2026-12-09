@@ -105,6 +105,7 @@ FlowResult playPickedLevel(const Catalog& catalog, Progress& progress, const Sta
 
     // Same call `--run-level --progress` makes, so the two commands cannot disagree about what a
     // finished battle does to a save (stars never regress, attempts always rise).
+    const int keysBefore = progress.keys;
     recordBattle(progress, pick.level, outcome, stars);
 
     // T55: the battle also pays coins, keys and seed bags. Settled from the live world (its kill
@@ -131,7 +132,7 @@ FlowResult playPickedLevel(const Catalog& catalog, Progress& progress, const Sta
     result.stars = earned.stars;
     result.lastLevel = pick.level;
     result.coinsGained = gain.coins;
-    result.keysGained = gain.keys;
+    result.keysGained = progress.keys - keysBefore;
     result.seedsGained = static_cast<int>(gain.seeds.size());
     result.presentTableMissing = gain.presentTableMissing;
     for (const RewardUnknown& unknown : gain.unmodelled) {

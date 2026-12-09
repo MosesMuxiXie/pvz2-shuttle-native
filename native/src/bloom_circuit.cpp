@@ -13,6 +13,7 @@ namespace {
 
 using MatchMask = std::array<bool, BloomCircuit::side * BloomCircuit::side>;
 constexpr int side = BloomCircuit::side;
+constexpr std::uint8_t coldDew = 3;
 
 MatchMask matches(const BloomCircuit::Board& board) {
     MatchMask mask{};
@@ -36,6 +37,19 @@ int matchPoints(const BloomCircuit::Board& board, const MatchMask& mask, int fea
         if (mask[i]) points += 1 + (board[i] == featured ? 1 : 0);
     }
     return points;
+}
+
+int frostCoverage(const BloomCircuit::Board& board, const MatchMask& mask) {
+    MatchMask frosted{};
+    for (int spot = 0; spot < side * side; ++spot) {
+        if (!mask[spot] || board[spot] != coldDew) continue;
+        const int row = spot / side;
+        const int col = spot % side;
+        for (int r = std::max(0, row - 1); r <= std::min(side - 1, row + 1); ++r)
+            for (int c = std::max(0, col - 1); c <= std::min(side - 1, col + 1); ++c)
+                frosted[r * side + c] = true;
+    }
+    return static_cast<int>(std::count(frosted.begin(), frosted.end(), true));
 }
 
 bool adjacent(BloomMove move) {
@@ -89,13 +103,20 @@ int bloomFrostGoal(const std::string& levelId) {
 BloomCircuit::BloomCircuit(std::uint32_t seed, int levelIndex, int frostGoal)
     : rng_(seed ^ (0x9e3779b9u * static_cast<std::uint32_t>(levelIndex))),
       target_(40 + 3 * (std::max(0, levelIndex) % 5)),
-      featured_(static_cast<int>(rng_() % tileKinds)), frostGoal_(frostGoal) {
+      featured_(static_cast<int>(rng_() % tileKinds)),
+      movesLeft_(12 + std::max(0, (target_ - 43) / 3)), frostGoal_(std::max(0, frostGoal)) {
     refillBoard();
+}
+
+std::uint8_t BloomCircuit::drawTile() {
+    const auto tile = rng_() % (tileKinds + (frostGoal_ > 0 ? 1 : 0));
+    return tile == tileKinds ? coldDew : static_cast<std::uint8_t>(tile);
 }
 
 void BloomCircuit::refillBoard() {
     // Fix one four-tile opening so generating a playable board always takes one pass.
-    const auto first = static_cast<std::uint8_t>(rng_() % tileKinds);
+    const auto opening = static_cast<std::uint8_t>(rng_() % tileKinds);
+    const auto first = frostGoal_ > frostedCells_ ? coldDew : opening;
     const auto second = static_cast<std::uint8_t>((first + 1u + rng_() % (tileKinds - 1)) % tileKinds);
     for (std::size_t i = 0; i < board_.size(); ++i) {
         if (i == 0 || i == 2 || i == side + 1) {
@@ -106,7 +127,7 @@ void BloomCircuit::refillBoard() {
             board_[i] = second;
             continue;
         }
-        const auto start = static_cast<unsigned>(rng_() % tileKinds);
+        const auto start = drawTile();
         for (unsigned offset = 0; offset < tileKinds; ++offset) {
             const auto tile = static_cast<std::uint8_t>((start + offset) % tileKinds);
             if (i % side >= 2 && board_[i - 1] == tile && board_[i - 2] == tile) continue;
@@ -115,6 +136,12 @@ void BloomCircuit::refillBoard() {
             break;
         }
     }
+}
+
+bool BloomCircuit::finish() {
+    if (!canFinish()) return false;
+    status_ = BloomStatus::won;
+    return true;
 }
 
 std::optional<BloomMove> BloomCircuit::hint() const {
@@ -127,7 +154,10 @@ std::optional<BloomMove> BloomCircuit::hint() const {
         auto& b = candidate[static_cast<std::size_t>(second)];
         if (a == b) return;
         std::swap(a, b);
-        const int points = matchPoints(candidate, matches(candidate), featured_);
+        const auto mask = matches(candidate);
+        int points = matchPoints(candidate, mask, featured_);
+        if (frostGoal_ > frostedCells_ && (canFinish() || movesLeft_ > 1))
+            points += std::min(frostGoal_ - frostedCells_, frostCoverage(candidate, mask));
         if (points > bestPoints) {
             bestPoints = points;
             best = BloomMove{first, second};
@@ -158,17 +188,7 @@ std::optional<BloomTurn> BloomCircuit::play(BloomMove move) {
         if (cleared == 0) break;
         turn.cleared += static_cast<int>(cleared);
         turn.points += matchPoints(board_, mask, featured_);
-        if (frostGoal_ > 0) {
-            MatchMask frosted{};
-            for (int spot = 0; spot < side * side; ++spot) {
-                if (!mask[spot] || board_[spot] != 3) continue;
-                const int row = spot / side, col = spot % side;
-                for (int r = std::max(0, row - 1); r <= std::min(side - 1, row + 1); ++r)
-                    for (int c = std::max(0, col - 1); c <= std::min(side - 1, col + 1); ++c)
-                        frosted[r * side + c] = true;
-            }
-            frostedCells_ += static_cast<int>(std::count(frosted.begin(), frosted.end(), true));
-        }
+        if (frostGoal_ > 0) frostedCells_ += frostCoverage(board_, mask);
         for (int col = 0; col < side; ++col) {
             int sink = (side - 1) * side + col;
             for (int source = sink; source >= 0; source -= side) {
@@ -177,13 +197,13 @@ std::optional<BloomTurn> BloomCircuit::play(BloomMove move) {
                 sink -= side;
             }
             for (; sink >= 0; sink -= side) {
-                board_[static_cast<std::size_t>(sink)] = static_cast<std::uint8_t>(rng_() % tileKinds);
+                board_[static_cast<std::size_t>(sink)] = drawTile();
             }
         }
         mask = matches(board_);
     }
     points_ += turn.points;
-    if (points_ >= target_) status_ = BloomStatus::won;
+    if (points_ >= target_ && (frostedCells_ >= frostGoal_ || movesLeft_ == 0)) finish();
     else if (movesLeft_ == 0) status_ = BloomStatus::lost;
     if (turn.cascades == 64 || (status_ == BloomStatus::playing && !hint())) {
         refillBoard();

@@ -45,19 +45,20 @@
 > 任务列了八类生成器。实测必须多带两类，否则数据会看起来「缺一大块」：
 > `gravestone`（墓石生成）与 `jittered`（普通波次的主力 —— 不加它，80 个关卡的僵尸就凭空消失）。两类都放在 `spawners` 子键里，不额外占顶层机制键。
 
-**`spawners.jittered` 是聚合摘要，其余九类是逐条列表。** `jittered` 在 1615 关里共 12 万条僵尸条目，逐条落盘会让产物到 17 MB；而这个池不是权重表 —— 同一个 id 出现 N 次就是 N 只，所以压成 `{objects, total, waves{波号: 对象数}, waveUnresolved, pool{zombieId: {count, rows}}}` 与原表信息等价，引擎按 `count` 抽即可（`rows` 是该 id 出现过的行号，原版多数条目不带行号，所以缺行号时没有这个键）。其余机制（conveyor / initialPlants / initialGridItems / protect / events / mutators / boardGrid 与剩下九类生成器）**一个字都没裁**。
+**`spawners.jittered` 是聚合摘要，其余生成器为逐条列表。** `jittered` 在 1615 关里共 12 万条僵尸条目，逐条落盘会让产物到 17 MB；而这个池不是权重表 —— 同一个 id 出现 N 次就是 N 只，所以压成 `{objects, total, waves{波号: 对象数}, waveUnresolved, pool{zombieId: {count, rows}}}` 与原表信息等价，引擎按 `count` 抽即可（`rows` 是该 id 出现过的行号，原版多数条目不带行号，所以缺行号时没有这个键）。其余机制（conveyor / initialPlants / initialGridItems / protect / events / mutators / boardGrid 与其余生成器）保留逐条记录。
 
 **八机制全为 null 的关卡：80 / 1809**（样例：`beach_68`、`beach_69`、`beach_70`、`beach_95`、`carnival_37`、`carnival_43`、`carnival_63`、`carnival_91`、`cowboy_2`、`cowboy_32`、`cowboy_33`、`cowboy_36`）。
 这些关卡的玩法不在本节导出的 8 类里（选关/演示/纯 seed-bank 关），不是映射失败 —— 它们的包文件确实只有 `LevelDefinition` + `SeedBankProperties` + `WaveManagerModuleProperties`。
 
-合计 `unknownMechanics` = 10 条（见第六节）。
+合计 `unknownMechanics` = 11 条（见第六节）。
 
 ## 三、波次归属
 
-`WaveManagerProperties.Waves` 是 `list[list[RTID(alias@CurrentLevel)]]`，`Waves[i]` 就是第 `i+1` 波的 action 列表，所以 alias -> 波号是直接映射。alias 不符合 `Wave<N>` 形态再退回正则取第一个数字。
+`WaveManagerProperties.Waves` 是 `list[list[RTID(alias@CurrentLevel)]]`，`Waves[i]` 就是第 `i+1` 波的 action 列表，所以 alias -> 波号是直接映射。旧格式的 `Wave<N>` 别名保留原有波号兜底。
 
-- 解析成功 28936 个对象，失败 195 个（`wave: null`，进 `unknowns`）。
-- 失败集中在 `DinoWaveActionProps`（alias 如 `sweep1`）与 `SpawnGravestonesWaveActionProps`（alias 如 `GraveSpawnEventX`）：这些 action 由模块自己的脚本触发，不在 `Waves` 里。
+- 已绑定 28951 条动作记录，另有 192 条缺少波次（`wave: null`）。
+- 独立的 PC 规则根据已启用的 `WaveDistributorModuleProperties` 分配动作。`early` 选择开头若干波，`even` 向上取整均分波次。带 `scheduleSource` 的记录可追溯到该模块，其中追加的僵尸条目保存在 `spawners.distributedZombies`。
+- 失败集中在 `DinoWaveActionProps`（alias 如 `sweep1`）与 `SpawnGravestonesWaveActionProps`（alias 如 `GraveSpawnEventX`）。这些记录缺少已验证的触发条件。
 
 ## 四、哨兵值与数值字符串
 
@@ -111,14 +112,19 @@
 
 ## 六、unknowns 与探针
 
-- **`wave-unresolved`**（64）：DinoWaveActionProps 有 64 个对象的 alias 既不在 WaveManagerProperties.Waves 里、也不符合 Wave<N> 形态，wave 记为 null；样例 `sweep1`、`sweep3`、`sweep4`。 探针：打印该包 Waves 的完整 alias 列表，确认是否走 -1/隐藏波次
-- **`wave-unresolved`**（42）：SpawnGravestonesWaveActionProps 有 42 个对象的 alias 既不在 WaveManagerProperties.Waves 里、也不符合 Wave<N> 形态，wave 记为 null；样例 `GraveSpawnEventX`、`DynamicGravestone`、`N1`。 探针：打印该包 Waves 的完整 alias 列表，确认是否走 -1/隐藏波次
-- **`wave-unresolved`**（17）：SpawnModernPortalsWaveActionProps 有 17 个对象的 alias 既不在 WaveManagerProperties.Waves 里、也不符合 Wave<N> 形态，wave 记为 null；样例 `PortalsEvent4`、`PortalsEvent3`、`PortalsEvent0`。 探针：打印该包 Waves 的完整 alias 列表，确认是否走 -1/隐藏波次
-- **`wave-unresolved`**（21）：SpawnZombiesFromGridItemSpawnerProps 有 21 个对象的 alias 既不在 WaveManagerProperties.Waves 里、也不符合 Wave<N> 形态，wave 记为 null；样例 `WaveXNecromancyEvent0`、`PWWP`、`Move`。 探针：打印该包 Waves 的完整 alias 列表，确认是否走 -1/隐藏波次
-- **`wave-unresolved`**（22）：SpawnZombiesFromGroundSpawnerProps 有 22 个对象的 alias 既不在 WaveManagerProperties.Waves 里、也不符合 Wave<N> 形态，wave 记为 null；样例 `Drag1`、`TapFast1`、`TapFast3`。 探针：打印该包 Waves 的完整 alias 列表，确认是否走 -1/隐藏波次
-- **`wave-unresolved`**（24）：SpawnZombiesJitteredWaveActionProps 有 24 个对象的 alias 既不在 WaveManagerProperties.Waves 里、也不符合 Wave<N> 形态，wave 记为 null；样例 `DynamicZombies`、`Break`、`Rap`。 探针：打印该包 Waves 的完整 alias 列表，确认是否走 -1/隐藏波次
-- **`wave-unresolved`**（1）：StormZombieSpawnerProps 有 1 个对象的 alias 既不在 WaveManagerProperties.Waves 里、也不符合 Wave<N> 形态，wave 记为 null；样例 `snowstormEvent0`。 探针：打印该包 Waves 的完整 alias 列表，确认是否走 -1/隐藏波次
-- **`wave-unresolved`**（4）：TidalChangeWaveActionProps 有 4 个对象的 alias 既不在 WaveManagerProperties.Waves 里、也不符合 Wave<N> 形态，wave 记为 null；样例 `TidalChangeEvent4`、`TidalChangeEvent5`、`TidalChangeEvent6`。 探针：打印该包 Waves 的完整 alias 列表，确认是否走 -1/隐藏波次
+- **`wave-unresolved`**（64）：DinoWaveActionProps 有 64 条动作记录缺少可验证的波次，wave 记为 null；样例 `sweep1`、`sweep3`、`sweep4`。 探针：核对波次列表或已启用的分配模块是否明确引用该动作
+- **`wave-unresolved`**（40）：SpawnGravestonesWaveActionProps 有 40 条动作记录缺少可验证的波次，wave 记为 null；样例 `GraveSpawnEventX`、`N1`、`N3`。 探针：核对波次列表或已启用的分配模块是否明确引用该动作
+- **`wave-unresolved`**（17）：SpawnModernPortalsWaveActionProps 有 17 条动作记录缺少可验证的波次，wave 记为 null；样例 `PortalsEvent4`、`PortalsEvent3`、`PortalsEvent0`。 探针：核对波次列表或已启用的分配模块是否明确引用该动作
+- **`wave-unresolved`**（21）：SpawnZombiesFromGridItemSpawnerProps 有 21 条动作记录缺少可验证的波次，wave 记为 null；样例 `WaveXNecromancyEvent0`、`PWWP`、`Move`。 探针：核对波次列表或已启用的分配模块是否明确引用该动作
+- **`wave-unresolved`**（22）：SpawnZombiesFromGroundSpawnerProps 有 22 条动作记录缺少可验证的波次，wave 记为 null；样例 `Drag1`、`TapFast1`、`TapFast3`。 探针：核对波次列表或已启用的分配模块是否明确引用该动作
+- **`wave-unresolved`**（23）：SpawnZombiesJitteredWaveActionProps 有 23 条动作记录缺少可验证的波次，wave 记为 null；样例 `Break`、`Rap`、`Punk`。 探针：核对波次列表或已启用的分配模块是否明确引用该动作
+- **`wave-unresolved`**（1）：StormZombieSpawnerProps 有 1 条动作记录缺少可验证的波次，wave 记为 null；样例 `snowstormEvent0`。 探针：核对波次列表或已启用的分配模块是否明确引用该动作
+- **`wave-unresolved`**（4）：TidalChangeWaveActionProps 有 4 条动作记录缺少可验证的波次，wave 记为 null；样例 `TidalChangeEvent4`、`TidalChangeEvent5`、`TidalChangeEvent6`。 探针：核对波次列表或已启用的分配模块是否明确引用该动作
+- **`initial-grid-item-type-unresolved`**（37）：已启用的本地模块有 25 格缺少物件类型。未找到唯一本地模块引用的对象有 12 格缺少物件类型；样例 `dark_63`、`lostcity_34`、`mausoleum_3`、`modern_119`。 探针：核对 LevelDefinition.Modules 的本地引用及该模块明确声明的物件类型或默认值
+  - `dark_63` `pkg_0580_LevelDefinition.json#objects[3]` Puddles，本地模块已启用，5 格
+  - `lostcity_34` `pkg_1191_LevelDefinition.json#objects[4]` Gravestones，缺少唯一本地模块引用，3 格
+  - `mausoleum_3` `pkg_0579_LevelDefinition.json#objects[5]` Puddles，本地模块已启用，20 格
+  - `modern_119` `pkg_0322_LevelDefinition.json#objects[2]` Gravestones，缺少唯一本地模块引用，9 格
 - **`empty-objdata`**（18）：以下类的对象 objdata 为空对象，只能记录存在性。 探针：对照同关其它对象确认是「清空」还是解包丢失
 - **`protect-failure-rule`**（286）：ProtectThePlantChallengeProperties 没有显式失败动作，原版由引擎在受保护植物消失时判负；本表只导出 mustProtectCount 与 plants，并在 payload 里用 failWhenProtectedPlantDiesSource="client-default" 标明 failWhenProtectedPlantDies 是编译端约定而不是原表字段。 探针：在引擎侧实现「受保护植物死亡即判负」，不要等数据里的失败字段
 

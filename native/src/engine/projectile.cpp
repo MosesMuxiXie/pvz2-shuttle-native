@@ -28,7 +28,9 @@ GraveContact firstGraveContact(const World& world, int row, double low, double h
     constexpr double halfWidth = .35;
     GraveContact first;
     for (const auto& item : world.gridItems()) {
-        if (!item.alive || item.row != row || !item.type.starts_with("gravestone")) continue;
+        const bool collides = item.type.starts_with("gravestone") ||
+            (item.expires > world.tick() && marketCrateOf(item.type));
+        if (!item.alive || item.row != row || !collides) continue;
         const double center = world.centerOf(item.col);
         if (center + halfWidth < low || center - halfWidth > high) continue;
         const double edge = forward ? std::max(low, center - halfWidth) : std::min(high, center + halfWidth);
@@ -51,7 +53,7 @@ bool hasGraveTarget(const World& world, int row, double launchX, std::string_vie
                     int pierce, double splash) {
     if (world.gridItems().empty()) return false;
     const auto* spec = world.options().projectiles ? ProjectileTable::shared().find(projectile) : nullptr;
-    if (spec != nullptr && (spec->hasSplash || (spec->hasPierce && spec->pierceHits > 0))) return false;
+    if (spec != nullptr && (spec->hasSplash || (spec->hasPierce && spec->pierceHits > 1))) return false;
     if (!hitsGraves(spec ? spec->trajectory : Trajectory::straight, pierce, splash)) return false;
     return firstGraveContact(world, row, launchX, static_cast<double>(world.cols()), true).item != nullptr;
 }
@@ -62,6 +64,10 @@ void stepShots(World& world) {
     std::vector<ZombieEntity*> targets;
     for (auto& shot : world.mutableShots()) {
         if (!shot.alive) continue;
+        if (shot.expires != 0 && world.tick() >= shot.expires) {
+            shot.alive = false;
+            continue;
+        }
         const double previousX = shot.x;
         if (shot.trajectory != Trajectory::stationary) shot.x += shot.speed * dt;
         double low = std::min(previousX, shot.x);
@@ -79,7 +85,8 @@ void stepShots(World& world) {
         }
         targets.clear();
         for (auto& zombie : world.mutableZombies()) {
-            if (!zombie.alive || zombie.bossOwner != 0 || zombie.airborne(world.tick()) || zombie.row != shot.row)
+            if (!zombie.alive || zombie.supportSpirit || zombie.marketAllyUntil != 0 || zombie.bossOwner != 0 ||
+                zombie.airborne(world.tick()) || zombie.row != shot.row)
                 continue;
             if (zombie.x + shot.hitRadius < low || zombie.x - shot.hitRadius > high) continue;
             if (std::ranges::find(shot.hitZombies, zombie.id) != shot.hitZombies.end()) continue;
@@ -113,7 +120,7 @@ void stepShots(World& world) {
             if (!zombie->alive) continue;
             const double impactX = std::clamp(shot.x, std::max(low, zombie->x - shot.hitRadius),
                                              std::min(high, zombie->x + shot.hitRadius));
-            world.strikeZombie(zombie->id, shot.damage, shot.element);
+            world.strikeZombie(zombie->id, shot.damage, shot.element, shot.lobbed);
             world.applyZombieConditions(*zombie, shot.conditions);
             emitImpact(world, shot, "zombie", zombie->id, impactX);
             if (shot.splash > 0) {
@@ -127,7 +134,7 @@ void stepShots(World& world) {
                     for (auto& other : world.mutableZombies()) {
                         if (!other.alive || other.airborne(world.tick()) || other.row != row) continue;
                         if (std::abs(other.x - centre) > reach) continue;
-                        world.strikeZombie(other.id, damage, shot.element);
+                        world.strikeZombie(other.id, damage, shot.element, shot.lobbed);
                         world.applyZombieConditions(other, shot.conditions);
                     }
                 }

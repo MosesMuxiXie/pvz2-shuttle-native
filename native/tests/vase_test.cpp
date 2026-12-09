@@ -209,6 +209,18 @@ void testPlantVaseCardPlantsNextToItsVase(const Catalog& catalog) {
     check(far == "too far from its vase", "a card must not be plantable across the lawn, got: " + far);
     check(world.vaseCards().size() == 1, "a refused card must stay in hand");
 
+    bool checkedOccupied = false;
+    for (const auto& neighbor : world.vases()) {
+        if (!neighbor.alive || std::abs(first.row - neighbor.row) + std::abs(first.col - neighbor.col) != 1)
+            continue;
+        check(world.plantVaseCard(0, neighbor.row, neighbor.col) == "cell occupied",
+              "a vase card must not be placed underneath an unopened vase");
+        check(world.vaseCards().size() == 1, "the blocked placement must not consume the card");
+        checkedOccupied = true;
+        break;
+    }
+    check(checkedOccupied, "the vase fixture must have at least one neighboring unopened vase");
+
     const std::string planted = world.plantVaseCard(0, first.row, first.col);
     check(planted.empty(), "the vase's own cell must accept its card, got: " + planted);
     check(world.vaseCards().empty(), "a planted card must leave the hand");

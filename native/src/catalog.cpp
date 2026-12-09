@@ -165,6 +165,15 @@ LevelDefinition parseLevel(const fs::path& p) {
         (void)text(l.extra, key, p);
     for (const auto& key : {"vasebreaker", "night", "boss"})
         (void)boolean(l.extra, key, p);
+    if (const auto supply = j.find("pc_conveyor_supply"); supply != j.end()) {
+        object(*supply, p, "pc_conveyor_supply");
+        for (const auto& [plant, _] : supply->items()) {
+            const double weight = number(*supply, plant, p, 0.0, true);
+            if (plant.empty() || weight < 0.01 || weight > 10000.0)
+                fail(p, "pc_conveyor_supply entries require a plant and a weight between 0.01 and 10000");
+            l.pcConveyorSupply.emplace(plant, weight);
+        }
+    }
     l.rows = integer(l.extra, "board_rows", p, 5, 1, 8);
     l.cols = integer(l.extra, "board_cols", p, 9, 1, 12);
     for (const auto& card : array(j, "deck", p)) {

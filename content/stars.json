@@ -79,19 +79,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "通关本关"
+   "text_zh": "击破全部护层"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 颗滚球"
   },
   {
-   "type": "kill",
-   "value": 34,
-   "count": 34,
-   "text_zh": "击杀 34 只僵尸"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 颗滚球"
   }
  ],
  "frontyard_6": [
@@ -260,9 +258,9 @@
   },
   {
    "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "value": 6,
+   "count": 6,
+   "text_zh": "击杀 6 只僵尸"
   }
  ],
  "frontyard_15": [
@@ -1381,9 +1379,9 @@
   },
   {
    "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "value": 1,
+   "count": 1,
+   "text_zh": "击杀 1 只僵尸"
   }
  ],
  "frontyard_74": [
@@ -1419,9 +1417,9 @@
   },
   {
    "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "value": 1,
+   "count": 1,
+   "text_zh": "击杀 1 只僵尸"
   }
  ],
  "frontyard_76": [
@@ -1951,9 +1949,9 @@
   },
   {
    "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "value": 1,
+   "count": 1,
+   "text_zh": "击杀 1 只僵尸"
   }
  ],
  "frontyard_104": [
@@ -3233,19 +3231,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "通关本关"
+   "text_zh": "收集规定数量的能量"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 步"
   },
   {
-   "type": "kill",
-   "value": 20,
-   "count": 20,
-   "text_zh": "击杀 20 只僵尸"
+   "type": "mode_reserve",
+   "value": 4,
+   "text_zh": "通关时至少剩余 4 步"
   }
  ],
  "frontyard_172": [
@@ -3281,9 +3277,9 @@
   },
   {
    "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "value": 9,
+   "count": 9,
+   "text_zh": "击杀 9 只僵尸"
   }
  ],
  "frontyard_174": [
@@ -3614,19 +3610,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "使图案配对即可击败僵尸"
+   "text_zh": "完成规定数量的纹样配对"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 次尝试"
   },
   {
-   "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 次尝试"
   }
  ],
  "egypt_17": [
@@ -3652,19 +3646,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "使图案配对即可击败僵尸"
+   "text_zh": "完成规定数量的纹样配对"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 次尝试"
   },
   {
-   "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 次尝试"
   }
  ],
  "egypt_19": [
@@ -4621,19 +4613,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "达到目标分数并至少击杀8个锤子僵尸"
+   "text_zh": "点亮规定数量的风标"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 发信号弹"
   },
   {
-   "type": "kill",
-   "value": 167,
-   "count": 167,
-   "text_zh": "击杀 167 只僵尸"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 发信号弹"
   }
  ],
  "egypt_70": [
@@ -4733,21 +4723,19 @@
  ],
  "egypt_75": [
   {
-   "type": "kill",
-   "value": 20,
-   "count": 20,
-   "text_zh": "通关"
-  },
-  {
    "type": "beat",
    "value": 0,
-   "text_zh": "埃及之夜迷阵！\n本关由不知所措制作\n植物部分升级顺序：\n建国→高建国/老祖宗\n豌豆下士→表情包大帝/气抖冷→三线射手\ntps：不按上表升级无用\n难度：普通（C+）"
+   "text_zh": "收集规定数量的能量"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 步"
+  },
+  {
+   "type": "mode_reserve",
+   "value": 4,
+   "text_zh": "通关时至少剩余 4 步"
   }
  ],
  "egypt_76": [
@@ -5094,21 +5082,19 @@
  ],
  "pirate_10": [
   {
-   "type": "kill",
-   "value": 20,
-   "count": 20,
-   "text_zh": "通关"
-  },
-  {
    "type": "beat",
    "value": 0,
-   "text_zh": "通关本关"
+   "text_zh": "击破全部护层"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 颗滚球"
+  },
+  {
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 颗滚球"
   }
  ],
  "pirate_11": [
@@ -5362,19 +5348,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "达到目标分数"
+   "text_zh": "点亮规定数量的风标"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 发信号弹"
   },
   {
-   "type": "kill",
-   "value": 85,
-   "count": 85,
-   "text_zh": "击杀 85 只僵尸"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 发信号弹"
   }
  ],
  "pirate_25": [
@@ -8857,9 +8841,9 @@
  "dark_28": [
   {
    "type": "kill",
-   "value": 20,
-   "count": 20,
-   "text_zh": "通关"
+   "value": 12,
+   "count": 12,
+   "text_zh": "击杀 12 只僵尸"
   },
   {
    "type": "beat",
@@ -9913,9 +9897,9 @@
   },
   {
    "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "value": 8,
+   "count": 8,
+   "text_zh": "击杀 8 只僵尸"
   }
  ],
  "beach_5": [
@@ -10112,19 +10096,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "通关本关"
+   "text_zh": "击破全部护层"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 颗滚球"
   },
   {
-   "type": "kill",
-   "value": 48,
-   "count": 48,
-   "text_zh": "击杀 48 只僵尸"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 颗滚球"
   }
  ],
  "beach_16": [
@@ -10207,38 +10189,34 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "通关本关"
+   "text_zh": "排除规定数量的故障"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 次容错"
   },
   {
-   "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "type": "mode_reserve",
+   "value": 3,
+   "text_zh": "通关时至少剩余 3 次容错"
   }
  ],
  "beach_21": [
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "通关本关"
+   "text_zh": "击破全部护层"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 颗滚球"
   },
   {
-   "type": "kill",
-   "value": 48,
-   "count": 48,
-   "text_zh": "击杀 48 只僵尸"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 颗滚球"
   }
  ],
  "beach_22": [
@@ -10274,9 +10252,9 @@
   },
   {
    "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "value": 2,
+   "count": 2,
+   "text_zh": "击杀 2 只僵尸"
   }
  ],
  "beach_24": [
@@ -10350,9 +10328,9 @@
   },
   {
    "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "value": 2,
+   "count": 2,
+   "text_zh": "击杀 2 只僵尸"
   }
  ],
  "beach_28": [
@@ -10388,9 +10366,9 @@
   },
   {
    "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "value": 4,
+   "count": 4,
+   "text_zh": "击杀 4 只僵尸"
   }
  ],
  "beach_30": [
@@ -10882,9 +10860,9 @@
   },
   {
    "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "value": 2,
+   "count": 2,
+   "text_zh": "击杀 2 只僵尸"
   }
  ],
  "beach_56": [
@@ -10939,9 +10917,9 @@
   },
   {
    "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "value": 2,
+   "count": 2,
+   "text_zh": "击杀 2 只僵尸"
   }
  ],
  "beach_59": [
@@ -11067,9 +11045,9 @@
   },
   {
    "type": "kill",
-   "value": 15,
-   "count": 15,
-   "text_zh": "通关"
+   "value": 14,
+   "count": 14,
+   "text_zh": "击杀 14 只僵尸"
   },
   {
    "type": "beat",
@@ -12753,19 +12731,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "面对全明星大哥们的冲击，兽给出的条件是：\n1.保护处于危险中的植物\n2.尽量不要让僵尸踩坏花坛\n3.让他们多尝尝阳光大男孩的味道\n——BetaBeast"
+   "text_zh": "击破全部护层"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 颗滚球"
   },
   {
-   "type": "kill",
-   "value": 32,
-   "count": 32,
-   "text_zh": "击杀 32 只僵尸"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 颗滚球"
   }
  ],
  "lostcity_60": [
@@ -14254,19 +14230,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "在最后一波到来前摧毁全部障碍物\n生存并保护处于危险中的植物"
+   "text_zh": "击破全部护层"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 颗滚球"
   },
   {
-   "type": "kill",
-   "value": 23,
-   "count": 23,
-   "text_zh": "击杀 23 只僵尸"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 颗滚球"
   }
  ],
  "iceage_70": [
@@ -14919,19 +14893,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "星转斗移！\n本关由不知所措制作\n难度：普通（C）"
+   "text_zh": "收集规定数量的能量"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 步"
   },
   {
-   "type": "kill",
-   "value": 20,
-   "count": 20,
-   "text_zh": "击杀 20 只僵尸"
+   "type": "mode_reserve",
+   "value": 4,
+   "text_zh": "通关时至少剩余 4 步"
   }
  ],
  "kongfu_33": [
@@ -15147,19 +15119,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "通关本关"
+   "text_zh": "击破全部护层"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 颗滚球"
   },
   {
-   "type": "kill",
-   "value": 16,
-   "count": 16,
-   "text_zh": "击杀 16 只僵尸"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 颗滚球"
   }
  ],
  "kongfu_45": [
@@ -15451,19 +15421,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "通关本关"
+   "text_zh": "击破全部护层"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 颗滚球"
   },
   {
-   "type": "kill",
-   "value": 22,
-   "count": 22,
-   "text_zh": "击杀 22 只僵尸"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 颗滚球"
   }
  ],
  "kongfu_61": [
@@ -15841,9 +15809,9 @@
   },
   {
    "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "value": 4,
+   "count": 4,
+   "text_zh": "击杀 4 只僵尸"
   }
  ],
  "kongfu_81": [
@@ -18605,19 +18573,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "通关本关"
+   "text_zh": "收集规定数量的能量"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 步"
   },
   {
-   "type": "kill",
-   "value": 20,
-   "count": 20,
-   "text_zh": "击杀 20 只僵尸"
+   "type": "mode_reserve",
+   "value": 4,
+   "text_zh": "通关时至少剩余 4 步"
   }
  ],
  "modern_9": [
@@ -18700,19 +18666,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "通关本关"
+   "text_zh": "收集规定数量的能量"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 步"
   },
   {
-   "type": "kill",
-   "value": 20,
-   "count": 20,
-   "text_zh": "击杀 20 只僵尸"
+   "type": "mode_reserve",
+   "value": 4,
+   "text_zh": "通关时至少剩余 4 步"
   }
  ],
  "modern_14": [
@@ -18871,19 +18835,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "通关本关"
+   "text_zh": "收集规定数量的能量"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 步"
   },
   {
-   "type": "kill",
-   "value": 20,
-   "count": 20,
-   "text_zh": "击杀 20 只僵尸"
+   "type": "mode_reserve",
+   "value": 4,
+   "text_zh": "通关时至少剩余 4 步"
   }
  ],
  "modern_23": [
@@ -18966,19 +18928,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "通关本关"
+   "text_zh": "收集规定数量的能量"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 步"
   },
   {
-   "type": "kill",
-   "value": 20,
-   "count": 20,
-   "text_zh": "击杀 20 只僵尸"
+   "type": "mode_reserve",
+   "value": 4,
+   "text_zh": "通关时至少剩余 4 步"
   }
  ],
  "modern_28": [
@@ -19061,19 +19021,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "通关本关"
+   "text_zh": "收集规定数量的能量"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 步"
   },
   {
-   "type": "kill",
-   "value": 20,
-   "count": 20,
-   "text_zh": "击杀 20 只僵尸"
+   "type": "mode_reserve",
+   "value": 4,
+   "text_zh": "通关时至少剩余 4 步"
   }
  ],
  "modern_33": [
@@ -19109,9 +19067,9 @@
   },
   {
    "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "value": 8,
+   "count": 8,
+   "text_zh": "击杀 8 只僵尸"
   }
  ],
  "modern_35": [
@@ -19413,9 +19371,9 @@
   },
   {
    "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "value": 1,
+   "count": 1,
+   "text_zh": "击杀 1 只僵尸"
   }
  ],
  "modern_51": [
@@ -19565,9 +19523,9 @@
   },
   {
    "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "value": 1,
+   "count": 1,
+   "text_zh": "击杀 1 只僵尸"
   }
  ],
  "modern_59": [
@@ -20505,19 +20463,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "达到目标分数"
+   "text_zh": "点亮规定数量的风标"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 发信号弹"
   },
   {
-   "type": "kill",
-   "value": 90,
-   "count": 90,
-   "text_zh": "击杀 90 只僵尸"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 发信号弹"
   }
  ],
  "modern_109": [
@@ -21056,19 +21012,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "通关本关"
+   "text_zh": "点亮规定数量的风标"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 发信号弹"
   },
   {
-   "type": "kill",
-   "value": 68,
-   "count": 68,
-   "text_zh": "击杀 68 只僵尸"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 发信号弹"
   }
  ],
  "sky_9": [
@@ -21113,19 +21067,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "通关本关"
+   "text_zh": "点亮规定数量的风标"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 发信号弹"
   },
   {
-   "type": "kill",
-   "value": 134,
-   "count": 134,
-   "text_zh": "击杀 134 只僵尸"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 发信号弹"
   }
  ],
  "sky_12": [
@@ -21930,19 +21882,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "消灭 10 只巨人并躲避僵尸的啃食！本关高坚果可移动！"
+   "text_zh": "点亮规定数量的风标"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 发信号弹"
   },
   {
-   "type": "kill",
-   "value": 140,
-   "count": 140,
-   "text_zh": "击杀 140 只僵尸"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 发信号弹"
   }
  ],
  "sky_55": [
@@ -23412,19 +23362,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "通关本关"
+   "text_zh": "击破全部护层"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 颗滚球"
   },
   {
-   "type": "kill",
-   "value": 29,
-   "count": 29,
-   "text_zh": "击杀 29 只僵尸"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 颗滚球"
   }
  ],
  "heian_4": [
@@ -24761,19 +24709,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "使用选定的植物在僵尸的进攻中生存下来"
+   "text_zh": "击破全部护层"
   },
   {
-   "type": "sun_produced",
-   "value": 5000,
-   "target": 5000,
-   "text_zh": "通关"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 颗滚球"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 颗滚球"
   }
  ],
  "fairy_33": [
@@ -24894,19 +24840,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "使用选定的植物在僵尸的进攻中保护处于危险中的植物并生存下来"
+   "text_zh": "击破全部护层"
   },
   {
-   "type": "sun_produced",
-   "value": 7341,
-   "target": 7341,
-   "text_zh": "通关"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 颗滚球"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 颗滚球"
   }
  ],
  "fairy_40": [
@@ -25122,19 +25066,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "通关本关"
+   "text_zh": "收集规定数量的能量"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 步"
   },
   {
-   "type": "kill",
-   "value": 20,
-   "count": 20,
-   "text_zh": "击杀 20 只僵尸"
+   "type": "mode_frost",
+   "value": 50,
+   "text_zh": "通关时累计覆盖至少 50 格霜冻"
   }
  ],
  "mausoleum_2": [
@@ -26300,19 +26242,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "使用选定的植物在僵尸的进攻中生存下来"
+   "text_zh": "点亮规定数量的风标"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 发信号弹"
   },
   {
-   "type": "kill",
-   "value": 57,
-   "count": 57,
-   "text_zh": "击杀 57 只僵尸"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 发信号弹"
   }
  ],
  "steam_9": [
@@ -26367,9 +26307,9 @@
   },
   {
    "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "value": 7,
+   "count": 7,
+   "text_zh": "击杀 7 只僵尸"
   }
  ],
  "steam_12": [
@@ -26386,9 +26326,9 @@
   },
   {
    "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "value": 9,
+   "count": 9,
+   "text_zh": "击杀 9 只僵尸"
   }
  ],
  "steam_13": [
@@ -26538,9 +26478,9 @@
   },
   {
    "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "value": 2,
+   "count": 2,
+   "text_zh": "击杀 2 只僵尸"
   }
  ],
  "steam_21": [
@@ -29711,9 +29651,9 @@
   },
   {
    "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "value": 9,
+   "count": 9,
+   "text_zh": "击杀 9 只僵尸"
   }
  ],
  "lunarrainbowmarket_113": [
@@ -29796,19 +29736,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "通关本关"
+   "text_zh": "收集规定数量的能量"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 步"
   },
   {
-   "type": "kill",
-   "value": 20,
-   "count": 20,
-   "text_zh": "击杀 20 只僵尸"
+   "type": "mode_reserve",
+   "value": 4,
+   "text_zh": "通关时至少剩余 4 步"
   }
  ],
  "lunarrainbowmarket_118": [
@@ -29910,19 +29848,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "达到目标分数"
+   "text_zh": "点亮规定数量的风标"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 发信号弹"
   },
   {
-   "type": "kill",
-   "value": 46,
-   "count": 46,
-   "text_zh": "击杀 46 只僵尸"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 发信号弹"
   }
  ],
  "lunarrainbowmarket_124": [
@@ -30119,19 +30055,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "通关本关"
+   "text_zh": "收集规定数量的能量"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 步"
   },
   {
-   "type": "kill",
-   "value": 20,
-   "count": 20,
-   "text_zh": "击杀 20 只僵尸"
+   "type": "mode_reserve",
+   "value": 4,
+   "text_zh": "通关时至少剩余 4 步"
   }
  ],
  "renai_9": [
@@ -31449,19 +31383,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "通关本关"
+   "text_zh": "击破全部护层"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 颗滚球"
   },
   {
-   "type": "kill",
-   "value": 82,
-   "count": 82,
-   "text_zh": "击杀 82 只僵尸"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 颗滚球"
   }
  ],
  "muji_20": [
@@ -33159,19 +33091,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "生存并保护处于危险中的植物"
+   "text_zh": "击破全部护层"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 颗滚球"
   },
   {
-   "type": "kill",
-   "value": 15,
-   "count": 15,
-   "text_zh": "击杀 15 只僵尸"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 颗滚球"
   }
  ],
  "carnival_80": [
@@ -33834,9 +33764,9 @@
   },
   {
    "type": "kill",
-   "value": 10,
-   "count": 10,
-   "text_zh": "击杀 10 只僵尸"
+   "value": 1,
+   "count": 1,
+   "text_zh": "击杀 1 只僵尸"
   }
  ],
  "plantagenet_22": [
@@ -33919,19 +33849,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "本关所有植物冷却减半\n本关僵尸无敌时间20s"
+   "text_zh": "击破全部护层"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 颗滚球"
   },
   {
-   "type": "kill",
-   "value": 24,
-   "count": 24,
-   "text_zh": "击杀 24 只僵尸"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 颗滚球"
   }
  ],
  "plantagenet_27": [
@@ -34337,19 +34265,17 @@
   {
    "type": "beat",
    "value": 0,
-   "text_zh": "留意地上的影子并对战超级z机甲！\n免费用金手指还打不过吗？\n本关作者黄绿附魔头"
+   "text_zh": "击破全部护层"
   },
   {
-   "type": "mowers",
-   "value": 5,
-   "max": 0,
-   "text_zh": "不损失小推车"
+   "type": "mode_reserve",
+   "value": 1,
+   "text_zh": "通关时至少剩余 1 颗滚球"
   },
   {
-   "type": "kill",
-   "value": 46,
-   "count": 46,
-   "text_zh": "击杀 46 只僵尸"
+   "type": "mode_reserve",
+   "value": 2,
+   "text_zh": "通关时至少剩余 2 颗滚球"
   }
  ],
  "plantagenet_49": [

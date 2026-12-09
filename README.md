@@ -4,7 +4,9 @@ PvZ Shuttle Reimagined 是非官方 Windows 单机策略项目。当前主线是
 
 ## 下载与安装
 
-**当前原生发行版为 0.2.2 Windows 预览版**，支持 Windows 10／11 x64。[GitHub 发行页](https://github.com/MosesMuxiXie/pvz2-shuttle-reimagined/releases/tag/v0.2.2)
+**0.3.0-rc.1 是 Windows x64 发布候选包**，面向最终验收。安装包和便携包的文件名带有 `0.3.0-rc.1`，游戏内版本为 `0.3.0`。验收范围、已知问题和迁移步骤见 [候选版说明](release_notes.md)。
+
+0.2.2 Windows 预览版可从 [GitHub 发行页](https://github.com/MosesMuxiXie/pvz2-shuttle-reimagined/releases/tag/v0.2.2) 下载。
 
 | 文件 | 使用方式 |
 | --- | --- |
@@ -39,13 +41,15 @@ python tools/import_android_save.py 'D:\Android export\ppshuttle.dat' --decoder-
 .\PvZ2SHUTTLE.exe --game --content content --progress .\android-progress.json
 ```
 
+Android 地图事件缺少足以判断通关与星级的对应字段。已导入的植物、等级、种子包和货币可用于新 PC 档。PC 预览版沿用版本 1 存档。升级验收时先备份原档，使用 `--progress <副本路径>` 测试候选版，再核对通关、星星、货币和设置。
+
 ## 从源码构建
 
 需要 Visual Studio 2022 的 C++ 桌面工具集、Windows SDK、CMake 和 PowerShell 7。封装安装程序时还需要 Inno Setup 6。
 
 ```powershell
 pwsh -File tools/build_native.ps1
-pwsh -File tools/package_windows_release.ps1 -BuildDirectory build/native
+pwsh -File tools/package_windows_release.ps1 -BuildDirectory build/native-desktop -Candidate rc.1
 ```
 
 `build_native.ps1` 用于开发构建。开发时可通过 `PVZ_ASSET_ROOT` 指定本机素材树。Windows 发布脚本使用构建目录中的 Release 产物，下载固定版本的发行字体，并在工作区的 `dist` 下生成安装包、便携包和校验文件。

@@ -286,6 +286,77 @@ class WaveTest(FixtureCase):
 
 
 class MechanicShapeTest(FixtureCase):
+    def test_gravestone_action_retains_rectangular_placement(self) -> None:
+        self.fx.level("demo_1", "pkg_0100")
+        self.fx.package("pkg_0100", [
+            level_def([]),
+            wave_manager([["Rise"]]),
+            obj("SpawnGravestonesWaveActionProps", {
+                "GravestonePool": [{"Type": "RTID(stone@GridItemTypes)", "Count": 2}],
+                "SpawnPositionsRect": {"mX": 2, "mY": 1, "mWidth": "3", "mHeight": 2},
+            }, "Rise"),
+        ])
+        action = self.fx.build().records["demo_1"]["spawners"]["gravestone"][0]
+        self.assertEqual(action["spawnPositionsRect"], {"mX": 2, "mY": 1, "mWidth": 3, "mHeight": 2})
+
+    def test_declared_wave_distributor_schedules_unique_supported_actions(self) -> None:
+        self.fx.level("demo_1", "pkg_0100")
+        for pattern, expected in (("even", [2, 4, 6]), ("early", [1, 2, 3])):
+            with self.subTest(pattern=pattern):
+                self.fx.package("pkg_0100", [
+                    obj("LevelDefinition", {"Modules": ["RTID(Distributor@CurrentLevel)"]}),
+                    wave_manager([[] for _ in range(6)]),
+                    obj("WaveDistributorModuleProperties", {
+                        "Count": 3, "Pattern": pattern,
+                        "WavesToDistribute": ["RTID(Rise@CurrentLevel)", "RTID(Rise@.)", "RTID(Extra@.)"],
+                    }, "Distributor"),
+                    obj("WaveDistributorModuleProperties", {
+                        "Count": 1, "Pattern": "early", "WavesToDistribute": ["RTID(Unused@CurrentLevel)"],
+                    }, "OrphanModule"),
+                    obj("SpawnGravestonesWaveActionProps", {}, "Rise"),
+                    obj("SpawnGravestonesWaveActionProps", {}, "Unused"),
+                    obj("SpawnZombiesJitteredWaveActionProps", {
+                        "Zombies": [{"Type": "RTID(walker@ZombieTypes)", "Row": 2}],
+                    }, "Extra"),
+                ])
+                rows = self.fx.build().records["demo_1"]["spawners"]
+                self.assertEqual([r["wave"] for r in rows["gravestone"] if r["alias"] == "Rise"], expected)
+                self.assertTrue(all(r["scheduleSource"] == "wave-distributor"
+                                    for r in rows["gravestone"] if r["alias"] == "Rise"))
+                self.assertIsNone(next(r for r in rows["gravestone"] if r["alias"] == "Unused")["wave"])
+                arrivals = rows["distributedZombies"]
+                self.assertEqual([r["wave"] for r in arrivals], expected)
+                self.assertTrue(all(r["zombies"] == [{"type": "RTID(walker@ZombieTypes)", "row": 2}] for r in arrivals))
+
+    def test_local_spawner_can_match_a_renamed_canonical_enemy_with_equal_properties(self) -> None:
+        local_type = {
+            "TypeName": "original_imp", "ZombieClass": "ZombieFutureImp",
+            "Properties": "RTID(ImpDefault@.)", "PopAnim": "IMP", "ResourceGroups": ["Imp"],
+        }
+        global_type = local_type | {"TypeName": "canonical_imp", "Properties": "RTID(ImpDefault@ZombieProperties)"}
+        canonical_properties = {"Hitpoints": 400, "Speed": 0.22, "EatDPS": 70}
+        (self.fx.obb / "pkg_0021_ZombieType.json").write_text(json.dumps({
+            "objects": [obj("ZombieType", global_type, "canonical_imp")],
+        }), encoding="utf-8")
+        (self.fx.obb / "pkg_0022_ZombiePropertySheet.json").write_text(json.dumps({
+            "objects": [obj("ZombiePropertySheet", canonical_properties, "ImpDefault")],
+        }), encoding="utf-8")
+        self.fx.level("demo_1", "pkg_0100")
+        self.fx.package("pkg_0100", [
+            level_def([]),
+            wave_manager([["Rise"]]),
+            obj("ZombieType", local_type, "same"),
+            obj("ZombieType", local_type | {"Properties": "RTID(CustomImp@.)"}, "custom"),
+            obj("ZombiePropertySheet", canonical_properties, "ImpDefault"),
+            obj("ZombiePropertySheet", canonical_properties | {"EatDPS": 0}, "CustomImp"),
+            obj("SpawnZombiesFromGroundSpawnerProps", {
+                "Zombies": [{"Type": "RTID(same@.)"}, {"Type": "RTID(custom@.)"}],
+            }, "Rise"),
+        ])
+        rows = self.fx.build().records["demo_1"]["spawners"]["ground"][0]["zombies"]
+        self.assertEqual(rows[0]["resolvedZombieType"], "canonical_imp")
+        self.assertNotIn("resolvedZombieType", rows[1])
+
     def test_gravestone_action_resolves_declared_grid_classes(self) -> None:
         (self.fx.obb / "pkg_0022_GridItemType.json").write_text(json.dumps({
             "objects": [
@@ -509,6 +580,37 @@ class MechanicShapeTest(FixtureCase):
                 ])
                 entry = self.fx.build().records["test_1"]["initialGridItems"]["gravestones"]["objects"][0]
                 self.assertEqual(entry.get("defaultType"), "local_grave")
+
+    def test_untyped_grid_placements_report_the_module_reference(self) -> None:
+        self.fx.level("test_1", "pkg_0031")
+        path = self.fx.package("pkg_0031", [
+            obj("LevelDefinition", {
+                "StageModule": "RTID(TestStage@.)",
+                "Modules": ["RTID(Gravestones@CurrentLevel)", "RTID(Puddles@.)",
+                            "RTID(Detached@LevelModules)"],
+            }),
+            obj("StageModuleProperties", {"GravestoneDefaultTypeName": "test_grave"}, "TestStage"),
+            obj("GravestoneProperties", {"ForceSpawnData": [{"GridX": 1, "GridY": 2}]}, "Gravestones"),
+            obj("GravestoneProperties", {"ForceSpawnData": [
+                {"GridX": 2, "GridY": 1}, {"GridX": 3, "GridY": 1, "TypeName": "test_item"},
+            ]}, "Puddles"),
+            obj("GravestoneProperties", {"ForceSpawnData": [
+                {"GridX": 2, "GridY": 2}, {"GridX": 3, "GridY": 2},
+            ]}, "Detached"),
+        ])
+        inv = self.fx.build()
+        diagnostics = [row for row in inv.unknowns if row["kind"] == "initial-grid-item-type-unresolved"]
+        self.assertEqual(len(diagnostics), 1)
+        self.assertEqual(diagnostics[0]["count"], 3)
+        self.assertEqual(diagnostics[0]["sources"], [
+            {"level": "test_1", "package": path.name, "object": "objects[3]",
+             "alias": "Puddles", "declared": True, "count": 1},
+            {"level": "test_1", "package": path.name, "object": "objects[4]",
+             "alias": "Detached", "declared": False, "count": 2},
+        ])
+        report = M.render_report(inv)
+        self.assertIn(f"`{path.name}#objects[3]`", report)
+        self.assertIn(f"`{path.name}#objects[4]`", report)
 
     def test_protect_the_plant_payload(self) -> None:
         self.fx.level("pt_1", "pkg_0032")

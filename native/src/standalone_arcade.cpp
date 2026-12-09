@@ -113,7 +113,8 @@ ArcadeRound::ArcadeRound(ArcadeMode mode, std::uint32_t seed, int levelIndex, Ar
             rows_ = variant % 3 == 0 ? 3 : 4;
             columns_ = choiceColumns_ = 4;
             target_ = rows_ * columns_ / 2;
-            remaining_ = target_ + 5;
+            // A player can discover two new tiles per mismatch. By the last pair, a mate is known.
+            remaining_ = 2 * target_ - 1;
             for (int i = 0; i < rows_ * columns_; ++i) field_[i] = i / 2;
             for (int i = rows_ * columns_ - 1; i > 0; --i)
                 std::swap(field_[i], field_[random_() % static_cast<unsigned>(i + 1)]);
@@ -437,7 +438,7 @@ ArcadeSnapshot ArcadeRound::snapshot() const {
                 if (col < choiceColumns_) view.cells[i] = {ArcadeFace::choice, col};
                 else if (i == protectedSlot_) view.cells[i] = {ArcadeFace::protectedPlant, protection_};
                 else if (field_[i] > 0)
-                    view.cells[i].face = field_[i] > 1 ? ArcadeFace::armored : ArcadeFace::pin;
+                    view.cells[i] = {field_[i] > 1 ? ArcadeFace::armored : ArcadeFace::pin, field_[i]};
             }
             view.busy = movingRow_ >= 0;
             if (view.busy) {

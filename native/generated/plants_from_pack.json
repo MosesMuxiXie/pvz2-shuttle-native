@@ -19143,8 +19143,8 @@
     "hp": "pack",
     "id": "pack",
     "interval": "pack-action",
-    "name_en": "derived-framework",
-    "name_zh": "null",
+    "name_en": "reimagined-campaign",
+    "name_zh": "reimagined-campaign",
     "pierce": "default",
     "plantfood": "pack-plantFoodDuration",
     "projectile": "pack-action",
@@ -19154,8 +19154,8 @@
    "hp": 300,
    "id": "vamporcini",
    "interval": 1.5,
-   "name_en": "Cactus",
-   "name_zh": null,
+   "name_en": "Nightglow Cap",
+   "name_zh": "照夜菇",
    "packFacts": {
     "actionKinds": [
      "projectile",
