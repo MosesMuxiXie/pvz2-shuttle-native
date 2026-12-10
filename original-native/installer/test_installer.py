@@ -159,7 +159,8 @@ int main(int argc, char **argv)
         clang = CLANG_BIN / "clang.exe"
         for args in (
             ["-municode", "-mwindows", f'-DAPP_MUTEX=L"ShuttleLauncherTest-{self.parent.name}"',
-             str(launcher), str(INSTALLER / "saves.c"), "-o", str(self.exe),
+             str(launcher), str(INSTALLER / "saves.c"), str(INSTALLER.parent / "save-profile.c"),
+             "-o", str(self.exe),
              "-lcomdlg32", "-lshell32", "-lgdi32"],
             [str(stub), "-o", str(self.installed / "shuttle-window.exe")],
         ):

@@ -21,15 +21,20 @@ char *shuttle_mac_data_uri(const char *mime, const unsigned char *bytes, size_t 
 @end
 
 static ShuttleConsent *active;
+
+bool shuttle_consent_visible(void) { return active != nil; }
+
 @implementation ShuttleConsent
 - (void)finish:(int)kind value:(NSString *)value
 {
     if (active != self) return;
+    NSView *owner = self.view.superview;
     [self.view removeFromSuperview];
     self.view.navigationDelegate = nil;
     self.view = nil;
     self.notify(kind, value.UTF8String, self.context);
     active = nil;
+    [owner.window makeFirstResponder:owner];
 }
 - (void)webView:(WKWebView *)webView startURLSchemeTask:(id<WKURLSchemeTask>)task
 {

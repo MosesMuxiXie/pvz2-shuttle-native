@@ -66,5 +66,5 @@ for unit in adler32 compress crc32 deflate gzclose gzlib gzread gzwrite infback 
 done
 "$cxx" -static -o "$out/shuttle-window.exe" "${objects[@]}" -lcrypt32 -lwinmm -lole32 -luuid -lwinhttp -lshell32 -lcomdlg32 -lpsapi -lws2_32 -lbcrypt -lsynchronization -lpthread
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror -municode -mwindows \
-    "$here/installer/launch.c" "$here/installer/saves.c" -o "$out/ShuttleNative.exe" \
+    "$here/installer/launch.c" "$here/installer/saves.c" "$here/save-profile.c" -o "$out/ShuttleNative.exe" \
     -lcomdlg32 -lshell32 -lgdi32

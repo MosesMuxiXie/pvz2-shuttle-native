@@ -1,11 +1,17 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 #import <AppKit/AppKit.h>
+#import <Carbon/Carbon.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <sys/file.h>
+#include <unistd.h>
+#include "../consent-host.h"
 #include "husk-tl-pvz2.h"
 #include "husk-tl-xmem.h"
+#import "game-inputs.h"
+#import "save-manager.h"
 
 void tl_audio_install(void);
 void tl_log_line(const char *format, ...)
@@ -21,30 +27,124 @@ void tl_log_line(const char *format, ...)
 static const int width = 1280, height = 720;
 static BOOL ready;
 
+static NSString *local(NSString *english, NSString *chinese)
+{
+    return [NSLocale.preferredLanguages.firstObject hasPrefix:@"zh"] ? chinese : english;
+}
+
 @interface ShuttleSurface : NSView
+@property BOOL mouseHeld;
+@property NSInteger shortcutKey;
+@property NSPoint lastTouch;
+- (void)cancelInput;
 @end
 @implementation ShuttleSurface
 - (BOOL)isFlipped { return YES; }
 - (BOOL)acceptsFirstResponder { return YES; }
-- (void)touch:(int)phase event:(NSEvent *)event
+- (BOOL)resignFirstResponder
 {
-    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
-    if (ready) tl_pvz2_touch(phase, 1, point.x * width / NSWidth(self.bounds),
-                             point.y * height / NSHeight(self.bounds));
+    [self cancelInput];
+    return [super resignFirstResponder];
 }
-- (void)mouseDown:(NSEvent *)event { [self touch:0 event:event]; }
-- (void)mouseDragged:(NSEvent *)event { [self touch:1 event:event]; }
-- (void)mouseUp:(NSEvent *)event { [self touch:3 event:event]; }
-- (void)keyDown:(NSEvent *)event
+- (NSPoint)gamePoint:(NSPoint)windowPoint
+{
+    NSPoint point = [self convertPoint:windowPoint fromView:nil];
+    return NSMakePoint(point.x * width / NSWidth(self.bounds), point.y * height / NSHeight(self.bounds));
+}
+- (void)sendTouch:(int)phase point:(NSPoint)point
+{
+    self.lastTouch = point;
+    tl_pvz2_touch(phase, 0, point.x, point.y);
+}
+- (void)cancelInput
 {
     if (!ready) return;
-    if (event.keyCode == 53) { tl_pvz2_key(4, 1); return; }
-    if (!tl_pvz2_keyboard_showing()) return;
-    if (event.keyCode == 51) { tl_pvz2_text_action(3, ""); return; }
-    if (event.keyCode == 36) { tl_pvz2_key(66, 1); tl_pvz2_key(66, 0); return; }
-    if (event.characters.length) tl_pvz2_text_action(0, event.characters.UTF8String);
+    if (self.mouseHeld || self.shortcutKey) [self sendTouch:4 point:self.lastTouch];
+    self.mouseHeld = NO;
+    self.shortcutKey = 0;
+    if (tl_pvz2_keyboard_showing()) tl_pvz2_keyboard_dismissed();
 }
-- (void)keyUp:(NSEvent *)event { if (ready && event.keyCode == 53) tl_pvz2_key(4, 0); }
+- (void)mouseDown:(NSEvent *)event
+{
+    if (!ready || self.mouseHeld || self.shortcutKey || shuttle_consent_visible()) return;
+    if (tl_pvz2_keyboard_showing()) tl_pvz2_keyboard_dismissed();
+    self.mouseHeld = YES;
+    [self sendTouch:0 point:[self gamePoint:event.locationInWindow]];
+}
+- (void)mouseDragged:(NSEvent *)event
+{
+    if (self.mouseHeld) [self sendTouch:1 point:[self gamePoint:event.locationInWindow]];
+}
+- (void)mouseUp:(NSEvent *)event
+{
+    if (!self.mouseHeld) return;
+    self.mouseHeld = NO;
+    [self sendTouch:3 point:[self gamePoint:event.locationInWindow]];
+}
+- (BOOL)shortcut:(NSEvent *)event
+{
+    static const unsigned short digits[] = {
+        kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8,
+    };
+    static const unsigned short keypad[] = {
+        kVK_ANSI_Keypad1, kVK_ANSI_Keypad2, kVK_ANSI_Keypad3, kVK_ANSI_Keypad4,
+        kVK_ANSI_Keypad5, kVK_ANSI_Keypad6, kVK_ANSI_Keypad7, kVK_ANSI_Keypad8,
+    };
+    if (self.mouseHeld || self.shortcutKey || !self.window.isKeyWindow ||
+        (event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl |
+                                NSEventModifierFlagOption | NSEventModifierFlagShift))) return NO;
+    NSPoint point = NSZeroPoint;
+    if (event.keyCode == kVK_Space) {
+        point = [self gamePoint:self.window.mouseLocationOutsideOfEventStream];
+        if (!NSPointInRect(point, NSMakeRect(0, 0, width, height))) return NO;
+    } else if (event.keyCode == kVK_ANSI_S) {
+        point = NSMakePoint(1202, 681);
+    } else {
+        for (NSUInteger i = 0; i < sizeof digits / sizeof digits[0]; ++i) {
+            if (event.keyCode == digits[i] || event.keyCode == keypad[i]) {
+                point = NSMakePoint(72, 113 + i * 71);
+                break;
+            }
+        }
+        if (NSEqualPoints(point, NSZeroPoint)) return NO;
+    }
+    if (!event.isARepeat) {
+        self.shortcutKey = event.keyCode;
+        [self sendTouch:0 point:point];
+    }
+    return YES;
+}
+- (void)keyDown:(NSEvent *)event
+{
+    if (!ready || shuttle_consent_visible()) return;
+    if (event.keyCode == kVK_Escape) {
+        if (event.isARepeat) return;
+        if (tl_pvz2_keyboard_showing()) tl_pvz2_keyboard_dismissed();
+        else tl_pvz2_request_escape();
+        return;
+    }
+    if (!tl_pvz2_keyboard_showing()) {
+        [self shortcut:event];
+        return;
+    }
+    if (event.keyCode == kVK_Delete) { tl_pvz2_text_action(3, ""); return; }
+    if (event.keyCode == kVK_Return || event.keyCode == kVK_ANSI_KeypadEnter) {
+        tl_pvz2_keyboard_dismissed();
+        tl_pvz2_key(66, 1);
+        tl_pvz2_key(66, 0);
+        return;
+    }
+    NSString *entered = event.characters;
+    if (entered.length && [entered characterAtIndex:0] >= 0x20 && [entered characterAtIndex:0] != 0x7f &&
+        !(event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl)))
+        tl_pvz2_text_action(0, entered.UTF8String);
+}
+- (void)keyUp:(NSEvent *)event
+{
+    if (!ready || !self.shortcutKey || event.keyCode != self.shortcutKey) return;
+    self.shortcutKey = 0;
+    [self sendTouch:3 point:self.lastTouch];
+}
 @end
 
 static void fail(NSString *message)
@@ -56,44 +156,110 @@ static void fail(NSString *message)
     [NSApp terminate:nil];
 }
 
-@interface ShuttleApplication : NSObject <NSApplicationDelegate>
+@interface ShuttleApplication : NSObject <NSApplicationDelegate, NSWindowDelegate>
 @property(strong) NSWindow *window;
+@property(strong) ShuttleSurface *surface;
+@property BOOL launching;
+@property BOOL restarting;
+@property BOOL pendingQuit;
 @end
 @implementation ShuttleApplication
+- (void)installMenu
+{
+    NSMenu *main = [NSMenu new];
+    NSMenuItem *app = [NSMenuItem new];
+    app.submenu = [NSMenu new];
+    [main addItem:app];
+    NSMenuItem *saves = [app.submenu addItemWithTitle:local(@"Save Management…", @"存档管理…")
+                                              action:@selector(openSaveManager:) keyEquivalent:@""];
+    saves.target = self;
+    [app.submenu addItem:[NSMenuItem separatorItem]];
+    [app.submenu addItemWithTitle:local(@"Quit PvZ 2 SHUTTLE", @"退出 PvZ 2 SHUTTLE")
+                          action:@selector(terminate:) keyEquivalent:@"q"];
+    NSApp.mainMenu = main;
+}
+- (BOOL)validateMenuItem:(NSMenuItem *)item
+{
+    if (item.action != @selector(openSaveManager:)) return YES;
+    return ready && !self.restarting && !shuttle_consent_visible() && !tl_pvz2_keyboard_showing();
+}
+- (void)openSaveManager:(id)sender
+{
+    NSAlert *alert = [NSAlert new];
+    alert.messageText = local(@"Restart to manage saves?", @"重启以管理存档？");
+    alert.informativeText = local(@"The game will close before you back up or restore a save.",
+                                  @"游戏会先关闭，然后可以备份或恢复存档。");
+    [alert addButtonWithTitle:local(@"Manage Saves", @"管理存档")];
+    [alert addButtonWithTitle:local(@"Cancel", @"取消")];
+    if ([alert runModal] != NSAlertFirstButtonReturn) return;
+    self.restarting = YES;
+    NSWorkspaceOpenConfiguration *config = NSWorkspaceOpenConfiguration.configuration;
+    config.createsNewApplicationInstance = YES;
+    config.arguments = @[@"--manage-saves"];
+    [NSWorkspace.sharedWorkspace openApplicationAtURL:NSBundle.mainBundle.bundleURL configuration:config
+        completionHandler:^(NSRunningApplication *app, NSError *error) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                self.restarting = NO;
+                if (app) { [NSApp terminate:nil]; return; }
+                NSAlert *issue = [NSAlert alertWithError:error];
+                [issue runModal];
+            });
+        }];
+}
 - (void)applicationDidFinishLaunching:(NSNotification *)note
 {
+    [self installMenu];
     NSFileManager *files = NSFileManager.defaultManager;
     NSURL *support = [files URLForDirectory:NSApplicationSupportDirectory inDomain:NSUserDomainMask
                           appropriateForURL:nil create:YES error:nil];
     NSURL *data = [support URLByAppendingPathComponent:@"PvZ2SHUTTLE-OriginalNative" isDirectory:YES];
-    NSURL *obbDir = [data URLByAppendingPathComponent:@"sdcard/Android/obb/com.ea.game.pvz2_shu" isDirectory:YES];
     NSError *error = nil;
-    if (!data || ![files createDirectoryAtURL:obbDir withIntermediateDirectories:YES attributes:nil error:&error]) {
+    if (!data || ![files createDirectoryAtURL:data withIntermediateDirectories:YES attributes:nil error:&error]) {
         fail(error.localizedDescription ?: @"Cannot open Application Support."); return;
     }
-    static int lockFD;
-    lockFD = open([data URLByAppendingPathComponent:@"instance.lock"].fileSystemRepresentation, O_RDWR | O_CREAT, 0600);
-    if (lockFD < 0 || flock(lockFD, LOCK_EX | LOCK_NB)) {
-        fail(@"Cannot open the game data for exclusive use."); return;
-    }
-    NSURL *resources = NSBundle.mainBundle.resourceURL;
-    NSString *name = @"main.460.com.ea.game.pvz2_shu.obb";
-    NSURL *bundleObb = [resources URLByAppendingPathComponent:name];
-    NSURL *installedObb = [obbDir URLByAppendingPathComponent:name];
-    // A relative-to-bundle link must be refreshed when the player moves the app.
-    NSString *old = [files destinationOfSymbolicLinkAtPath:installedObb.path error:nil];
-    if (old && ![old isEqual:bundleObb.path] && ![files removeItemAtURL:installedObb error:&error]) {
-        fail(error.localizedDescription); return;
-    }
-    if (![files fileExistsAtPath:installedObb.path] &&
-        ![files createSymbolicLinkAtURL:installedObb withDestinationURL:bundleObb error:&error]) {
-        fail(error.localizedDescription); return;
-    }
+    BOOL managing = [NSProcessInfo.processInfo.arguments containsObject:@"--manage-saves"];
+    [NSApp activateIgnoringOtherApps:YES];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        int lockFD = open([data URLByAppendingPathComponent:@"instance.lock"].fileSystemRepresentation,
+                          O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+        int result = -1;
+        if (lockFD >= 0) {
+            // In save management mode the previous game may be finishing its last save.
+            for (int attempt = 0; attempt < (managing ? 100 : 1); ++attempt) {
+                result = flock(lockFD, LOCK_EX | LOCK_NB);
+                if (result == 0 || errno != EWOULDBLOCK) break;
+                if (managing) usleep(100000);
+            }
+            if (result != 0) close(lockFD);
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (result != 0) {
+                fail(local(@"Cannot open the game data for exclusive use. Close the other game window and try again.",
+                           @"无法独占使用游戏数据。请关闭另一个游戏窗口后重试。"));
+                return;
+            }
+            // The OS will release the instance lock after this application exits.
+            if (managing) shuttle_manage_saves(data);
+            [self prepareGameInDirectory:data];
+        });
+    });
+}
+- (void)prepareGameInDirectory:(NSURL *)data
+{
+    shuttle_game_inputs(NSBundle.mainBundle.resourceURL, data, ^(NSURL *apk, NSError *inputError) {
+        if (inputError) { fail(inputError.localizedDescription); return; }
+        if (!apk) { [NSApp terminate:nil]; return; }
+        [self startGameWithAPK:apk dataDirectory:data];
+    });
+}
+- (void)startGameWithAPK:(NSURL *)apk dataDirectory:(NSURL *)data
+{
     self.window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, width, height)
         styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable |
                   NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
     self.window.title = @"PvZ 2 SHUTTLE 26.10.1";
     self.window.contentAspectRatio = NSMakeSize(width, height);
+    self.window.delegate = self;
     ShuttleSurface *surface = [[ShuttleSurface alloc] initWithFrame:NSMakeRect(0, 0, width, height)];
     CAMetalLayer *layer = [CAMetalLayer layer];
     layer.device = MTLCreateSystemDefaultDevice();
@@ -103,15 +269,16 @@ static void fail(NSString *message)
     surface.wantsLayer = YES;
     surface.layer = layer;
     layer.drawableSize = CGSizeMake(width, height);
+    self.surface = surface;
     self.window.contentView = surface;
     [self.window center];
     [self.window makeKeyAndOrderFront:nil];
     [self.window makeFirstResponder:surface];
     [NSApp activateIgnoringOtherApps:YES];
     NSURL *frameworks = NSBundle.mainBundle.privateFrameworksURL;
-    NSString *apk = [resources URLByAppendingPathComponent:@"shuttle.apk"].path;
     NSString *egl = [frameworks URLByAppendingPathComponent:@"libEGL.dylib"].path;
     NSString *gles = [frameworks URLByAppendingPathComponent:@"libGLESv2.dylib"].path;
+    self.launching = YES;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         @autoreleasepool {
             static tl_ga_config config;
@@ -124,17 +291,37 @@ static void fail(NSString *message)
             if (ok) { tl_audio_install(); ok = tl_pvz2_start(&config) && tl_pvz2_run(); }
             NSString *failure = reason[0] ? @(reason) : @"The SHUTTLE game runtime could not start.";
             dispatch_async(dispatch_get_main_queue(), ^{
+                self.launching = NO;
+                ready = ok;
+                if (self.pendingQuit) {
+                    if (ready) tl_pvz2_lifecycle_background();
+                    [NSApp replyToApplicationShouldTerminate:YES];
+                    return;
+                }
                 if (!ok) { fail(failure); return; }
-                ready = YES;
                 if (!NSApp.active) tl_pvz2_lifecycle_background();
             });
         }
     });
 }
 - (void)applicationDidBecomeActive:(NSNotification *)note { if (ready) tl_pvz2_lifecycle_foreground(); }
-- (void)applicationWillResignActive:(NSNotification *)note { if (ready) tl_pvz2_lifecycle_background(); }
+- (void)applicationWillResignActive:(NSNotification *)note
+{
+    [self.surface cancelInput];
+    if (ready) tl_pvz2_lifecycle_background();
+}
+- (void)windowDidResignKey:(NSNotification *)note { [self.surface cancelInput]; }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)app { return YES; }
-- (void)applicationWillTerminate:(NSNotification *)note { if (ready && NSApp.active) tl_pvz2_lifecycle_background(); }
+- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)app
+{
+    if (self.launching && !shuttle_consent_visible()) {
+        self.pendingQuit = YES;
+        return NSTerminateLater;
+    }
+    [self.surface cancelInput];
+    if (ready) tl_pvz2_lifecycle_background();
+    return NSTerminateNow;
+}
 @end
 
 int main(void)

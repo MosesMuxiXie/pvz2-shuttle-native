@@ -32,9 +32,11 @@ void shuttle_show_consent(const char *html, const char *config,
 #ifdef _WIN32
 void shuttle_consent_attach(HWND owner);
 void shuttle_consent_dispatch(void);
-bool shuttle_consent_visible(void);
 void shuttle_consent_fit(void);
 void shuttle_consent_detach(void);
+#endif
+#if defined(_WIN32) || defined(__APPLE__)
+bool shuttle_consent_visible(void);
 #endif
 #ifdef __APPLE__
 char *shuttle_mac_data_uri(const char *mime, const unsigned char *bytes, size_t size);

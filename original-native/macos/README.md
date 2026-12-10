@@ -1,14 +1,26 @@
-# macOS 原版开发构建
+# macOS 原版移植
 
-Apple Silicon 宿主使用 AppKit、CAMetalLayer、ANGLE 和 WKWebView，从经过校验的 APK 加载 ARM64 游戏代码，并在 Application Support 的 PvZ2SHUTTLE-OriginalNative 目录保存游戏数据。支持目标从 macOS 14 开始。开发包使用 ad-hoc 签名，未经过 Apple 公证。
+## 安装
 
-在 original-native 目录运行。构建输入使用与 Windows 相同的固定上游源码归档和 texture2ddecoder 1.0.6。需要 Python 3.11 或更高版本、GNU patch、支持 Darwin 的 Clang、ld64.lld 和 macOS SDK。本次交叉编译使用 14.5 SDK。在 Windows 上将 Git for Windows 的 usr/bin 加入 PATH，以便找到 patch。
+下载 Apple Silicon ZIP 并解压，将 `PvZ 2 SHUTTLE.app` 移入“应用程序”。首次启动时依次选择原版 26.10.1 APK、`main.460.com.ea.game.pvz2_shu.obb` 和 460.11 核心 `libczProject_official.so`。应用通过 SHA-256 校验素材，将副本和游戏数据保存在 `~/Library/Application Support/PvZ2SHUTTLE-OriginalNative`。导入过程需要约 2.2 GB 可用空间。
+
+Apple Silicon 宿主使用 AppKit、CAMetalLayer、ANGLE 和 WKWebView，从 APK 加载 ARM64 游戏代码。支持目标从 macOS 14 开始。应用使用 ad-hoc 签名，未经过 Apple 公证。Apple Silicon 应用包目前完成交叉构建及静态检查。Intel Mac 仍需接入 Darwin x86_64 游戏代码翻译与调用后端。
+
+## 存档与快捷键
+
+在应用菜单打开 **存档管理**，确认重启后可恢复安卓 `pp.dat` 或 `ppshuttle.dat`，也可以把当前存档导出为 `pp.dat`。恢复时保留上一份存档为 `pp.before-import.dat`，随后启动游戏加载导入的进度。
+
+游戏中可用 `1–8`（含小键盘）点击左侧卡槽，`S` 点击铲子，空格点击光标所在的位置。`Esc` 在战斗中暂停或继续，其他游戏界面触发原版返回操作。协议和输入框仍可照常使用键盘。
+
+## 构建
+
+在 `original-native` 目录运行。构建输入使用与 Windows 相同的固定上游源码归档和 texture2ddecoder 1.0.6。需要 Python 3.11 或更高版本、GNU patch、支持 Darwin 的 Clang、ld64.lld 和 macOS SDK。本次交叉编译使用 14.5 SDK。在 Windows 上将 Git for Windows 的 `usr/bin` 加入 PATH，以便找到 patch。
 
 ```text
 python macos/build_host.py --sdk <MacOSX14.5.sdk> --clang <clang> --lld <ld64.lld>
-python -m macos.package <apk> <obb> --signer <rcodesign>
+python -m macos.package --public --signer <rcodesign>
 ```
 
-打包需要 build/shuttle-core-460.11.so，以及放在 build/macos-toolchain 内的 Electron 38.0.0 Darwin ARM64 发布归档 electron-v38.0.0-darwin-arm64.zip。打包脚本只从该归档取出两份 ANGLE 动态库和许可。使用 rcodesign 0.29.0 生成 ad-hoc 签名。脚本校验宿主、动态库、签名代码页、Info.plist、CodeResources，以及 ZIP 内的核心和 OBB。
+将 Electron 38.0.0 Darwin ARM64 归档 `electron-v38.0.0-darwin-arm64.zip` 放入 `build/macos-toolchain`。打包脚本从该归档取出两份 ANGLE 动态库和许可，使用 rcodesign 0.29.0 生成 ad-hoc 签名，并校验宿主、动态库、签名、素材清单、可执行权限以及 ZIP 完整性。输出在 `build/installer`。
 
-解压生成的 ZIP 后，将 PvZ 2 SHUTTLE.app 移入“应用程序”。此构建尚无 macOS 运行记录。Intel 的窗口与协议组件可以编译为 x86_64。Windows x64 翻译后端依赖 Win32 内存与线程接口，以及 Windows x64 的函数调用约定，仍需实现 Darwin x86_64 后端并连接到游戏加载器。
+本地开发包可用 `python -m macos.package <apk> <obb> --signer <rcodesign>` 生成。先将 460.11 核心复制为 `build/shuttle-core-460.11.so`。生成的开发归档包含三份原版游戏文件，供本地测试。

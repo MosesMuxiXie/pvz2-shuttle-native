@@ -123,6 +123,7 @@ def stage_payload(args, stage):
         compiler = tools / "clang.exe"
     subprocess.run([compiler, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
                     "-municode", "-mwindows", INSTALLER / "launch.c", INSTALLER / "saves.c",
+                    INSTALLER.parent / "save-profile.c",
                     "-o", launcher, "-lcomdlg32", "-lshell32", "-lgdi32"], check=True)
     angle_license = stage_angle(build / "installer-deps", stage, args.arch)
     readobj = tools / "llvm-readobj.exe"
