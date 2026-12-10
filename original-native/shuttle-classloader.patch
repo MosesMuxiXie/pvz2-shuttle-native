@@ -36,3 +36,9 @@
      tl_jni_throw("java/lang/ClassNotFoundException", name);
      c->ret = vl(NULL);
  }
+--- a/runtime/src/translation-layer-next/husk-tl-jni-hle.c
++++ b/runtime/src/translation-layer-next/husk-tl-jni-hle.c
+@@ -946,2 +946,3 @@
++    M("android/app/ActivityThread", "currentApplication", "()Landroid/app/Application;", Activity_getApplication),
+     M("android/app/Activity", "getApplication", "()Landroid/app/Application;", Activity_getApplication),
+     M("android/app/Activity", "getApplication", "()Ljava/lang/Object;", Activity_getApplication),
