@@ -136,6 +136,8 @@ static int shortcut_tap(HWND hwnd, WPARAM key, LPARAM flags)
         point.y = 113 + (int)(key - '1') * 71;
     } else if (key == 'S') {
         point = (POINT){1202, 681};
+    } else if (key == 'P') {
+        point = (POINT){1236, 40};
     } else if (key == VK_SPACE) {
         RECT client;
         if (!GetCursorPos(&point) || !ScreenToClient(hwnd, &point) ||

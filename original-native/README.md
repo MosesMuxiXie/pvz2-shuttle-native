@@ -71,9 +71,15 @@ Windows 宿主已通过原版加载图。线程退出补丁让由游戏创建的
 
 开发版 4 的本机 x64 素材内置安装包为 `build/installer/PvZ2SHUTTLE-OriginalNative-Setup-26.10.1-dev-x64.exe`，大小为 2,488,277,009 字节，SHA-256 为 `3ca4a619d7e4555e18a3213d704121bc35854660931d35f3a875047a48aea72a`。公开安装包在安装时读取玩家选择的 APK、OBB 与更新核心。
 
+## 开发版 5 的战斗快捷键实测
+
+在 Windows 11 x64 的隔离安装目录升级公开安装包后，使用已导入的安卓进度进入复兴时代第 2 夜。按 `P` 打开了原版暂停菜单，点击「继续」后战斗恢复。按 `2` 选择本场第二个卡槽，点击第一行种下豌豆射手，阳光从 100 降到 25。按 `S` 再点击同一格，豌豆射手被铲除。暂停截图和铲除前后画面保存在本地 `build/installer/verification-public-3/原版 测试/dev5-*.png`。
+
+`Esc` 对应安卓返回，在这一关不会切换暂停。教程第 5 天没有显示暂停按钮。战斗快捷键使用 1280×720 原版游戏画面中的触摸位置。
+
 ## 本地开发包的 SHA-256
 
-下表记录 12 月 10 日的素材内置构建。公开安装包与最新校验值见[发行页](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.10.1-dev.4)。
+下表记录 12 月 10 日的素材内置构建。公开安装包与最新校验值见[发行页](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.10.1-dev.5)。
 
 | 平台 | 文件字节数 | SHA-256 |
 | --- | ---: | --- |

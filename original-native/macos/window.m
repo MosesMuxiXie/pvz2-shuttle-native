@@ -99,6 +99,8 @@ static NSString *local(NSString *english, NSString *chinese)
         if (!NSPointInRect(point, NSMakeRect(0, 0, width, height))) return NO;
     } else if (event.keyCode == kVK_ANSI_S) {
         point = NSMakePoint(1202, 681);
+    } else if (event.keyCode == kVK_ANSI_P) {
+        point = NSMakePoint(1236, 40);
     } else {
         for (NSUInteger i = 0; i < sizeof digits / sizeof digits[0]; ++i) {
             if (event.keyCode == digits[i] || event.keyCode == keypad[i]) {

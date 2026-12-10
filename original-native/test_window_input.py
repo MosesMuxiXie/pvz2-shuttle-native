@@ -179,13 +179,19 @@ static int test_battle_keys(void)
     if (touch_count != 6 || touch_phases[0] != 0 || touch_phases[1] != 3 ||
         touch_x[0] != 72 || touch_y[0] != 113 || touch_y[3] != 610 ||
         touch_x[5] != 1202 || touch_y[5] != 681) return 60;
+    SendMessageW(window, WM_KEYDOWN, 'P', 1);
+    SendMessageW(window, WM_KEYDOWN, 'P', 1L << 30);
+    SendMessageW(window, WM_KEYUP, 'P', 1);
+    if (touch_count != 8 || touch_phases[6] != 0 || touch_phases[7] != 3 ||
+        touch_x[6] != 1236 || touch_y[6] != 40 ||
+        touch_x[7] != 1236 || touch_y[7] != 40) return 62;
     SendMessageW(window, WM_KEYDOWN, '1', 1L << 30);
     keyboard_up = 1;
     SendMessageW(window, WM_KEYDOWN, '2', 1);
     keyboard_up = 0;
     SendMessageW(window, WM_ACTIVATEAPP, FALSE, 0);
     SendMessageW(window, WM_KEYDOWN, 'S', 1);
-    return touch_count == 6 ? 0 : 61;
+    return touch_count == 8 ? 0 : 61;
 }
 
 static int test_space_at_pointer(void)
