@@ -65,3 +65,23 @@
          tl_cdn_fetch(url, method, body, length, path, token, http_complete);
      }
      free(body);
+--- a/runtime/src/translation-layer-next/husk-tl-cdn.m
++++ b/runtime/src/translation-layer-next/husk-tl-cdn.m
+@@ -10,7 +10,7 @@
+ static BOOL allowed(NSURL *url)
+ {
+     return [url.scheme.lowercaseString isEqualToString:@"https"] &&
+-        [url.host.lowercaseString isEqualToString:@"reflourished.ducnguyen.org"] &&
++        [url.host.lowercaseString isEqualToString:@"www.pvz2shuttle.cn"] &&
+         (!url.port || url.port.integerValue == 443) && !url.user && !url.password;
+ }
+ bool tl_cdn_allowed_url(const char *url)
+@@ -212,7 +212,7 @@
+     @autoreleasepool {
+         PVCdnFetch *fetch = [PVCdnFetch new];
+         fetch.url = @(url);
+-        fetch.cache = cache_path && [[[NSURL URLWithString:fetch.url] path] isEqualToString:@"/cdn/1.5.0.main.tar"] ? @(cache_path) : nil;
++        fetch.cache = cache_path && [[[NSURL URLWithString:fetch.url] path] isEqualToString:@"/main.tar.26.10"] ? @(cache_path) : nil;
+         fetch.token = token; fetch.completion = completion; fetch.data = [NSMutableData new];
+         if (!tl_cdn_allowed_url(url)) { completion(token, NULL); return; }
+         const char *mode = getenv("TL_PVZ2_CDN");

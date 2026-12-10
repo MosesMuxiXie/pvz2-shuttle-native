@@ -127,7 +127,9 @@ def stage_payload(args, stage):
         subprocess.run([tools / "clang.exe", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
                         "-municode", "-mwindows", INSTALLER / "launch.c", "-o", launcher], check=True)
     angle_license = stage_angle(build / "installer-deps", stage, args.arch)
-    readobj = tools / "llvm-readobj.exe"
+    if arm:
+        toolchain = Path(os.getenv("LLVM_MINGW", binaries / "llvm-mingw-20261020-ucrt-x86_64"))
+    readobj = (toolchain / "bin" if arm else tools) / "llvm-readobj.exe"
     runtime = runtime_dependencies(readobj, [host, launcher, consent, *(stage / name for name in ANGLE_DLLS)],
                                    binaries if arm else tools, args.arch)
     print(f"Windows {args.arch} additional DLLs:", ", ".join(path.name for path in runtime), flush=True)
@@ -135,7 +137,6 @@ def stage_payload(args, stage):
     licenses = stage / "licenses"
     licenses.mkdir()
     if arm:
-        toolchain = Path(os.getenv("LLVM_MINGW", binaries / "llvm-mingw-20261020-ucrt-x86_64"))
         shutil.copyfile(toolchain / "LICENSE.TXT", licenses / "LLVM-MinGW.txt")
         notices = toolchain / "aarch64-w64-mingw32/share/mingw32"
         for name in ("COPYING", "COPYING.MinGW-w64.txt", "COPYING.MinGW-w64-runtime.txt", "COPYING.winpthreads.txt"):
@@ -147,18 +148,22 @@ def stage_payload(args, stage):
         shutil.copyfile(path, stage / path.name)
         shutil.copytree(args.clang64 / "share" / "licenses" / package, licenses / package)
     shutil.copyfile(angle_license, licenses / ANGLE_LICENSE)
-    for source, name in (
+    notices = [
         (upstream / "LICENSE", "Reflourished-Darwin-GPL.txt"),
-        (build / "ScarletNX-f5c2fa84d52f75744739c3ad8edef79217f5a42c" / "LICENSE", "ScarletNX-GPL-3.0.txt"),
         (build / "zlib" / "zlib-1.3.1" / "LICENSE", "zlib-1.3.1.txt"),
-        (build / "libdeflate-1.26" / "COPYING", "libdeflate.txt"),
-        (build / "yyjson-0.13.0" / "LICENSE", "yyjson.txt"),
         (upstream / "runtime" / "win" / "licenses" / "zstd.txt", "zstd-decoder.txt"),
         (INSTALLER / "texture2ddecoder-notices.txt", "texture2ddecoder-notices.txt"),
         (CONSENT_BUILD / "deps" / "webview2-sdk" / "LICENSE.txt", "WebView2-SDK-LICENSE.txt"),
         (CONSENT_BUILD / "deps" / "webview2-sdk" / "NOTICE.txt", "WebView2-SDK-NOTICE.txt"),
         (INSTALLER / "THIRD-PARTY.txt", "THIRD-PARTY.txt"),
-    ):
+    ]
+    if not arm:
+        notices.extend([
+            (build / "ScarletNX-f5c2fa84d52f75744739c3ad8edef79217f5a42c/LICENSE", "ScarletNX-GPL-3.0.txt"),
+            (build / "libdeflate-1.26/COPYING", "libdeflate.txt"),
+            (build / "yyjson-0.13.0/LICENSE", "yyjson.txt"),
+        ])
+    for source, name in notices:
         shutil.copyfile(source, licenses / name)
     notes = "DEVELOPMENT-BUILD-ARM64.txt" if arm else "DEVELOPMENT-BUILD.txt"
     shutil.copyfile(INSTALLER / notes, stage / "README.txt")

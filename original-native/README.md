@@ -54,3 +54,13 @@ Windows 宿主已通过原版加载图。线程退出补丁让由游戏创建的
 安装版还打开了植物图鉴、豌豆射手详情、僵尸图鉴、能力卡和点歌机。五个场景与 Android 的并排截图存于 `build/qa-board/menus-android-windows.png`，两侧存档进度不同。选择世界和阶段并播放后，Windows 音频会话 200 次采样均为非零，峰值 0.2155882。记录在 `build/qa-board/installed-advanced-194610/jukebox-audio.log`。
 
 原版客户端请求的 `cdn_config.json.26.10`、`main.tar.26.10` 以及 `levels_lod`、`levels_challenges`、`levels_joust`、`levels_rifts` 四个 26.10 归档，本轮请求均返回 HTTP 403。本地 `work/versions/_incoming/CDN.zip` 只包含 26.6 的世界地图和一个关卡文件。完整联网内容验收仍需要同版本服务响应或可核验的 26.10 缓存。
+
+复查配置地址时，服务器重定向到返回 HTML 的首页。另行提供的 56,666 字节 `ppshuttle.dat` 是 RTON 玩家存档，与已有副本的 SHA-256 相同。两者都无法提供缺少的在线关卡归档。
+
+## 本地开发包的 SHA-256
+
+| 平台 | 文件字节数 | SHA-256 |
+| --- | ---: | --- |
+| Windows x64 | 2,488,270,171 | `A3A89B91C386090B9786FEAB2485A8491487F22AA600B06B1B6293B96233DAE8` |
+| Windows ARM64 | 2,431,948,127 | `9F96C63C3928844FB65E8E790083E7F2EC02EF437F2E723E18DBDF53B69F5737` |
+| macOS Apple Silicon | 2,151,744,759 | `C6F2BF73CBC6582D4B84A26DF13F0166E077BF8FC19048782FD6D37FA6232A8B` |

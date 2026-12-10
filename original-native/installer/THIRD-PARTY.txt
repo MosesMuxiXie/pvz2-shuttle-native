@@ -34,5 +34,10 @@ The MSYS2 runtime DLLs are from the CLANG64 build environment. Their package
 licenses are in the matching subdirectories. MSYS2 provides their source packages.
 https://packages.msys2.org
 
+Windows ARM64 uses ARM64 ANGLE from the same release and revision. Its native
+host links the LLVM-MinGW UCRT toolchain runtime and winpthreads statically.
+The ARM64 package includes the LLVM, MinGW-w64 runtime and winpthreads notices.
+Its host executes the original game's ARM64 instructions directly.
+
 The game APK and OBB are supplied locally by the person building the installer.
 They retain their applicable terms.
