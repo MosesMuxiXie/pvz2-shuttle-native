@@ -9,9 +9,18 @@ UPSTREAM = ROOT / "build" / "Reflourished-Darwin-9e78183476ededd1f14e5ae83b96f90
 CLANG = ROOT / "build" / "msys" / "clang64" / "bin" / "clang.exe"
 
 HARNESS = r'''
+#include <windows.h>
+static POINT cursor_screen;
+static BOOL test_cursor_position(POINT *point)
+{
+    *point = cursor_screen;
+    return TRUE;
+}
+#define GetCursorPos test_cursor_position
 #define main shuttle_window_main
 #include "window.c"
 #undef main
+#undef GetCursorPos
 
 static int keyboard_up;
 static int text_count;
@@ -179,6 +188,28 @@ static int test_battle_keys(void)
     return touch_count == 6 ? 0 : 61;
 }
 
+static int test_space_at_pointer(void)
+{
+    ShowWindow(window, SW_SHOW);
+    SetFocus(window);
+    cursor_screen = (POINT){17, 31};
+    if (!ClientToScreen(window, &cursor_screen)) return 70;
+    SendMessageW(window, WM_KEYDOWN, VK_SPACE, 1);
+    SendMessageW(window, WM_KEYDOWN, VK_SPACE, 1L << 30);
+    SendMessageW(window, WM_KEYUP, 'S', 1);
+    if (touch_count != 1 || touch_phases[0] != 0 ||
+        touch_x[0] != 17 || touch_y[0] != 31) return 71;
+
+    cursor_screen = (POINT){-1, 31};
+    if (!ClientToScreen(window, &cursor_screen)) return 72;
+    SendMessageW(window, WM_KEYUP, VK_SPACE, 1);
+    if (touch_count != 2 || touch_phases[1] != 3 ||
+        touch_x[1] != 17 || touch_y[1] != 31) return 73;
+    SendMessageW(window, WM_KEYDOWN, VK_SPACE, 1);
+    SendMessageW(window, WM_KEYUP, VK_SPACE, 1);
+    return touch_count == 2 ? 0 : 74;
+}
+
 static int test_startup_and_close(void)
 {
     ready = 0;
@@ -277,6 +308,7 @@ int main(int argc, char **argv)
     if (strcmp(argv[1], "text") == 0) status = test_text();
     else if (strcmp(argv[1], "keys") == 0) status = test_keys();
     else if (strcmp(argv[1], "battle") == 0) status = test_battle_keys();
+    else if (strcmp(argv[1], "space") == 0) status = test_space_at_pointer();
     else if (strcmp(argv[1], "touch") == 0) status = test_touch_and_focus();
     else if (strcmp(argv[1], "lifecycle") == 0) status = test_startup_and_close();
     else if (strcmp(argv[1], "close-during-startup") == 0) status = test_close_during_startup();
@@ -379,6 +411,9 @@ class WindowInputTests(unittest.TestCase):
 
     def test_battle_keys_tap_slots_and_shovel_once(self):
         self.run_harness("battle")
+
+    def test_space_taps_at_pointer_and_ignores_outside_window(self):
+        self.run_harness("space")
 
     def test_capture_loss_cancels_touch_and_focus_updates_lifecycle(self):
         self.run_harness("touch")

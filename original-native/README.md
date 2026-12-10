@@ -57,6 +57,16 @@ Windows 宿主已通过原版加载图。线程退出补丁让由游戏创建的
 
 复查配置地址时，服务器重定向到返回 HTML 的首页。另行提供的 56,666 字节 `ppshuttle.dat` 是 RTON 玩家存档，与已有副本的 SHA-256 相同。两者都无法提供缺少的在线关卡归档。
 
+## 2026-12-11 关卡与安装包复核
+
+原版 main.460 OBB 中有 1,809 份 `LevelDefinition`。按各世界地图的 `m_eventType=level` 读取 `m_dataString`，508 个节点中有 453 个能按路径找到对应关卡。其余 55 个节点涉及 49 个不同标识。这个数字衡量文件路径匹配情况，实际可进入的关卡数仍需游戏运行记录确认。
+
+例如，海盗世界引用 `piratf1` 到 `piratf26`，OBB 中收录的是 `pirate1` 到 `pirate26`。其中第 1–15、26 关使用标题键 `PIRATF_LEVEL_NAME`，第 16–25 关使用 `PIRATE_LEVEL_NAME`。仅凭相近文件名无法确定安卓客户端实际选择的内容。
+
+本次请求 `cdn_config.json.26.10` 和四个在线关卡归档时，服务器均以 HTTP 302 转到首页。`main.tar.26.10` 返回 HTTP 500。启动器提供的 `CDN.zip` 与本机副本的 SHA-256 均为 `d3127658b247c77d558c4ccad2e05f030ee84d7c10b4c3331ef40e41a3f4899f`，其中只有 26.6 目录下的世界地图和 Mausoleum17 关卡。
+
+当前本机 x64 素材内置安装包为 `build/installer/PvZ2SHUTTLE-OriginalNative-Setup-26.10.1-dev-x64.exe`，大小为 2,488,276,764 字节，SHA-256 为 `e3138c63f99651327b12178890ee1cbbf6ffb101e5e8c3a6e683a848461fd1a8`。公开安装包在安装时读取玩家选择的 APK、OBB 与更新核心。
+
 ## 本地开发包的 SHA-256
 
 下表记录 12 月 10 日的素材内置构建。公开安装包与最新校验值见[发行页](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.10.1-dev.3)。

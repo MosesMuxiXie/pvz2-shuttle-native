@@ -10,6 +10,19 @@
 
 从开始菜单或 Windows「已安装的应用」卸载。卸载会移除程序、安装器复制的原版文件和运行缓存。游戏配置和存档留在安装目录的 `game-data` 下。重装时选择同一目录即可复用。
 
+### 如果安装器提示 main.460 OBB 版本不匹配
+
+安卓各次增量更新沿用同一个 OBB 文件名。官方 26.10.1 下载目录中 `OBB Backup` 的备份为 460.1（2,095,579,136 字节）。桌面开发版读取更新后的 460.9（2,096,463,872 字节）。如果安卓版已完成这两次增量更新，可从安卓设备复制 `Android/obb/com.ea.game.pvz2_shu/main.460.com.ea.game.pvz2_shu.obb`，在安装向导中选择它。
+
+已有 460.1 备份和两份官方增量补丁时，也可在电脑上准备文件。将备份、两个补丁与脚本放在同一目录，用 Python 执行下列命令。输出路径请选择新文件名，以保留备份。[下载补丁工具的固定版本](https://raw.githubusercontent.com/MosesMuxiXie/pvz2-shuttle-native/443b45043149a0b45ba356319a8216dc181f483c/tools/rsbpatch.py)
+
+```powershell
+python rsbpatch.py chain --src main.460.com.ea.game.pvz2_shu.obb --patch 460.1_460.2.rsbpatch --patch 460.2_460.9.rsbpatch --out shuttle-460.9.obb
+Get-FileHash .\shuttle-460.9.obb -Algorithm SHA256
+```
+
+本机按上述顺序生成的文件 SHA-256 为 `93d92e784e9d8e7ff6d006cec1245ca7305a47462efd0ab727b7bf1e3e1496be`。在安装向导中选择这个输出文件即可。
+
 ## 备份和恢复存档
 
 关闭游戏后，从开始菜单打开 **SHUTTLE Save Management**。中文版窗口显示「存档管理」。
