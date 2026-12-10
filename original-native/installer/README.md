@@ -44,3 +44,14 @@ python -m unittest -v test_inputs installer.test_installer
 安装器面向 Windows 10 和 11 x64，以当前用户权限安装。默认目录为 `%LOCALAPPDATA%\Programs\PvZ2SHUTTLE-OriginalNative`，也可选择有写入权限的目录。本机缺少兼容的 WebView2 时，安装器会运行内置的离线运行时安装程序。开始菜单中使用 **PvZ 2 SHUTTLE Original Native (Development)** 启动，日志保存在安装目录的 `shuttle-startup.log`。首次启动需要翻译游戏代码，耗时取决于电脑性能。
 
 通过开始菜单的卸载入口或 Windows 的已安装应用卸载。卸载会移除 APK、OBB、程序文件、快捷方式、启动日志、翻译缓存以及该安装的 WebView2 配置缓存。生成的游戏配置和存档留在安装目录下的 `game-data`，重装时选择同一目录即可复用。系统共用的 WebView2 Runtime 由 Microsoft 管理。
+
+## 从安卓版恢复游戏进度
+
+安卓版 26.10.1 启动器的「存档管理」将游戏中的 `No_Backup/pp.dat` 备份为共享存储根目录下的 `SHUTTLEBackup/pp.dat`。Windows 开发快照 2 可以读取相同的玩家存档。
+
+1. 在 Windows 版中完成首次启动和协议流程，然后关闭游戏。
+2. 在安装目录中打开 `game-data\sdcard\Android\data\com.ea.game.pvz2_shu\files\No_Backup`。将当前的 `pp.dat` 复制到另一个文件夹，以便恢复桌面版原有进度。
+3. 将安卓玩家存档的**副本**放到 `No_Backup` 目录，命名为 `pp.dat` 并替换同名文件。安卓备份名为 `ppshuttle.dat` 时也使用此目标文件名。
+4. 从开始菜单启动游戏，点击标题画面的开始按钮即可读取进度。要恢复先前的桌面进度，请先关闭游戏，再把第 2 步保留的文件复制回原处。
+
+Windows x64 隔离测试使用已有教程进度的游戏数据，仅替换 `pp.dat` 后进入了安卓存档的世界地图。游戏写回存档后，另一次启动仍读取了该存档的关卡记录。
