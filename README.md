@@ -2,6 +2,8 @@
 
 本项目将 **PvZ 2 SHUTTLE 26.10.1** 的原版游戏代码、main.460 OBB 和 460.11 更新核心接入桌面窗口、图形、音频和输入。Windows 版通过安装程序安装，从开始菜单启动。Apple Silicon 开发版以包含 `.app` 的 ZIP 交付。
 
+**获取原版移植源码**　使用本机的原版游戏文件可以从开发快照构建完整安装包。GitHub Releases 中标为 Latest 的 `v26.10.1` 属于 Reimagined 历史版本。[原版 26.10.1 开发快照 2](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.10.1-dev.2)
+
 | 目标 | 当前交付与验证 |
 | --- | --- |
 | Windows 10、11 x64 | 已构建安装包。在 Windows 11 x64 上实测安装、升级、协议、重启读档和战斗。Windows 10 x64 尚无运行记录。 |
