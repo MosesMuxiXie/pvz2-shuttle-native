@@ -1,0 +1,138 @@
+--- a/runtime/win/x64/husk-tl-x64.c
++++ b/runtime/win/x64/husk-tl-x64.c
+@@ -890,7 +890,7 @@
+         memcpy(&type, ph, 4); memcpy(&flags, ph + 4, 4); memcpy(&vaddr, ph + 16, 8); memcpy(&memsz, ph + 40, 8);
+         /* the executable segments; libRFLib's writable ones too, where A64HookFunction builds its trampolines (code the
+          * game reaches after the hooks are in) */
+-        if (type != 1 /* PT_LOAD */ || (!(flags & 1) /* PF_X */ && strcmp(name, "libRFLib.so"))) continue;
++        if (type != 1 /* PT_LOAD */ || (!(flags & 1) /* PF_X */ && (!(flags & 2) || strcmp(name, "libczProject.so")))) continue;
+         uint64_t a = (bias + vaddr) & ~(uint64_t)3, sz = (memsz + 3) & ~(uint64_t)3;
+         R->r[R->n++] = (struct snx_code_range){ .address = a, .code = (const void *)(uintptr_t)a, .size = (size_t)sz };
+         tl_log_line("x64: code of %s: %#llx, %zu KiB", name, (unsigned long long)a, (size_t)(sz >> 10));
+--- a/runtime/src/translation-layer-next/husk-tl-pvz2.c
++++ b/runtime/src/translation-layer-next/husk-tl-pvz2.c
+@@ -463,8 +463,7 @@
+ }
+ static void J_package(tl_jcall *c) { (void)c; c->ret = vl(str(PKG)); }
+ static void J_activity_name(tl_jcall *c) { (void)c; c->ret = vl(str(ACT2)); }
+-static void J_locale(tl_jcall *c) { (void)c; c->ret = vl(str("en_US")); }
+-static void J_country(tl_jcall *c) { (void)c; c->ret = vl(str("US")); }
++#include "shuttle-locale.inc"
+ static void J_currency_code(tl_jcall *c) { (void)c; c->ret = vl(str("USD")); }
+ static void J_currency_symbol(tl_jcall *c) { (void)c; c->ret = vl(str("$")); }
+ static void J_device_name(tl_jcall *c) { (void)c; c->ret = vl(str("Husk")); }
+@@ -2047,35 +2047,35 @@
+     M(ACT, "needToDownloadExpansionFile", J_false), M(ACT2, "needToDownloadExpansionFile", J_false),
+ 
+     /* AndroidGameApp: paths, device facts, settings. */
+-    M(APP, "FrameworkInfo_SysGetMainExpansionFilePath", J_obb_path),
+-    M(APP, "UI_ProcessEvents", J_process_events),
+-    M(APP, "Resources_GetAssetFileInfo", J_asset_info),
+-    M(APP, "Resources_GetAssetFileSize", J_asset_size),
+-    M(APP, "Resources_GetResourceFolder", J_data_folder),
+-    M(APP, "Resources_GetUserDataFolder", J_data_folder),
+-    M(APP, "Resources_GetCacheDataFolder", J_data_folder),
+-    M(APP, "Resources_GetAppSupportDataFolder", J_data_folder),
+-    M(APP, "Resources_GetExternalStorageDirectory", J_data_folder),
+-    M(APP, "Device_GetCachesDir", J_data_folder),
+-    M(APP, "Resources_GetFileSystemBlockCount", J_blocks),
+-    M(APP, "Resources_GetFileSystemBlocksFree", J_blocks_free),
+-    M(APP, "Resources_GetFileSystemBlockSize", J_block_size),
+-    M(APP, "Device_GetCurrentUIOrientation", J_orientation),
+-    M(APP, "Device_IsSupportedUIOrientation", J_true),
+-    M(APP, "Device_IsTablet", J_false),
+-    M(APP, "Device_GetDeviceName", J_device_name),
+-    M(APP, "Device_ShowKeyboard", J_show_keyboard),
+-    M(APP, "Device_ShowNumericKeyboard", J_show_keyboard),
+-    M(APP, "Device_HideKeyboard", J_hide_keyboard),
+-    M(APP, "Device_IsKeyboardShowing", J_keyboard_showing),
+-    M(APP, "Device_KillApplication", J_void),
+-    M(APP, "Device_ExitToHome", J_void),
+-    M(APP, "Device_ForceRotateToOrientation", J_void),
+-    M(APP, "Diag_GetDeviceID", J_device_id),
++    M(ACT, "FrameworkInfo_SysGetMainExpansionFilePath", J_obb_path),
++    M(ACT, "UI_ProcessEvents", J_process_events),
++    M(ACT, "Resources_GetAssetFileInfo", J_asset_info),
++    M(ACT, "Resources_GetAssetFileSize", J_asset_size),
++    M(ACT, "Resources_GetResourceFolder", J_data_folder),
++    M(ACT, "Resources_GetUserDataFolder", J_data_folder),
++    M(ACT, "Resources_GetCacheDataFolder", J_data_folder),
++    M(ACT, "Resources_GetAppSupportDataFolder", J_data_folder),
++    M(ACT, "Resources_GetExternalStorageDirectory", J_data_folder),
++    M(ACT, "Device_GetCachesDir", J_data_folder),
++    M(ACT, "Resources_GetFileSystemBlockCount", J_blocks),
++    M(ACT, "Resources_GetFileSystemBlocksFree", J_blocks_free),
++    M(ACT, "Resources_GetFileSystemBlockSize", J_block_size),
++    M(ACT, "Device_GetCurrentUIOrientation", J_orientation),
++    M(ACT, "Device_IsSupportedUIOrientation", J_true),
++    M(ACT, "Device_IsTablet", J_false),
++    M(ACT, "Device_GetDeviceName", J_device_name),
++    M(ACT, "Device_ShowKeyboard", J_show_keyboard),
++    M(ACT, "Device_ShowNumericKeyboard", J_show_keyboard),
++    M(ACT, "Device_HideKeyboard", J_hide_keyboard),
++    M(ACT, "Device_IsKeyboardShowing", J_keyboard_showing),
++    M(ACT, "Device_KillApplication", J_void),
++    M(ACT, "Device_ExitToHome", J_void),
++    M(ACT, "Device_ForceRotateToOrientation", J_void),
++    M(ACT, "Diag_GetDeviceID", J_device_id),
+     /* The calls with no platform work: the splash screen (the host has none),
+      * the crash-report check (there is no crash report), Nimble component
+      * registration (the SDK's own), and the HTTP timeout (the host's wait is bounded). */
+-    M(APP, "UI_DidRecieveFocus", J_void),
++    M(ACT, "UI_DidRecieveFocus", J_void),
+     M(ACT, "getHasCrashReport", J_false),
+     M(NOTIF, "<init>", J_void),
+     M(NOTIF, "createNotificationChannel", J_notif_create_channel),
+@@ -2089,29 +2089,29 @@
+     M(TXN, "SetTimeout", J_void),
+     M(TXN, "SetRequestBody", J_http_set_body),
+     M(CLOUD, "Cloud_RequestAuthCode", J_cloud_request_auth_code),
+-    M(APP, "Diag_GetMemoryUsed", J_memory_used),
+-    M(APP, "Diag_GetMemoryTotal", J_memory_total),
+-    M(APP, "Diag_GetHardwareModel", J_hardware),
+-    M(APP, "Diag_GetOSVersion", J_os_version),
+-    M(APP, "Util_GetUUIDString", J_uuid),
+-    M(APP, "Info_SysGetProductVersion", J_product_version),
+-    M(APP, "Info_SysGetProductVersionString", J_product_version_string),
+-    M(APP, "Info_SysGetUserCurrencySymbol", J_currency_symbol),
+-    M(APP, "Info_SysGetUserCurrencyCode", J_currency_code),
+-    M(APP, "Info_SysGetPackageName", J_package),
+-    M(APP, "Info_SysGetActivityName", J_activity_name),
+-    M(APP, "Info_SysGetUserLocale", J_locale),
+-    M(APP, "Info_SysGetCountryCodeString", J_country),
+-    M(APP, "Info_SysGetIntentExtraDataString", J_intent_extra_data),
+-    M(APP, "Web_SysOpenURL", J_open_url),
+-    M(APP, "Config_ConfigKeyExists", J_config_exists),
+-    M(APP, "Config_ConfigEraseKey", J_config_erase),
+-    M(APP, "Config_ConfigReadString", J_config_read_str),
+-    M(APP, "Config_ConfigReadInteger", J_config_read_int),
+-    M(APP, "Config_ConfigReadBoolean", J_config_read_bool),
+-    M(APP, "Config_ConfigWriteString", J_config_write_str),
+-    M(APP, "Config_ConfigWriteInteger", J_config_write_int),
+-    M(APP, "Config_ConfigWriteBoolean", J_config_write_bool),
++    M(ACT, "Diag_GetMemoryUsed", J_memory_used),
++    M(ACT, "Diag_GetMemoryTotal", J_memory_total),
++    M(ACT, "Diag_GetHardwareModel", J_hardware),
++    M(ACT, "Diag_GetOSVersion", J_os_version),
++    M(ACT, "Util_GetUUIDString", J_uuid),
++    M(ACT, "Info_SysGetProductVersion", J_product_version),
++    M(ACT, "Info_SysGetProductVersionString", J_product_version_string),
++    M(ACT, "Info_SysGetUserCurrencySymbol", J_currency_symbol),
++    M(ACT, "Info_SysGetUserCurrencyCode", J_currency_code),
++    M(ACT, "Info_SysGetPackageName", J_package),
++    M(ACT, "Info_SysGetActivityName", J_activity_name),
++    M(ACT, "Info_SysGetUserLocale", J_locale),
++    M(ACT, "Info_SysGetCountryCodeString", J_country),
++    M(ACT, "Info_SysGetIntentExtraDataString", J_intent_extra_data),
++    M(ACT, "Web_SysOpenURL", J_open_url),
++    M(ACT, "Config_ConfigKeyExists", J_config_exists),
++    M(ACT, "Config_ConfigEraseKey", J_config_erase),
++    M(ACT, "Config_ConfigReadString", J_config_read_str),
++    M(ACT, "Config_ConfigReadInteger", J_config_read_int),
++    M(ACT, "Config_ConfigReadBoolean", J_config_read_bool),
++    M(ACT, "Config_ConfigWriteString", J_config_write_str),
++    M(ACT, "Config_ConfigWriteInteger", J_config_write_int),
++    M(ACT, "Config_ConfigWriteBoolean", J_config_write_bool),
+ 
+     /* The mod's file picker, answered by the host's own document or save panel. */
+     M(FP, "setActivity", J_void),

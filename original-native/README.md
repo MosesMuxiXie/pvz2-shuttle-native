@@ -1,0 +1,56 @@
+# PvZ 2 SHUTTLE 原版桌面移植开发版
+
+Windows x64 宿主在本机把 APK 内的 ARM64 游戏代码及更新核心翻译为 x64，再通过 Win32、ANGLE、WinMM 和 WebView2 提供窗口、图形、音频与协议表单。安装后可从开始菜单启动，无需安装 Android 系统或模拟器。输入为 SHUTTLE 26.10.1 的原版 APK 和 main.460 OBB。本目录构建原生启动诊断、Windows 窗口宿主和独立安装包。开发产物在 `build/bin`，存档和测试数据位于独立数据目录。
+
+## 构建
+
+平台交付状态见[项目首页](../README.md)。Windows ARM64 使用原始 ARM64 游戏指令和原生 PE 宿主；Mac 构建细节见 [macOS 说明](macos/README.md)。
+
+需要 Windows x64、Python 3.11 或更高版本，以及 MSYS2 CLANG64。使用 Reflourished-Darwin 提交 `9e78183476ededd1f14e5ae83b96f906c4d1052f` 的 `runtime/win/x64/msys2-clang64.txt` 中的工具版本。ScarletNX 提交为 `f5c2fa84d52f75744739c3ad8edef79217f5a42c`。脚本在本地构建目录解包并应用补丁。上游编译脚本对带空格的构建目录支持有限，可将 `SHUTTLE_BUILD_DIR` 指向单独的无空格路径。
+
+在本目录执行以下命令。
+
+```sh
+bash build-probe.sh
+bash build-window.sh
+python -m unittest -v test_inputs
+python run-probe.py "/path/to/game.apk" "/path/to/main.460.com.ea.game.pvz2_shu.obb"
+```
+
+若设置了其他构建目录，将同一路径传给 `run-probe.py --build`。该命令先检查 APK、OBB 和 ARM64 游戏库，再运行诊断。日志为 `build/probe.log`。无窗口诊断只加载启动所需的库，不消费 OBB。输入校验和诊断均可独立运行。
+
+## 窗口联调
+
+使用 CLANG64 运行时 DLL 和支持 D3D11 的 x64 ANGLE DLL，EGL 必须导出 `eglGetProcAddress`。在构建目录建立 `game-data/sdcard/Android/obb/com.ea.game.pvz2_shu/`，放入已校验的原名 OBB。诊断命令将已校验的 APK 复制为 `shuttle.apk`。在 shuttle.apk 同目录放置已校验的 shuttle-core-460.11.so，将 CLANG64 的 bin 目录加入当前 shell 的 PATH。从该目录执行：
+
+```sh
+TL_X64_OPT=0 TL_X64_JOBS=5 ./bin/shuttle-window.exe shuttle.apk game-data "/path/to/libEGL.dll" "/path/to/libGLESv2.dll" > window.log 2>&1
+```
+
+窗口宿主使用 1280×720 的游戏客户区并启用 Windows 高 DPI 感知，支持鼠标拖动映射至原版触摸事件。首次运行会在 `game-data/translated` 生成 x64 代码缓存。Windows 安装包可安装并创建开始菜单入口。
+
+## Windows 宿主联调与安装验收
+
+Windows 宿主已通过原版加载图。线程退出补丁让由游戏创建的工作线程先返回宿主的线程入口，避免 winpthreads 在重编译的帧中展开 Windows 调用栈。离屏测试日志记录了 9,000 次换帧，并记录了一次按下和一次松开被游戏事件循环取走。
+
+独立 Android 实例安装了同一 APK 和经 SHA-256 校验的同一 OBB。启动器将 OBB 识别为 460.9，并在首次运行时将核心库更新到 Build 460.11。2026-12-10 在 Android 测试实例上对 base.apk、main.460 OBB 和外部应用文件目录内已更新的 libczProject.so 执行 sha256sum，三项均与 Windows 安装输入一致。Windows 宿主按原始库名装载同目录的 shuttle-core-460.11.so，安装后启动日志包含 shuttle: using 460.11 core。
+
+加入 ASTC 软件解码后，独立 Windows QA 宿主显示了 SHUTTLE 主菜单，截图保存在 `build/qa-board/astc-scene.png`。另一次 Windows 音频会话检查在宿主前台、最小化和恢复后分别采集 200 次峰值，三种状态下均有 200 次非零读数。
+
+安装包已在含中文和空格的隔离路径安装和升级。升级后的开始菜单快捷方式启动了安装目录内的宿主。首次运行显示原版协议，独立 QA 存档保存了用户在表单内提交的选择。
+
+独立 Windows QA 宿主使用安装器同源的 ANGLE 库，重启后读取原有教程进度。已通关教程第 1、2、3 天，分别获得向日葵、坚果和土豆雷。第 3 天经历失败后重试成功，同一进程随后进入第 4 天并显示失败结算。截图位于 `build/qa-board`，包括 `day2-restart.bmp`、`day2-wallnut.bmp`、`day3-potato-mine.bmp` 和 `tutorial-day4-start.bmp`。原版 OpenSL ES 音频经 Windows WinMM 输出，Windows 音频会话检测到了非零信号。
+
+使用 451.0 核心时，Windows QA 宿主在后期关载入阶段崩溃。替换为本地 SHA-256 已确认的 460.11 候选后，QA 宿主实测进入 Night 2 战斗。候选文件 `work/versions/_incoming/libczProject_official.so` 和 `build/shuttle-core-460.11.so` 的 SHA-256 均为 `0083d72b1fde41f284a5c42ef3a86ac2c5f1f6820d544df5f340729de05b0c19`。Android 测试实例的更新核心具有相同哈希。复兴时代第 2 关已进入选卡与战斗。在线配置请求曾返回 403，复测时重定向到 HTML 首页，资源请求也返回过 500。实例的 CDN.26.10 缓存为空。在线关卡包、所有世界和特殊模式以及逐场景音画一致性仍待验收。
+
+## 2026-12-10 安装包实测记录
+
+安装包 `PvZ2SHUTTLE-OriginalNative-Setup-26.10.1-dev-x64.exe` 大小为 2,488,270,171 字节，SHA-256 为 `A3A89B91C386090B9786FEAB2485A8491487F22AA600B06B1B6293B96233DAE8`。
+
+从开始菜单启动后，安装版读取已提交的协议和教程存档，进入「你的房子－第 2 天」。战斗截图为 `build/qa-board/installed-46011-before-plant.png`。另用同一安装目录的宿主、原版 APK 和 460.11 核心，指定独立的后期测试存档副本，进入复兴时代第 2 夜，完成选卡并种下豌豆射手，阳光从 100 降至 25。截图在 `build/qa-board/installed-advanced-renai2-combat.png`，对应运行日志在 `build/qa-board/installed-advanced-194610/run.log`。
+
+同版 Android 主菜单参考截图为 1600×900，Windows 安装版为 1280×720。将两者等比缩至 640×360 后，上下对照图在 `build/qa-board/android-windows-title-comparison.png`。背景构图、中文开始按钮和底部图标位置相符，商店按钮的通知状态不同。此次对照覆盖主菜单静态画面。
+
+安装版还打开了植物图鉴、豌豆射手详情、僵尸图鉴、能力卡和点歌机。五个场景与 Android 的并排截图存于 `build/qa-board/menus-android-windows.png`，两侧存档进度不同。选择世界和阶段并播放后，Windows 音频会话 200 次采样均为非零，峰值 0.2155882。记录在 `build/qa-board/installed-advanced-194610/jukebox-audio.log`。
+
+原版客户端请求的 `cdn_config.json.26.10`、`main.tar.26.10` 以及 `levels_lod`、`levels_challenges`、`levels_joust`、`levels_rifts` 四个 26.10 归档，本轮请求均返回 HTTP 403。本地 `work/versions/_incoming/CDN.zip` 只包含 26.6 的世界地图和一个关卡文件。完整联网内容验收仍需要同版本服务响应或可核验的 26.10 缓存。

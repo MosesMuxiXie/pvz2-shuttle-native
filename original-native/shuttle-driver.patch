@@ -1,0 +1,110 @@
+--- a/runtime/src/translation-layer-next/husk-tl-pvz2.c
++++ b/runtime/src/translation-layer-next/husk-tl-pvz2.c
+@@ -107,7 +107,7 @@
+ void tl_nwindow_resize(int w, int h);
+ void *tl_nwindow_get(void);
+ 
+-#define PKG "com.ea.game.pvz2_rfl"
++#define PKG "com.ea.game.pvz2_shu"
+ #define APP "com/popcap/SexyAppFramework/AndroidGameApp"
+ #define ACT "com/popcap/SexyAppFramework/SexyAppFrameworkActivity"
+ #define ACT2 "com/popcap/PvZ2/PvZ2GameActivity"
+@@ -123,10 +123,10 @@
+ #define FP "FilePickerHelper"
+ 
+ /* These are the package fields read by AndroidGameApp from the pinned APK. */
+-#define PVZ2_ANDROID_VERSION_CODE 675
+-#define PVZ2_ANDROID_VERSION_NAME "1.4.0"
+-
+-#define OBB_NAME "main.675." PKG ".obb"
++#define PVZ2_ANDROID_VERSION_CODE 460
++#define PVZ2_ANDROID_VERSION_NAME "26.10.1"
++
++#define OBB_NAME "main.460." PKG ".obb"
+ 
+ static struct {
+     tl_ga_config cfg;
+@@ -2744,8 +2744,8 @@
+     /* x86-64: all the code goes into one translation (calls between the libraries stay inside it), made before any of
+      * it runs and kept in the data folder, so only the first start waits for it. That includes the libraries the game
+      * opens later itself (libcrashlytics.so at the surface's creation): loaded now, its dlopen finds them here. */
+-    if (!getenv("TL_AOT_NO_MOD")) load("libRFLib.so");
+-    tl_ld_apk_libs(x64_preload, NULL);
++    tl_lib *shuttle = load("libczProject.so");
++    if (!shuttle) return false;
+     {
+         char cache[1100], err[300];
+         snprintf(cache, sizeof(cache), "%s/translated", P.data);
+@@ -2768,33 +2768,9 @@
+     onload(nimble);
+     if (onload(game) < 0) tl_log_line("pvz2: libPVZ2 has no JNI_OnLoad");
+ 
+-    /* Reflourished's own library: loaded and initialised after the game's
+-     * JNI_OnLoad, so that the functions it hooks are registered. */
+-    /* Reflourished's own library is the mod, and it installs its hooks by storing branches
+-     * into the game. A converted library's code is signed and read-only, so A64HookFunction
+-     * is redirected to the shim: it records what was asked for (site and replacement) and
+-     * returns, and the game runs on the original code until the hooks are baked in. The
+-     * library itself is still loaded -- the game expects it, and its constructors run. */
+-    if (getenv("TL_AOT_NO_MOD"))
+-        tl_log_line("pvz2: libRFLib.so not loaded (TL_AOT_NO_MOD)");
+-    else {
+-        tl_lib *rfl = load("libRFLib.so");
+-        if (rfl) tl_ld_init(rfl);
+-#if defined(__x86_64__)
+-        if (rfl) clip_shortcut_install(rfl);
+-#endif
+-    }
+-    if (getenv("TL_PVZ2_PROBE")) {
+-        tl_ld_probe(game, 0x166bf4c, probe_changed);
+-        tl_ld_probe(game, 0x166e59c, probe_changed_lambda);
+-        tl_ld_probe(game, 0x166ffc0, probe_wrapper);
+-        tl_ld_probe(game, 0x16752b4, probe_setter);
+-        tl_ld_probe(game, 0x16754dc, probe_setter_past);
+-        tl_ld_probe(game, 0x1675550, probe_store);
+-        tl_ld_probe(game, 0x167571c, probe_update);
+-        tl_ld_probe(game, 0x13f198c, probe_store);
+-        tl_ld_probe(game, 0x13f1bac, probe_store);
+-        tl_ld_probe(game, 0x1758f5c, probe_load);
++    if (!tl_ld_init(shuttle) || onload(shuttle) < 0) {
++        tl_log_line("shuttle: libczProject startup failed");
++        return false;
+     }
+     tl_log_line("pvz2: libraries loaded, %zu unresolved imports", tl_ld_unresolved_count());
+ 
+@@ -2809,15 +2785,16 @@
+ 
+     /* Native_GameAppInitialize(view, http, cloud, connect, achievements,
+      * leaderboard, notification) -> boolean. */
+-    typedef unsigned char (*init_fn)(void *, void *, void *, void *, void *, void *, void *, void *, void *);
++    typedef unsigned char (*init_fn)(void *, void *, void *, void *, void *, void *, void *, void *, void *, void *);
+     init_fn init = (init_fn)tl_jni_native(APP, "Native_GameAppInitialize",
+-        "(L" VIEW ";L" HTTP ";L" CLOUD ";L" PLAYC ";L" PLAYA ";L" PLAYL ";L" NOTIF ";)Z");
++        "(L" VIEW ";L" HTTP ";L" CLOUD ";L" PLAYC ";L" PLAYA ";L" PLAYL ";L" NOTIF ";L" ACT ";)Z");
+     if (!init) {
+         tl_log_line("pvz2: Native_GameAppInitialize is not registered");
+         return false;
+     }
+-    unsigned char ok = init(tl_jni_env(), P.gameapp, P.view, P.http, P.cloud, P.playc, P.playa, P.playl, P.notif);
++    unsigned char ok = init(tl_jni_env(), P.gameapp, P.view, P.http, P.cloud, P.playc, P.playa, P.playl, P.notif, P.activity);
+     tl_log_line("pvz2: Native_GameAppInitialize -> %d", (int)ok);
++    if (!ok) return false;
+ 
+     typedef void (*v_fn)(void *, void *);
+     typedef void (*s_fn)(void *, void *, void *);
+--- a/runtime/win/husk-tl-aot-win.c
++++ b/runtime/win/husk-tl-aot-win.c
+@@ -20,8 +20,11 @@
+ void *tl_aot_base(const char *so_name) { tl_lib *L = tl_ld_find_lib(so_name); return L ? tl_ld_lib_base(L) : NULL; }
+ static void *at(const char *so_name, uint64_t vaddr)
+ {
+-    tl_lib *L = tl_ld_find_lib(so_name ? so_name : "libPVZ2.so");
+-    return L ? (uint8_t *)tl_ld_lib_base(L) + vaddr : NULL;
++    /* Reflourished's numeric offsets do not identify SHUTTLE functions.
++     * The window accepts ordinary touch input and uses registered JNI calls. */
++    (void)so_name;
++    (void)vaddr;
++    return NULL;
+ }
+ void *tl_aot_guest_code_ptr(const char *so_name, uint64_t v) { return at(so_name, v); }
+ void *tl_aot_guest_code_ptr_any(uint64_t v) { return at(NULL, v); }

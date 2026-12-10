@@ -1,0 +1,38 @@
+--- a/runtime/win/x64/husk-tl-x64.c
++++ b/runtime/win/x64/husk-tl-x64.c
+@@ -709,6 +709,22 @@
+     }
+ }
+ 
++/* Log translated call sites while the guest's exception stack still exists. */
++void shuttle_log_guest_stack(void)
++{
++    if (!t_th) return;
++    uintptr_t fp = t_th->cpu.x[29];
++    uintptr_t lo = (uintptr_t)t_th->stack_lo, hi = (uintptr_t)t_th->stack_hi;
++    for (int depth = 0; depth < 50 && fp >= lo && fp <= hi - 16 && !(fp & 7); depth++) {
++        const uint64_t *frame = (const uint64_t *)fp;
++        tl_lib *lib = tl_ld_lib_of((void *)(uintptr_t)frame[1]);
++        if (lib) tl_log_line("shuttle: guest frame %d %s+%#llx", depth, tl_ld_lib_name(lib),
++            (unsigned long long)(frame[1] - (uintptr_t)tl_ld_lib_base(lib)));
++        if (frame[0] <= fp) break;
++        fp = frame[0];
++    }
++}
++
+ CPU *tl_x64_cpu(void)
+ {
+     if (t_th) return &t_th->cpu;
+--- a/runtime/win/husk-tl-bionic-win.c
++++ b/runtime/win/husk-tl-bionic-win.c
+@@ -359,6 +359,10 @@
+ static void b_abort(void)
+ {
+     tl_log_line("bionic: the game called abort()");
++#if defined(__x86_64__)
++    extern void shuttle_log_guest_stack(void);
++    shuttle_log_guest_stack();
++#endif
+     if (tl_guest_exit_hook) tl_guest_exit_hook(134);
+     TerminateProcess(GetCurrentProcess(), 134);
+ }

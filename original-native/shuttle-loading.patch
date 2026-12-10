@@ -1,0 +1,57 @@
+--- a/runtime/win/husk-tl-bionic-win-str.c
++++ b/runtime/win/husk-tl-bionic-win-str.c
+@@ -536,7 +536,40 @@
+     *c = cos(x);
+ }
+ 
++static char *shuttle_strncpy_chk2(char *dst, const char *src, size_t count, size_t dst_size, size_t src_size)
++{
++    if (count > dst_size) abort();
++    if (count > src_size && !memchr(src, 0, src_size)) abort();
++    return strncpy(dst, src, count);
++}
++
++static char *shuttle_strncpy_chk(char *dst, const char *src, size_t count, size_t capacity)
++{
++    return shuttle_strncpy_chk2(dst, src, count, capacity, SIZE_MAX);
++}
++
++static char *shuttle_strncat_chk(char *dst, const char *src, size_t count, size_t capacity)
++{
++    size_t used = strnlen(dst, capacity);
++    size_t added = strnlen(src, count);
++    if (used == capacity || added >= capacity - used) abort();
++    memcpy(dst + used, src, added);
++    dst[used + added] = 0;
++    return dst;
++}
++
++static int shuttle_log_vprint(int priority, const char *tag, const char *fmt, tl_va_list *ap)
++{
++    char text[1024];
++    int n = b_vsnprintf(text, sizeof(text), fmt, ap);
++    tl_log_line("android[%d/%s]: %s", priority, tag ? tag : "", text);
++    return n;
++}
++
+ const tl_bionic_entry tl_tab_win_str[] = {
++    TL_WRAP("__strncpy_chk2", shuttle_strncpy_chk2), TL_WRAP("__strncpy_chk", shuttle_strncpy_chk),
++    TL_WRAP("__strncat_chk", shuttle_strncat_chk), TL_WRAP("exp2f", exp2f),
++    TL_WRAP("__android_log_vprint", shuttle_log_vprint),
+     TL_WRAP("__memcpy_chk", shuttle_memcpy_chk), TL_WRAP("__strcpy_chk", shuttle_strcpy_chk),
+     TL_WRAP("__strchr_chk", shuttle_strchr_chk), TL_WRAP("__vsprintf_chk", shuttle_vsprintf_chk),
+     TL_WRAP("expf", expf), TL_WRAP("sincos", shuttle_sincos),
+--- a/runtime/win/x64/sigs-tables.inc
++++ b/runtime/win/x64/sigs-tables.inc
+@@ -10,6 +10,11 @@
+ { "__fwrite_chk", "llllll" },
+ { "expf", "ff" },
+ { "sincos", "vdll" },
++{ "__strncpy_chk2", "llllll" },
++{ "__strncpy_chk", "lllll" },
++{ "__strncat_chk", "lllll" },
++{ "exp2f", "ff" },
++{ "__android_log_vprint", "iilll" },
+ { "SL_IID_3DLOCATION", "*" },
+ { "SL_IID_ANDROIDACOUSTICECHOCANCELLATION", "*" },
+ { "SL_IID_ANDROIDACOUSTICECHOCANCELLATION2", "*" },

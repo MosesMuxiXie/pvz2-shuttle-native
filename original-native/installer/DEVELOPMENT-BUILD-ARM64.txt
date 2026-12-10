@@ -1,0 +1,12 @@
+PvZ 2 SHUTTLE 26.10.1 for Windows 10 and 11 on ARM64
+
+This development package contains the Windows ARM64 host, launcher, graphics
+libraries and original consent form renderer. The game uses the original APK,
+main.460 OBB and 460.11 update core. Installation includes the ARM64 offline
+WebView2 Runtime installer. Launch the game from the Start menu.
+
+The ARM64 payload has been checked during packaging. Gameplay and installation
+on a Windows ARM64 device still require testing. The host writes its startup
+log and game-data folder under the installation directory. Uninstall retains
+generated game configuration and saves. Reinstall to the same folder to reuse
+them.

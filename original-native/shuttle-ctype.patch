@@ -1,0 +1,50 @@
+--- a/runtime/win/husk-tl-bionic-win-str.c
++++ b/runtime/win/husk-tl-bionic-win-str.c
+@@ -82,6 +82,29 @@
+ static int b_isxdigit_l(int c, void *l) { (void)l; return isxdigit(c); }
+ static int b_tolower_l(int c, void *l) { (void)l; return tolower(c); }
+ static int b_toupper_l(int c, void *l) { (void)l; return toupper(c); }
++/* Bionic exports a pointer. Element zero is the EOF slot and c + 1
++ * indexes an unsigned byte in the C locale. */
++static unsigned char shuttle_ctype[257];
++static const unsigned char *shuttle_ctype_pointer = shuttle_ctype;
++
++__attribute__((constructor)) static void shuttle_init_ctype(void)
++{
++    enum { upper = 1, lower = 2, digit = 4, space = 8, punct = 16,
++           control = 32, hex_letter = 64, blank = 128 };
++    for (int c = 0; c < 128; ++c) {
++        unsigned char flags = 0;
++        if (c < 32 || c == 127) flags |= control;
++        if (c == ' ' || (c >= 9 && c <= 13)) flags |= space;
++        if (c == ' ') flags |= blank;
++        if (c >= '0' && c <= '9') flags |= digit;
++        if (c >= 'A' && c <= 'Z') flags |= upper;
++        if (c >= 'a' && c <= 'z') flags |= lower;
++        if ((c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f')) flags |= hex_letter;
++        if (c > ' ' && c < 127 && !flags) flags |= punct;
++        shuttle_ctype[c + 1] = flags;
++    }
++}
++
+ static size_t b___ctype_get_mb_cur_max(void) { return 1; }
+ 
+ /* ---------------------------------------------------- wide characters */
+@@ -589,6 +612,7 @@
+     TL_WRAP("isspace", isspace), TL_WRAP("isxdigit", isxdigit), TL_WRAP("tolower", tolower), TL_WRAP("toupper", toupper),
+     TL_WRAP("isupper_l", b_isupper_l), TL_WRAP("islower_l", b_islower_l), TL_WRAP("isdigit_l", b_isdigit_l),
+     TL_WRAP("isxdigit_l", b_isxdigit_l), TL_WRAP("tolower_l", b_tolower_l), TL_WRAP("toupper_l", b_toupper_l),
++    TL_DATA("_ctype_", &shuttle_ctype_pointer),
+     TL_WRAP("__ctype_get_mb_cur_max", b___ctype_get_mb_cur_max),
+     TL_WRAP("iswalnum", b_iswalnum), TL_WRAP("iswalpha", b_iswalpha), TL_WRAP("iswspace", b_iswspace),
+     TL_WRAP("iswalpha_l", b_iswalpha_l), TL_WRAP("iswblank_l", b_iswblank_l), TL_WRAP("iswcntrl_l", b_iswcntrl_l),
+--- a/runtime/win/x64/sigs-tables.inc
++++ b/runtime/win/x64/sigs-tables.inc
+@@ -725,6 +725,7 @@
+ { "tcsetattr", "iil" },
+ { "time", "ll" },
+ { "timegm", "ll" },
++{ "_ctype_", "*" },
+ { "timezone", "*" },
+ { "tolower", "ii" },
+ { "tolower_l", "iil" },

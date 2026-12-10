@@ -1,0 +1,27 @@
+PvZ 2 SHUTTLE Original Native 26.10.1
+Windows x64 development build
+
+This package is for local development testing. The Windows development host
+displayed the original consent form and main menu. Software decoding of ASTC
+textures fixes the black main menu seen in earlier builds. A separate Windows QA host using the same ANGLE libraries restored a saved
+tutorial and completed the first three days. Later worlds, special modes,
+and visual parity with Android are still under test.
+
+Use the Start menu shortcut to launch the game. The first start translates
+the game code and can take several minutes. Startup output is written to
+shuttle-startup.log in the installation folder.
+
+If this PC needs a compatible WebView2 Runtime, Setup uses the bundled offline
+WebView2 Runtime installer.
+
+The install folder holds the program, the 26.10.1 APK, the main.460 OBB,
+the shuttle-core-460.11.so candidate beside shuttle.apk, and the writable
+game-data folder. The candidate has SHA-256
+0083d72b1fde41f284a5c42ef3a86ac2c5f1f6820d544df5f340729de05b0c19. A Windows
+QA host using it entered Night 2 combat. The APK, OBB and updated core each match the SHA-256 of the corresponding
+file on the reference Android test instance. Live game content requests returned
+errors or an HTML homepage. Online level packs and full parity remain unverified. The earlier 451.0 core crashed while loading a later level.
+
+The uninstaller removes the installed files, startup log, translation cache
+and consent form cache. Generated game configuration and save files in
+game-data are retained. Reinstall in the same folder to reuse them.

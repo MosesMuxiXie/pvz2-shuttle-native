@@ -1,0 +1,59 @@
+--- a/runtime/src/translation-layer-next/husk-tl-ld.c
++++ b/runtime/src/translation-layer-next/husk-tl-ld.c
+@@ -222,8 +222,34 @@
+     return false;
+ }
+ 
++/* Android's launcher installs the updated SHUTTLE core separately from the APK.
++ * Keep its original linker name for dependencies and translated code ranges. */
++static bool fetch_shuttle_core(uint8_t **out, size_t *len)
++{
++    const char *apk = tl_ld_main_apk();
++    if (!apk) return false;
++    const char *base = apk;
++    for (const char *p = apk; *p; ++p)
++        if (*p == '/' || *p == '\\') base = p + 1;
++    char path[1200];
++    int n = snprintf(path, sizeof(path), "%.*sshuttle-core-460.11.so", (int)(base-apk), apk);
++    if (n < 0 || (size_t)n >= sizeof(path)) return false;
++    FILE *f = fopen(path, "rb");
++    if (!f) { tl_log_line("shuttle: cannot open %s", path); return false; }
++    size_t size = 5317824;
++    uint8_t *data = malloc(size);
++    bool ok = data && fread(data, 1, size, f) == size && fgetc(f) == EOF && !ferror(f);
++    fclose(f);
++    if (!ok) { free(data); tl_log_line("shuttle: incomplete 460.11 core"); return false; }
++    *out = data;
++    *len = size;
++    tl_log_line("shuttle: using 460.11 core from %s", path);
++    return true;
++}
++
+ static bool fetch_from_apks(const char *name, uint8_t **out, size_t *len)
+ {
++    if (!strcmp(name, "libczProject.so")) return fetch_shuttle_core(out, len);
+     char path[160];
+     snprintf(path, sizeof(path), "lib/arm64-v8a/%s", name);
+     for (int i = 0; i < G.napks; i++) {
+--- a/runtime/win/husk-tl-bionic-win-str.c
++++ b/runtime/win/husk-tl-bionic-win-str.c
+@@ -596,6 +596,7 @@
+     TL_WRAP("__android_log_vprint", shuttle_log_vprint),
+     TL_WRAP("__memcpy_chk", shuttle_memcpy_chk), TL_WRAP("__strcpy_chk", shuttle_strcpy_chk),
+     TL_WRAP("__strchr_chk", shuttle_strchr_chk), TL_WRAP("__vsprintf_chk", shuttle_vsprintf_chk),
++    TL_WRAP("hypot", hypot), TL_WRAP("nextafterf", nextafterf), TL_WRAP("remainder", remainder),
+     TL_WRAP("expf", expf), TL_WRAP("sincos", shuttle_sincos),
+     TL_WRAP("malloc", b_malloc), TL_WRAP("calloc", b_calloc), TL_WRAP("realloc", b_realloc), TL_WRAP("free", b_free),
+     TL_WRAP("posix_memalign", b_posix_memalign), TL_WRAP("memalign", b_memalign), TL_WRAP("strdup", b_strdup),
+--- a/runtime/win/x64/sigs-tables.inc
++++ b/runtime/win/x64/sigs-tables.inc
+@@ -9,6 +9,9 @@
+ { "__vsprintf_chk", "ililll" },
+ { "__fread_chk", "llllll" },
+ { "__fwrite_chk", "llllll" },
++{ "hypot", "ddd" },
++{ "remainder", "ddd" },
++{ "nextafterf", "fff" },
+ { "expf", "ff" },
+ { "sincos", "vdll" },
+ { "__strncpy_chk2", "llllll" },

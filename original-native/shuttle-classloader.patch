@@ -1,0 +1,38 @@
+--- a/runtime/src/translation-layer-next/husk-tl-jni.c
++++ b/runtime/src/translation-layer-next/husk-tl-jni.c
+@@ -224,6 +224,14 @@
+ }
+ 
+ /* Whether Husk's C side implements anything of the class: a method in an HLE table, or natives registered on it. */
++bool tl_jni_has_class(const char *name)
++{
++    pthread_mutex_lock(&g_lock);
++    bool found = find_class_locked(name) != NULL;
++    pthread_mutex_unlock(&g_lock);
++    return found;
++}
++
+ bool tl_jni_class_known(const tl_jclass *c)
+ {
+     if (!c) return false;
+--- a/runtime/src/translation-layer-next/husk-tl-jni.h
++++ b/runtime/src/translation-layer-next/husk-tl-jni.h
+@@ -76,6 +76,7 @@
+ const char *tl_jni_class_name(const jobj *o);                 /* "java/lang/String", or "?" */
+ jobj *tl_jni_class_object(const char *name);                  /* the java.lang.Class object, as a jclass */
+ void tl_jni_register_hle(const tl_jhle *table);               /* NULL-terminated by cls == NULL */
++bool tl_jni_has_class(const char *name);
+ bool tl_jni_class_known(const tl_jclass *c);                  /* an HLE method or registered natives for it */
+ 
+ void *tl_jni_vm(void);
+--- a/runtime/src/translation-layer-next/husk-tl-jni-gms.c
++++ b/runtime/src/translation-layer-next/husk-tl-jni-gms.c
+@@ -301,7 +301,7 @@
+                   || !strncmp(name, "dalvik/", 7) || !strncmp(name, "org/json/", 9);
+     bool ours = false;
+     for (size_t i = 0; i < sizeof(k_classes) / sizeof(k_classes[0]); i++) if (!strcmp(k_classes[i].name, name)) ours = true;
+-    if (name[0] && (framework || ours || tl_jni_class_known(tl_jni_class(name)) || tl_dexidx_has_class(name))) { c->ret = vl(tl_jni_class_object(name)); return; }
++    if (name[0] && (framework || ours || tl_jni_has_class(name) || tl_dexidx_has_class(name))) { c->ret = vl(tl_jni_class_object(name)); return; }
+     tl_jni_throw("java/lang/ClassNotFoundException", name);
+     c->ret = vl(NULL);
+ }

@@ -1,0 +1,19 @@
+--- a/runtime/src/translation-layer-next/husk-tl-pvz2.c
++++ b/runtime/src/translation-layer-next/husk-tl-pvz2.c
+@@ -2038,6 +2038,8 @@
+     M("com/popcap/SexyAppFramework/CrashlyticsNonFatalErrorLogger", "LogNonFatalError", J_nonfatal_error),
+     /* The Activity: the OBB path is the one that matters (it is how the RSB is
+      * found), the rest are the expansion-file questions answered as "present". */
++    M(VIEW, "GetActivity", J_context),
++    M(ACT, "instance", J_context),
+     M(ACT, "FrameworkInfo_SysGetMainExpansionFilePath", J_obb_path),
+     M(ACT2, "FrameworkInfo_SysGetMainExpansionFilePath", J_obb_path),
+     M(ACT, "expansionFileDelivered", J_true), M(ACT2, "expansionFileDelivered", J_true),
+@@ -2676,6 +2678,7 @@
+      * the view for View/SurfaceView ones. */
+     tl_jni_declare(ACT, "android/app/Activity");
+     tl_jni_declare(ACT2, ACT);
++    tl_jni_declare("csdk/gluads/GluAdsNativeBridge", "java/lang/Object");
+     tl_jni_declare("com/popcap/PvZ2/PvZ2DownloaderService", "android/app/Service");
+     tl_jni_declare(APP, "java/lang/Object");
+     tl_jni_declare(VIEW, "android/view/SurfaceView");

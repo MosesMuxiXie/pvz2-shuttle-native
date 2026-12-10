@@ -1,0 +1,289 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * Development host for the SHUTTLE JNI and display bring-up.
+ */
+#include <windows.h>
+#include <windowsx.h>
+#include <objbase.h>
+#include <stdio.h>
+#include "consent-host.h"
+#include "husk-tl-pvz2.h"
+#include "husk-tl-jni.h"
+#include "husk-tl-xmem.h"
+#if defined(__x86_64__)
+#include "husk-tl-x64.h"
+#endif
+
+void tl_win_install_crash_handler(void);
+void tl_audio_install(void);
+
+static tl_ga_config config;
+static HWND window;
+static int ready;
+static int touch_down;
+static int app_active = 1;
+static int window_minimized;
+static int guest_in_background;
+static WCHAR pending_high_surrogate;
+static float last_touch_x;
+static float last_touch_y;
+static HANDLE game_worker;
+static int close_pending;
+
+static DWORD WINAPI start_game(void *unused)
+{
+    (void)unused;
+    tl_audio_install();
+    int ok = tl_pvz2_start(&config) && tl_pvz2_run();
+    PostMessageW(window, WM_APP, ok, 0);
+    return 0;
+}
+
+static void send_codepoint(UINT32 codepoint)
+{
+    WCHAR text[2];
+    int length = 1;
+    if (codepoint <= 0xffff) {
+        text[0] = (WCHAR)codepoint;
+    } else {
+        codepoint -= 0x10000;
+        text[0] = (WCHAR)(0xd800 + (codepoint >> 10));
+        text[1] = (WCHAR)(0xdc00 + (codepoint & 0x3ff));
+        length = 2;
+    }
+    char utf8[5];
+    int bytes = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text, length,
+                                    utf8, sizeof(utf8) - 1, NULL, NULL);
+    if (!bytes) return;
+    utf8[bytes] = '\0';
+    tl_pvz2_text_action(0, utf8);
+}
+
+static void send_text_unit(WCHAR input)
+{
+    if (input >= 0xD800 && input <= 0xDBFF) {
+        pending_high_surrogate = input;
+        return;
+    }
+    if (input >= 0xDC00 && input <= 0xDFFF) {
+        if (pending_high_surrogate) {
+            UINT32 codepoint = 0x10000 +
+                (((UINT32)pending_high_surrogate - 0xD800) << 10) + input - 0xDC00;
+            pending_high_surrogate = 0;
+            send_codepoint(codepoint);
+        }
+        return;
+    }
+
+    if (pending_high_surrogate) {
+        pending_high_surrogate = 0;
+        send_codepoint(0xfffd);
+    }
+    send_codepoint(input);
+}
+
+static void dismiss_text_input(void)
+{
+    pending_high_surrogate = 0;
+    if (ready && tl_pvz2_keyboard_showing()) tl_pvz2_keyboard_dismissed();
+}
+
+static void send_touch(int phase, LPARAM position)
+{
+    if (!ready) return;
+    last_touch_x = (float)GET_X_LPARAM(position);
+    last_touch_y = (float)GET_Y_LPARAM(position);
+    tl_pvz2_touch(phase, 0, last_touch_x, last_touch_y);
+}
+
+static void cancel_touch(void)
+{
+    if (!touch_down) return;
+    touch_down = 0;
+    if (ready) tl_pvz2_touch(4, 0, last_touch_x, last_touch_y);
+}
+
+static void cancel_input(HWND hwnd)
+{
+    cancel_touch();
+    if (GetCapture() == hwnd) ReleaseCapture();
+    dismiss_text_input();
+}
+
+static void update_lifecycle(void)
+{
+    int background = !app_active || window_minimized;
+    if (!ready || background == guest_in_background) return;
+    guest_in_background = background;
+    if (background) tl_pvz2_lifecycle_background();
+    else tl_pvz2_lifecycle_foreground();
+}
+
+static LRESULT CALLBACK handle(HWND hwnd, UINT msg, WPARAM w, LPARAM l)
+{
+    switch (msg) {
+    case SHUTTLE_WM_CONSENT_REQUEST:
+        cancel_input(hwnd);
+        shuttle_consent_dispatch();
+        return 0;
+    case WM_APP:
+        if (!w) { PostQuitMessage(1); return 0; }
+        ready = 1;
+        if (close_pending) PostMessageW(hwnd, WM_CLOSE, 0, 0);
+        else update_lifecycle();
+        return 0;
+    case WM_KEYDOWN:
+        if (shuttle_consent_visible()) break;
+        if (ready && w == VK_ESCAPE) {
+            if (l & (1L << 30)) return 0; /* One Back action for each press. */
+            if (tl_pvz2_keyboard_showing()) dismiss_text_input();
+            else tl_pvz2_request_escape();
+            return 0;
+        }
+        break;
+    case WM_CHAR: /* DefWindowProcW also routes committed WM_IME_CHAR here. */
+        if (!ready || shuttle_consent_visible() || !tl_pvz2_keyboard_showing()) {
+            pending_high_surrogate = 0;
+            return 0;
+        }
+        if (w == '\b') {
+            pending_high_surrogate = 0;
+            tl_pvz2_text_action(3, "");
+            return 0;
+        }
+        if (w == '\r') {
+            dismiss_text_input();
+            tl_pvz2_key(66, 1);
+            tl_pvz2_key(66, 0);
+            return 0;
+        }
+        if (w >= 0x20 && w != 0x7f && w <= 0xffff) send_text_unit((WCHAR)w);
+        return 0;
+    case WM_UNICHAR:
+        if (w == UNICODE_NOCHAR) return TRUE;
+        if (!ready || shuttle_consent_visible() || !tl_pvz2_keyboard_showing() || w < 0x20 ||
+            w == 0x7f || w > 0x10ffff ||
+            (w >= 0xd800 && w <= 0xdfff)) return 0;
+        pending_high_surrogate = 0;
+        send_codepoint((UINT32)w);
+        return 0;
+    case WM_LBUTTONDOWN:
+        if (ready && !touch_down && !shuttle_consent_visible()) {
+            dismiss_text_input();
+            SetCapture(hwnd);
+            touch_down = 1;
+            send_touch(0, l);
+        }
+        return 0;
+    case WM_MOUSEMOVE:
+        if (ready && touch_down && GetCapture() == hwnd)
+            send_touch(1, l);
+        return 0;
+    case WM_LBUTTONUP:
+        if (touch_down) {
+            touch_down = 0;
+            send_touch(3, l);
+            if (GetCapture() == hwnd) ReleaseCapture();
+        }
+        return 0;
+    case WM_CANCELMODE:
+        cancel_touch();
+        if (GetCapture() == hwnd) ReleaseCapture();
+        break;
+    case WM_CAPTURECHANGED:
+        cancel_touch();
+        return 0;
+    case WM_ACTIVATEAPP:
+        app_active = w != 0;
+        if (!app_active) cancel_input(hwnd);
+        update_lifecycle();
+        return 0;
+    case WM_SIZE:
+        window_minimized = w == SIZE_MINIMIZED;
+        if (window_minimized) cancel_input(hwnd);
+        update_lifecycle();
+        shuttle_consent_fit();
+        break;
+    case WM_MOVE:
+        shuttle_consent_fit();
+        break;
+    case WM_KILLFOCUS:
+        cancel_input(hwnd);
+        return 0;
+    case WM_CLOSE:
+        shuttle_consent_detach();
+        if (!ready && game_worker) {
+            close_pending = 1;
+            return 0;
+        }
+        app_active = 0;
+        cancel_input(hwnd);
+        update_lifecycle();
+        DestroyWindow(hwnd);
+        return 0;
+    case WM_DESTROY:
+        shuttle_consent_detach();
+        PostQuitMessage(0);
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, w, l);
+}
+
+int main(int argc, char **argv)
+{
+    if (argc != 5) {
+        fprintf(stderr, "usage: shuttle-window <APK> <data dir> <EGL dll> <GLESv2 dll>\n");
+        return 2;
+    }
+    /* ANGLE, Win32 input and the embedded form share physical client pixels. */
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    setvbuf(stdout, NULL, _IONBF, 0);
+    tl_win_install_crash_handler();
+    const char *jni_trace = getenv("SHUTTLE_JNI_TRACE");
+    if (jni_trace) tl_jni_set_trace(atoi(jni_trace));
+    char error[320] = "";
+    int runtime_ready = tl_xmem_open((size_t)1536 << 20, error, sizeof error);
+#if defined(__x86_64__)
+    if (runtime_ready) runtime_ready = tl_x64_open(error, sizeof error);
+#endif
+    if (!runtime_ready) {
+        fprintf(stderr, "Cannot initialize the game code runtime: %s\n", error);
+        return 1;
+    }
+    HINSTANCE instance = GetModuleHandleW(NULL);
+    WNDCLASSW cls = {.hInstance = instance, .lpszClassName = L"ShuttleNative26",
+                     .lpfnWndProc = handle, .hCursor = LoadCursor(NULL, IDC_ARROW)};
+    if (!RegisterClassW(&cls)) return 1;
+    DWORD style = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+    RECT rect = {0, 0, 1280, 720};
+    if (!AdjustWindowRectExForDpi(&rect, style, FALSE, 0, GetDpiForSystem())) return 1;
+    window = CreateWindowW(cls.lpszClassName, L"PvZ 2 SHUTTLE 26.10.1", style,
+                           CW_USEDEFAULT, CW_USEDEFAULT, rect.right - rect.left,
+                           rect.bottom - rect.top, NULL, NULL, instance, NULL);
+    if (!window) return 1;
+    config = (tl_ga_config){.apk_path = argv[1], .data_dir = argv[2],
+        .package_name = "com.ea.game.pvz2_shu", .width = 1280, .height = 720,
+        .metal_layer = window, .angle_egl = argv[3], .angle_gles = argv[4]};
+    config.frame_dir = getenv("SHUTTLE_FRAME_DIR");
+    config.frame_every = 30;
+    HRESULT sta = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    if (SUCCEEDED(sta)) shuttle_consent_attach(window);
+    ShowWindow(window, SW_SHOWNOACTIVATE);
+    game_worker = CreateThread(NULL, 0, start_game, NULL, 0, NULL);
+    if (!game_worker) {
+        DestroyWindow(window);
+        if (SUCCEEDED(sta)) CoUninitialize();
+        return 1;
+    }
+    MSG message;
+    int status;
+    while ((status = GetMessageW(&message, NULL, 0, 0)) > 0) {
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+    if (IsWindow(window)) DestroyWindow(window);
+    WaitForSingleObject(game_worker, INFINITE);
+    CloseHandle(game_worker);
+    game_worker = NULL;
+    if (SUCCEEDED(sta)) CoUninitialize();
+    return status < 0 ? 1 : (int)message.wParam;
+}

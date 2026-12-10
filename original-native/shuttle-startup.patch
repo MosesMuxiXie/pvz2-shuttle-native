@@ -1,0 +1,23 @@
+--- a/runtime/win/husk-tl-bionic-win.c
++++ b/runtime/win/husk-tl-bionic-win.c
+@@ -530,8 +530,8 @@
+ uint64_t tl_bionic_getauxval(uint64_t type)
+ {
+     switch (type) {
+-    case 16: return 0xEFFFFBull;
+-    case 26: return 0x2;
++    case 16: return 3; /* Armv8.0 FP and ASIMD: the x64 translation target. */
++    case 26: return 0;
+     case 6: return 4096;
+     case 17: return 100;   /* AT_CLKTCK */
+     default: return 0;
+--- a/runtime/src/translation-layer-next/husk-tl-pvz2.c
++++ b/runtime/src/translation-layer-next/husk-tl-pvz2.c
+@@ -2676,6 +2676,7 @@
+      * the view for View/SurfaceView ones. */
+     tl_jni_declare(ACT, "android/app/Activity");
+     tl_jni_declare(ACT2, ACT);
++    tl_jni_declare("com/popcap/PvZ2/PvZ2DownloaderService", "android/app/Service");
+     tl_jni_declare(APP, "java/lang/Object");
+     tl_jni_declare(VIEW, "android/view/SurfaceView");
+     tl_jni_declare("android/view/SurfaceHolder", "java/lang/Object");

@@ -1,0 +1,38 @@
+Original Native Windows development build
+
+The x64 host and launcher are distributed under the GNU General Public License
+version 3. The host uses Reflourished-Darwin under GPL-2.0-or-later and the
+ScarletNX recompiler under GPL-3.0. See the license files in this directory.
+
+The host build and its SHUTTLE patches are in original-native alongside this
+installer project. build-probe.sh and build-window.sh record how it is built
+from Reflourished-Darwin commit 9e78183476ededd1f14e5ae83b96f906c4d1052f
+and ScarletNX commit f5c2fa84d52f75744739c3ad8edef79217f5a42c.
+https://github.com/oenderg/Reflourished-Darwin
+https://github.com/scarletnx/ScarletNX
+
+The host statically links the ASTC decoder from texture2ddecoder 1.0.6,
+which credits Perfare's AssetStudio and Ishotihadus's mikunyan ASTC decoder.
+This code includes the FP16 conversion routines from Maratyszcza/FP16 and
+the endianness header derived from jtbr's work. The MIT license texts and
+copyright notices are in texture2ddecoder-notices.txt. build-textures.sh
+records the exact source archive and SHA-256 used to build the decoder.
+https://pypi.org/project/texture2ddecoder/1.0.6/
+
+ANGLE libEGL.dll and libGLESv2.dll use the ANGLE BSD license. The x64 build
+is from the November 8, 2026 release of mmozeiko/build-angle. Its ANGLE
+revision is 97d96dab705cf5b856885d42d736e2cd1881a63e.
+https://github.com/mmozeiko/build-angle/releases/tag/2026-11-08
+https://github.com/google/angle/tree/97d96dab705cf5b856885d42d736e2cd1881a63e
+
+The consent form DLL uses Microsoft's statically linked WebView2Loader.
+The WebView2 SDK license and notices are included in this directory. Setup
+includes Microsoft's Evergreen Standalone Installer for the WebView2 Runtime.
+https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution
+
+The MSYS2 runtime DLLs are from the CLANG64 build environment. Their package
+licenses are in the matching subdirectories. MSYS2 provides their source packages.
+https://packages.msys2.org
+
+The game APK and OBB are supplied locally by the person building the installer.
+They retain their applicable terms.

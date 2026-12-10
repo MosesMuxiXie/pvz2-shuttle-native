@@ -1,0 +1,13 @@
+--- a/runtime/win/husk-tl-bionic-win.c
++++ b/runtime/win/husk-tl-bionic-win.c
+@@ -310,8 +310,9 @@
+ bool tl_bionic_is_system_lib(const char *soname)
+ {
++    /* AAudio is unavailable here. Let SHUTTLE fall back to OpenSL ES when dlopen fails. */
+     static const char *const sys[] = {
+         "libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so", "libEGL.so", "libGLESv1_CM.so",
+-        "libGLESv2.so", "libGLESv3.so", "libz.so", "libmediandk.so", "libOpenSLES.so", "libaaudio.so",
++        "libGLESv2.so", "libGLESv3.so", "libz.so", "libmediandk.so", "libOpenSLES.so",
+         "libvulkan.so", "libnativewindow.so", "libjnigraphics.so", "libstdc++.so", NULL };
+     for (int i = 0; sys[i]; i++) if (!strcmp(sys[i], soname)) return true;
+     return false;

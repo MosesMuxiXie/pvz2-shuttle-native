@@ -1,0 +1,40 @@
+--- a/runtime/win/husk-tl-bionic-win-thread.c
++++ b/runtime/win/husk-tl-bionic-win-thread.c
+@@ -193,11 +193,20 @@
+ }
+ 
+ typedef struct { void *(*fn)(void *); void *arg; } start_ctx;
++/* winpthreads exits with a CRT longjmp. Return to its start wrapper before
++ * it unwinds, because translated game frames have no Windows unwind tables. */
++static _Thread_local sigjmp_buf thread_exit_target;
++static _Thread_local int guest_thread;
++static _Thread_local void *thread_result;
+ static void *thread_start(void *p)
+ {
+     start_ctx c = *(start_ctx *)p;
+     free(p);
+-    return c.fn(c.arg);
++    guest_thread = 1;
++    if (sigsetjmp(thread_exit_target, 0) == 0)
++        thread_result = c.fn(c.arg);
++    guest_thread = 0;
++    return thread_result;
+ }
+ static int b_create(uint64_t *out, const g_attr *ga, void *(*fn)(void *), void *arg)
+ {
+@@ -232,7 +241,14 @@
+     }
+     return 0;
+ }
+-static void b_exit(void *r) { pthread_exit(r); }
++static void b_exit(void *r)
++{
++    if (guest_thread) {
++        thread_result = r;
++        siglongjmp(thread_exit_target, 1);
++    }
++    pthread_exit(r);
++}
+ static int b_getschedparam(uint64_t t, int *policy, g_sched_param *p) { (void)t; *policy = 0; p->sched_priority = 0; return 0; }
+ static int b_setschedparam(uint64_t t, int policy, const g_sched_param *p) { (void)t; (void)policy; (void)p; return 0; }
+ static int b_sched_prio_max(int p) { (void)p; return 99; }

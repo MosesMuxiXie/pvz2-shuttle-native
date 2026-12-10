@@ -1,0 +1,102 @@
+--- a/runtime/src/translation-layer-next/husk-tl-pvz2.c
++++ b/runtime/src/translation-layer-next/husk-tl-pvz2.c
+@@ -2722,7 +2722,7 @@
+     P.playl = tl_jni_new_object(tl_jni_class(PLAYL));
+     P.notif = tl_jni_new_object(tl_jni_class(NOTIF));
+     P.uiev = tl_jni_new_object(tl_jni_class(UIEV));
+-    P.gameapp = tl_jni_new_object(tl_jni_class(APP));
++    P.gameapp = P.activity;
+ 
+     /* Code patching has to be on before libRFLib's initialisers: they hook
+      * engine functions with A64HookFunction, which stores straight into code.
+@@ -2787,7 +2787,7 @@
+     /* Native_GameAppInitialize(view, http, cloud, connect, achievements,
+      * leaderboard, notification) -> boolean. */
+     typedef unsigned char (*init_fn)(void *, void *, void *, void *, void *, void *, void *, void *, void *, void *);
+-    init_fn init = (init_fn)tl_jni_native(APP, "Native_GameAppInitialize",
++    init_fn init = (init_fn)tl_jni_native(ACT, "Native_GameAppInitialize",
+         "(L" VIEW ";L" HTTP ";L" CLOUD ";L" PLAYC ";L" PLAYA ";L" PLAYL ";L" NOTIF ";L" ACT ";)Z");
+     if (!init) {
+         tl_log_line("pvz2: Native_GameAppInitialize is not registered");
+@@ -2823,27 +2823,27 @@
+     tl_log_line("pvz2: observer done");
+ 
+     /* AndroidGameApp.onActivityCreate -> Native_applicationWillFinishLaunching(null). */
+-    s_fn willfinish = (s_fn)tl_jni_native(APP, "Native_applicationWillFinishLaunching", "(Ljava/lang/String;)V");
++    v_fn willfinish = (v_fn)tl_jni_native(ACT, "Native_applicationWillFinishLaunching", "()V");
+     tl_log_line("pvz2: will finish launching");
+-    if (willfinish) willfinish(tl_jni_env(), P.gameapp, str(""));
++    if (willfinish) willfinish(tl_jni_env(), P.activity);
+     tl_log_line("pvz2: will finish done");
+ 
+     /* onActivityStart -> Native_applicationDidFinishLaunching. */
+-    v_fn didfinish = (v_fn)tl_jni_native(APP, "Native_applicationDidFinishLaunching", "()V");
++    v_fn didfinish = (v_fn)tl_jni_native(ACT, "Native_applicationDidFinishLaunching", "()V");
+     tl_log_line("pvz2: did finish launching");
+     if (didfinish) didfinish(tl_jni_env(), P.gameapp);
+     tl_log_line("pvz2: did finish done");
+ 
+     /* onActivityResume -> Native_NotifyAppRunning(true), Native_applicationWillBecomeForeground. */
+-    b_fn running = (b_fn)tl_jni_native(APP, "Native_NotifyAppRunning", "(Z)V");
++    b_fn running = (b_fn)tl_jni_native(ACT, "Native_NotifyAppRunning", "(Z)V");
+     if (running) running(tl_jni_env(), P.gameapp, 1);
+-    v_fn foreground = (v_fn)tl_jni_native(APP, "Native_applicationWillBecomeForeground", "()V");
++    v_fn foreground = (v_fn)tl_jni_native(ACT, "Native_applicationWillBecomeForeground", "()V");
+     if (foreground) foreground(tl_jni_env(), P.gameapp);
+ 
+     /* onSurfaceCreated -> Native_NotifySurfaceChange(true), then focus. */
+-    b_fn surf = (b_fn)tl_jni_native(APP, "Native_NotifySurfaceChange", "(Z)V");
++    b_fn surf = (b_fn)tl_jni_native(ACT, "Native_NotifySurfaceChange", "(Z)V");
+     if (surf) surf(tl_jni_env(), P.gameapp, 1);
+-    v_fn didactive = (v_fn)tl_jni_native(APP, "Native_applicationDidBecomeActive", "()V");
++    v_fn didactive = (v_fn)tl_jni_native(ACT, "Native_applicationDidBecomeActive", "()V");
+     if (didactive) didactive(tl_jni_env(), P.gameapp);
+ 
+     P.started = true;
+@@ -6491,12 +6491,12 @@
+  * what it saves, and when, hangs off these calls. */
+ static void lifecycle_background_now(void)
+ {
+-    lc_b_fn focus = (lc_b_fn)tl_jni_native(APP, "Native_NotifyFocusChange", "(Z)V");
+-    lc_b_fn running = (lc_b_fn)tl_jni_native(APP, "Native_NotifyAppRunning", "(Z)V");
+-    lc_v_fn audio = (lc_v_fn)tl_jni_native(APP, "Native_NotifyAudioLostFocus", "()V");
+-    lc_v_fn resign = (lc_v_fn)tl_jni_native(APP, "Native_applicationWillResignActive", "()V");
+-    lc_v_fn background = (lc_v_fn)tl_jni_native(APP, "Native_applicationDidEnterBackground", "()V");
+-    lc_b_fn surface = (lc_b_fn)tl_jni_native(APP, "Native_NotifySurfaceChange", "(Z)V");
++    lc_b_fn focus = (lc_b_fn)tl_jni_native(ACT, "Native_NotifyFocusChange", "(Z)V");
++    lc_b_fn running = (lc_b_fn)tl_jni_native(ACT, "Native_NotifyAppRunning", "(Z)V");
++    lc_v_fn audio = (lc_v_fn)tl_jni_native(ACT, "Native_NotifyAudioLostFocus", "()V");
++    lc_v_fn resign = (lc_v_fn)tl_jni_native(ACT, "Native_applicationWillResignActive", "()V");
++    lc_v_fn background = (lc_v_fn)tl_jni_native(ACT, "Native_applicationDidEnterBackground", "()V");
++    lc_b_fn surface = (lc_b_fn)tl_jni_native(ACT, "Native_NotifySurfaceChange", "(Z)V");
+ 
+     tl_log_line("pvz2: lifecycle -> background (focus=%p running=%p audio=%p resign=%p background=%p surface=%p)",
+                 (void *)focus, (void *)running, (void *)audio, (void *)resign, (void *)background, (void *)surface);
+@@ -6528,12 +6528,12 @@
+ 
+ static void lifecycle_foreground_now(void)
+ {
+-    lc_b_fn running = (lc_b_fn)tl_jni_native(APP, "Native_NotifyAppRunning", "(Z)V");
+-    lc_v_fn foreground = (lc_v_fn)tl_jni_native(APP, "Native_applicationWillBecomeForeground", "()V");
+-    lc_b_fn focus = (lc_b_fn)tl_jni_native(APP, "Native_NotifyFocusChange", "(Z)V");
+-    lc_v_fn didactive = (lc_v_fn)tl_jni_native(APP, "Native_applicationDidBecomeActive", "()V");
+-    lc_v_fn audio = (lc_v_fn)tl_jni_native(APP, "Native_NotifyAudioGainedFocus", "()V");
+-    lc_b_fn surface = (lc_b_fn)tl_jni_native(APP, "Native_NotifySurfaceChange", "(Z)V");
++    lc_b_fn running = (lc_b_fn)tl_jni_native(ACT, "Native_NotifyAppRunning", "(Z)V");
++    lc_v_fn foreground = (lc_v_fn)tl_jni_native(ACT, "Native_applicationWillBecomeForeground", "()V");
++    lc_b_fn focus = (lc_b_fn)tl_jni_native(ACT, "Native_NotifyFocusChange", "(Z)V");
++    lc_v_fn didactive = (lc_v_fn)tl_jni_native(ACT, "Native_applicationDidBecomeActive", "()V");
++    lc_v_fn audio = (lc_v_fn)tl_jni_native(ACT, "Native_NotifyAudioGainedFocus", "()V");
++    lc_b_fn surface = (lc_b_fn)tl_jni_native(ACT, "Native_NotifySurfaceChange", "(Z)V");
+ 
+     tl_log_line("pvz2: lifecycle -> foreground (running=%p foreground=%p focus=%p didactive=%p audio=%p surface=%p)",
+                 (void *)running, (void *)foreground, (void *)focus, (void *)didactive, (void *)audio, (void *)surface);
+@@ -6765,7 +6765,7 @@
+     /* The same dispatcher the guest's Java uses when the configuration changes:
+      * Native_onOrientationChanged(old, new). */
+     typedef void (*oi_fn)(void *, void *, int, int);
+-    oi_fn changed = (oi_fn)tl_jni_native(APP, "Native_onOrientationChanged", "(II)V");
++    oi_fn changed = (oi_fn)tl_jni_native(ACT, "Native_onOrientationChanged", "(II)V");
+     /* The rotation path (off by default): the guest is given the new
+      * orientation and re-lays out for it. The size pair first (the guest reads
+      * it at app+0x86c and derives its own width from it), then the guest's own

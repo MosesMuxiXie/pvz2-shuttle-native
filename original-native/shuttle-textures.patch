@@ -1,0 +1,24 @@
+--- a/runtime/src/translation-layer-next/husk-tl-egl.c
++++ b/runtime/src/translation-layer-next/husk-tl-egl.c
+@@ -706,6 +706,21 @@
+ static void w_glCompressedTexImage2D(unsigned t, int l, unsigned f, int w, int h, int border, int size, const void *data)
+ {
+     static void (*teximage)(unsigned, int, int, int, int, int, unsigned, unsigned, const void *);
++    /* SHUTTLE uploads ASTC atlases even on D3D11 devices without ASTC. */
++    if ((f >= 0x93b0 && f <= 0x93bd) || (f >= 0x93d0 && f <= 0x93dd)) {
++        extern unsigned char *shuttle_decode_astc(unsigned, int, int, int, const void *);
++        unsigned char *rgba = shuttle_decode_astc(f, w, h, size, data);
++        if (rgba) {
++            if (!teximage) teximage = a_eglGetProcAddress("glTexImage2D");
++            if (teximage) {
++                teximage(t, l, f >= 0x93d0 ? 0x8c43 /* GL_SRGB8_ALPHA8 */ : 0x1908,
++                         w, h, border, 0x1908, 0x1401, rgba);
++                free(rgba);
++                return;
++            }
++            free(rgba);
++        }
++    }
+     if (f != 0x8D64 /* GL_ETC1_RGB8_OES */ || !data || w <= 0 || h <= 0 || etc1_native()) { r_glCompressedTexImage2D(t, l, f, w, h, border, size, data); return; }
+     if (!teximage) teximage = a_eglGetProcAddress("glTexImage2D");
+     int bw = (w + 3) / 4, bh = (h + 3) / 4;

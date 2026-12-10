@@ -1,0 +1,67 @@
+--- a/runtime/win/husk-tl-cdn-win.c
++++ b/runtime/win/husk-tl-cdn-win.c
+@@ -3,10 +3,10 @@
+  * The game's live content on Windows (husk-tl-cdn.m on Darwin).
+  *
+  * A fetch goes to the project's own CDN over WinHTTP, with the same rules as
+- * the Mac client: https to reflourished.ducnguyen.org only, no redirects, 30 s
++ * the Mac client: https to www.pvz2shuttle.cn only, no redirects, 30 s
+  * without data and 60 s in total, the server's Date required. Every allowed URL
+  * is fetched (the content archive, the title screen's news list and its
+- * pictures). Only the content archive, /cdn/1.5.0.main.tar, has a local copy:
++ * pictures). Only the content archive, /main.tar.26.10, has a local copy:
+  * its body must be a complete gzip archive before it replaces that copy, and
+  * when the network fails the saved copy answers, dated now. Any other request
+  * that fails is a plain failure. This is what the Mac client does.
+@@ -24,7 +24,7 @@
+ void tl_log_line(const char *fmt, ...);
+ 
+ #define CDN_LIMIT (64u * 1024u * 1024u)
+-#define CDN_HOST "reflourished.ducnguyen.org"
++#define CDN_HOST "www.pvz2shuttle.cn"
+ 
+ static void slashes(char *p) { for (; *p; p++) if (*p == '\\') *p = '/'; }
+ 
+@@ -152,7 +152,7 @@
+                         (int)uc.dwExtraInfoLength, uc.lpszExtraInfo ? uc.lpszExtraInfo : L"");
+     if (pn <= 0 || pn >= 2048) { snprintf(why, whyn, "path too long"); return NULL; }
+ 
+-    session = WinHttpOpen(L"PvZ2 Reflourished/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
++    session = WinHttpOpen(L"PvZ2 SHUTTLE/26.10.1", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+                           WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+     if (!session) { snprintf(why, whyn, "WinHttpOpen: %lu", GetLastError()); goto done; }
+     WinHttpSetTimeouts(session, 30000, 30000, 30000, 60000);
+@@ -231,6 +231,7 @@
+         if (!got) break;
+         len += got;
+     }
++    if (!_strnicmp(ctype, "text/html", 9)) { snprintf(why, whyn, "expected game content, got HTML"); free(body); goto done; }
+     if (cache && !valid_archive(body, len)) { snprintf(why, whyn, "invalid gzip archive"); free(body); goto done; }
+ 
+     /* Replace the cache atomically: a sibling temporary, then a rename. */
+@@ -272,11 +273,11 @@
+     tl_cdn_response *r = NULL;
+     char why[160] = "";
+     /* The content archive alone has a local copy, as on the Mac: the path must
+-     * be exactly /cdn/1.5.0.main.tar. Everything else is fetched and passed on. */
++     * be exactly /main.tar.26.10. Everything else is fetched and passed on. */
+     const char *path = strchr(j->url + (strncmp(j->url, "https://", 8) ? 0 : 8), '/');
+     size_t path_len = path ? strcspn(path, "?#") : 0;
+-    bool archive = path && path_len == strlen("/cdn/1.5.0.main.tar") &&
+-                   !strncmp(path, "/cdn/1.5.0.main.tar", path_len);
++    bool archive = path && path_len == strlen("/main.tar.26.10") &&
++                   !strncmp(path, "/main.tar.26.10", path_len);
+     const char *cache = archive ? j->cache : NULL;
+     if (tl_cdn_allowed_url(j->url))
+         r = http_fetch(j->url, cache, why, sizeof(why));
+--- a/runtime/src/translation-layer-next/husk-tl-pvz2.c
++++ b/runtime/src/translation-layer-next/husk-tl-pvz2.c
+@@ -1136,7 +1136,7 @@
+         http_complete(token, NULL);
+     } else {
+         const char *path = getenv("TL_PVZ2_MAIN_TAR");
+-        if (!path) { snprintf(local, sizeof local, "%s/No_Backup/1.5.0.main.tar", P.data); path = local; }
++        if (!path) { snprintf(local, sizeof local, "%s/No_Backup/main.tar.26.10", P.data); path = local; }
+         tl_cdn_fetch(url, method, body, length, path, token, http_complete);
+     }
+     free(body);

@@ -1,0 +1,49 @@
+--- a/runtime/src/translation-layer-next/husk-tl-pvz2.c
++++ b/runtime/src/translation-layer-next/husk-tl-pvz2.c
+@@ -2746,7 +2746,7 @@
+      * it runs and kept in the data folder, so only the first start waits for it. That includes the libraries the game
+      * opens later itself (libcrashlytics.so at the surface's creation): loaded now, its dlopen finds them here. */
+     tl_lib *shuttle = load("libczProject.so");
+-    if (!shuttle) return false;
++    if (!shuttle || !load("libcrashlytics.so")) return false;
+     {
+         char cache[1100], err[300];
+         snprintf(cache, sizeof(cache), "%s/translated", P.data);
+--- a/runtime/src/translation-layer-next/husk-tl-jni-gms.c
++++ b/runtime/src/translation-layer-next/husk-tl-jni-gms.c
+@@ -301,7 +301,7 @@
+                   || !strncmp(name, "dalvik/", 7) || !strncmp(name, "org/json/", 9);
+     bool ours = false;
+     for (size_t i = 0; i < sizeof(k_classes) / sizeof(k_classes[0]); i++) if (!strcmp(k_classes[i].name, name)) ours = true;
+-    if (name[0] && (framework || ours || tl_dexidx_has_class(name))) { c->ret = vl(tl_jni_class_object(name)); return; }
++    if (name[0] && (framework || ours || tl_jni_class_known(tl_jni_class(name)) || tl_dexidx_has_class(name))) { c->ret = vl(tl_jni_class_object(name)); return; }
+     tl_jni_throw("java/lang/ClassNotFoundException", name);
+     c->ret = vl(NULL);
+ }
+--- a/runtime/src/translation-layer-next/husk-tl-pvz2.c
++++ b/runtime/src/translation-layer-next/husk-tl-pvz2.c
+@@ -2748,12 +2748,12 @@
+     tl_lib *game = load("libPVZ2.so");
+     if (!cxx || !nimble || !game) return false;
+     GAME_LIB = game;
++    tl_lib *shuttle = load("libczProject.so");
++    if (!shuttle || !load("libcrashlytics.so")) return false;
+ #if defined(__x86_64__)
+     /* x86-64: all the code goes into one translation (calls between the libraries stay inside it), made before any of
+      * it runs and kept in the data folder, so only the first start waits for it. That includes the libraries the game
+      * opens later itself (libcrashlytics.so at the surface's creation): loaded now, its dlopen finds them here. */
+-    tl_lib *shuttle = load("libczProject.so");
+-    if (!shuttle || !load("libcrashlytics.so")) return false;
+     {
+         char cache[1100], err[300];
+         snprintf(cache, sizeof(cache), "%s/translated", P.data);
+@@ -2780,6 +2780,9 @@
+         tl_log_line("shuttle: libczProject startup failed");
+         return false;
+     }
++#if defined(__aarch64__) && defined(_WIN32)
++    tl_xmem_flush(tl_xmem_base(), tl_xmem_used());
++#endif
+     tl_log_line("pvz2: libraries loaded, %zu unresolved imports", tl_ld_unresolved_count());
+ 
+     /* ApplicationLifecycle.onActivityCreate (the Java onCreate's first act)

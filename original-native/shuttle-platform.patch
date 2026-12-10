@@ -1,0 +1,30 @@
+--- a/runtime/src/translation-layer-next/husk-tl-pvz2.c
++++ b/runtime/src/translation-layer-next/husk-tl-pvz2.c
+@@ -772,8 +772,11 @@
+     return id;
+ }
+ 
++static void shuttle_run_timers(void);
++
+ static void J_process_events(tl_jcall *c)
+ {
++    shuttle_run_timers();
+     static int calls;
+     /* The game calls this in a loop until it gets nothing, once a frame. A drain is
+      * one such loop. Each finger gets at most one move a drain, as Android hands the
+@@ -2034,6 +2037,7 @@
+ /* ------------------------------------------------------------------- tables */
+ 
+ #define M(cls, name, fn) { cls, name, NULL, fn }
++#include "shuttle-platform.inc"
+ static const tl_jhle k_hle[] = {
+     M("com/popcap/SexyAppFramework/CrashlyticsNonFatalErrorLogger", "LogNonFatalError", J_nonfatal_error),
+     /* The Activity: the OBB path is the one that matters (it is how the RSB is
+@@ -2678,6 +2682,7 @@
+      * the view for View/SurfaceView ones. */
+     tl_jni_declare(ACT, "android/app/Activity");
+     tl_jni_declare(ACT2, ACT);
++    shuttle_platform_install();
+     tl_jni_declare("csdk/gluads/GluAdsNativeBridge", "java/lang/Object");
+     tl_jni_declare("com/popcap/PvZ2/PvZ2DownloaderService", "android/app/Service");
+     tl_jni_declare(APP, "java/lang/Object");

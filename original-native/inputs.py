@@ -1,0 +1,46 @@
+"""Verify the SHUTTLE build inputs before invoking the native host."""
+import argparse
+import hashlib
+from pathlib import Path
+from zipfile import ZipFile
+
+APK = ("PvZ 2 SHUTTLE v26.10.1.apk", 48005393,
+       "0b7a281f4a61a1c5b98b8e91a6ec237ca687a0aadd16b7057b1cbb0bf5d20adf")
+OBB = ("main.460.com.ea.game.pvz2_shu.obb", 2096463872,
+       "93d92e784e9d8e7ff6d006cec1245ca7305a47462efd0ab727b7bf1e3e1496be")
+GAME = ("lib/arm64-v8a/libPVZ2.so", 42730120,
+        "3529dd6cdd3a3b92187cc8584c42903106f20083a43f6d6311713f43a4cff944")
+
+
+def check_stream(file, name, size, expected_size, expected_digest):
+    if size != expected_size:
+        raise ValueError(f"{name}: size {size}, expected {expected_size}")
+    digest = hashlib.file_digest(file, "sha256").hexdigest()
+    if digest != expected_digest:
+        raise ValueError(f"{name}: SHA-256 {digest}, expected {expected_digest}")
+
+
+def check_file(path, size, digest):
+    with path.open("rb") as file:
+        check_stream(file, path, path.stat().st_size, size, digest)
+
+
+def verify(apk, obb):
+    check_file(apk, *APK[1:])
+    check_file(obb, *OBB[1:])
+    with ZipFile(apk) as archive:
+        info = archive.getinfo(GAME[0])
+        with archive.open(info) as file:
+            check_stream(file, GAME[0], info.file_size, *GAME[1:])
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("apk", type=Path)
+    parser.add_argument("obb", type=Path)
+    args = parser.parse_args()
+    try:
+        verify(args.apk, args.obb)
+    except (ValueError, OSError, KeyError) as exc:
+        parser.exit(1, f"{exc}\n")
+    print("Verified SHUTTLE 26.10.1 APK, OBB and ARM64 game library.")

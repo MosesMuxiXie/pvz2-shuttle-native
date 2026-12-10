@@ -1,0 +1,227 @@
+"""Build the Windows x64 or ARM64 development installer from verified game inputs."""
+import argparse
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+from zipfile import ZipFile
+
+from inputs import OBB, check_file, verify
+
+
+INSTALLER = Path(__file__).resolve().parent
+ROOT = INSTALLER.parent
+UPSTREAM = "Reflourished-Darwin-9e78183476ededd1f14e5ae83b96f906c4d1052f"
+ANGLE_INPUT = {
+    "x64": (6126796, "70c70abca8a3917a5f7d865f4ffa1388b276c9c9d58d156187ba60a7450f75cc"),
+    "arm64": (7329801, "1cba84b7791f9c00a3765705b5078ee26ae7a3eadba4afe7c08f4aa031049aad"),
+}
+ANGLE_REVISION = "97d96dab705cf5b856885d42d736e2cd1881a63e"
+ANGLE_DLLS = ("libEGL.dll", "libGLESv2.dll")
+ANGLE_LICENSE = "LICENSE-ANGLE.txt"
+CONSENT_BUILD = ROOT / "consent-ui"
+# Microsoft.EdgeWebView2Runtime 158.0.4370.61 standalone installers.
+WEBVIEW2_INPUT = {
+    "x64": (294666976, "e5b687c6ac28691e4d367f2f697e702f387cac7d41c3eacb28a81af1661ad81b"),
+    "arm64": (283170568, "631ed85e0ef396812afb4e3f02bf9513ae50b483c1584a2c7ace0cd4230799ff"),
+}
+OBB_DIRECTORY = Path("game-data/sdcard/Android/obb/com.ea.game.pvz2_shu")
+SHUTTLE_CORE = (
+    "shuttle-core-460.11.so",
+    5317824,
+    "0083d72b1fde41f284a5c42ef3a86ac2c5f1f6820d544df5f340729de05b0c19",
+)
+
+# These libraries are part of Windows 10 and 11. The ANGLE backend loads
+# d3d11 and d3dcompiler_47 dynamically from Windows on these systems.
+WINDOWS_DLLS = frozenset({
+    "advapi32.dll", "bcrypt.dll", "comdlg32.dll", "crypt32.dll", "d3d11.dll", "d3dcompiler_47.dll",
+    "dxgi.dll", "gdi32.dll", "kernel32.dll", "ntdll.dll", "ole32.dll", "psapi.dll",
+    "shell32.dll", "shlwapi.dll", "ucrtbase.dll", "user32.dll", "winhttp.dll", "winmm.dll",
+    "ws2_32.dll",
+})
+RUNTIME_LICENSES = {
+    "libc++.dll": "libc++",
+    "libffi-8.dll": "libffi",
+    "libiconv-2.dll": "libiconv",
+    "libllvm-23.dll": "llvm-libs",
+    "libwinpthread-1.dll": "libwinpthread",
+    "libxml2-16.dll": "libxml2",
+    "libzstd.dll": "zstd",
+    "zlib1.dll": "zlib",
+}
+
+
+def coff_info(readobj, path, *options):
+    result = subprocess.run([readobj, *options, path], check=True,
+                            stdout=subprocess.PIPE, encoding="utf-8", errors="replace")
+    return result.stdout
+
+
+def runtime_dependencies(readobj, entry_points, runtime, arch="x64"):
+    """Validate every payload binary and resolve its non-system PE imports recursively."""
+    machine = {"x64": "AMD64", "arm64": "ARM64"}[arch]
+    roots = {path.name.lower(): path for path in entry_points}
+    runtime_files = {path.name.lower(): path for path in runtime.glob("*.dll")}
+    dependencies = {}
+    scanned = set()
+    remaining = list(entry_points)
+    while remaining:
+        binary = remaining.pop()
+        if binary in scanned:
+            continue
+        scanned.add(binary)
+        info = coff_info(readobj, binary, "--file-headers", "--coff-imports")
+        if f"Machine: IMAGE_FILE_MACHINE_{machine} (" not in info:
+            raise ValueError(f"{binary.name}: expected a Windows {arch} binary")
+        for name in re.findall(r"^  Name: ([^\r\n]+\.dll)$", info, re.MULTILINE | re.IGNORECASE):
+            key = name.lower()
+            if key in roots or key in WINDOWS_DLLS or key.startswith(("api-ms-win-", "ext-ms-win-")):
+                continue
+            if key not in runtime_files:
+                raise ValueError(f"{binary.name}: missing runtime DLL {name} in {runtime}")
+            dependencies[key] = runtime_files[key]
+            remaining.append(runtime_files[key])
+    return [dependencies[key] for key in sorted(dependencies)]
+
+
+def stage_angle(cache, stage, arch):
+    archive = cache / f"angle-{arch}-2026-11-08.zip"
+    license_path = cache / ANGLE_LICENSE
+    check_file(archive, *ANGLE_INPUT[arch])
+    check_file(license_path, 1643, "bf4da21bd20bcfb5b60b7ecc67fa864a79be049e21d6178076887f178dd6c71a")
+    with ZipFile(archive) as bundle:
+        revision = bundle.read(f"angle-{arch}/commit.txt").decode("ascii").strip()
+        if revision != ANGLE_REVISION:
+            raise ValueError(f"{archive.name}: unexpected ANGLE revision {revision}")
+        for name in ANGLE_DLLS:
+            with bundle.open(f"angle-{arch}/bin/{name}") as source, (stage / name).open("wb") as dest:
+                shutil.copyfileobj(source, dest)
+    return license_path
+
+
+def stage_shuttle_core(source, stage):
+    """Verify and stage the 460.11 core candidate beside shuttle.apk."""
+    check_file(source, *SHUTTLE_CORE[1:])
+    staged = stage / SHUTTLE_CORE[0]
+    shutil.copyfile(source, staged)
+    return staged
+
+
+def stage_payload(args, stage):
+    build = args.build
+    tools = args.clang64 / "bin"
+    upstream = build / UPSTREAM
+    launcher = stage / "ShuttleNative.exe"
+    host = stage / "shuttle-window.exe"
+    consent = stage / "shuttle-consent.dll"
+    arm = args.arch == "arm64"
+    binaries = build / ("win-arm64" if arm else "bin")
+    shutil.copyfile(binaries / host.name, host)
+    shutil.copyfile(args.consent_dll, consent)
+    if arm:
+        shutil.copyfile(binaries / launcher.name, launcher)
+    else:
+        subprocess.run([tools / "clang.exe", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
+                        "-municode", "-mwindows", INSTALLER / "launch.c", "-o", launcher], check=True)
+    angle_license = stage_angle(build / "installer-deps", stage, args.arch)
+    readobj = tools / "llvm-readobj.exe"
+    runtime = runtime_dependencies(readobj, [host, launcher, consent, *(stage / name for name in ANGLE_DLLS)],
+                                   binaries if arm else tools, args.arch)
+    print(f"Windows {args.arch} additional DLLs:", ", ".join(path.name for path in runtime), flush=True)
+
+    licenses = stage / "licenses"
+    licenses.mkdir()
+    if arm:
+        toolchain = Path(os.getenv("LLVM_MINGW", binaries / "llvm-mingw-20261020-ucrt-x86_64"))
+        shutil.copyfile(toolchain / "LICENSE.TXT", licenses / "LLVM-MinGW.txt")
+        notices = toolchain / "aarch64-w64-mingw32/share/mingw32"
+        for name in ("COPYING", "COPYING.MinGW-w64.txt", "COPYING.MinGW-w64-runtime.txt", "COPYING.winpthreads.txt"):
+            shutil.copyfile(notices / name, licenses / name)
+    for path in runtime:
+        package = RUNTIME_LICENSES.get(path.name.lower())
+        if not package:
+            raise ValueError(f"Missing MSYS2 license mapping for {path.name}")
+        shutil.copyfile(path, stage / path.name)
+        shutil.copytree(args.clang64 / "share" / "licenses" / package, licenses / package)
+    shutil.copyfile(angle_license, licenses / ANGLE_LICENSE)
+    for source, name in (
+        (upstream / "LICENSE", "Reflourished-Darwin-GPL.txt"),
+        (build / "ScarletNX-f5c2fa84d52f75744739c3ad8edef79217f5a42c" / "LICENSE", "ScarletNX-GPL-3.0.txt"),
+        (build / "zlib" / "zlib-1.3.1" / "LICENSE", "zlib-1.3.1.txt"),
+        (build / "libdeflate-1.26" / "COPYING", "libdeflate.txt"),
+        (build / "yyjson-0.13.0" / "LICENSE", "yyjson.txt"),
+        (upstream / "runtime" / "win" / "licenses" / "zstd.txt", "zstd-decoder.txt"),
+        (INSTALLER / "texture2ddecoder-notices.txt", "texture2ddecoder-notices.txt"),
+        (CONSENT_BUILD / "deps" / "webview2-sdk" / "LICENSE.txt", "WebView2-SDK-LICENSE.txt"),
+        (CONSENT_BUILD / "deps" / "webview2-sdk" / "NOTICE.txt", "WebView2-SDK-NOTICE.txt"),
+        (INSTALLER / "THIRD-PARTY.txt", "THIRD-PARTY.txt"),
+    ):
+        shutil.copyfile(source, licenses / name)
+    notes = "DEVELOPMENT-BUILD-ARM64.txt" if arm else "DEVELOPMENT-BUILD.txt"
+    shutil.copyfile(INSTALLER / notes, stage / "README.txt")
+
+    print("Staging and verifying the SHUTTLE 26.10.1 APK and main.460 OBB.", flush=True)
+    apk = stage / "shuttle.apk"
+    obb = stage / OBB_DIRECTORY / OBB[0]
+    obb.parent.mkdir(parents=True)
+    shutil.copyfile(args.apk, apk)
+    shutil.copyfile(args.obb, obb)
+    stage_shuttle_core(args.core, stage)
+    verify(apk, obb)
+
+
+def find_iscc():
+    found = shutil.which("ISCC.exe")
+    if found:
+        return Path(found)
+    for folder in (os.getenv("LOCALAPPDATA", "") + "/Programs",
+                   os.getenv("ProgramFiles(x86)", ""), os.getenv("ProgramFiles", "")):
+        candidate = Path(folder) / "Inno Setup 6" / "ISCC.exe"
+        if candidate.is_file():
+            return candidate
+    raise ValueError("Inno Setup 6 was not found. Pass --iscc with the path to ISCC.exe.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("apk", type=Path)
+    parser.add_argument("obb", type=Path)
+    parser.add_argument("--arch", choices=("x64", "arm64"), default="x64")
+    parser.add_argument("--build", type=Path, default=Path(os.getenv("SHUTTLE_BUILD_DIR", ROOT / "build")))
+    parser.add_argument("--core", type=Path,
+                        help="path to the SHA-256-verified 460.11 core candidate (defaults to BUILD/shuttle-core-460.11.so)")
+    parser.add_argument("--clang64", type=Path, help="MSYS2 clang64 directory (defaults to BUILD/msys/clang64)")
+    parser.add_argument("--consent-dll", type=Path, help="consent DLL built for the selected architecture")
+    parser.add_argument("--iscc", type=Path, help="path to ISCC.exe")
+    args = parser.parse_args()
+    args.build = args.build.resolve()
+    consent_dir = args.build / "win-arm64/consent" if args.arch == "arm64" else CONSENT_BUILD / "dist"
+    args.consent_dll = args.consent_dll or consent_dir / "shuttle-consent.dll"
+    args.clang64 = (args.clang64 or args.build / "msys" / "clang64").resolve()
+    args.core = (args.core or args.build / SHUTTLE_CORE[0]).resolve()
+    output = args.build / "installer"
+    try:
+        iscc = args.iscc or find_iscc()
+        webview2 = args.build / "installer-deps" / f"MicrosoftEdgeWebView2RuntimeInstaller{args.arch.upper()}.exe"
+        check_file(webview2, *WEBVIEW2_INPUT[args.arch])
+        output_name = f"PvZ2SHUTTLE-OriginalNative-Setup-26.10.1-dev-{args.arch}.exe"
+        output.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=output, prefix="stage-") as temp:
+            work = Path(temp)
+            stage = work / "payload"
+            stage.mkdir()
+            stage_payload(args, stage)
+            subprocess.run([iscc, "/Qp", f"/DStageDir={stage}", f"/DWebView2Setup={webview2}",
+                            f"/DTargetArch={args.arch}", f"/O{work}", INSTALLER / "setup.iss"],
+                           check=True)
+            (work / output_name).replace(output / output_name)
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
+        parser.exit(1, f"Installer build failed: {exc}\n")
+    print(output / output_name)
+
+
+if __name__ == "__main__":
+    main()
