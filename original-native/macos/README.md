@@ -14,6 +14,8 @@ Apple Silicon 宿主使用 AppKit、CAMetalLayer、ANGLE 和 WKWebView，从 APK
 
 ## 构建
 
+在 GitHub Actions 中运行 **Build Apple Silicon application** 可以编译公开版。工作流从固定版本的源码构建宿主，打包后使用 macOS 自带的 `codesign` 和 `lipo` 校验签名与架构。成功后可从该次运行的 Artifacts 下载 ZIP。
+
 在 `original-native` 目录运行。构建输入使用与 Windows 相同的固定上游源码归档和 texture2ddecoder 1.0.6。需要 Python 3.11 或更高版本、GNU patch、支持 Darwin 的 Clang、ld64.lld 和 macOS SDK。本次交叉编译使用 14.5 SDK。在 Windows 上将 Git for Windows 的 `usr/bin` 加入 PATH，以便找到 patch。
 
 ```text
