@@ -67,6 +67,8 @@ Windows 宿主已通过原版加载图。线程退出补丁让由游戏创建的
 
 本次请求 `cdn_config.json.26.10` 和四个在线关卡归档时，服务器均以 HTTP 302 转到首页。`main.tar.26.10` 返回 HTTP 500。启动器提供的 `CDN.zip` 与本机副本的 SHA-256 均为 `d3127658b247c77d558c4ccad2e05f030ee84d7c10b4c3331ef40e41a3f4899f`，其中只有 26.6 目录下的世界地图和 Mausoleum17 关卡。
 
+在 Windows x64 的同一隔离存档中，将原版 OBB 的总地图复制到 `CDN.26.10/packages/worldmapdata.rton` 后重新启动。空缓存时有三次 RTON 或 JSON 资源大小查询，放入文件后日志变为一次对应 RTON 文件信息查询，游戏随后完成读档。测试使用的原版地图为 468,232 字节，SHA-256 为 `b1cabd58afe1f56ae4ac585d6056ae67897bc2d9b4aa9e241b5f9ab357a3cabc`。唯一未匹配的节点属于世界 ID 89（`thymedevent`），由 `thymedevent_stargate_start` 解锁。
+
 开发版 4 的本机 x64 素材内置安装包为 `build/installer/PvZ2SHUTTLE-OriginalNative-Setup-26.10.1-dev-x64.exe`，大小为 2,488,277,009 字节，SHA-256 为 `3ca4a619d7e4555e18a3213d704121bc35854660931d35f3a875047a48aea72a`。公开安装包在安装时读取玩家选择的 APK、OBB 与更新核心。
 
 ## 本地开发包的 SHA-256
