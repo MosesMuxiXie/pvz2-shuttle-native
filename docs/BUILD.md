@@ -1,8 +1,16 @@
-# 构建与素材生成
+# Windows构建与素材生成
+
+> **第十六轮：工具/测试修复及原版表名证据已核验。** [报告](audits/2026-11-17-windows-verification-16.md)、[计划](superpowers/plans/2026-11-17-windows-validation-followup-16.md)。本轮OBB158/dev49、核心定向8/桌面定向3通过；仅重编译启动测试，产品/数据未变，30/39及包编译保留第十五轮。egypt5→egypt_6表名归属新增证据，5556当前离线；剩余来源合同/完整原版和实际Windows安装仍未验。
+
+> **2026-11-17当前验证：** [第十二轮报告](audits/2026-11-17-windows-verification-12.md)、[当前计划](superpowers/plans/2026-11-17-windows-validation-followup-12.md)；核心29/29、桌面38/38、OBB115/115、开发工具46/46通过。data460.9不变，ZIP普通路径/双文件ID/激活路径子项已过，可信锚和剩余路径边界及原版整关仍open。
+
+> **当前发行输入为data460.9：** 新blob/生成物/编译锚已同步并重编ZIP/Setup。先加载开发环境取得新pins，按[当前计划](superpowers/plans/2026-11-16-windows-validation-followup-4609.md)及[切换记录](audits/2026-11-16-data4609-baseline-switch.md)重建；旧包不作新组交付。
+
+> **2026-11-16第十一轮：Windows原生开发构建。** 新ZIP/无参帧通过，stage已测边界及测试编码已修；ZIP输出预检仍待完善。Setup沿用第十轮编译，真实安装未验。先读[当前计划](superpowers/plans/2026-11-16-windows-validation-followup-11.md)和[审核](audits/2026-11-16-windows-verification-11.md)。以下Python/build_exe.ps1只作legacy开发链。
 
 ## 1. 环境
 
-- Windows 10/11 x64（构建 Windows 包）或 macOS 11+（本机运行）
+- Windows 10/11 x64（当前构建与验收平台）
 - Python 3.12
 - `pip install -r requirements.txt`（pygame-ce、Pillow、numpy）
 - 可选：PyInstaller 6.22.3（打 Windows exe）
@@ -76,12 +84,6 @@ Windows：
 
 ```powershell
 .\tools\build_exe.ps1
-```
-
-macOS 通用包（Windows 交叉组装，需预下载 python-build-standalone 两套运行时）：
-
-```bash
-python packaging/macos/build_mac_app.py
 ```
 
 安装程序（Windows）：

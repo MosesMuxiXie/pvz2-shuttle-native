@@ -1,4 +1,4 @@
-foreach(result won lost)
+﻿foreach(result battle lost)
     file(READ "${REPLAYS}/${result}.jsonl" expected)
     execute_process(COMMAND "${PROGRAM}" --replay-first "${CONTENT}" "${REPLAYS}/${result}.json"
         OUTPUT_VARIABLE actual ERROR_VARIABLE error RESULT_VARIABLE status)

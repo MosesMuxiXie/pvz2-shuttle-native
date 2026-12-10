@@ -1,0 +1,270 @@
+{
+  "schema": 1,
+  "id": "compared-frontyard-5-2026-11-17",
+  "baseline": "apk460-data4609-core46010",
+  "created_utc": "2026-11-17T04:55:00Z",
+  "entry": {
+    "id": "frontyard_5",
+    "document": 2040,
+    "package": "pkg_2040",
+    "archive_path": "PACKAGES/LEVELS/YOURHOUSE5.RTON",
+    "slot_sha256": "655a9794e139f7481e534a11162faab320610def188c882a0f4e8926d07921a8",
+    "payload_sha256": "c1f0e7152db7e44097d703f7df0ae6f2ae888a00d7a53df830a41edb2b70bb44",
+    "title": "Your House - Chapter 1 - Day 5",
+    "runtime_title": "你的房子 - 第 5 天",
+    "identity_note": "the runtime title is a localisation; the entry is bound by document 2040 and YOURHOUSE5.RTON, not by the displayed string"
+  },
+  "native": {
+    "command": "PvZ2SHUTTLE --battle-facts content frontyard_5",
+    "binary": "build/desktop/Release/PvZ2SHUTTLE.exe",
+    "binary_sha256": "bdad25f0df3d804c423d687d8832d986b9bbfe6ef2a6bf958caf36fe38e9eae5",
+    "source_head": "abcca37",
+    "facts": {
+      "category": "supported",
+      "allowed": true,
+      "approximations": [
+        "bowling_minigame",
+        "conveyor_seed_bank",
+        "level_escalation",
+        "requirements:unresolved",
+        "sun-cadence:unresolved",
+        "wave_manager"
+      ],
+      "board_rows": 5,
+      "board_cols": 9,
+      "initial_sun": 310,
+      "seed_bank": 6,
+      "flags": 2,
+      "deck": [
+        "sunflower",
+        "peashooter",
+        "wallnut",
+        "potatomine"
+      ],
+      "deck_costs": {
+        "sunflower": 50,
+        "peashooter": 100,
+        "wallnut": 50,
+        "potatomine": 25
+      },
+      "mowers": 5,
+      "waves": 12,
+      "minecarts": 0,
+      "vases": 0,
+      "has_boss": false
+    },
+    "render": {
+      "command": "PvZ2SHUTTLE --play-level-smoke content frontyard_5 (PVZ_SMOKE_PNG)",
+      "frame": "build/audit/recon/native_frontyard5.png",
+      "frame_sha256": "c55390890f2047e113cb27581a614fc9c48d1c914bcd638b8bd11edd63bd1bfe",
+      "observed": "flat green checker board with red mower blocks, four untextured seed cards, HUD text SUN 260 (310 minus a planted sunflower in the smoke path), WAVE 0/12"
+    }
+  },
+  "original": {
+    "capture": "build/reference/20261117T032038Z-p05-battle-yourhouse-day5-c6d91e5e",
+    "manifest_sha256": "6282ad8dc0f47257a0d5bba307d332d8507c1d0c1ba21eefafd57f56f0790297",
+    "screen_sha256": "c8260795a969db4ccb29c3a20311a8263c3461bbff654adf862dea89af20da12",
+    "measured": {
+      "mowers": 5,
+      "mower_evidence": "five mower carts counted in screen.png column x≈290-590; the manifest context field says 6 and is wrong (round 14 corrected it, this record measures the pixels)",
+      "lanes": 5,
+      "lane_evidence": "five lawn rows / five mower positions",
+      "seed_packets": [
+        "peashooter 100",
+        "sunflower 50",
+        "wallnut 50",
+        "potatomine 25",
+        "cabbagepult 100"
+      ],
+      "seed_packet_note": "packet costs are legible; the fifth packet is cabbagepult at 100 sun. Round 14 called it iceberg lettuce, which round 15 revoked.",
+      "seed_bank_shape": "fixed five-packet bank at the left edge, no seed chooser, no conveyor belt graphic",
+      "sun_at_capture": 100,
+      "sun_note": "captured inside the battle, so this is not the initial sun",
+      "progress_bar": "one wave progress bar with flag markers; the wave count is not legible",
+      "graveyard": "tombstone tile set visible on the lawn",
+      "scene_note": "this capture is the Your House day-5 battle. The Egypt map and seed-select frames show a different scene: peashooter costs 75 there against 100 here, and nothing links the two by entry, archive, level or override, so they are not one flow."
+    }
+  },
+  "comparisons": [
+    {
+      "field": "entry_identity",
+      "native": "frontyard_5 / document 2040 / YOURHOUSE5.RTON",
+      "original": "你的房子 - 第 5 天 on document 2040 / YOURHOUSE5.RTON",
+      "verdict": "unverified",
+      "note": "a display title is not an entry identity: the runtime never names the document it loaded, so document 2040 stays a well-supported candidate (round-15 audit)"
+    },
+    {
+      "field": "board_lanes",
+      "native": 5,
+      "original": 5,
+      "verdict": "match"
+    },
+    {
+      "field": "mowers",
+      "native": 5,
+      "original": 5,
+      "verdict": "match"
+    },
+    {
+      "field": "packet_costs",
+      "native": {
+        "peashooter": 100,
+        "sunflower": 50,
+        "wallnut": 50,
+        "potatomine": 25
+      },
+      "original": {
+        "peashooter": 100,
+        "sunflower": 50,
+        "wallnut": 50,
+        "potatomine": 25
+      },
+      "verdict": "match"
+    },
+    {
+      "field": "packet_count",
+      "native": 4,
+      "original": 5,
+      "verdict": "mismatch",
+      "note": "the fifth observed card is cabbagepult (卷心菜投手) at 100 sun; the native deck of four has no counterpart for it"
+    },
+    {
+      "field": "seed_bank_shape",
+      "native": "sun-cost deck of four packets",
+      "original": "fixed five-packet bank",
+      "verdict": "mismatch",
+      "note": "the entry declares conveyor_seed_bank, which the engine lists as an approximation"
+    },
+    {
+      "field": "initial_sun",
+      "native": 310,
+      "original": null,
+      "verdict": "unverified",
+      "note": "no capture exists at the first battle frame; 100 was read mid-battle"
+    },
+    {
+      "field": "waves",
+      "native": 12,
+      "original": null,
+      "verdict": "unverified",
+      "note": "the progress bar does not expose a count"
+    },
+    {
+      "field": "graveyard_tileset",
+      "native": "plain green checker board, no lawn art, no tombstones (native_frontyard5.png)",
+      "original": "tombstones present",
+      "verdict": "mismatch",
+      "note": "this entry is declared playable, but the native renderer draws a debug board for it"
+    }
+  ],
+  "gaps": [
+    "capture the first battle frame so the initial sun is measured, not inferred",
+    "read the wave count from the original progress bar or from a later wave-flag capture",
+    "model conveyor_seed_bank so the fixed five-packet bank can be compared at all",
+    "add the cabbagepult card the original shows; do not add iceberg lettuce on the strength of the revoked identification",
+    "the native renderer must draw this entry's lawn, tombstones and packets before the frame comparison can go past the board shape",
+    "bind the runtime entry to a document by evidence, not by a display title"
+  ],
+  "metric": {
+    "parsed": true,
+    "initializable": true,
+    "mechanism": false,
+    "compared_attempts": 1,
+    "compared_accepted": 0
+  },
+  "metric_note": "this is one difference attempt against one capture. mechanism and compared stay 0 in the build's own accounting until a same-entry original sample passes rules, audio, win/result and save/restart.",
+  "scenes": {
+    "your_house_day5_battle": {
+      "capture": "build/reference/20261117T032038Z-p05-battle-yourhouse-day5-c6d91e5e",
+      "title": "你的房子 - 第 5 天",
+      "peashooter_cost": 100,
+      "mowers": 5,
+      "linked_to_native_entry": "unverified"
+    },
+    "egypt_world_map_and_seed_select": {
+      "capture": "build/audit/recon/battle_entry_k2.png, build/audit/recon/map_node5_b.png",
+      "title": "numbered world-map nodes 3/4/5 and the almanac/collection page",
+      "peashooter_cost": 75,
+      "linked_to_native_entry": "match by archive basename (runtime table name egypt5.rton)",
+      "runtime_table": "egypt5.rton",
+      "runtime_table_evidence": "build/audit/recon/logcat_flow15.txt:2026-11-17 18:18:05 LoadPackageForTableFromRTONFile_egypt5.rton",
+      "entry_id": "egypt_6",
+      "document": 617,
+      "archive_path": "PACKAGES/LEVELS/EGYPT5.RTON",
+      "payload_sha256": "1aeb8193f441a46ee72a9537264998ab839fa0f82638e6edcc3a74c4c4f445ac",
+      "native_facts": {
+        "initial_sun": 350,
+        "board": "5x9",
+        "deck": [
+          [
+            "sunflower",
+            50
+          ],
+          [
+            "peashooter",
+            100
+          ],
+          [
+            "wallnut",
+            50
+          ],
+          [
+            "bloomerang",
+            150
+          ]
+        ]
+      },
+      "differences": [
+        "seed chooser shows peashooter 75 and cabbagepult 100 where our plant economy says 100 and the level deck lists bloomerang 150: the chooser lists the plant economy, not the level deck",
+        "the battle start control on that screen has not been identified, so no battle frame of this entry exists yet"
+      ],
+      "captures": [
+        "build/audit/recon/nav_b2_map.png",
+        "build/audit/recon/nav_b3_chooser.png",
+        "build/audit/recon/pick_4cards.png",
+        "build/audit/recon/start_try_three.png",
+        "build/reference/cold-start-15/cold_3_after_14.png"
+      ]
+    }
+  },
+  "revisions": [
+    {
+      "utc": "2026-11-17T09:40:00Z",
+      "author": "round 15 batch A (Task 3)",
+      "reason": "the round-15 audit is authoritative over this record's original verdicts",
+      "supersedes": {
+        "comparisons[entry_identity].verdict": {
+          "was": "match",
+          "now": "unverified",
+          "why": "display title is not an observed document id"
+        },
+        "original.measured.seed_packets[4]": {
+          "was": "iceberg lettuce 100",
+          "now": "cabbagepult 100",
+          "why": "round 14 misidentified the card; round 15 revoked it"
+        },
+        "metric.compared": {
+          "was": true,
+          "now": "one difference attempt, zero accepted levels",
+          "why": "an attempt is not a sign-off"
+        }
+      }
+    },
+    {
+      "utc": "2026-11-17T10:20:00Z",
+      "author": "round 15 batch B1",
+      "reason": "the runtime log names its level table, so the Egypt scene now has an evidence-based entry binding",
+      "supersedes": {
+        "scenes.egypt_world_map_and_seed_select.linked_to_native_entry": {
+          "was": "no evidence",
+          "now": "match by archive basename (egypt5.rton -> egypt_6 / document 617)"
+        }
+      }
+    }
+  ],
+  "counts": {
+    "unverified": 3,
+    "match": 3,
+    "mismatch": 3
+  }
+}

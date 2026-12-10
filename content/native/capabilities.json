@@ -1,0 +1,891 @@
+{
+ "schema": 1,
+ "source": {
+  "requirements": "content/native/level_requirements.json"
+ },
+ "statuses": [
+  "implemented",
+  "partial",
+  "data_only",
+  "unimplemented"
+ ],
+ "contracts": {
+  "apply_zombie_conditions_challenge_props": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "beghouled_arcade": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "beghouled_intro": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "beghouled_preset": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "beghouled_seed_bank": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "beghouled_zombie_spawner": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "big_trouble_little_zombie_minigame": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "bonus_challenge": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "boosterama": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "boss_icon": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "bowling_minigame": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "branch_battle_seed_bank": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "camel_minigame": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "cannon_minigame": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "capitalist": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "chinese_garden_bridge": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "column_minigame": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "conveyor_seed_bank": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [
+    "ConveyorPackets"
+   ],
+   "activation": "conveyor levels (346)",
+   "evidence": "no conveyor is simulated"
+  },
+  "cowboy_minigame": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "crazy_olaf_test": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "danger_room": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "danger_room_level_intro": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "death_explosion_mini_game": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "destroy_grid_items_challenge_props": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "disable_fusion_level": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "disable_skip_level": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "egypt_stage": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "eighties_stage": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "element_reaction": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "general_zombie": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "glacier": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "gravestone": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [
+    "GridItems"
+   ],
+   "activation": "graveyard levels",
+   "evidence": "no gravestones are drawn or raised"
+  },
+  "happiness_syntax_wave_action_props": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "heian_wind": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "initial_grid_item": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [
+    "GridItems"
+   ],
+   "activation": "pre-placed grid items",
+   "evidence": "no grid items are modelled"
+  },
+  "initial_plant": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [
+    "Plants"
+   ],
+   "activation": "pre-placed plants",
+   "evidence": "the board starts empty"
+  },
+  "initial_zombie": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [
+    "Zombies"
+   ],
+   "activation": "pre-placed zombies",
+   "evidence": "the board starts empty"
+  },
+  "intro_cinema": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "invisighoul_minigame": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "jam_zombies": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "joust_game": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "joust_point_of_loss": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "last_stand_minigame": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "lawn_mower": {
+   "status": "implemented",
+   "handler": "Battle::updateMowers",
+   "fields": [],
+   "activation": "a zombie reaches column zero with a ready mower",
+   "evidence": "native/tests/first_battle_test.cpp"
+  },
+  "level_difficulty_scaling": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "difficulty scaling",
+   "evidence": "difficulty does not scale"
+  },
+  "level_escalation": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [
+    "Escalation"
+   ],
+   "activation": "escalating difficulty",
+   "evidence": "difficulty does not scale"
+  },
+  "level_mutator_max_sun_props": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "level_of_the_day": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "level_of_the_day_intro": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "level_scoring": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "level_song_override": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "loot_override": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "magnifying_grass_tutorial_intro": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "mausoleum_tunnel": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "minigame_whack_a_zombie": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "mold_colony_challenge_props": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "ocean_filter": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "p_v_z1_passage": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "padded_room": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "perk_handler": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "pickup_collectable_tutorial": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "pirate_cannon_tutorial": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "pirate_plank": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "plant_cooldown_modifier": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "plantfood_purchase_tutorial_intro": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "plantfood_tutorial_intro": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "power_tile": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "power_tile_intro": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "protect_the_plant": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [
+    "PlantType"
+   ],
+   "activation": "levels that lose when a specific plant dies",
+   "evidence": "no protect objective exists"
+  },
+  "railcart": {
+   "status": "partial",
+   "handler": "Battle::updateMinecarts",
+   "fields": [
+    "Railcarts",
+    "Rails",
+    "RailcarType"
+   ],
+   "activation": "rail levels",
+   "evidence": "native/tests/behavior_test.cpp (runMinecart/runRailLayout)",
+   "missing": "a plant cannot board a cart and the player cannot drive it; five levels still have carts outside every authored segment"
+  },
+  "raining_seeds": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "random_bridge": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "security_gourd": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "seed_bank": {
+   "status": "implemented",
+   "handler": "Battle::makeCard/plant",
+   "fields": [
+    "SeedPackets",
+    "StartingSun",
+    "SeedBankSlots"
+   ],
+   "activation": "always, during choosing and planting",
+   "evidence": "native/tests/first_battle_test.cpp, plantfood_test.cpp"
+  },
+  "seeing_stars": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "simple_zombie_spawner": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "six_lane": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "spawn_gravestone_zombies_on_flag_waves": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "spawn_zombies_from_grid_item_spawner_props": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "sprout_override": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "sprout_planting_minigame": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "standard_level_intro": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "level start",
+   "evidence": "no intro sequence is drawn"
+  },
+  "star_challenge": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [
+    "Challenges"
+   ],
+   "activation": "star challenge levels with optional goals",
+   "evidence": "goals are not evaluated"
+  },
+  "star_challenge_beat_the_level_props": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "star_challenge_kill_zombies_in_time_props": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "star_challenge_level_timer": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "star_challenge_save_mowers_props": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "star_challenge_simultaneous_plants_props": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "star_challenge_zombie_distance_props": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "sun_bomb": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "sun_dropper": {
+   "status": "implemented",
+   "handler": "Battle::step (sky sun)",
+   "fields": [
+    "InitialSunDropDelay",
+    "SunCountdownBase",
+    "SunCountdownRange",
+    "SunCountdownIncreasePerSun",
+    "SunCountdownMax"
+   ],
+   "activation": "declared dropper module; night levels keep the sky disabled",
+   "evidence": "native/tests/first_battle_test.cpp, behavior_test.cpp (runNight)"
+  },
+  "symmetry_bond": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "tide": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "tutorial_level1": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "tutorial_level2": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "tutorial_level4": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "tutorial_level_mines": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "tutorial_peashooter_death": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "unrestricted_fusion_level": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "vase_breaker_arcade": {
+   "status": "partial",
+   "handler": "Battle (vasebreaker mode)",
+   "fields": [
+    "LevelPack",
+    "EndlessLevel"
+   ],
+   "activation": "arcade vasebreaker",
+   "evidence": "native/tests/mode_objective_test.cpp",
+   "missing": "no arcade progression, endless levels or reward power-ups"
+  },
+  "vase_breaker_endless": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "vase_breaker_preset": {
+   "status": "partial",
+   "handler": "Battle::breakVase",
+   "fields": [
+    "Vases",
+    "MinColumnIndex",
+    "MaxColumnIndex",
+    "GridSquareExcludelist"
+   ],
+   "activation": "vasebreaker levels with a layout overlay",
+   "evidence": "native/tests/behavior_test.cpp (runVasebreaker/runVaseCollect)",
+   "missing": "collectables are limited to plant food and sun; four presets hold more contents than grid cells and stay blocked"
+  },
+  "wave_distributor": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "wave_duplicator": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "wave_manager": {
+   "status": "data_only",
+   "handler": null,
+   "fields": [
+    "Waves",
+    "WaveCount",
+    "FlagWaveInterval",
+    "WaveSpendingPoints",
+    "WaveSpendingPointIncrement"
+   ],
+   "activation": "always while playing",
+   "evidence": "content/native/waves.json (tools/obb/wave_layouts.py), docs/evidence/wave-plans.md",
+   "missing": "the runtime still spawns synthetic waves: 1,713 authored plans are extracted but 8,140 non-spawn wave actions and 135 unresolved action references are not implemented, and only 19 of 781 zombie type aliases exist in the engine registry"
+  },
+  "zombie_death_seed_drop": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "zombie_modifier": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "zombie_potion": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "zombie_resistances": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "zombies_ate_your_brains": {
+   "status": "implemented",
+   "handler": "Battle::updateZombies/finish",
+   "fields": [],
+   "activation": "loss condition",
+   "evidence": "native/tests/first_battle_test.cpp (lost scenario)"
+  },
+  "zombies_dead_win_con": {
+   "status": "implemented",
+   "handler": "Battle::step (objective gate)",
+   "fields": [],
+   "activation": "win condition, now gated by boss and hidden vases",
+   "evidence": "native/tests/mode_objective_test.cpp"
+  },
+  "zomboss_battle": {
+   "status": "partial",
+   "handler": "Battle::updateBoss/summonBossZombies",
+   "fields": [
+    "ZombossMechType",
+    "ZombossSpawnGridPosition",
+    "ReservedColumnCount",
+    "Stages",
+    "Actions"
+   ],
+   "activation": "boss levels",
+   "evidence": "native/tests/targeting_test.cpp, mode_objective_test.cpp",
+   "missing": "non-summon stage actions are dropped, wave-type summons still approximate spawn counts, and fall_time is logged but does not delay the zombie"
+  },
+  "zomboss_battle_intro": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "before a boss fight",
+   "evidence": "no intro animation is drawn"
+  },
+  "zomboss_rift_battle": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  },
+  "zomboss_rift_point_of_loss": {
+   "status": "unimplemented",
+   "handler": null,
+   "fields": [],
+   "activation": "unknown",
+   "evidence": "no contract yet"
+  }
+ },
+ "summary": {
+  "levels": 1809,
+  "tags": 115,
+  "by_status": {
+   "implemented": 5,
+   "partial": 4,
+   "data_only": 1,
+   "unimplemented": 105
+  },
+  "levels_by_worst_module": {
+   "implemented": 0,
+   "partial": 22,
+   "data_only": 13,
+   "unimplemented": 1770,
+   "no_modules": 4
+  }
+ }
+}

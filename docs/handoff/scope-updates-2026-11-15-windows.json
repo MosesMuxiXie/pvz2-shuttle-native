@@ -1,0 +1,209 @@
+{
+  "schema_version": 1,
+  "audit_id": "20261115T133310Z-verification8-windows",
+  "applies_to": "docs/handoff/scope-backlog.json",
+  "requires_overlays": [
+    "docs/handoff/scope-updates-2026-11-12-late.json",
+    "docs/handoff/scope-updates-2026-11-13.json",
+    "docs/handoff/scope-updates-2026-11-13-2.json",
+    "docs/handoff/scope-updates-2026-11-13-3.json",
+    "docs/handoff/scope-updates-2026-11-13-4.json",
+    "docs/handoff/scope-updates-2026-11-13-5.json",
+    "docs/handoff/scope-updates-2026-11-13-6.json",
+    "docs/handoff/scope-updates-2026-11-13-7.json"
+  ],
+  "base_snapshot_sha256": "42377a58daf7d2e299eb6ee49f37dad5fc4b7a3f44a06d3d2d7a197b1bc9062b",
+  "created_utc": "2026-11-15T13:48:11.544197+00:00",
+  "source": "docs/audits/2026-11-15-windows-verification-8.json",
+  "master_work_packages": 81,
+  "active_work_packages": 80,
+  "counts_unchanged": {
+    "work_packages": 81,
+    "module_tags": 115,
+    "worlds": 26,
+    "legacy_levels": 1809,
+    "actor_identities": 1743,
+    "legacy_plants": 147,
+    "legacy_zombies": 55,
+    "ui_flows": 24,
+    "network_services": 9
+  },
+  "platform_scope": {
+    "active_platforms": [
+      "Windows 10 x64",
+      "Windows 11 x64"
+    ],
+    "deferred_platforms": [
+      "macOS"
+    ],
+    "deferred_by": "explicit_user_instruction_2026-11-15",
+    "deferred_is_current_blocker": false,
+    "historical_code_and_evidence_retained": true
+  },
+  "current_level_aggregate": {
+    "compared": 0,
+    "initializable": 1797,
+    "mechanism": 0,
+    "parsed": 1809
+  },
+  "current_blockers": {
+    "boss": 2,
+    "railcart-layout": 5,
+    "vasebreaker": 5
+  },
+  "updates": {
+    "work_packages": [
+      {
+        "id": "P02.2",
+        "status": "windows_active_followup",
+        "prerequisite_text": "P01.2",
+        "work": "`battle.*`、`replay.*`，必要时新增`native/src/simulation_clock.*`：明确固定步长、随机采样顺序、浮点与整数边界、ID生命周期；渲染帧率不能推进不同逻辑",
+        "acceptance": "同种子/输入在暂停、30/60/120显示节奏、重开后事件一致；不同标准库分布实现不得产生未定义差异。当前以Windows10/11实际客户端记录确定性证据",
+        "latest_audit": "20261115T133310Z-verification8-windows"
+      },
+      {
+        "id": "P03.1",
+        "status": "windows_active_followup",
+        "prerequisite_text": "P01.3",
+        "work": "混合类别歧义顺序问题本轮已修；保留所有候选class，继续补各target和owner/source定位，未知scope不同alias不得凭名字排除。闭合2070边、入口缺tag/多声明与完整激活链",
+        "acceptance": "已过成对顺序反例保留；入口默认absent与字符串/最后覆盖还需封闭聚合。881个含任意blocked的resolved不全判阳光错，非太阳排除需证据",
+        "latest_audit": "20261115T133310Z-verification8-windows"
+      },
+      {
+        "id": "P03.3",
+        "status": "windows_active_followup",
+        "prerequisite_text": "所选入口03.1切片、01.1",
+        "work": "1809入口/file身份范围scope保持；编译三SHA已接加载，但删inventory绕过、实际entry/requirements/levels字节未核。补强制reviewed模式与所有消费输入验证，继续真实导航及163合成入口分类",
+        "acceptance": "保留原inventory改level当前运行仍接受，清单测试拒绝；删清单联合改sun/manifest仍15tick机制true。正式内容缺可信文件必须失败或不可信，不由存在性决定模式",
+        "latest_audit": "20261115T133310Z-verification8-windows"
+      },
+      {
+        "id": "P03.4",
+        "status": "windows_active_followup",
+        "prerequisite_text": "所选模块03.1切片",
+        "work": "sun/ledger/manifest与原字段本轮一致，重复路径及level集合已修；补23role/path映射、真实原始来源验证与全候选定位，波次保持typed原值和真实pointer",
+        "acceptance": "正式1831行正确；交换plants/zombies role仍C++过Python拒。新header固定三摘要不等于原始来源/所有文件已核。波次静态data_only，Boss2/vase5/rail5仍开放",
+        "latest_audit": "20261115T133310Z-verification8-windows"
+      },
+      {
+        "id": "P03.5",
+        "status": "windows_active_followup",
+        "prerequisite_text": "所选模块03.1–03.4切片；全量在P13",
+        "work": "内置三SHA、明确unresolved/ambiguous降级、混合class顺序及重复路径有效；下一步强制清单/完整输入字节、封闭聚合状态、未知边排除证据与离线原始验证",
+        "acceptance": "保留inventory时联合改值已拒绝；删清单仍15tick机制true。明确未知入口本轮已false，不重做；缺tag不作absence，金额50/base5-max3原义待证",
+        "latest_audit": "20261115T133310Z-verification8-windows"
+      },
+      {
+        "id": "P04.4",
+        "status": "windows_active_followup",
+        "prerequisite_text": "04.2",
+        "work": "`native/src/ui/{text,layout}.*`；整理字体、字号、换行/富文本、语言、数字/符号、视口安全区与鼠标命中映射",
+        "acceptance": "中文、长文本、非ASCII安装路径、不同DPI/宽高比，无乱码/截断/文本框错位；不假定干净Windows已有目标字体或系统字体可随包分发",
+        "latest_audit": "20261115T133310Z-verification8-windows"
+      },
+      {
+        "id": "P05.1",
+        "status": "windows_active_followup",
+        "prerequisite_text": "所选入口P03.3切片、P01",
+        "work": "正常120tick正例保留；先修Windows无参/路径与内容可信门槛，所选切片及P01隔离后完成真实首关导航/输入/资源样板，保留Day5教程证据",
+        "acceptance": "27/34内部测试不等于完整原版样板，1797初始化与0对照分别记录；不因暂缓平台任务等待Windows推进",
+        "latest_audit": "20261115T133310Z-verification8-windows"
+      },
+      {
+        "id": "P05.4",
+        "status": "windows_active_followup",
+        "prerequisite_text": "所选模块P03.5切片、05.2、晚审波次修复",
+        "work": "保留标准未知/冲突禁产及首落120tick；修删清单退出可信模式和实际文件未核，继续波次/生产者/资源/输赢轨迹及原版计时金额",
+        "acceptance": "明确入口未知已降级；缺tag/未知边完整来源与独立多事件样本仍待，静态表不作机制通过",
+        "latest_audit": "20261115T133310Z-verification8-windows"
+      },
+      {
+        "id": "P13.3",
+        "status": "windows_active_followup",
+        "prerequisite_text": "P02、完整资源",
+        "work": "实测加载时间、内存/显存、长局实体上限、CPU/GPU/音频流、30/60/120显示与高DPI/低分辨率；依据目标平台记录合理预算",
+        "acceptance": "Windows10/11实际安装/便携物达到有证据的预算，无越界/泄漏/卡死；本机开发构建不代替干净环境与目标系统验收",
+        "latest_audit": "20261115T133310Z-verification8-windows"
+      },
+      {
+        "id": "P14.1",
+        "status": "windows_active_followup",
+        "prerequisite_text": "P11默认入口、P13候选；开发staging可提前Task7",
+        "work": "新增Windows无参入口/资源定位与原生build_native_windows.ps1、CMake RUNTIME/content/assets/licenses安装规则；ZIP/ISS都消费同一Release staging，隔离旧PyInstaller链",
+        "acceptance": "本轮无参exit2、安装stage空；先RED→GREEN。EXE/内容/许可/VC运行库齐全且与目标SHA一致；旧Python dist不得作原生输入，开发包标未完成",
+        "latest_audit": "20261115T133310Z-verification8-windows"
+      },
+      {
+        "id": "P14.2",
+        "status": "windows_active_followup",
+        "prerequisite_text": "14.1、P10",
+        "work": "Windows10/11普通用户安装/双击/中文路径/高DPI/任意cwd、资源导入/游玩/保存重启/升级修复/卸载和portable迁移，档案放用户数据目录",
+        "acceptance": "不得继承legacy卸载save.json策略；默认保留玩家档，失败可恢复。开发机/固定smoke不代替干净环境双击、完整样板及两个系统版本",
+        "latest_audit": "20261115T133310Z-verification8-windows"
+      },
+      {
+        "id": "P14.3",
+        "status": "deferred_by_user_2026_11_15",
+        "prerequisite_text": "用户暂缓，不参与当前Windows依赖",
+        "work": "2026-11-15用户明确暂缓该平台；保留历史实现与稳定ID，当前不安排构建/打包/调查",
+        "acceptance": "deferred_by_user；不是当前Windows阻塞，不填已完成，恢复须用户后续明确指令",
+        "latest_audit": "20261115T133310Z-verification8-windows"
+      },
+      {
+        "id": "P14.4",
+        "status": "windows_active_followup",
+        "prerequisite_text": "14.1–14.2",
+        "work": "最终Windows运行入口移除Python/Android/JVM依赖；历史Python链明确legacy，更新README/BUILD/资源导入/升级说明",
+        "acceptance": "干净Windows无需Python/Java/ADB/编译器可用；版本与内容身份分开，卸载/升级/便携数据策略可验证",
+        "latest_audit": "20261115T133310Z-verification8-windows"
+      },
+      {
+        "id": "P14.6",
+        "status": "windows_active_followup",
+        "prerequisite_text": "P13.5、14.1–14.2、14.4–14.5",
+        "work": "同一可追溯提交生成Windows安装程序与便携ZIP，保存Windows构建日志/运行ID、EXE/包SHA、资源manifest及验收记录",
+        "acceptance": "源码/内容/配置/发行包一一对应；不混旧Setup/脏树EXE。外部发布若需最后批准，先准备可审阅实际产物与报告",
+        "latest_audit": "20261115T133310Z-verification8-windows"
+      },
+      {
+        "id": "P14.7",
+        "status": "windows_active_followup",
+        "prerequisite_text": "全部当前Windows前项；暂缓项不作前置",
+        "work": "逐条核对最终关闭表，将确实通过的范围、验证平台、经核实不可接入服务和实际安装物交付给用户；归档接手入口和最终状态",
+        "acceptance": "当前Windows全部范围/条件确实通过后才声明完成，逐项列服务例外与实际安装物；暂缓项不计通过，不用内部绿/预算耗尽作结束依据",
+        "latest_audit": "20261115T133310Z-verification8-windows"
+      },
+      {
+        "id": "P14.5",
+        "status": "windows_active_followup",
+        "prerequisite_text": "P04许可、14.1–14.2、14.4",
+        "work": "审核代码/依赖/字体/音频/素材来源及可分发范围；生成SBOM、LICENSE/NOTICE、资源导入说明、源码/内容/资源/配置摘要",
+        "acceptance": "不把逆向临时dump、私人档案、凭据、其他版本占位素材混入包；不能无授权声称资源可随包分发。不能随包的资源已有完整C++本地导入验收",
+        "latest_audit": "20261115T133310Z-verification8-windows"
+      }
+    ]
+  },
+  "current_task_status": {
+    "1": "local_thread_gate_passed",
+    "2": "local_file_identity_range_scope_passed",
+    "3": "compiled_pins_present_mandatory_mode_all_input_bytes_semantic_chain_open",
+    "4": "wave_actual_input_typed_values_pointer_open",
+    "5": "local_rton_semantics_budget_passed",
+    "6": "local_full_battle_contact_passed",
+    "7": "windows_default_entry_and_native_install_portable_pipeline_open",
+    "8": "defensive_save_lock_actual_root_open"
+  },
+  "first_execution_plan": "docs/superpowers/plans/2026-11-15-windows-validation-followup.md",
+  "first_tasks": [
+    "Task7/windows_no_argument_entry_and_staging",
+    "Task3/mandatory_reviewed_mode_and_all_input_bytes",
+    "Task4/common_archive_binding",
+    "P04_P05/selected_complete_reference_sample"
+  ],
+  "reference_capture_gate": {
+    "ready": false,
+    "reason": "emulator-5554 not found; P01.1 isolation/update control open",
+    "launched_this_audit": false
+  },
+  "overall_complete": false
+}

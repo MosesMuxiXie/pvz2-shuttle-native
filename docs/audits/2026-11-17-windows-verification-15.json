@@ -1,0 +1,2269 @@
+{
+  "audit_id": "20261117T052801Z-verification15-data4609-windows",
+  "client_date": "2026-11-17",
+  "started_utc": "2026-11-17T05:28:01.658585+00:00",
+  "previous_report": "docs/audits/2026-11-17-windows-verification-14.json",
+  "head": "abcca37fde3fd06b01856779d43c65dc0885280c",
+  "branch": "feature/native-client",
+  "file_sha256": {
+    ".github/workflows/macos-dmg.yml": "2879e06ab7d67770c3ed2468f95619a74cfc4c04e708dad6c5bee483ce69f00c",
+    "VERSION": "3014afa546f91b5577f95d33acf1085f7e8c515929db48590c30fe389244b5a4",
+    "content/native/artifacts.json": "a0430f5503130e6048ad15ca0a1b9c9c302b80d883bf920188bad1e82a1dc2e3",
+    "content/native/bosses.json": "32181b7ed35aeb6ec1fa17f28f80b9bd92dc8b67b886e4a12ae85c922acaa04f",
+    "content/native/capabilities.json": "9fbdeb8820609d50db6924ebb61dfbbb9384232fd2a26809f44c6df57132826f",
+    "content/native/entrypoints.json": "a6ead7354b3bae846c08c889456fa121ae465c297618b54f4f5022b12437c74b",
+    "content/native/frontyard_1.json": "54f5414693cc5e718670d84975a05eb136803fed64789812433910a5a2bcd623",
+    "content/native/level_requirements.json": "8e3afa640bc083810df6de268f08f5d243426042e9c3e42a8b369bac93d1512b",
+    "content/native/plantfood.json": "62fb7d0044e16732cb3cc8761887972c6e135d07f4879bf9e622328350f7170b",
+    "content/native/railcarts.json": "21cbd801ede460a63df4d04e1f2a4f18f76eeb87d9951d93266c281c573d8ab5",
+    "content/native/source_manifest.json": "65616e29735be6ead5db935d3bfbd158061419141b1943ebd3523f9aa34ba9a9",
+    "content/native/sun_droppers.json": "e82c7bcd0ae420c4b3c7c93961b7898bcd3b9cba8aaf42b5f519d5021bee36b8",
+    "content/native/vases.json": "f9e98716a8ab7f4006555445014dae0477ed3b88c8ba9044b6ef7d9e1ba4c743",
+    "content/native/waves.json": "949a8ec53fce9ff95c7ddce2d65f1decf66aa5c1d936ca5cf831d551c730edf8",
+    "docs/evidence/active-reference.json": "1faffa05e58891c89a4c4cfd53dac339157231f158795d2fb6d9fbfd47818133",
+    "docs/evidence/obb/active-packages.json": "715f4a8ea16ae62c446fb7272a48ade25b4359e28dd76db45c0ce59c7479031d",
+    "docs/evidence/obb/composite-shell.bin": "c8ed1270406c557353b0817731117cf466e39a01b02d3a4736049ecd7e8feec6",
+    "docs/evidence/reference-builds.json": "95a9d638518f0f42985afcb23a79ad21798c8fd44317e97a22fa3d90e08b9c35",
+    "docs/evidence/sun-dropper-sources.json": "e080a6b81cbb09fc45010f53f616b32a548d6666b5beaffbefaec87c8abecb90",
+    "installer/PvZ2SHUTTLE-native.iss": "a55af0ad0dd07e16e5dc9e1b3ffbb12b8720eba4053b172aabf52f933fc072e5",
+    "installer/PvZ2SHUTTLE.iss": "b74e58bed8c890ef4a07dfbe6c419a7271b907c33a184c9f8a36dc727b77820d",
+    "native/CMakeLists.txt": "337f60b967ab716fdd8e110762a20805f1f3240451667018bb9aee0f919a7f62",
+    "native/src/app_paths.cpp": "d0183d8c8efeca885c1b1e565e7286520e33c626b7b2c0da30fdd2efebf43475",
+    "native/src/app_paths.hpp": "4dbf645d4280cba423dfec87066c01cdfbf462752b89e9b0075b60b4f3cc54c4",
+    "native/src/battle.cpp": "900c29f2e7bfe91292032bf118565be5ca1652b51ed4404a8f0ac6f70d8f3e82",
+    "native/src/battle.hpp": "20ba403bd9b7a3620d77c5ed6ba6af869715c4c7d2ca86aaddf4aa2f83bae28d",
+    "native/src/battle_screen.cpp": "05ff2adebee03db1d267c3906926a1d9dd6c86246fecab78978b07203833c313",
+    "native/src/battle_screen.hpp": "5bec9876aadb404d4874ae7e1bc3afcd2ea57cc060560389d55d8faa31bf17f9",
+    "native/src/canonical_sources.hpp": "e5abc8d97d971c58e4ee24b2263c9a2fd1f484dea90fa8511e63efdde156fb08",
+    "native/src/catalog.cpp": "a0c7e294ef3c89d4ba0191c673fa6972c8a17ea2aa820290c500f999f3211811",
+    "native/src/catalog.hpp": "32b63cdd2740f5e9bf684e73ddf8c94a349387e25ded7328afb8bef036f14a83",
+    "native/src/contact.hpp": "320069de9db51f5861b06ef0d8cdadddec92f7a15082c98c7b9a066e876282f0",
+    "native/src/launcher.cpp": "2aaa2231ace726f1d9ebcbeb31b21dd4da725cdb772aa33d749bf388f2e2b5d5",
+    "native/src/launcher.hpp": "d82e409f168f2442f684de0ac187900ead1854345407e2d9c7dd2e05d624fdd1",
+    "native/src/main.cpp": "8fc7159fbe08904609722b5e348fdd7e8d55f0d3de53bfc9e8b96f9db1c537bb",
+    "native/src/module_contracts.cpp": "98558551a5a70bc121be2275c29b2cdb19b775c822f236bf4d018a40ce827889",
+    "native/src/module_contracts.hpp": "2be355256210ff37216b3d54733640f8efb6a6c7fe822174ac096343cbdab614",
+    "native/src/replay.cpp": "5945a2fda6b4adbee5897987ad9813727a44be003c1a1668dbe54e72151164b2",
+    "native/src/replay.hpp": "acf99d3d45ab0d18c65d543d6bc28f80b798f31af3127131cf5158ab1ae2e0f4",
+    "native/src/rton.cpp": "1a902da1ca2f7de019fc63770b4f1f1301f07b615547d4eba96745b6ba2cbc74",
+    "native/src/rton.hpp": "14600ca1983d5c600f946ec98c9f729f60f071dee7b841c8f143da33231db65d",
+    "native/src/save.cpp": "3e8a1d1cde3485fc1b308528e9852513bcb7665b4094713111d177ef95d9088e",
+    "native/src/save.hpp": "8863c8cb9853d2c4fcf75c75198df69c999c20ce386870ce79a72e436a0b8039",
+    "native/src/sha256.hpp": "dc23931e43b2650a09aea9d54816deeedeac552d293040f445fe2de3633b1725",
+    "native/src/video.hpp": "808bbe15893cf813f81de3b11385755dfffe19c7acbff9417c193e04a8994d16",
+    "native/tests/android_save_audit.cmake": "184ef1d4b10a0389aa79ade5ea84842ef0a0bb004619e213d91b6171daf92816",
+    "native/tests/android_save_fixture.cpp": "6815f0f14087a5d95bf73feb9f024d633e5eca20dc0463b54b0a1cbe61f0d44a",
+    "native/tests/app_paths_test.cpp": "93eafe4c33d7ac25b6b113d1d87467096544efe1e9ce3a0280c792f6222645b1",
+    "native/tests/artifact_test.cpp": "902930b657441aafdff10a369f907205710ae22c5b93bee67280e07f6b21f210",
+    "native/tests/attack_lifecycle_test.cpp": "dbbaf238ccab122ff6ee9381f3a3067e0a28223c7bdef4e38ded63275f760d3d",
+    "native/tests/battle_input_test.cpp": "35893565e4e25ebcbf7d095e8ccd972860e1cab8790886be1cd61a44955484d4",
+    "native/tests/behavior_test.cpp": "1ccec9f75802f7edfa5a030f455d2c3dc85560fa1bab745485ae42851edf08c7",
+    "native/tests/catalog_test.cpp": "1c512058e87cda2e51817c51cb482132adf8ed35d4e96ee630607cd35723ed7e",
+    "native/tests/content_trust_test.cpp": "ff4735f0c65b385e2c4110973655083ae760ea805af0558ca1088556df7c1380",
+    "native/tests/default_launch.cmake": "b6f30f00306200f86f11a8c038615086955ad47adc66174b769250abab2fe3a2",
+    "native/tests/entrypoint_trust_test.cpp": "4556f12466e51dfeebe2d68a25c2475f523172539acd0d3884a57951a11d9b48",
+    "native/tests/entrypoints_test.cpp": "1a959025be25be5ededc331a78794c0db7f2f8bb0b1d894b707c703ddce1b7a8",
+    "native/tests/first_battle_test.cpp": "2a5d6dd8879e0618012e8ba91b119a4c3a228de2438de3a56366d84120dd55a9",
+    "native/tests/first_replay.cmake": "d096ab777af7c1e1b26da9786fe960bfc4573eb5aaa4d3909a2379db4a7a0065",
+    "native/tests/first_replay.json": "0fe42806d8c883f5742e39ba3d63e1692de9980eccaa29f57f348e56dd5350e7",
+    "native/tests/install_staging.cmake": "98bf36364c7372e8d3c9ea9eb764d7429db829773e48e166c1e0ba077046bf9b",
+    "native/tests/launcher_missing.cmake": "2093a364deb768a25854be35804891f611a9361511d8b0373b1d3c06e2986dda",
+    "native/tests/level_support_test.cpp": "ef17144a9142a5356ef171188debd378d0d89adeab4c709c135651cbd4e78272",
+    "native/tests/mode_objective_test.cpp": "d2ea39fd21998bf0b44c7a236134078c77396cba9523ca2467c0343e075b4ff8",
+    "native/tests/module_contracts_test.cpp": "4e96444c5626653bb9036757b27459d97db5fb5219775d9573dc943714ca132a",
+    "native/tests/parity_test.cpp": "06ef53412a97bdaa7b2b856552119955b0e0d891fc8a0618b93714662d8c8413",
+    "native/tests/plant_render_smoke.cmake": "ab24ccef7cae549bdfd1e07c25d5f30bba5010c97319df2f6c1b5f9582ce155e",
+    "native/tests/plantfood_test.cpp": "b262d09f2b9e35941b4f6f065c20da9d921a9928a80e1270f8a0c48937d295f1",
+    "native/tests/progress_test.cpp": "6e730dc1d6f1b2c31a78cfa075fde080f24530fb26de936d50a8c8218db31af7",
+    "native/tests/rail_layout_test.cpp": "b772c2495faf7946ecdecd2fb4edc3047cc15bccd4cb2b8a4e5522f72e6cfd3f",
+    "native/tests/rail_replay.cmake": "bdba603923bc4cb2d58df5be559df52d9df04e9a33239c18099a6b43ad4163ea",
+    "native/tests/rail_replay.json": "6b65eff951a3bd46711ec68e641d3c0524a2c433a2608aec9c9f06ae540435d5",
+    "native/tests/recorded_replay.cmake": "4a4de7183fac4c015fdaf244bce3ffadf11df19c454c95fae6663071780d19b1",
+    "native/tests/requirement_trust_test.cpp": "5dd43604caa46f376122a07e5a0755889655355ed91a640a37dfb5c398a40e53",
+    "native/tests/rton_budget_test.cpp": "1c23745f3ddec82e5c457c22f8a5ed1807bd96c06d002a9635e1a5092eb411cf",
+    "native/tests/rton_test.cpp": "96c93aefaaad1b66acd45db6a338c535e1ccc14351e981c67064b3119e380125",
+    "native/tests/save_failure_test.cpp": "b6bb5214cbccadcac361860962bddd6cc6b6de8b820dd33c9b8aa82bf1b9fd00",
+    "native/tests/support/thread_group.hpp": "10a3315726f09f7c809cd84e79f24c81b3590c2bb5aed231ecfb9c8b99e395c0",
+    "native/tests/targeting_test.cpp": "42d85f3c258dc30b3f5cb3a92135821d955a52c9f62d780356487586b7b72633",
+    "native/tests/thread_start_test.cpp": "1de50d1f3fa1484a965ccdb30a30c1f8df2068563df84758f86fade4904c2add",
+    "tools/build_exe.ps1": "7451ea44dc88fab11ae9bdeaef2a428eecf773eef8d3b424a5bc1536af6dc4fb",
+    "tools/build_installer.ps1": "fdbd3ece5559188e2ce5c4ac6fb7f67e6d9c2f73dd7bc37b5319af2420ef3d21",
+    "tools/build_native_windows.ps1": "6d086c885b3f501cf05684522842889c4de7afb244db1e952aed265431df3d52",
+    "tools/dev/Enter-DevEnvironment.ps1": "3f292d208a568703aaf48f576041ef7aad0f00b280c54faf015d7a11499bdd04",
+    "tools/dev/capture_reference.py": "5209e1c8f2eed9a29e4a7973e4a9e2a1d9163336b6c7bcdd07be23f9fd9d48f6",
+    "tools/dev/check_environment.py": "f8f35afc6a8a53121845a33e2a1c37cf68971cbd16658fac4c3157fb0987a2aa",
+    "tools/dev/env_common.py": "1665437ebfb10c468dd601e623f5551ada9bc04eebeb5469f1e9de9d27af581e",
+    "tools/dev/environment.example.json": "2cffaa7968f240f9054783d825a14ee3009b91c750df7bb742302a60922e3c22",
+    "tools/dev/playerinfo_fields.py": "0dc0773107ffcd4e2a5e804933f62201fc78ab2f9f6084610e89b1ba324a5d36",
+    "tools/dev/run_with_dump.py": "e764ed2246b9873104e01d9fa12d2779df7ce5615b82dac7ea8bf6e667fd6347",
+    "tools/dev/start_reference.py": "54ba4ec30b6f8134c83338472ae621be16282906b9bf3b1fd312a3079267e6e8",
+    "tools/dev/test_installer_script.py": "76429fb6b39618adee39151f2b36e75241d45f52873cabe077cc12f3f0c14a65",
+    "tools/dev/test_playerinfo_fields.py": "242e55c563a7014db8e6cb201ba31932198200b3baefe4fbe3358c95b9426c26",
+    "tools/dev/test_reference_baseline.py": "de9ebd8d3cfbd3f6e585ce7d87bdd50891a0ef056c7a5d0e4077bc92ef5244e1",
+    "tools/dev/test_stage_guard.py": "ce0bc9dfd35d6954e2959721f6215a164f14f92eda66e1a2c29122a1defdfae6",
+    "tools/obb/actor_identities.py": "370052cfb422064851915a4961f6df5c9f24156e699a59dd6b5dc98aca3cc128",
+    "tools/obb/artifacts.py": "da82134d2d589eb4c86fc75451e304a4c3b96bb00968691d63fe457e132d8c20",
+    "tools/obb/bake_audio.py": "d57cfc8a3ccfb7b0549c7ee965b1b87827354da11c724a3f34bf955183684653",
+    "tools/obb/compare_rton.py": "4c5ac0a3a3481e1c6eee99296f1a803fb9dfe07a78476cdf6d36c6cacfecf30e",
+    "tools/obb/entrypoints.py": "59f6065f119457cdf1ec7687196b266caa6bbc794b08cb446db2354f9ca33685",
+    "tools/obb/extract_packages.py": "8d0b6c5dd63caafd50b572e868d1f5bd77c416504fb12799e31eaf5a88d3e14a",
+    "tools/obb/level_index.py": "670dffb29bea1d7067239cad6dfb3bd2015e8e63b289bd74a7c87e927c8ae991",
+    "tools/obb/level_packages.py": "6424b25e6183cf230651deba893334ce5bee61b44af52a742688b942ef6d4ce3",
+    "tools/obb/level_requirements.py": "9d410576119d34286fa2a9f3cca613c21f8ce8c977928966d765f81d76b5ee58",
+    "tools/obb/module_contracts.py": "b62b56464e60c154b728ec9c34b11fb9e9fd5237c7f42793ab4b68fd2a68a06c",
+    "tools/obb/obb_dump.py": "fbb8106d45a8fb2ddd8273da6eb4a6d4665f067ae2903f88672926765fc82519",
+    "tools/obb/obb_unpack.py": "2d8d1f0bb4a9c562e77817a37bfd7db8f342fbb02d5aeb989baeac3b87d88243",
+    "tools/obb/package_graph.py": "e4c52428fab998869a201e8b7a52af919c1e856da99b74648892f0937821efe3",
+    "tools/obb/plant_defaults.py": "218a5cddc35fed1845b080363e17d965eb606b949fb0195f92adfb0ef8861b30",
+    "tools/obb/rail_layouts.py": "a935083add497eb9a2358ab7d210c74b32efdd47537e2d2f469b9b65fdd29229",
+    "tools/obb/rton_convert.py": "a3cf4ed661e86271271656033162a3dd2950d7e844accd270951e32225b6585e",
+    "tools/obb/scope_report.py": "cfa4b072e0382d673fb395b02cf394ba74c371595fd6441f6b1bb77a779c8034",
+    "tools/obb/source_validation.py": "430ab7f69bf8245ab1b605b33a5850c543384ae777cc55d81dc4e1c7360c9c28",
+    "tools/obb/split_packages.py": "fd6306ed0809e5301ef769dd2b70b9f2c728ca920839119178bc5d1ca51cb1e7",
+    "tools/obb/sun_droppers.py": "4e226bfa070ec927eaa1d26aa3063a4544548498d0a33b3c2d27ca52f82f376e",
+    "tools/obb/test_actor_identities.py": "2bf88d2d92f8aa0f623e01b0c7ecca546b4966f15d84cd082c5421834113e0fc",
+    "tools/obb/test_artifacts.py": "780bacb658ad88cbd1326dc5cbd676a933240b226d37b6971affc1ba7149f012",
+    "tools/obb/test_extract_packages.py": "7c3e130a7cbede3796dd385c02413269b249e9c54183437aacf78ea750a97982",
+    "tools/obb/test_level_index.py": "7f82e5d35eaab6d04af7e3c955bab3c63e86de57965a083803c85e3e1861caa7",
+    "tools/obb/test_package_graph.py": "0ff81aef6639ec257f66105bdfb31c48a3d968ced254b0727b0707d11a62a242",
+    "tools/obb/test_rail_layouts.py": "6730ca8362a4f92149d879fd2f5daaa703a0167f616a42cd130af439bcaafe80",
+    "tools/obb/test_rton_decode.py": "7d2d2cdd474348761dcc9df094832e7eb11c331d66a6aecfc7b7249bb6bb5023",
+    "tools/obb/test_rton_strings.py": "4b6f57bcffc4060e293a0295adb6180dfc6e6b42241c4473b2d07d61f9c7594a",
+    "tools/obb/test_rton_validation.py": "a2298b3503a40a3ec896e735d97e1ab361da10ff200d9a979f3255158d4c844e",
+    "tools/obb/test_source_validation.py": "736e740266a3037363f6508706578eab42afdc382e758fb3c454dfe5d724e48e",
+    "tools/obb/test_sun_droppers.py": "2a60c38a37a2d90ca7352b50eb5c51704e3ab7a5b834c342cc4aa6878c18fc37",
+    "tools/obb/test_wave_layouts.py": "8a8c0d395c77473a8b41dd53041a6c4e3137096fdc5798bd9b4a9fd8193410f7",
+    "tools/obb/verify_full_levels.py": "8d23e56e1184d73e0109b45ed99c52567fbf11518e5c8ebe6913a9beddda60ab",
+    "tools/obb/wave_layouts.py": "5b09583acab495790b461f7629e4f8d562e04d2cb53c3921e6646ae65a180756",
+    "tools/dev/test_zip_guard.py": "f2ff339f7ec9d624242ae0ce5b155f003b2cc6dc3ed68c237a9980e8e2697885",
+    "tools/obb/content_version.py": "ea3956262eec16a413584565fde5c76f1c05aed21bf66630b1767cc1dab2403d",
+    "tools/obb/test_content_version.py": "17aada22b36b7d07a034ae9eb298ae045a4e0cf4be593a6da131c1b3523da7d0",
+    "docs/evidence/content-current.json": "e1f183118eb192e81c757566a5032ad66ef79dbc5d4bf672f2b02bd7a3fe41ec",
+    "docs/audits/2026-11-17-windows-followup-13-batch-a.md": "42b1f5c6daee4bc1538bb91c01e2b7ab4b4b5cb38579b05a0890be68c961472f",
+    "native/tests/start_contract_test.cpp": "7db3c4fd8d761936d806a19dcb32b899f51fc85992de4d630f70ed40a3502f00",
+    "docs/audits/2026-11-17-windows-followup-14-batch-a.md": "8fb55487b532dbf4f16134eaf642802e246d02448637f4a0ce1e46afea4af911",
+    "docs/audits/2026-11-17-task3-semantics.json": "1bb2db574e03dff3b02d6f03f2054a52f1a666f9c3d8ec5af6f6f959977e3335",
+    "docs/audits/2026-11-17-b1-entry-attribution.md": "93bacaa21c781a7419c3057b61cb38bcc905c57209b071d5deeb57eea1dd1aec",
+    "docs/audits/2026-11-17-compared-frontyard-5.json": "287def6d4568c2e6dc29555e2caa46fd7d1fcd874d4e0acdf2fbebbe72115c56"
+  },
+  "known_changes": [
+    "content/native/artifacts.json",
+    "content/native/source_manifest.json",
+    "content/native/sun_droppers.json",
+    "docs/evidence/sun-dropper-sources.json",
+    "native/CMakeLists.txt",
+    "native/src/battle_screen.cpp",
+    "native/src/canonical_sources.hpp",
+    "native/src/catalog.cpp",
+    "native/src/catalog.hpp",
+    "native/src/main.cpp",
+    "tools/obb/source_validation.py",
+    "tools/obb/sun_droppers.py",
+    "tools/obb/test_source_validation.py",
+    "tools/obb/test_sun_droppers.py",
+    "tools/obb/content_version.py",
+    "tools/obb/test_content_version.py",
+    "docs/evidence/content-current.json"
+  ],
+  "deleted": [],
+  "new_code_inputs": [
+    "native/tests/start_contract_test.cpp"
+  ],
+  "new_evidence_inputs": [
+    "docs/audits/2026-11-17-windows-followup-14-batch-a.md",
+    "docs/audits/2026-11-17-task3-semantics.json",
+    "docs/audits/2026-11-17-b1-entry-attribution.md",
+    "docs/audits/2026-11-17-compared-frontyard-5.json"
+  ],
+  "reference_capture_sha256": {
+    "build/reference/20261117T031911Z-p05-launcher-4609-d57597c9/manifest.json": "b764df40848449e2976a598dd1001c86b6ca8a88d5e279b8873e39d772682024",
+    "build/reference/20261117T031911Z-p05-launcher-4609-d57597c9/screen.png": "a0f30b5d606dcd495dd6862118f5d76c004040df790f2d0b482644ccab499129",
+    "build/reference/20261117T032038Z-p05-battle-yourhouse-day5-c6d91e5e/manifest.json": "6282ad8dc0f47257a0d5bba307d332d8507c1d0c1ba21eefafd57f56f0790297",
+    "build/reference/20261117T032038Z-p05-battle-yourhouse-day5-c6d91e5e/screen.png": "c8260795a969db4ccb29c3a20311a8263c3461bbff654adf862dea89af20da12",
+    "build/reference/20261117T032111Z-p05-skip-dialog-mod-a226dc0b/manifest.json": "60527c33bda42c948cc77bf48d1061ccfb5ce1e6a90d6b9884daf212e7f02adb",
+    "build/reference/20261117T032111Z-p05-skip-dialog-mod-a226dc0b/screen.png": "2a3ecf71664f312a66ae1842382bac4c64b188fbebaec1091bb6b9add25f5c67",
+    "build/audit/recon/battle_entry_k1.png": "fef9de9877270743f19cfff42a360cb21303b0aa3bd37ca99789057bf0840d46",
+    "build/audit/recon/battle_entry_k2.png": "103422a0a2eb32576d578b05ac38d42870d853e77ea28bbe64b0071d0fb2eced",
+    "build/audit/recon/battle_entry_k3.png": "743c049af52ffe7c1186924d9d2365dda5dbc80bfa12f158c16b36e35ccf2a21",
+    "build/audit/recon/battle_entry_k4.png": "ca1c8b014ee527dff5efd0156c782b645146068989090a1c9efdb6a53348e0d9",
+    "build/audit/recon/battle_entry_k5.png": "ce3f29b02aa600ed5ab42bffb31bd10a61a04d65aeeae4469ccf64e7d9f1527a",
+    "build/audit/recon/clone_after_close.png": "1c0329a5a79934094abc4615e8e8b0a61df3648d564b4f6f17831e63aa6dc6b0",
+    "build/audit/recon/clone_after_killed.png": "b49b8ccdf0b8ab536211fe0b347eb04bfbeba08b3ead92379b67cab30207f896",
+    "build/audit/recon/clone_after_start.png": "6f64ef279556dafe133e212a974b1dad4b5054837886c1ab15ce2f3793effc30",
+    "build/audit/recon/clone_after_wait.png": "9a040626717e2d9bd9715571fee74b816f063ddd560c9202114facb1cd7b0b7c",
+    "build/audit/recon/clone_launch.png": "a0f30b5d606dcd495dd6862118f5d76c004040df790f2d0b482644ccab499129",
+    "build/audit/recon/clone_planted.png": "184ac25fbd6d18a21e62e1c29099d5c5cab0a94759249f0b22a69915183904d8",
+    "build/audit/recon/clone_surrender.png": "2256f04ba494a073325595d1a5ad01fa13ca53a3f1045a26b756504d270c31de",
+    "build/audit/recon/entry_g1.png": "ac5a52398ac465708d0e56d6cf634a851b11805ad5fe4b522ebd412e0bb548d5",
+    "build/audit/recon/entry_g2.png": "d845a676617784321e1b460c989ba68e65bb9005ce38be92efae91623742f8ad",
+    "build/audit/recon/entry_g3.png": "2431bc3a21b3234f6685d57b2301f3cb5929778c880ffd411678974863805802",
+    "build/audit/recon/entry_g4.png": "e315dc06b27e1ded72133bbb5d126f619e4db604caa6c0e49eb66b3622003062",
+    "build/audit/recon/entry_g5.png": "a3576dd0d1d19374466b3dd962aaad5452268d914721125bee2fb4b1c2ca065c",
+    "build/audit/recon/entry_g6.png": "302523fd31bb7aa47515c6cf7534d3209cf76792219d1cecbe08f8e3ab677a8d",
+    "build/audit/recon/entry_g7.png": "9262cdee6251cf466306063b9a1884ba30bc8e11472f9d8933ac5088cb31c78c",
+    "build/audit/recon/entry_g8.png": "d948456f2a2861c725eb88c2053729b2e2a11ad59a5598a706c65ead5533a4f2",
+    "build/audit/recon/first_frame_10.png": "cc126731050c92122b8253d6e8c6c00dfe299b3e0fcf2c33cce4792cfceb4426",
+    "build/audit/recon/first_frame_12.png": "8fbc02acf648a2e6508d34e974890586b53f4f03bf9443e63ff042aac85d7d42",
+    "build/audit/recon/first_frame_14.png": "b30b95f271ed5829c4c450f6cd6d418760a012765277ed217fca12d663372c85",
+    "build/audit/recon/first_frame_6.png": "9d7bcf6dcd8a780a4c96b14d731623ee3859b76d23e7e2a5f31dfcd558874963",
+    "build/audit/recon/first_frame_8.png": "c0aa745ac522652f7135e5463fc8d9167a356dc39edd1fb338771776353f9d68",
+    "build/audit/recon/flow_a_launcher.png": "55f6e2c014b0783d05143721165f86298be3eddd5786ca6f75a704178a88030f",
+    "build/audit/recon/flow_b_splash.png": "de104775e667d7511cdcde883189aa2b705163ec7818a977644a50fcc8abdf26",
+    "build/audit/recon/flow_c1.png": "8f67181ac7ddbc337fe69f9af3b9caac397220545a4e2a4c9dc80c75d2b05200",
+    "build/audit/recon/flow_c2.png": "95f000747b17e183ffeae2263093563b461ca59bad20dde13b2b2f9bf871dcb9",
+    "build/audit/recon/flow_c3.png": "cc47a4a22f5469701b5c086fc8ab256b85606804638eeaf818fa7b97c48d3c45",
+    "build/audit/recon/flow_c4.png": "d4762ff4ce34c493ee862278b4ac91b05718aebdde89a98d40d549076c822204",
+    "build/audit/recon/flow_c5.png": "39b8b3ef2c8fa33e0af8420dc3679994a0201e2789e6c385b146e709327ec2ea",
+    "build/audit/recon/flow_c6.png": "0b19131a139dbbda905c2488515dd6b29c97ede6388da23dc243d11fd98e5f93",
+    "build/audit/recon/flow_d1.png": "6ec6761f5095348ae9f3e02baf25264489cfec0ac8e68bec3d318f2519391ebf",
+    "build/audit/recon/flow_d2.png": "eb48c35c9ad0913c522e5e3cfefa62191208267bc2f02b00621c2f722365a90a",
+    "build/audit/recon/flow_e1.png": "8c799ec3fdb1ec33fa24af9286f4d3986ab1e37678fbb742be3d587deda0be79",
+    "build/audit/recon/flow_e2.png": "85f24abf2cf8ebdf46631f2fc5b0b8a043dda60a9d1a0eee85890435ce28945a",
+    "build/audit/recon/flow_e3.png": "9307fc593d305ed963d9221866d628ec674672b379ebee218b3c46803c314a4d",
+    "build/audit/recon/home_entry.png": "02115dfe3a7a01e116f46d21dafd585144280f965d44cb79cd8ba249ef07ee8a",
+    "build/audit/recon/hub_after_tap.png": "af9ec845954494987852ac29219c3687262fb7f1f5a4a3247d4bbea029e998a0",
+    "build/audit/recon/map_node5_a.png": "e6e1dec99acf884d4406559a5e0a53dbccc84f6dcb39d63648bb656976559398",
+    "build/audit/recon/map_node5_b.png": "5e3dbc148922778da8cdc774d94cd3279a142e2dbb0a8631000371cc971b839d",
+    "build/audit/recon/mower_strip.png": "99ecd25dfc725d403528c458be2f00f42e6ccb3e44715d04297f37af843ec186",
+    "build/audit/recon/native_frontyard5.png": "c55390890f2047e113cb27581a614fc9c48d1c914bcd638b8bd11edd63bd1bfe",
+    "build/audit/recon/recon.png": "639dd90980535b751419428d5f80f4373ee81d6d2719eafdfc8f68d6548e7ce1"
+  },
+  "captured_utc": "2026-11-17T05:47:15.746238+00:00",
+  "implementation_changes_by_this_audit": false,
+  "new_implementation_progress": true,
+  "overall_complete": false,
+  "scope_change": false,
+  "fresh_tests": {
+    "native": {
+      "passed": 30,
+      "total": 30,
+      "fresh_build": true,
+      "seconds": 309.31
+    },
+    "desktop": {
+      "passed": 39,
+      "total": 39,
+      "fresh_build": true,
+      "seconds": 212.89
+    },
+    "obb": {
+      "passed": 149,
+      "total": 149,
+      "skipped": 0,
+      "seconds": 806.053
+    },
+    "dev": {
+      "passed": 49,
+      "total": 49,
+      "skipped": 0,
+      "seconds": 50.032
+    }
+  },
+  "rton_cases": 6,
+  "artifact_files": 1832,
+  "states": {
+    "compared": 0,
+    "initializable": 1797,
+    "mechanism": 0,
+    "parsed": 1809
+  },
+  "capabilities": {
+    "data_only": 1,
+    "implemented": 5,
+    "partial": 4,
+    "tags": 115,
+    "unimplemented": 105
+  },
+  "source_probes": {
+    "full_current": {
+      "complete": true,
+      "errors": [],
+      "error_count": 0,
+      "checked": {
+        "decoder_sha256": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a",
+        "entries_sha256": "a6ead7354b3bae846c08c889456fa121ae465c297618b54f4f5022b12437c74b",
+        "entrypoints": 1809,
+        "directory": 2116,
+        "path_table": "archive directory",
+        "documents": 2116,
+        "entries": 1809,
+        "slots": 1809,
+        "payloads": 1809,
+        "droppers": 900,
+        "rebuilt_states": {
+          "resolved": 860,
+          "no_dropper_declared": 546,
+          "unresolved": 236,
+          "ambiguous": 167
+        },
+        "ledger_states": {
+          "resolved": 860,
+          "no_dropper_declared": 546,
+          "unresolved": 236,
+          "ambiguous": 167
+        }
+      }
+    },
+    "missing_trusted_pin": {
+      "complete": false,
+      "errors": [
+        "full verification needs the reviewed entry table digest; pass --expected-entries-sha256 from the approved build record"
+      ],
+      "error_count": 1,
+      "checked": {
+        "decoder_sha256": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a",
+        "entries_sha256": "a6ead7354b3bae846c08c889456fa121ae465c297618b54f4f5022b12437c74b"
+      }
+    },
+    "coordinated_swap_trusted_pin": {
+      "complete": false,
+      "errors": [
+        "the entry table digest does not match the reviewed inventory: ffa8b37eb76abe2c1a319a442d98bdfb9b9ec0573939124a660274787c3159e4 is not a6ead7354b3bae846c08c889456fa121ae465c297618b54f4f5022b12437c74b"
+      ],
+      "error_count": 1,
+      "checked": {
+        "decoder_sha256": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a",
+        "entries_sha256": "ffa8b37eb76abe2c1a319a442d98bdfb9b9ec0573939124a660274787c3159e4"
+      }
+    },
+    "missing_obb": {
+      "complete": false,
+      "errors": [
+        "the archive is missing: C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261117T052801Z-verification15-data4609-windows\\absent.obb",
+        "FileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\xiemu\\\\.codex\\\\worktrees\\\\pvz-shuttle-native\\\\pvz2-shuttle-pc\\\\build\\\\audit\\\\20261117T052801Z-verification15-data4609-windows\\\\absent.obb'"
+      ],
+      "error_count": 2,
+      "checked": {
+        "decoder_sha256": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a",
+        "entries_sha256": "a6ead7354b3bae846c08c889456fa121ae465c297618b54f4f5022b12437c74b",
+        "entrypoints": 1809,
+        "path_table": "unavailable: archive directory not found",
+        "documents": 2116,
+        "entries": 1809,
+        "slots": 1809,
+        "payloads": 1809,
+        "droppers": 900
+      }
+    },
+    "manifest_root_array": {
+      "complete": false,
+      "errors": [
+        "the source manifest is not an object"
+      ],
+      "error_count": 1,
+      "checked": {}
+    },
+    "manifest_null_row": {
+      "complete": false,
+      "errors": [
+        "the source manifest row 0 is not an object: None"
+      ],
+      "error_count": 1,
+      "checked": {}
+    },
+    "manifest_slot_string": {
+      "complete": false,
+      "errors": [
+        "the source manifest row 0 has a slot_length that is not a count: 'invalid'"
+      ],
+      "error_count": 1,
+      "checked": {}
+    },
+    "manifest_id_array": {
+      "exception": "TypeError",
+      "message": "unhashable type: 'list'"
+    },
+    "bad_rton": {
+      "complete": false,
+      "errors": [
+        "RtonError: missing DONE at 9 (found b'NOPE')"
+      ],
+      "error_count": 1,
+      "checked": {
+        "decoder_sha256": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a"
+      }
+    }
+  },
+  "semantics": {
+    "Ghost": {
+      "generator": "ambiguous",
+      "rebuild": "ambiguous",
+      "evidence": [
+        {
+          "document": 0,
+          "pointer": "/objects/0/objdata/Modules/1",
+          "alias": "Ghost",
+          "scope": "NoSuchNamespace",
+          "status": "unindexed_scope",
+          "reference": "RTID(Ghost@NoSuchNamespace)",
+          "targets": [],
+          "objclasses": [],
+          "objclass": null
+        }
+      ]
+    },
+    "GhostNonSun": {
+      "generator": "resolved",
+      "rebuild": "resolved",
+      "evidence": []
+    }
+  },
+  "supplement": {
+    "ambiguous_wrapper": {
+      "status": "resolved",
+      "droppers": 1,
+      "edges": [
+        {
+          "document": 0,
+          "pointer": "/objects/0/objdata/Modules/0",
+          "alias": "Direct",
+          "scope": "CurrentLevel",
+          "status": "resolved",
+          "reference": "RTID(Direct@CurrentLevel)",
+          "targets": [
+            {
+              "document": 0,
+              "pointer": "/objects/1",
+              "objclass": "SunDropperProperties"
+            }
+          ],
+          "objclasses": [
+            "SunDropperProperties"
+          ],
+          "objclass": "SunDropperProperties"
+        },
+        {
+          "document": 0,
+          "pointer": "/objects/0/objdata/Modules/1",
+          "alias": "Wrapper",
+          "scope": "CurrentLevel",
+          "status": "ambiguous",
+          "reference": "RTID(Wrapper@CurrentLevel)",
+          "targets": [
+            {
+              "document": 0,
+              "pointer": "/objects/2",
+              "objclass": "ModuleWrapper"
+            },
+            {
+              "document": 0,
+              "pointer": "/objects/3",
+              "objclass": "ModuleWrapper"
+            }
+          ],
+          "objclasses": [
+            "ModuleWrapper"
+          ],
+          "objclass": "ModuleWrapper"
+        }
+      ],
+      "status_evidence": []
+    },
+    "one_wrapper": {
+      "status": "ambiguous",
+      "droppers": 2,
+      "edges": [
+        {
+          "document": 0,
+          "pointer": "/objects/0/objdata/Modules/0",
+          "alias": "Direct",
+          "scope": "CurrentLevel",
+          "status": "resolved",
+          "reference": "RTID(Direct@CurrentLevel)",
+          "targets": [
+            {
+              "document": 0,
+              "pointer": "/objects/1",
+              "objclass": "SunDropperProperties"
+            }
+          ],
+          "objclasses": [
+            "SunDropperProperties"
+          ],
+          "objclass": "SunDropperProperties"
+        },
+        {
+          "document": 0,
+          "pointer": "/objects/0/objdata/Modules/1",
+          "alias": "Wrapper",
+          "scope": "CurrentLevel",
+          "status": "resolved",
+          "reference": "RTID(Wrapper@CurrentLevel)",
+          "targets": [
+            {
+              "document": 0,
+              "pointer": "/objects/2",
+              "objclass": "ModuleWrapper"
+            }
+          ],
+          "objclasses": [
+            "ModuleWrapper"
+          ],
+          "objclass": "ModuleWrapper"
+        },
+        {
+          "document": 0,
+          "pointer": "/objects/2/objdata/Inner",
+          "alias": "Second",
+          "scope": "CurrentLevel",
+          "status": "resolved",
+          "reference": "RTID(Second@CurrentLevel)",
+          "targets": [
+            {
+              "document": 0,
+              "pointer": "/objects/3",
+              "objclass": "SunDropperProperties"
+            }
+          ],
+          "objclasses": [
+            "SunDropperProperties"
+          ],
+          "objclass": "SunDropperProperties"
+        }
+      ],
+      "status_evidence": [
+        {
+          "document": 0,
+          "pointer": "/objects/1"
+        },
+        {
+          "document": 0,
+          "pointer": "/objects/3"
+        }
+      ]
+    },
+    "history_rewrite": {
+      "old_history": [
+        {
+          "utc": "2026-11-17T00:00:01Z",
+          "files": [
+            "inventory_sha256"
+          ],
+          "at_selection": {
+            "inventory_sha256": "1d04e48f32a4991f211bb8d1e994d2c9e5d2751931e8cd7ff959fb7908386d23"
+          },
+          "current": {
+            "inventory_sha256": "ddf54d95e6cf01c4a43692f02dbd9d098b39d8597de948fdf46f53a914c8786e"
+          },
+          "status": "unattributed",
+          "reason": "digests drifted after the reference was selected; recorded in round 13 as W12-05 and not yet attributed to a reviewed data change",
+          "verified_by": null
+        }
+      ],
+      "new_history": [
+        {
+          "utc": "2026-11-17T00:00:02Z",
+          "files": [
+            "inventory_sha256"
+          ],
+          "at_selection": {
+            "inventory_sha256": "1d04e48f32a4991f211bb8d1e994d2c9e5d2751931e8cd7ff959fb7908386d23"
+          },
+          "current": {
+            "inventory_sha256": "61178797452155f10913861587fcc348813ba3cf7f4c7bc91715d150c02eebf1"
+          },
+          "status": "unattributed",
+          "reason": "digests drifted after the reference was selected; recorded in round 13 as W12-05 and not yet attributed to a reviewed data change",
+          "verified_by": null
+        }
+      ],
+      "history_count_before": 1,
+      "history_count_after": 1,
+      "previous_mutated": true,
+      "check": {
+        "errors": [],
+        "warnings": [
+          "inventory_sha256 drifted and is still unattributed"
+        ],
+        "drift": {
+          "inventory_sha256": {
+            "at_selection": "1d04e48f32a4991f211bb8d1e994d2c9e5d2751931e8cd7ff959fb7908386d23",
+            "current": "61178797452155f10913861587fcc348813ba3cf7f4c7bc91715d150c02eebf1"
+          }
+        }
+      }
+    }
+  },
+  "content_version_probes": {
+    "shipped": {
+      "errors": [],
+      "warnings": [],
+      "drift": {
+        "inventory_sha256": {
+          "at_selection": "2a589ab5678cd0bef13126180a1d345b906eb786a0282d4a5831b5188f5c4ef4",
+          "current": "a0430f5503130e6048ad15ca0a1b9c9c302b80d883bf920188bad1e82a1dc2e3"
+        },
+        "source_manifest_sha256": {
+          "at_selection": "cba7c713a769dbd538c6b761a00f8b6d9146fd63d9b5eb030a9c1c03ad4231e8",
+          "current": "65616e29735be6ead5db935d3bfbd158061419141b1943ebd3523f9aa34ba9a9"
+        },
+        "sun_droppers_sha256": {
+          "at_selection": "b2ad2bcb5fe9983a41f39ca557c3478210cbdac9c3c446509067c9856f9db5f4",
+          "current": "e82c7bcd0ae420c4b3c7c93961b7898bcd3b9cba8aaf42b5f519d5021bee36b8"
+        }
+      }
+    },
+    "wrong_reference": {
+      "errors": [
+        "recorded_for names 'wrong', not the active reference 'apk460-data4609-core46010'"
+      ],
+      "warnings": [],
+      "drift": {
+        "inventory_sha256": {
+          "at_selection": "2a589ab5678cd0bef13126180a1d345b906eb786a0282d4a5831b5188f5c4ef4",
+          "current": "a0430f5503130e6048ad15ca0a1b9c9c302b80d883bf920188bad1e82a1dc2e3"
+        },
+        "source_manifest_sha256": {
+          "at_selection": "cba7c713a769dbd538c6b761a00f8b6d9146fd63d9b5eb030a9c1c03ad4231e8",
+          "current": "65616e29735be6ead5db935d3bfbd158061419141b1943ebd3523f9aa34ba9a9"
+        },
+        "sun_droppers_sha256": {
+          "at_selection": "b2ad2bcb5fe9983a41f39ca557c3478210cbdac9c3c446509067c9856f9db5f4",
+          "current": "e82c7bcd0ae420c4b3c7c93961b7898bcd3b9cba8aaf42b5f519d5021bee36b8"
+        }
+      }
+    },
+    "verified_without_report": {
+      "errors": [
+        "a verified history entry names no verification report"
+      ],
+      "warnings": [],
+      "drift": {
+        "inventory_sha256": {
+          "at_selection": "2a589ab5678cd0bef13126180a1d345b906eb786a0282d4a5831b5188f5c4ef4",
+          "current": "a0430f5503130e6048ad15ca0a1b9c9c302b80d883bf920188bad1e82a1dc2e3"
+        },
+        "source_manifest_sha256": {
+          "at_selection": "cba7c713a769dbd538c6b761a00f8b6d9146fd63d9b5eb030a9c1c03ad4231e8",
+          "current": "65616e29735be6ead5db935d3bfbd158061419141b1943ebd3523f9aa34ba9a9"
+        },
+        "sun_droppers_sha256": {
+          "at_selection": "b2ad2bcb5fe9983a41f39ca557c3478210cbdac9c3c446509067c9856f9db5f4",
+          "current": "e82c7bcd0ae420c4b3c7c93961b7898bcd3b9cba8aaf42b5f519d5021bee36b8"
+        }
+      }
+    },
+    "bogus_inputs": {
+      "errors": [],
+      "warnings": [],
+      "drift": {
+        "inventory_sha256": {
+          "at_selection": "2a589ab5678cd0bef13126180a1d345b906eb786a0282d4a5831b5188f5c4ef4",
+          "current": "a0430f5503130e6048ad15ca0a1b9c9c302b80d883bf920188bad1e82a1dc2e3"
+        },
+        "source_manifest_sha256": {
+          "at_selection": "cba7c713a769dbd538c6b761a00f8b6d9146fd63d9b5eb030a9c1c03ad4231e8",
+          "current": "65616e29735be6ead5db935d3bfbd158061419141b1943ebd3523f9aa34ba9a9"
+        },
+        "sun_droppers_sha256": {
+          "at_selection": "b2ad2bcb5fe9983a41f39ca557c3478210cbdac9c3c446509067c9856f9db5f4",
+          "current": "e82c7bcd0ae420c4b3c7c93961b7898bcd3b9cba8aaf42b5f519d5021bee36b8"
+        }
+      }
+    },
+    "stale_inputs": {
+      "errors": [],
+      "warnings": [],
+      "drift": {
+        "inventory_sha256": {
+          "at_selection": "2a589ab5678cd0bef13126180a1d345b906eb786a0282d4a5831b5188f5c4ef4",
+          "current": "a0430f5503130e6048ad15ca0a1b9c9c302b80d883bf920188bad1e82a1dc2e3"
+        },
+        "source_manifest_sha256": {
+          "at_selection": "cba7c713a769dbd538c6b761a00f8b6d9146fd63d9b5eb030a9c1c03ad4231e8",
+          "current": "65616e29735be6ead5db935d3bfbd158061419141b1943ebd3523f9aa34ba9a9"
+        },
+        "sun_droppers_sha256": {
+          "at_selection": "b2ad2bcb5fe9983a41f39ca557c3478210cbdac9c3c446509067c9856f9db5f4",
+          "current": "e82c7bcd0ae420c4b3c7c93961b7898bcd3b9cba8aaf42b5f519d5021bee36b8"
+        }
+      }
+    },
+    "empty_changed": {
+      "errors": [],
+      "warnings": [],
+      "drift": {
+        "inventory_sha256": {
+          "at_selection": "2a589ab5678cd0bef13126180a1d345b906eb786a0282d4a5831b5188f5c4ef4",
+          "current": "a0430f5503130e6048ad15ca0a1b9c9c302b80d883bf920188bad1e82a1dc2e3"
+        },
+        "source_manifest_sha256": {
+          "at_selection": "cba7c713a769dbd538c6b761a00f8b6d9146fd63d9b5eb030a9c1c03ad4231e8",
+          "current": "65616e29735be6ead5db935d3bfbd158061419141b1943ebd3523f9aa34ba9a9"
+        },
+        "sun_droppers_sha256": {
+          "at_selection": "b2ad2bcb5fe9983a41f39ca557c3478210cbdac9c3c446509067c9856f9db5f4",
+          "current": "e82c7bcd0ae420c4b3c7c93961b7898bcd3b9cba8aaf42b5f519d5021bee36b8"
+        }
+      }
+    },
+    "false_complete": {
+      "errors": [
+        "the verification report C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261117T052801Z-verification15-data4609-windows\\false_complete-report.json did not pass"
+      ],
+      "warnings": [],
+      "drift": {
+        "inventory_sha256": {
+          "at_selection": "2a589ab5678cd0bef13126180a1d345b906eb786a0282d4a5831b5188f5c4ef4",
+          "current": "a0430f5503130e6048ad15ca0a1b9c9c302b80d883bf920188bad1e82a1dc2e3"
+        },
+        "source_manifest_sha256": {
+          "at_selection": "cba7c713a769dbd538c6b761a00f8b6d9146fd63d9b5eb030a9c1c03ad4231e8",
+          "current": "65616e29735be6ead5db935d3bfbd158061419141b1943ebd3523f9aa34ba9a9"
+        },
+        "sun_droppers_sha256": {
+          "at_selection": "b2ad2bcb5fe9983a41f39ca557c3478210cbdac9c3c446509067c9856f9db5f4",
+          "current": "e82c7bcd0ae420c4b3c7c93961b7898bcd3b9cba8aaf42b5f519d5021bee36b8"
+        }
+      }
+    }
+  },
+  "attribution_integrity": {
+    "inputs": [
+      {
+        "path": "docs/evidence/obb/composite-shell.bin",
+        "exists": true,
+        "sha_matches": true
+      },
+      {
+        "path": "docs/evidence/obb/rton_decode.py",
+        "exists": true,
+        "sha_matches": true
+      },
+      {
+        "path": "content/native/entrypoints.json",
+        "exists": true,
+        "sha_matches": true
+      },
+      {
+        "path": "content/native/source_manifest.json",
+        "exists": true,
+        "sha_matches": true
+      },
+      {
+        "path": "docs/evidence/sun-dropper-sources.json",
+        "exists": true,
+        "sha_matches": true
+      }
+    ],
+    "changed": [
+      {
+        "path": "tools/obb/sun_droppers.py",
+        "exists": true,
+        "sha_matches": true
+      },
+      {
+        "path": "tools/obb/source_validation.py",
+        "exists": true,
+        "sha_matches": true
+      },
+      {
+        "path": "tools/obb/test_sun_droppers.py",
+        "exists": true,
+        "sha_matches": true
+      },
+      {
+        "path": "tools/obb/test_source_validation.py",
+        "exists": true,
+        "sha_matches": true
+      },
+      {
+        "path": "tools/obb/content_version.py",
+        "exists": true,
+        "sha_matches": true
+      },
+      {
+        "path": "tools/obb/test_content_version.py",
+        "exists": true,
+        "sha_matches": false
+      }
+    ],
+    "report_sha256": "1bb2db574e03dff3b02d6f03f2054a52f1a666f9c3d8ec5af6f6f959977e3335"
+  },
+  "derived_delta": {
+    "old_found": true,
+    "old_matches_round14": true,
+    "moves": [
+      {
+        "id": "carnival_33",
+        "from": "ambiguous",
+        "to": "unresolved",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "chinesegarden_1",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "chinesegarden_11",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "chinesegarden_2",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "chinesegarden_39",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "chinesegarden_4",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "chinesegarden_48",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "chinesegarden_5",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "chinesegarden_54",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "chinesegarden_57",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "chinesegarden_63",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "chinesegarden_8",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "cowboy_42",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "fairy_17",
+        "from": "ambiguous",
+        "to": "unresolved",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "frontyard_112",
+        "from": "ambiguous",
+        "to": "unresolved",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "frontyard_130",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "frontyard_139",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "frontyard_70",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "kongfu_55",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "lostcity_48",
+        "from": "ambiguous",
+        "to": "unresolved",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "lostcity_67",
+        "from": "ambiguous",
+        "to": "unresolved",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "lunarrainbowmarket_16",
+        "from": "ambiguous",
+        "to": "unresolved",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "lunarrainbowmarket_21",
+        "from": "ambiguous",
+        "to": "unresolved",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "lunarrainbowmarket_37",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "modern_104",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "modern_126",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "plantagenet_21",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "plantagenet_47",
+        "from": "ambiguous",
+        "to": "unresolved",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "renai_16",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "renai_26",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "renai_29",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "renai_30",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "renai_31",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "renai_32",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "renai_33",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "renai_34",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "renai_35",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "renai_36",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "renai_42",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "renai_45",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "renai_47",
+        "from": "ambiguous",
+        "to": "unresolved",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "renai_50",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "renai_52",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "renai_54",
+        "from": "ambiguous",
+        "to": "unresolved",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "renai_56",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "renai_57",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "renai_58",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      },
+      {
+        "id": "steam_25",
+        "from": "resolved",
+        "to": "ambiguous",
+        "fields": [
+          "status"
+        ]
+      }
+    ]
+  },
+  "runtime": {
+    "level-audit": {
+      "exit": 0,
+      "stderr": "",
+      "json": {
+        "blockers": {
+          "boss": 2,
+          "railcart-layout": 5,
+          "vasebreaker": 5
+        },
+        "capabilities": {
+          "data_only": 1,
+          "implemented": 5,
+          "partial": 4,
+          "tags": 115,
+          "unimplemented": 105
+        },
+        "entrypoints": {
+          "imported": 1646,
+          "rebuilt": 163,
+          "total": 1809
+        },
+        "levels": 1809,
+        "levels_by_worst_module": {
+          "data_only": 11,
+          "no_modules": 4,
+          "partial": 2,
+          "unimplemented": 1792
+        },
+        "modules": {
+          "apply_zombie_conditions_challenge_props": {
+            "levels": 2,
+            "mechanism": 0
+          },
+          "beghouled_arcade": {
+            "levels": 10,
+            "mechanism": 0
+          },
+          "beghouled_intro": {
+            "levels": 10,
+            "mechanism": 0
+          },
+          "beghouled_preset": {
+            "levels": 11,
+            "mechanism": 0
+          },
+          "beghouled_seed_bank": {
+            "levels": 10,
+            "mechanism": 0
+          },
+          "beghouled_zombie_spawner": {
+            "levels": 11,
+            "mechanism": 0
+          },
+          "big_trouble_little_zombie_minigame": {
+            "levels": 6,
+            "mechanism": 0
+          },
+          "bonus_challenge": {
+            "levels": 2,
+            "mechanism": 0
+          },
+          "boosterama": {
+            "levels": 2,
+            "mechanism": 0
+          },
+          "boss": {
+            "levels": 71,
+            "mechanism": 0
+          },
+          "boss_icon": {
+            "levels": 7,
+            "mechanism": 0
+          },
+          "bowling_minigame": {
+            "levels": 27,
+            "mechanism": 0
+          },
+          "branch_battle_seed_bank": {
+            "levels": 5,
+            "mechanism": 0
+          },
+          "camel_minigame": {
+            "levels": 2,
+            "mechanism": 0
+          },
+          "cannon_minigame": {
+            "levels": 8,
+            "mechanism": 0
+          },
+          "capitalist": {
+            "levels": 28,
+            "mechanism": 0
+          },
+          "chinese_garden_bridge": {
+            "levels": 42,
+            "mechanism": 0
+          },
+          "column_minigame": {
+            "levels": 10,
+            "mechanism": 0
+          },
+          "conveyor_seed_bank": {
+            "levels": 346,
+            "mechanism": 0
+          },
+          "cowboy_minigame": {
+            "levels": 11,
+            "mechanism": 0
+          },
+          "crazy_olaf_test": {
+            "levels": 2,
+            "mechanism": 0
+          },
+          "danger_room": {
+            "levels": 13,
+            "mechanism": 0
+          },
+          "danger_room_level_intro": {
+            "levels": 13,
+            "mechanism": 0
+          },
+          "death_explosion_mini_game": {
+            "levels": 17,
+            "mechanism": 0
+          },
+          "destroy_grid_items_challenge_props": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "disable_fusion_level": {
+            "levels": 53,
+            "mechanism": 0
+          },
+          "disable_skip_level": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "egypt_stage": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "eighties_stage": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "element_reaction": {
+            "levels": 20,
+            "mechanism": 0
+          },
+          "general_zombie": {
+            "levels": 2,
+            "mechanism": 0
+          },
+          "glacier": {
+            "levels": 4,
+            "mechanism": 0
+          },
+          "gravestone": {
+            "levels": 237,
+            "mechanism": 0
+          },
+          "happiness_syntax_wave_action_props": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "heian_wind": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "initial_grid_item": {
+            "levels": 741,
+            "mechanism": 0
+          },
+          "initial_plant": {
+            "levels": 263,
+            "mechanism": 0
+          },
+          "initial_zombie": {
+            "levels": 93,
+            "mechanism": 0
+          },
+          "intro_cinema": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "invisighoul_minigame": {
+            "levels": 9,
+            "mechanism": 0
+          },
+          "jam_zombies": {
+            "levels": 76,
+            "mechanism": 0
+          },
+          "joust_game": {
+            "levels": 4,
+            "mechanism": 0
+          },
+          "joust_point_of_loss": {
+            "levels": 4,
+            "mechanism": 0
+          },
+          "last_stand_minigame": {
+            "levels": 72,
+            "mechanism": 0
+          },
+          "lawn_mower": {
+            "levels": 927,
+            "mechanism": 0
+          },
+          "level_difficulty_scaling": {
+            "levels": 48,
+            "mechanism": 0
+          },
+          "level_escalation": {
+            "levels": 147,
+            "mechanism": 0
+          },
+          "level_mutator_max_sun_props": {
+            "levels": 8,
+            "mechanism": 0
+          },
+          "level_of_the_day": {
+            "levels": 31,
+            "mechanism": 0
+          },
+          "level_of_the_day_intro": {
+            "levels": 5,
+            "mechanism": 0
+          },
+          "level_scoring": {
+            "levels": 16,
+            "mechanism": 0
+          },
+          "level_song_override": {
+            "levels": 17,
+            "mechanism": 0
+          },
+          "loot_override": {
+            "levels": 11,
+            "mechanism": 0
+          },
+          "magnifying_grass_tutorial_intro": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "mausoleum_tunnel": {
+            "levels": 41,
+            "mechanism": 0
+          },
+          "minigame_whack_a_zombie": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "mold_colony_challenge_props": {
+            "levels": 2,
+            "mechanism": 0
+          },
+          "night": {
+            "levels": 187,
+            "mechanism": 0
+          },
+          "ocean_filter": {
+            "levels": 12,
+            "mechanism": 0
+          },
+          "p_v_z1_passage": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "padded_room": {
+            "levels": 3,
+            "mechanism": 0
+          },
+          "perk_handler": {
+            "levels": 13,
+            "mechanism": 0
+          },
+          "pickup_collectable_tutorial": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "pirate_cannon_tutorial": {
+            "levels": 5,
+            "mechanism": 0
+          },
+          "pirate_plank": {
+            "levels": 64,
+            "mechanism": 0
+          },
+          "plant_cooldown_modifier": {
+            "levels": 40,
+            "mechanism": 0
+          },
+          "plantfood_purchase_tutorial_intro": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "plantfood_tutorial_intro": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "power_tile": {
+            "levels": 58,
+            "mechanism": 0
+          },
+          "power_tile_intro": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "protect_the_plant": {
+            "levels": 281,
+            "mechanism": 0
+          },
+          "railcart": {
+            "levels": 203,
+            "mechanism": 0
+          },
+          "raining_seeds": {
+            "levels": 6,
+            "mechanism": 0
+          },
+          "random_bridge": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "security_gourd": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "seed_bank": {
+            "levels": 1367,
+            "mechanism": 0
+          },
+          "seeing_stars": {
+            "levels": 3,
+            "mechanism": 0
+          },
+          "simple_zombie_spawner": {
+            "levels": 7,
+            "mechanism": 0
+          },
+          "six_lane": {
+            "levels": 17,
+            "mechanism": 0
+          },
+          "spawn_gravestone_zombies_on_flag_waves": {
+            "levels": 4,
+            "mechanism": 0
+          },
+          "spawn_zombies_from_grid_item_spawner_props": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "special": {
+            "levels": 45,
+            "mechanism": 0
+          },
+          "sprout_override": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "sprout_planting_minigame": {
+            "levels": 2,
+            "mechanism": 0
+          },
+          "standard_level_intro": {
+            "levels": 1390,
+            "mechanism": 0
+          },
+          "star_challenge": {
+            "levels": 913,
+            "mechanism": 0
+          },
+          "star_challenge_beat_the_level_props": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "star_challenge_kill_zombies_in_time_props": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "star_challenge_level_timer": {
+            "levels": 4,
+            "mechanism": 0
+          },
+          "star_challenge_save_mowers_props": {
+            "levels": 2,
+            "mechanism": 0
+          },
+          "star_challenge_simultaneous_plants_props": {
+            "levels": 3,
+            "mechanism": 0
+          },
+          "star_challenge_zombie_distance_props": {
+            "levels": 7,
+            "mechanism": 0
+          },
+          "sun_bomb": {
+            "levels": 23,
+            "mechanism": 0
+          },
+          "sun_dropper": {
+            "levels": 899,
+            "mechanism": 0
+          },
+          "symmetry_bond": {
+            "levels": 2,
+            "mechanism": 0
+          },
+          "tide": {
+            "levels": 76,
+            "mechanism": 0
+          },
+          "tutorial_level1": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "tutorial_level2": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "tutorial_level4": {
+            "levels": 2,
+            "mechanism": 0
+          },
+          "tutorial_level_mines": {
+            "levels": 2,
+            "mechanism": 0
+          },
+          "tutorial_peashooter_death": {
+            "levels": 8,
+            "mechanism": 0
+          },
+          "unrestricted_fusion_level": {
+            "levels": 2,
+            "mechanism": 0
+          },
+          "vase_breaker_arcade": {
+            "levels": 46,
+            "mechanism": 0
+          },
+          "vase_breaker_endless": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "vase_breaker_preset": {
+            "levels": 46,
+            "mechanism": 0
+          },
+          "vasebreaker": {
+            "levels": 45,
+            "mechanism": 0
+          },
+          "wave_distributor": {
+            "levels": 2,
+            "mechanism": 0
+          },
+          "wave_duplicator": {
+            "levels": 6,
+            "mechanism": 0
+          },
+          "wave_manager": {
+            "levels": 1722,
+            "mechanism": 0
+          },
+          "zombie_death_seed_drop": {
+            "levels": 15,
+            "mechanism": 0
+          },
+          "zombie_modifier": {
+            "levels": 14,
+            "mechanism": 0
+          },
+          "zombie_potion": {
+            "levels": 93,
+            "mechanism": 0
+          },
+          "zombie_resistances": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "zombies_ate_your_brains": {
+            "levels": 1760,
+            "mechanism": 0
+          },
+          "zombies_dead_win_con": {
+            "levels": 1698,
+            "mechanism": 0
+          },
+          "zomboss_battle": {
+            "levels": 70,
+            "mechanism": 0
+          },
+          "zomboss_battle_intro": {
+            "levels": 65,
+            "mechanism": 0
+          },
+          "zomboss_rift_battle": {
+            "levels": 1,
+            "mechanism": 0
+          },
+          "zomboss_rift_point_of_loss": {
+            "levels": 1,
+            "mechanism": 0
+          }
+        },
+        "playable": 1797,
+        "states": {
+          "compared": 0,
+          "initializable": 1797,
+          "mechanism": 0,
+          "parsed": 1809
+        },
+        "synthetic": {
+          "levels": 163,
+          "playable": 158
+        },
+        "worlds": {
+          "beach": {
+            "playable": 95,
+            "total": 95
+          },
+          "carnival": {
+            "playable": 92,
+            "total": 93
+          },
+          "chinesegarden": {
+            "playable": 72,
+            "total": 72
+          },
+          "cowboy": {
+            "playable": 42,
+            "total": 42
+          },
+          "dark": {
+            "playable": 79,
+            "total": 79
+          },
+          "dino": {
+            "playable": 63,
+            "total": 63
+          },
+          "egypt": {
+            "playable": 83,
+            "total": 84
+          },
+          "eighties": {
+            "playable": 72,
+            "total": 72
+          },
+          "fairy": {
+            "playable": 50,
+            "total": 50
+          },
+          "frontyard": {
+            "playable": 174,
+            "total": 175
+          },
+          "future": {
+            "playable": 68,
+            "total": 71
+          },
+          "heian": {
+            "playable": 41,
+            "total": 42
+          },
+          "iceage": {
+            "playable": 72,
+            "total": 72
+          },
+          "kongfu": {
+            "playable": 82,
+            "total": 83
+          },
+          "losantosvice": {
+            "playable": 27,
+            "total": 27
+          },
+          "lostcity": {
+            "playable": 68,
+            "total": 69
+          },
+          "lunarrainbowmarket": {
+            "playable": 126,
+            "total": 126
+          },
+          "mausoleum": {
+            "playable": 54,
+            "total": 55
+          },
+          "memorytour": {
+            "playable": 10,
+            "total": 11
+          },
+          "modern": {
+            "playable": 129,
+            "total": 129
+          },
+          "muji": {
+            "playable": 30,
+            "total": 30
+          },
+          "pirate": {
+            "playable": 66,
+            "total": 67
+          },
+          "plantagenet": {
+            "playable": 49,
+            "total": 49
+          },
+          "renai": {
+            "playable": 59,
+            "total": 59
+          },
+          "sky": {
+            "playable": 57,
+            "total": 57
+          },
+          "steam": {
+            "playable": 37,
+            "total": 37
+          }
+        }
+      }
+    },
+    "facts-frontyard5": {
+      "exit": 0,
+      "stderr": "",
+      "json": {
+        "allowed": true,
+        "approximations": [
+          "bowling_minigame",
+          "conveyor_seed_bank",
+          "level_escalation",
+          "requirements:unresolved",
+          "sun-cadence:unresolved",
+          "wave_manager"
+        ],
+        "archive_path": "PACKAGES/LEVELS/YOURHOUSE5.RTON",
+        "board_cols": 9,
+        "board_rows": 5,
+        "cards": [
+          {
+            "cost": 50,
+            "id": "sunflower",
+            "name": "Sunflower"
+          },
+          {
+            "cost": 100,
+            "id": "peashooter",
+            "name": "Peashooter"
+          },
+          {
+            "cost": 50,
+            "id": "wallnut",
+            "name": "Wall-nut"
+          },
+          {
+            "cost": 25,
+            "id": "potatomine",
+            "name": "Potato Mine"
+          }
+        ],
+        "category": "supported",
+        "deck": [
+          "sunflower",
+          "peashooter",
+          "wallnut",
+          "potatomine"
+        ],
+        "document": 2040,
+        "flags": 2,
+        "has_boss": false,
+        "id": "frontyard_5",
+        "index": 5,
+        "initial_sun": 310,
+        "minecarts": 0,
+        "mowers": 5,
+        "payload_sha256": "c1f0e7152db7e44097d703f7df0ae6f2ae888a00d7a53df830a41edb2b70bb44",
+        "reasons": [],
+        "seed_bank": 6,
+        "title": "Your House - Chapter 1 - Day 5",
+        "vases": 0,
+        "waves": 12,
+        "world": "frontyard"
+      }
+    },
+    "start-frontyard5": {
+      "exit": 0,
+      "stderr": "",
+      "json": {
+        "allowed": true,
+        "approximations": [
+          "bowling_minigame",
+          "conveyor_seed_bank",
+          "level_escalation",
+          "requirements:unresolved",
+          "sun-cadence:unresolved",
+          "wave_manager"
+        ],
+        "archive_path": "PACKAGES/LEVELS/YOURHOUSE5.RTON",
+        "category": "supported",
+        "document": 2040,
+        "id": "frontyard_5",
+        "payload_sha256": "c1f0e7152db7e44097d703f7df0ae6f2ae888a00d7a53df830a41edb2b70bb44",
+        "reasons": []
+      }
+    },
+    "start-missing": {
+      "exit": 1,
+      "stderr": "",
+      "json": {
+        "allowed": false,
+        "approximations": [],
+        "archive_path": "",
+        "category": "missing",
+        "document": -1,
+        "id": "no_such_entry_15",
+        "payload_sha256": "",
+        "reasons": [
+          "no level with this id in the content tree"
+        ]
+      }
+    },
+    "start-unplayable": {
+      "exit": 1,
+      "stderr": "",
+      "json": {
+        "allowed": false,
+        "approximations": [],
+        "archive_path": "PACKAGES/LEVELS/EVENT/FOURTHANNIVERSARY/FOURTHANNIVERSARY18.RTON",
+        "category": "unplayable",
+        "document": 715,
+        "id": "carnival_79",
+        "payload_sha256": "4dfc922c5ebc48fb21bbf599eec12ad54bf6105ddaaedbf1914a9c83f485fcf6",
+        "reasons": [
+          "railcart-layout"
+        ]
+      }
+    },
+    "play-frontyard5-smoke": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    "play-missing-smoke": {
+      "exit": 1,
+      "stderr": "entry no_such_entry_15 is missing [no level with this id in the content tree]",
+      "stdout": ""
+    },
+    "comparison_record_integrity": {
+      "sha256": "287def6d4568c2e6dc29555e2caa46fd7d1fcd874d4e0acdf2fbebbe72115c56",
+      "actual_verdict_counts": {
+        "match": 4,
+        "mismatch": 3,
+        "unverified": 2
+      },
+      "entry_identity_claim": "match",
+      "per_record_compared": true,
+      "accepted_by_this_audit": false,
+      "old_binary_matches_record": true,
+      "old_render_matches_record": true
+    },
+    "binary_sha256": {
+      "core": "9fcdc9f56e355104b3bb22d228e007c500214e8ef206f43555ab5d7b96d005be",
+      "desktop": "bd9245ddcb8294c34548b8a92b4e0558a94f07e5820e7ebe6589e20d70044412"
+    }
+  },
+  "environment": {
+    "captured_utc": "2026-11-17T05:32:37.222312+00:00",
+    "tools": {
+      "Adb": {
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/android/platform-tools/adb.exe",
+        "exists": true,
+        "version": "Android Debug Bridge version 1.0.41"
+      },
+      "ProcDump": {
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/procdump/procdump64.exe",
+        "exists": true
+      },
+      "LdConsole": {
+        "path": "C:/leidian/LDPlayer14/ldconsole.exe",
+        "exists": true
+      },
+      "Craft": {
+        "path": "C:/Program Files/Craft Anything/craft-anything-cli.exe",
+        "exists": true
+      },
+      "CMake": {
+        "path": "C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe",
+        "exists": true,
+        "version": "cmake version 3.31.6-msvc6"
+      },
+      "Python": {
+        "path": "C:/Users/xiemu/.dsh/dsh-runtimes/dsh-next-primary-runtime/dependencies/python/python.exe",
+        "exists": true,
+        "version": "Python 3.12.14"
+      },
+      "JavaHome": {
+        "path": "C:/Users/xiemu/AppData/Local/Programs/jdk-21",
+        "exists": true
+      },
+      "GhidraHome": {
+        "path": "C:/Users/xiemu/AppData/Local/Programs/ghidra_12.1.4_PUBLIC",
+        "exists": true
+      },
+      "Cdb": {
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/debugger/Windows Kits/10/Debuggers/x64/cdb.exe",
+        "exists": true
+      }
+    },
+    "errors": [],
+    "craft_adb": {
+      "authority": "our-run",
+      "confidence": "observed",
+      "coverage": {
+        "examined": 1,
+        "status": "complete",
+        "total": 1
+      },
+      "environment": {
+        "clean_room": false,
+        "engine": "adb",
+        "host": "windows-x86_64"
+      },
+      "id": "ev_cdcdee77fa14d130cd550d07ef9fdc389caaf3d0b0a938f87236d9cfd2c44546",
+      "limitations": [],
+      "links": [],
+      "locations": [],
+      "operation": "engines_adb_check",
+      "params": {},
+      "result": {
+        "available": true,
+        "error": null,
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/android/platform-tools/adb.exe",
+        "remediation": null,
+        "version": "Android Debug Bridge version 1.0.41"
+      },
+      "subject": {
+        "kind": "engine",
+        "name": "adb"
+      },
+      "summary": "adb is available: Android Debug Bridge version 1.0.41 at C:/Users/xiemu/.codex/tools/pvz-shuttle/android/platform-tools/adb.exe."
+    },
+    "reference": {
+      "package": "com.ea.game.pvz2_shu",
+      "version_name": "26.10.1",
+      "version_code": "460",
+      "apk_sha256": "0b7a281f4a61a1c5b98b8e91a6ec237ca687a0aadd16b7057b1cbb0bf5d20adf",
+      "obb_bytes": 2096463872,
+      "obb_sha256": "93d92e784e9d8e7ff6d006cec1245ca7305a47462efd0ab727b7bf1e3e1496be",
+      "obb_hash_verified_this_run": true,
+      "external_core_sha256": "fda2f09c404ae27e340af11de9ad8e374a47b24cc43f01a814940c8c4b4f272c",
+      "data_version_record": "460.9",
+      "android_release": "14",
+      "abis": "x86_64,arm64-v8a,x86,armeabi-v7a,armeabi",
+      "native_bridge": "libhoudini.so",
+      "display": "Physical size: 1600x900",
+      "density": "Physical density: 240",
+      "baseline_mismatches": {}
+    },
+    "ready": true
+  },
+  "reference_evidence": {
+    "inspected_files": [
+      "build/reference/20261117T032038Z-p05-battle-yourhouse-day5-c6d91e5e/screen.png",
+      "build/audit/recon/native_frontyard5.png",
+      "build/audit/recon/battle_entry_k2.png",
+      "build/audit/recon/map_node5_b.png",
+      "build/audit/recon/first_frame_6.png",
+      "build/audit/recon/first_frame_14.png",
+      "build/audit/recon/flow_e3.png"
+    ],
+    "observed": {
+      "fifth_card": "cabbagepult",
+      "fifth_card_cost": 100,
+      "prior_iceberg_identification_wrong": true,
+      "mowers": 5,
+      "old_battle_peashooter_cost": 100,
+      "new_chooser_peashooter_cost": 75,
+      "new_chooser_scene": "Egypt themed; same runtime entry as old YourHouse5 not proven",
+      "map_and_chooser_pages_exist": true,
+      "continuous_flow_verified": false,
+      "runtime_doc2040_verified": false,
+      "first_frame_6_14": "emulator game center/another game page",
+      "native_frame": "debug checker board, untextured cards and shapes"
+    },
+    "comparison": {
+      "sha256": "287def6d4568c2e6dc29555e2caa46fd7d1fcd874d4e0acdf2fbebbe72115c56",
+      "actual_verdict_counts": {
+        "match": 4,
+        "mismatch": 3,
+        "unverified": 2
+      },
+      "entry_identity_claim": "match",
+      "per_record_compared": true,
+      "accepted_by_this_audit": false,
+      "old_binary_matches_record": true,
+      "old_render_matches_record": true
+    },
+    "live_ui_operated_this_audit": false,
+    "accepted_compared_levels": 0
+  },
+  "package": {
+    "new_zip_this_round": true,
+    "new_setup_this_round": true,
+    "fresh_native_compile": true,
+    "portable": {
+      "path": "build/audit/20261117T052801Z-verification15-data4609-windows/package/PvZ2SHUTTLE-native-dev.zip",
+      "bytes": 7588902,
+      "sha256": "11f333fe52821a902fc5bc5d8d1659ae2e575116b80a942d5a49518fd4e8c185",
+      "members": 2662
+    },
+    "setup": [
+      {
+        "path": "build/audit/20261117T052801Z-verification15-data4609-windows/installer/PvZ2SHUTTLE-native-26.10.1-setup.exe",
+        "bytes": 6290112,
+        "sha256": "59440b3910bbe8b81c7b92d8103aa04adbfc200f607da0bc160f7470299ed7fc"
+      }
+    ],
+    "staged_exe_equals_fresh_build": true,
+    "zip_exe_equals_stage": true,
+    "content_matches_worktree": true,
+    "fresh_frame": {
+      "exit": 0,
+      "frame": true,
+      "mode": "dummy smoke; no interactive acceptance",
+      "working_directory": "audit root outside package",
+      "content_override": false,
+      "stderr": ""
+    },
+    "staged_battle_facts": {
+      "exit": 0,
+      "json": {
+        "allowed": true,
+        "approximations": [
+          "bowling_minigame",
+          "conveyor_seed_bank",
+          "level_escalation",
+          "requirements:unresolved",
+          "sun-cadence:unresolved",
+          "wave_manager"
+        ],
+        "archive_path": "PACKAGES/LEVELS/YOURHOUSE5.RTON",
+        "board_cols": 9,
+        "board_rows": 5,
+        "cards": [
+          {
+            "cost": 50,
+            "id": "sunflower",
+            "name": "Sunflower"
+          },
+          {
+            "cost": 100,
+            "id": "peashooter",
+            "name": "Peashooter"
+          },
+          {
+            "cost": 50,
+            "id": "wallnut",
+            "name": "Wall-nut"
+          },
+          {
+            "cost": 25,
+            "id": "potatomine",
+            "name": "Potato Mine"
+          }
+        ],
+        "category": "supported",
+        "deck": [
+          "sunflower",
+          "peashooter",
+          "wallnut",
+          "potatomine"
+        ],
+        "document": 2040,
+        "flags": 2,
+        "has_boss": false,
+        "id": "frontyard_5",
+        "index": 5,
+        "initial_sun": 310,
+        "minecarts": 0,
+        "mowers": 5,
+        "payload_sha256": "c1f0e7152db7e44097d703f7df0ae6f2ae888a00d7a53df830a41edb2b70bb44",
+        "reasons": [],
+        "seed_bank": 6,
+        "title": "Your House - Chapter 1 - Day 5",
+        "vases": 0,
+        "waves": 12,
+        "world": "frontyard"
+      }
+    },
+    "installer_executed": false,
+    "clean_windows10_11_acceptance": false,
+    "stage_files": 2662
+  },
+  "findings": [
+    {
+      "id": "W12-01",
+      "status": "closed_tested_boundary_family",
+      "summary": "ZIP已过边界保留；builder未变化，本轮新安全包通过"
+    },
+    {
+      "id": "W12-02",
+      "status": "closed_with_independent_trusted_pin_contract",
+      "summary": "独立可信入口pin仍拒绝缺pin及三文件协调改ID"
+    },
+    {
+      "id": "W12-03",
+      "status": "partially_fixed",
+      "summary": "原Ghost与生成/重建分歧已修；歧义ModuleWrapper内部太阳链仍被错误排除",
+      "evidence": [
+        "semantics.json",
+        "review-supplement.json"
+      ]
+    },
+    {
+      "id": "W12-04",
+      "status": "partially_fixed",
+      "summary": "旧根/行/计数/RTON反例已修；id数组与嵌套candidate类型仍可能抛异常",
+      "evidence": [
+        "source-probes.json",
+        "independent-review.md"
+      ]
+    },
+    {
+      "id": "W12-05",
+      "status": "partially_fixed",
+      "summary": "错reference/缺报告等已拒；报告真实输入与报告SHA未核、同files历史覆写，现有一项changed摘要已过期",
+      "evidence": [
+        "content-version-probes.json",
+        "attribution-integrity.json",
+        "review-supplement.json"
+      ]
+    },
+    {
+      "id": "W14-01",
+      "status": "partly_corrected_reference_not_complete",
+      "summary": "第五张100卡更正为卷心菜投手；地图/选卡存在但不是旧YourHouse5同入口证明，更新/首帧/连续链待证"
+    },
+    {
+      "id": "W15-01",
+      "status": "open_comparison_evidence_contract",
+      "summary": "对照entry_identity误记match，9项实际4/3/2与计划不符，单记录compared=true不授签收",
+      "evidence": [
+        "runtime-results.json",
+        "reference-review.json"
+      ]
+    }
+  ],
+  "review_mode": "independent_read_only_review_plus_parent_reproduction",
+  "next_priority": "remaining Task3 contracts + reference identity/continuous sample, use existing native level route for P04/P05",
+  "final_validation": {
+    "primary_inputs": 139,
+    "capture_pins": 51,
+    "changed_existing": 17,
+    "new_code": 1,
+    "new_evidence": 4,
+    "input_drift": [],
+    "scope": {
+      "stable_work_packages": 81,
+      "windows_applicable": 80,
+      "overlays": 17,
+      "tasks": 8,
+      "remaining_categories": 12,
+      "rows_and_base_unchanged": true
+    },
+    "local_links": {
+      "checked": 134,
+      "invalid": []
+    },
+    "git_diff_check": {
+      "whole_tree_exit": 2,
+      "existing_changelog_issue": "CHANGELOG.md:245: new blank line at EOF.",
+      "tracked_docs_exit": 0,
+      "changelog_modified_by_this_audit": false
+    },
+    "fresh_tests": {
+      "core": "30/30",
+      "desktop": "39/39",
+      "obb": "149/149",
+      "dev": "49/49",
+      "rton": "6/6",
+      "artifact": "1832 match",
+      "native_builds": "new isolated directories",
+      "zip_setup": "fresh built not installed",
+      "clone_full_identity": true
+    },
+    "remaining_p2_reproduced": 4,
+    "comparison_attempts": 1,
+    "accepted_compared_levels": 0,
+    "completed_utc": "2026-11-17T05:50:37.726774+00:00",
+    "result": "new_cpp_and_data_verified_partial_contracts_retained_reference_misclassification_corrected_plan_consistent"
+  },
+  "verification_completed_utc": "2026-11-17T05:50:37.726774+00:00"
+}

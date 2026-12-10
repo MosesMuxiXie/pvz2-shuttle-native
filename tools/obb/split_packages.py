@@ -1,5 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Split 0684_PACKAGES (concatenated 4 KiB-aligned RTON blocks) into JSON."""
+"""Historical data460.1 split helper with original machine paths.
+
+Not the selected-baseline entry point. For current data use
+tools/obb/extract_packages.py and the active blob declared in
+docs/evidence/active-reference.json; do not reuse this helper's legacy SRC/OUT.
+"""
 import io
 import json
 import os

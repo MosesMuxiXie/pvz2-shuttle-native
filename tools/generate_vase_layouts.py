@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""Generate content/native/vases.json from the original PopCap RTON tables.
+
+Where the data comes from
+-------------------------
+`main.460.com.ea.game.pvz2_shu.obb` -> group `PACKAGES_CompositeShell` ->
+zstd subgroup (decoded by `docs/evidence/obb/extract_composite_shell.py` into
+`docs/evidence/obb/composite-shell.bin`, 2,116 RTON documents).  Every level
+JSON in `content/levels` carries `extra.package = "pkg_NNNN"`, which is the
+document index, and every vasebreaker level's document holds a
+`VaseBreakerPresetProperties` object:
+
+    MinColumnIndex / MaxColumnIndex      lawn columns that may hold a vase
+    GridSquareExcludelist                {mX: column, mY: row or null}
+    Vases                                [{ZombieTypeName|PlantTypeName|CollectableTypeName, Count}]
+
+The cell count produced by the grid minus the exclusions matches the total
+`Count` for every campaign level, which is how the layout is validated here.
+
+Fidelity notes
+--------------
+The native catalog is a curated subset (55 zombies, 147 plants) of the original
+roster.  Nothing is dropped any more: a content name that has no catalog entry
+keeps its ship name in `origin` and is resolved to a stand-in of the same
+behaviour (zombies: longest id prefix, else `basic`; plants: fused/strip-digits,
+else a same-behaviour stand-in, else `peashooter`).  Collectables become their
+own vase kind (`collect: plantfood|sun`) so the engine can honour them.
+
+Run:  python tools/generate_vase_layouts.py
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import random
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+EVIDENCE = ROOT / "docs" / "evidence" / "obb"
+CONTENT = ROOT / "content"
+
+# Stand-ins used when the ship name has no catalog entry.  They keep the vase
+# count intact; `origin` in the layout records what the level really asked for.
+PLANT_STAND_INS = {
+    "instant": "cherry_bomb",
+    "shoot": "peashooter",
+    "produce": "sunflower",
+    "wall": "wallnut",
+    "mine": "potatomine",
+    "lob": "cabbagepult",
+    "spike": "spikeweed",
+    "boomerang": "bloomerang",
+    "chomp": "chomper",
+    "fume": "fumeshroom",
+    "support": "torchwood",
+}
+
+
+def load_decoder():
+    sys.path.insert(0, str(EVIDENCE))
+    import rton_decode  # noqa: PLC0415  (optional, lives in the evidence folder)
+
+    return rton_decode
+
+
+def main() -> int:
+    rton = load_decoder()
+    payload = (EVIDENCE / "composite-shell.bin").read_bytes()
+    documents = [raw for _, raw in rton.find_documents(payload)]
+    zombie_table = {entry["id"]: entry for entry in json.loads((CONTENT / "zombies.json").read_text("utf-8"))}
+    plant_table = {entry["id"]: entry for entry in json.loads((CONTENT / "plants.json").read_text("utf-8"))}
+    zombies = set(zombie_table)
+    plants = set(plant_table)
+
+    def resolve_zombie(name: str) -> tuple[str, bool]:
+        if name in zombies:
+            return name, True
+        trimmed = name
+        for suffix in ("_ori", "_veteran"):
+            trimmed = trimmed.removesuffix(suffix)
+        if trimmed in zombies:
+            return trimmed, False
+        trimmed = trimmed.split("_armor")[0]
+        if trimmed in zombies:
+            return trimmed, False
+        best = ""
+        for candidate in zombies:
+            if name.startswith(candidate) and len(candidate) > len(best):
+                best = candidate
+        return (best or "basic"), False
+
+    def resolve_plant(name: str) -> tuple[str, bool]:
+        if name in plants:
+            return name, True
+        if "fused_" + name in plants:
+            return "fused_" + name, False
+        stripped = name.rstrip("0123456789")
+        if stripped in plants:
+            return stripped, False
+        # Same-behaviour stand-in: the family name says what the plant does.
+        behaviour = ""
+        for candidate, entry in plant_table.items():
+            if candidate and (candidate in name.lower() or name.lower().startswith(candidate)):
+                behaviour = entry.get("behavior", "")
+                break
+        return PLANT_STAND_INS.get(behaviour, "peashooter"), False
+
+    def resolve_collectable(name: str) -> str:
+        lowered = name.lower()
+        if "plant" in lowered or "food" in lowered:
+            return "plantfood"
+        if "sun" in lowered or "coin" in lowered or "money" in lowered:
+            return "sun"
+        return "plantfood"
+
+    presets: dict[int, dict] = {}
+
+    def preset(index: int) -> dict | None:
+        if index not in presets:
+            plain = rton.to_plain(rton.decode_document(documents[index])["doc"])
+            found = [o for o in plain.get("objects", []) if o.get("objclass") == "VaseBreakerPresetProperties"]
+            presets[index] = found[0]["objdata"] if found else {}
+        return presets[index] or None
+
+    layouts: dict[str, list[dict]] = {}
+    report: list[str] = ["# Vasebreaker layouts", "", "Generated by `tools/generate_vase_layouts.py`.", ""]
+    stand_ins: dict[str, str] = {}
+    collectables: dict[str, str] = {}
+
+    for path in sorted((CONTENT / "levels").glob("*.json")):
+        level = json.loads(path.read_text("utf-8"))
+        extra = level.get("extra", {})
+        if not extra.get("vasebreaker"):
+            continue
+        package = extra.get("package", "")
+        index = int(package.split("_")[1])
+        data = preset(index)
+        if data is None:
+            report.append(f"- {level['id']}: {package} has no VaseBreakerPresetProperties (stays blocked)")
+            continue
+        minimum = data.get("MinColumnIndex")
+        minimum = 0 if minimum is None else int(minimum)
+        maximum = data.get("MaxColumnIndex")
+        maximum = 8 if maximum is None else int(maximum)
+        excluded: set[tuple[int, int]] = set()
+        for square in data.get("GridSquareExcludelist") or []:
+            column = int(square["mX"])
+            row = square.get("mY")
+            # A null mY means the first lawn row, not the whole column: the
+            # campaign presets only add up to their cell count with that reading.
+            excluded.add((0 if row is None else int(row), column))
+        cells = [
+            (row, column)
+            for row in range(5)
+            for column in range(minimum, maximum + 1)
+            if (row, column) not in excluded
+        ]
+        contents: list[dict] = []
+        for vase in data.get("Vases") or []:
+            count = int(vase.get("Count") or 0)
+            if name := vase.get("ZombieTypeName"):
+                resolved, exact = resolve_zombie(name)
+                if not exact:
+                    stand_ins[name] = resolved
+                contents.extend(
+                    {"zombie": resolved, **({} if exact else {"origin": name})} for _ in range(count)
+                )
+            elif name := vase.get("PlantTypeName"):
+                resolved, exact = resolve_plant(name)
+                if not exact:
+                    stand_ins[name] = resolved
+                contents.extend(
+                    {"plant": resolved, **({} if exact else {"origin": name})} for _ in range(count)
+                )
+            elif name := vase.get("CollectableTypeName"):
+                kind = resolve_collectable(name)
+                collectables[name] = kind
+                contents.extend({"collect": kind, "origin": name} for _ in range(count))
+        if not contents:
+            report.append(f"- {level['id']}: preset holds nothing (stays blocked)")
+            continue
+        if len(contents) > len(cells):
+            # The preset asks for more vases than the grid reading offers. Do not
+            # slice the list: report the conflict and leave the level blocked
+            # until the grid semantics are settled.
+            report.append(
+                f"- {level['id']}: {len(contents)} contents for {len(cells)} cells, unresolved (stays blocked)"
+            )
+            continue
+        if len(contents) < len(cells):
+            report.append(f"- {level['id']}: {len(contents)} contents for {len(cells)} cells")
+        seed = int(hashlib.sha256(level["id"].encode()).hexdigest()[:8], 16)
+        random.Random(seed).shuffle(cells)
+        layout = [{"row": row, "col": column, **content} for (row, column), content in zip(cells, contents)]
+        layouts[level["id"]] = layout
+        report.append(f"- {level['id']}: {package} cells {len(cells)} vases {len(layout)}")
+
+    (CONTENT / "native" / "vases.json").write_text(
+        json.dumps(
+            [{"id": level, "vases": layout} for level, layout in sorted(layouts.items())],
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+        "utf-8",
+    )
+
+    report.append("")
+    report.append(f"Layouts: {len(layouts)}")
+    if stand_ins:
+        report += ["", "## Stand-ins (ship name -> catalog name)", ""]
+        report += [f"- `{name}` -> `{resolved}`" for name, resolved in sorted(stand_ins.items())]
+    if collectables:
+        report += ["", "## Collectables", ""]
+        report += [f"- `{name}` -> `{kind}`" for name, kind in sorted(collectables.items())]
+    (ROOT / "docs" / "evidence" / "vase-layouts.md").write_text("\n".join(report) + "\n", "utf-8")
+    print(f"layouts={len(layouts)} stand_ins={len(stand_ins)} collectables={len(collectables)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

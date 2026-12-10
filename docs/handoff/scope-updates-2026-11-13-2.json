@@ -1,0 +1,225 @@
+{
+  "schema_version": 1,
+  "audit_id": "20261113T020400Z-verification2",
+  "applies_to": "docs/handoff/scope-backlog.json",
+  "requires_overlays": [
+    "docs/handoff/scope-updates-2026-11-12-late.json",
+    "docs/handoff/scope-updates-2026-11-13.json"
+  ],
+  "base_snapshot_sha256": "42377a58daf7d2e299eb6ee49f37dad5fc4b7a3f44a06d3d2d7a197b1bc9062b",
+  "created_utc": "2026-11-13T02:21:26.927632+00:00",
+  "source": "docs/audits/2026-11-13-native-verification-2.json",
+  "master_work_packages": 81,
+  "counts_unchanged": {
+    "work_packages": 81,
+    "module_tags": 115,
+    "worlds": 26,
+    "legacy_levels": 1809,
+    "actor_identities": 1743,
+    "legacy_plants": 147,
+    "legacy_zombies": 55,
+    "ui_flows": 24,
+    "network_services": 9
+  },
+  "current_level_aggregate": {
+    "compared": 0,
+    "initializable": 1797,
+    "mechanism": 0,
+    "parsed": 1809
+  },
+  "current_blockers": {
+    "boss": 2,
+    "railcart-layout": 5,
+    "vasebreaker": 5
+  },
+  "updates": {
+    "work_packages": [
+      {
+        "id": "P02.1",
+        "status": "thread_creation_join_fixed_worker_cleanup_open_save_root_open",
+        "prerequisite_text": "P00.2",
+        "work": "`save.cpp`、`progress_test.cpp`、`first_battle_test.cpp`、`save_failure_test.cpp`：用独立fixture和匹配PDB重现AccessDenied/0xC0000409，查实际目标/临时文件句柄与线程异常；确认根因后最小修复",
+        "acceptance": "导入/胜利并发、拒绝删除共享句柄、线程创建/工作异常、重复写入。所有线程有退出/join路径，原档/未知字段保留，不靠增加重试次数宣称根因解决",
+        "latest_audit": "20261113T020400Z-verification2"
+      },
+      {
+        "id": "P02.3",
+        "status": "old_target_case_fixed_interval_entry_order_open",
+        "prerequisite_text": "P03.2可滚动",
+        "work": "拆出明确的实体/伤害/碰撞边界；未知角色、技能、场地字段明确阻塞/报告；保留实例队列、行范围及身后Boss修复，按再审Task6补跨目标类别最早碰撞",
+        "acceptance": "普通僵尸比Boss更近时不能被Boss分支越过；铲除/死亡/同格重种/复制体/已飞弹体、同排/邻排Boss、ID交替生成。已有测试不是重写理由；新增角色不能重新引入旧错误",
+        "latest_audit": "20261113T020400Z-verification2"
+      },
+      {
+        "id": "P03.1",
+        "status": "wave_walk_scope_fixed_input_binding_open",
+        "prerequisite_text": "P01.3",
+        "work": "`package_graph.py`、`level_requirements.py`、`test_package_graph.py`：按scope逐类解释2070条边（1179未知、366缺目标、525歧义），追查`$ZombieProperties`、AwardConfig及运行时覆盖。记录原始引用、条件与实际目标",
+        "acceptance": "CurrentLevel不跨包、共享节点的本地引用不回主关、重名不任选、循环可终止。未知不靠删`$`或全局兜底“解决”；新状态必须有源规则",
+        "latest_audit": "20261113T020400Z-verification2"
+      },
+      {
+        "id": "P03.3",
+        "status": "entry_bounds_fixed_missing_source_and_file_identity_open",
+        "prerequisite_text": "所选入口03.1切片、01.1",
+        "work": "`level_index.py`、`level_packages.py`、`entrypoints.py`、`content/levels/*.json`；合法payload/slot/path矛盾及重复需求拒绝已过。按Task2补entries缺失/file子块门槛，再贯通APK启动/世界/章节/活动/小游戏→完整原包key→桌面ID，核查163条obb-synth",
+        "acceptance": "静态连接表不当APK实际入口证明；显示标题/编号/注释不当ID，特别核实Day5与首关。缺来源不能mechanism=true；所有合成规则有原始替代或有证据的非发布分类，完整来源链通过真实加载负例",
+        "latest_audit": "20261113T020400Z-verification2"
+      },
+      {
+        "id": "P03.4",
+        "status": "wave_raw_resolved_fixed_provenance_malformed_open",
+        "prerequisite_text": "所选模块03.1切片",
+        "work": "修`generate_boss_configs.py`、`generate_vase_layouts.py`，复核rail_layouts/wave_layouts。恢复零权重/零等待、原始计数、未消费动作、完整列/行与空列表",
+        "acceptance": "初始化阻塞仍Boss2、vase5、rail5；原8轨道语义未闭合。波次walk/共享scope及resolved原值已修，正式1709声明可达/4扫描候选；Task4仍须OBB与入口输入拒绝、malformed原值及唯一entry pointer。data_only不当运行时通过",
+        "latest_audit": "20261113T020400Z-verification2"
+      },
+      {
+        "id": "P03.5",
+        "status": "registry_constraints_fixed_runtime_consumption_open",
+        "prerequisite_text": "所选模块03.1–03.4切片；全量在P13",
+        "work": "`catalog.*`、`main.cpp`、`module_contracts.*`；C++规则表已拒绝未知tag/伪handler/activation/越级status。按Task2/3补缺来源门槛及每关原参数→归一化→运行消费凭据",
+        "acceptance": "元数据两份白名单不能代替真实字段消费；SunValue等参数变化需影响实际事件，否则降级。缺来源/未消费字段不得mechanism=true；四类合同及逐关聚合一致，5个implemented不当同版验收",
+        "latest_audit": "20261113T020400Z-verification2"
+      },
+      {
+        "id": "P05.2",
+        "status": "collision_center_edge_consistency_open",
+        "prerequisite_text": "P02相关边界、所选演员P03.2切片",
+        "work": "校准向日葵、豌豆、坚果、土豆雷普通能力，本体/护甲、判定几何、冷却、弹速/出货、产出/掉落、种植/铲除；先修晚审Boss身后命中，不等待1743身份全闭合",
+        "acceptance": "固定输入验证普通/受击/死亡/控制/目标消失；动态自定义LittleSunflower覆盖基础默认时以当前核心取证为准",
+        "latest_audit": "20261113T020400Z-verification2"
+      },
+      {
+        "id": "P05.4",
+        "status": "wave_data_only_source_verification_open",
+        "prerequisite_text": "所选模块P03.5切片、05.2、晚审波次修复",
+        "work": "核对样板波次计时/提前阈值/旗帜警告、天空阳光随机、掉落、推车、费用与目标条件；事件轨迹记录真实单位，不等待115标签全实现",
+        "acceptance": "原版同条件出怪/伤害/资源收支/输赢顺序一致；随机项按P01合同而不是固定一个猜测随机序列",
+        "latest_audit": "20261113T020400Z-verification2"
+      },
+      {
+        "id": "P09.2",
+        "status": "behind_and_old_nearer_fixed_interval_entry_open",
+        "prerequisite_text": "09.1、P04.3",
+        "work": "实现移动、转场、攻击、眩晕/恢复、阶段切换、伤害窗口、动画事件与音效；保留列/占位/死亡位置",
+        "acceptance": "阶段交界死亡/眩晕/暂停，玩家范围/直射/投射的实际判定，不同排和不可受击窗口",
+        "latest_audit": "20261113T020400Z-verification2"
+      },
+      {
+        "id": "P10.3",
+        "status": "global_nodes_fixed_derived_budget_and_semantic_mapping_open",
+        "prerequisite_text": "P01、P03.3",
+        "work": "从已通过的85字段/3样本继续：普通金币重复样本及c读写、pbi/pli、世界/等级/装扮/小游戏/时间/奖励/账号绑定；给每个字段/版本记录证据与保留策略",
+        "acceptance": "已有83键只是静态关联；同一字段跨实例/版本不直接套含义。用受控正常操作与静态路径共同确认；不清空/还原用户原档",
+        "latest_audit": "20261113T020400Z-verification2"
+      },
+      {
+        "id": "P14.3",
+        "status": "all_target_configuration_ready_ci_evidence_pending",
+        "prerequisite_text": "P13、P04/P10；测试编译门槛提前到Task7",
+        "work": "`.github/workflows/macos-dmg.yml`已构建BUILD_TESTING=ON无SDL配置全部默认目标并记录元数据；待同提交实际运行，不运行CTest/应用。同一提交arm64+x86_64、最低11.0、所有库Mach-O/依赖/rpath、Info.plist、资源、Applications链接、hdiutil verify/挂载复制",
+        "acceptance": "配置改动不当AppleClang证据，仍需新运行ID；旧HEAD成功包不含脏树。正式分发按批准设计签名/公证/Gatekeeper静态验证，无凭据仅开发包",
+        "latest_audit": "20261113T020400Z-verification2"
+      }
+    ]
+  },
+  "current_task_status": {
+    "1": {
+      "status": "partial",
+      "verified": [
+        "shared caller second construction failure cancels and joins"
+      ],
+      "remaining": [
+        "worker exception",
+        "preparation copy exception",
+        "owned common start gate and active wake"
+      ]
+    },
+    "2": {
+      "status": "partial",
+      "verified": [
+        "valid payload digest/length slot/path contradictions rejected",
+        "duplicate requirements rejected"
+      ],
+      "remaining": [
+        "missing entry source gate",
+        "source.file identity binding"
+      ]
+    },
+    "3": {
+      "status": "partial",
+      "verified": [
+        "registry tag/handler/activation/status rejection"
+      ],
+      "remaining": [
+        "actual source parameter normalization and runtime consumption"
+      ]
+    },
+    "4": {
+      "status": "partial",
+      "verified": [
+        "decoded pair walk",
+        "shared manager scope",
+        "resolved raw objdata"
+      ],
+      "remaining": [
+        "OBB/entrypoint validation",
+        "malformed raw value",
+        "unique entry pointer"
+      ]
+    },
+    "5": {
+      "status": "partial",
+      "verified": [
+        "fixed limits",
+        "global node count",
+        "padding-independent budget"
+      ],
+      "remaining": [
+        "positive tests really decode",
+        "derived text/cache copies",
+        "preallocation checks"
+      ]
+    },
+    "6": {
+      "status": "partial",
+      "verified": [
+        "zombie3.9 original nearer regression",
+        "behind Boss"
+      ],
+      "remaining": [
+        "same segment interval-entry ordering for zombie4.1"
+      ]
+    },
+    "7": {
+      "status": "configuration_verified_run_pending",
+      "verified": [
+        "all default compile targets",
+        "metadata configuration"
+      ],
+      "remaining": [
+        "same-commit AppleClang Universal2 and DMG structure evidence, no execution"
+      ]
+    },
+    "8": {
+      "status": "root_cause_open",
+      "remaining": [
+        "actual intermittent save failure evidence"
+      ]
+    }
+  },
+  "first_execution_plan": "docs/superpowers/plans/2026-11-13-validation-followup.md",
+  "first_tasks": [
+    5,
+    1,
+    2,
+    3,
+    4,
+    6,
+    7,
+    8
+  ],
+  "status_rule": "Apply required overlays then this layer by stable id. Preserve verified subcases, run only residual tasks; no reference acceptance inferred.",
+  "overall_complete": false
+}

@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "audit_id": "20261116T011309Z-verification9-windows",
+  "applies_to": "docs/handoff/scope-backlog.json",
+  "requires_overlays": [
+    "docs/handoff/scope-updates-2026-11-12-late.json",
+    "docs/handoff/scope-updates-2026-11-13.json",
+    "docs/handoff/scope-updates-2026-11-13-2.json",
+    "docs/handoff/scope-updates-2026-11-13-3.json",
+    "docs/handoff/scope-updates-2026-11-13-4.json",
+    "docs/handoff/scope-updates-2026-11-13-5.json",
+    "docs/handoff/scope-updates-2026-11-13-6.json",
+    "docs/handoff/scope-updates-2026-11-13-7.json",
+    "docs/handoff/scope-updates-2026-11-15-windows.json"
+  ],
+  "base_snapshot_sha256": "42377a58daf7d2e299eb6ee49f37dad5fc4b7a3f44a06d3d2d7a197b1bc9062b",
+  "created_utc": "2026-11-16T01:34:30.204292+00:00",
+  "source": "docs/audits/2026-11-16-windows-verification-9.json",
+  "master_work_packages": 81,
+  "active_work_packages": 80,
+  "counts_unchanged": {
+    "work_packages": 81,
+    "module_tags": 115,
+    "worlds": 26,
+    "legacy_levels": 1809,
+    "actor_identities": 1743,
+    "legacy_plants": 147,
+    "legacy_zombies": 55,
+    "ui_flows": 24,
+    "network_services": 9
+  },
+  "platform_scope": {
+    "active_platforms": [
+      "Windows 10 x64",
+      "Windows 11 x64"
+    ],
+    "deferred_platforms": [
+      "macOS"
+    ],
+    "deferred_by": "explicit_user_instruction_2026-11-15",
+    "deferred_is_current_blocker": false,
+    "historical_code_and_evidence_retained": true
+  },
+  "current_level_aggregate": {
+    "compared": 0,
+    "initializable": 1797,
+    "mechanism": 0,
+    "parsed": 1809
+  },
+  "current_blockers": {
+    "boss": 2,
+    "railcart-layout": 5,
+    "vasebreaker": 5
+  },
+  "updates": {
+    "work_packages": [
+      {
+        "id": "P03.1",
+        "status": "windows_followup_v9",
+        "prerequisite_text": "P01.3",
+        "work": "入口默认absent/自由状态/最后声明覆盖及未知边排除仍需完整源链；新来源ledger/manifest覆盖1809，但同步假链/删候选可绕过验证；继续2070引用边逐项处置",
+        "acceptance": "明确unresolved/ambiguous降级和混合类型顺序修复保留；完整四态/所有候选定位必须从原始Modules重建，不靠两份摘要相等",
+        "latest_audit": "20261116T011309Z-verification9-windows"
+      },
+      {
+        "id": "P03.3",
+        "status": "windows_followup_v9",
+        "prerequisite_text": "所选入口03.1切片、01.1",
+        "work": "reviewed强制inventory、实际已读字节和fixture降级已过；修裸相对content与已列optional文件缺失，核完整集合及replay旁路，再继续原版导航/163合成入口分类",
+        "acceptance": "content当前exit1，./content及绝对路径exit0；删除plantfood仍reviewed加载。错源/缺文件不能因exists分支跳过，正例保持1797初始化",
+        "latest_audit": "20261116T011309Z-verification9-windows"
+      },
+      {
+        "id": "P03.4",
+        "status": "windows_followup_v9",
+        "prerequisite_text": "所选模块03.1切片",
+        "work": "新source_validation与波次typed原值/真实数组pointer已落地；表重生成相同，仍需真实目录/自报长度/激活链/类型/全ID严格核验",
+        "acceptance": "同步伪造两份链、假路径、False替0、两边漏同一level仍无错误。8229动作/781别名（只识别19）不能靠静态表算运行完成",
+        "latest_audit": "20261116T011309Z-verification9-windows"
+      },
+      {
+        "id": "P03.5",
+        "status": "windows_followup_v9",
+        "prerequisite_text": "所选模块03.1–03.4切片；全量在P13",
+        "work": "保留reviewed/fixture、真实字节、固定roles已过合同；关闭缺文件/相对路径及正式回放读取遗漏；原字段五项正例正确不代表完整消费",
+        "acceptance": "fixture明确不升机制；入口/原始来源剩余语义保持open，implemented5内部合同不等于关卡机制通过，当前mechanism0",
+        "latest_audit": "20261116T011309Z-verification9-windows"
+      },
+      {
+        "id": "P05.1",
+        "status": "windows_followup_v9",
+        "prerequisite_text": "所选入口P03.3切片、P01",
+        "work": "Windows开发入口已能无参找到相邻content；先闭合所选同版参考/资源/演员/模块切片，完成第一次整关导航到结算保存的独立对照",
+        "acceptance": "目前compared0，不能把打包headless帧/内部首关测试替代完整原版样板；不等待其余1808关",
+        "latest_audit": "20261116T011309Z-verification9-windows"
+      },
+      {
+        "id": "P14.1",
+        "status": "windows_followup_v9",
+        "prerequisite_text": "P11默认入口、P13候选；开发staging可提前Task7",
+        "work": "原生CMake安装、build_native_windows.ps1、native ISS与build_installer.ps1已有；本轮stage2662文件、ZIP/Setup成功，补脚本删除边界和数据/资源/依赖完整性",
+        "acceptance": "中文目录/无环境覆盖/无参/cwd不在包内的dummy帧通过；EXE与Release SHA一致。仅开发包，P13及真实安装环境尚待验",
+        "latest_audit": "20261116T011309Z-verification9-windows"
+      },
+      {
+        "id": "P14.2",
+        "status": "windows_followup_v9",
+        "prerequisite_text": "14.1、P10",
+        "work": "执行新Setup在独立干净Win10/11的安装/互动/保存重启/升级修复/卸载/portable迁移；新ISS不继承legacy删除save规则",
+        "acceptance": "本轮只编译未执行Setup，未进行真实互动或干净系统验收；普通权限/中文路径/高DPI/数据保留须实测",
+        "latest_audit": "20261116T011309Z-verification9-windows"
+      },
+      {
+        "id": "P14.6",
+        "status": "windows_followup_v9",
+        "prerequisite_text": "P13.5、14.1–14.2、14.4–14.5",
+        "work": "本轮已有脏树开发ZIP/Setup及SHA；候选冻结后同一真实提交重建全部Windows产物与资源/依赖manifest，保留运行日志",
+        "acceptance": "当前HEAD abcca37未包含大量未提交源码，开发产物不算正式同提交签收；用户收到完整可用安装物及限制说明",
+        "latest_audit": "20261116T011309Z-verification9-windows"
+      }
+    ]
+  },
+  "current_task_status": {
+    "1": "local_thread_gate_passed",
+    "2": "local_identity_gate_passed",
+    "3": "reviewed_fixture_and_read_bytes_passed_path_missing_optional_strict_provenance_open",
+    "4": "raw_pointer_regeneration_passed_full_activation_identity_open",
+    "5": "local_rton_gate_passed",
+    "6": "local_contact_gate_passed",
+    "7": "native_zip_setup_compile_and_packaged_smoke_passed_real_install_acceptance_open",
+    "8": "real_save_root_open"
+  },
+  "first_execution_plan": "docs/superpowers/plans/2026-11-16-windows-validation-followup.md",
+  "remaining_scope_matrix": "docs/handoff/windows-remaining-2026-11-16.md",
+  "overall_complete": false
+}

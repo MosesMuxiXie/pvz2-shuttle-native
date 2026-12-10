@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "audit_id": "20261113T095833Z-verification6",
+  "applies_to": "docs/handoff/scope-backlog.json",
+  "requires_overlays": [
+    "docs/handoff/scope-updates-2026-11-12-late.json",
+    "docs/handoff/scope-updates-2026-11-13.json",
+    "docs/handoff/scope-updates-2026-11-13-2.json",
+    "docs/handoff/scope-updates-2026-11-13-3.json",
+    "docs/handoff/scope-updates-2026-11-13-4.json",
+    "docs/handoff/scope-updates-2026-11-13-5.json"
+  ],
+  "base_snapshot_sha256": "42377a58daf7d2e299eb6ee49f37dad5fc4b7a3f44a06d3d2d7a197b1bc9062b",
+  "created_utc": "2026-11-13T10:09:56.051978+00:00",
+  "source": "docs/audits/2026-11-13-native-verification-6.json",
+  "master_work_packages": 81,
+  "counts_unchanged": {
+    "work_packages": 81,
+    "module_tags": 115,
+    "worlds": 26,
+    "legacy_levels": 1809,
+    "actor_identities": 1743,
+    "legacy_plants": 147,
+    "legacy_zombies": 55,
+    "ui_flows": 24,
+    "network_services": 9
+  },
+  "current_level_aggregate": {
+    "compared": 0,
+    "initializable": 1797,
+    "mechanism": 0,
+    "parsed": 1809
+  },
+  "current_blockers": {
+    "boss": 2,
+    "railcart-layout": 5,
+    "vasebreaker": 5
+  },
+  "updates": {
+    "work_packages": [
+      {
+        "id": "P03.1",
+        "status": "zero_candidate_states_passed_mixed_solar_ambiguity_open",
+        "prerequisite_text": "P01.3",
+        "work": "`package_graph.py`与sun_droppers状态合同：零候选未解析/歧义已区分；下一步先判断已达一个候选之外的太阳歧义/未知scope，再决定resolved。继续闭合2070条引用边与运行覆盖，保留必要激活链/owner/pointer",
+        "acceptance": "CurrentLevel不全局兜底；一个已达Dropper加两个同alias Other的太阳对象当前仍错误resolved，须RED→GREEN。881个resolved带任意blocked边不证明881阳光错误，演员/属性边需分类排除",
+        "latest_audit": "20261113T095833Z-verification6"
+      },
+      {
+        "id": "P03.3",
+        "status": "entry_identity_checks_passed_trusted_sun_root_open",
+        "prerequisite_text": "所选入口03.1切片、01.1",
+        "work": "入口/file身份范围scope门槛保留；sun现核entry document/slot与dropper document/pointer单项一致，但协调修改多个sidecar仍可通过。继续贯通原版入口与163条合成关，给共用来源manifest绑定实际OBB输入",
+        "acceptance": "1809条归档来源本轮核对一致；一致性不替代可信来源或APK真实导航。错字段/协调locator不得借相等元数据获认可；保留已过范围/scope拒绝",
+        "latest_audit": "20261113T095833Z-verification6"
+      },
+      {
+        "id": "P03.4",
+        "status": "schema2_tests_passed_actual_source_validation_open",
+        "prerequisite_text": "所选模块03.1切片",
+        "work": "阳光runtime表与来源ledger已重建898 resolved/764 unresolved/128 no_dropper_declared/19 ambiguous，旧schema测试已过；继续共用实际OBB/blob/decoder/entry验证，保留波次malformed原值与真实pointer，审计Boss/vase/rail生成近似",
+        "acceptance": "阳光900候选记录/22源对象/4500字段独立核对零差异是当前正例；错误来源的生成/加载仍需拒绝。Boss2/vase5/rail5阻塞保留；波次walk/scope已过但来源/typed/pointer仍open，静态波次data_only",
+        "latest_audit": "20261113T095833Z-verification6"
+      },
+      {
+        "id": "P03.5",
+        "status": "standard_state_gate_passed_contradictory_state_and_trust_root_open",
+        "prerequisite_text": "所选模块03.1–03.4切片；全量在P13",
+        "work": "阳光单项document/slot/locator交叉校验及unresolved/ambiguous/issue机制门槛已过；先修no_dropper_declared保留候选的矛盾矩阵，再修混合解析链与可信来源根，保留首落120tick正例",
+        "acceptance": "无声明+正确候选当前无天空却mechanism=true，须拒绝；字段0.25或entry+sun协调locator仍能首落15且机制true，须绑定原始字节/可信构建manifest。base5/max3不再钳位但原义/天空50仍待原版证据",
+        "latest_audit": "20261113T095833Z-verification6"
+      },
+      {
+        "id": "P05.1",
+        "status": "first_sky120_passed_full_original_reference_open",
+        "prerequisite_text": "所选入口P03.3切片、P01",
+        "work": "正式Catalog的首落120tick正例与所选样板入口保留；取得隔离同版真实首关导航/完整输入及Day5教程证据，先闭合所选入口/演员/模块切片，不等全量1808关",
+        "acceptance": "旧270/120分裂已关闭；本轮状态/来源负例仍阻止样板机制签收，完整GUI/回放与原版关卡条件需要独立证据，不能拿fixture自比当原版",
+        "latest_audit": "20261113T095833Z-verification6"
+      },
+      {
+        "id": "P05.4",
+        "status": "conflict_disabled_original_cadence_and_source_state_open",
+        "prerequisite_text": "所选模块P03.5切片、05.2、晚审波次修复",
+        "work": "核对原始波次/阈值、天空/植物生产者、资源与胜负轨迹；首落120tick及标准状态禁产已过，继续修混合链/矛盾状态/可信字段，取证base5/max3计时与天空金额选择",
+        "acceptance": "冲突base5/max3现保留原值、无天空且机制false，未知语义不算验收；错误字段或无声明+候选反例仍开放。正式入口多事件/独立原版比较按P01合同，静态波次不作运行通过",
+        "latest_audit": "20261113T095833Z-verification6"
+      }
+    ]
+  },
+  "current_task_status": {
+    "1": "local_thread_gate_passed_regressions_only",
+    "2": "local_file_identity_range_and_scope_gate_passed",
+    "3": "schema2_and_standard_states_passed_trust_root_mixed_chain_contradiction_open",
+    "4": "actual_archive_binding_typed_raw_and_pointer_open_source_unchanged",
+    "5": "local_rton_semantics_and_preallocation_budget_gate_passed",
+    "6": "local_full_battle_start_overlap_contact_gate_passed",
+    "7": "configuration_ready_same_commit_macos_ci_pending",
+    "8": "defensive_publish_lock_actual_root_not_proven_source_unchanged"
+  },
+  "first_execution_plan": "docs/superpowers/plans/2026-11-13-validation-followup.md",
+  "first_tasks": [
+    "Task3/contradictory_status_matrix",
+    "Task3/mixed_solar_resolution",
+    "Task3/trusted_original_source_binding",
+    "Task4/common_archive_binding_and_lossless_pointer"
+  ],
+  "reference_capture_gate": {
+    "ready": false,
+    "reason": "emulator-5554 not found; isolation and automatic-update control still open",
+    "launched_this_audit": false
+  },
+  "overall_complete": false
+}

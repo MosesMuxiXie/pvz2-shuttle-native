@@ -1,0 +1,45 @@
+{
+ "baseline": "apk460-data4609-core46010",
+ "changed": {
+  "content/native/artifacts.json": "ffc549b9591f489f10e9a8f5582f1ad327f7a6e7580eff8638abf03faf34f56c",
+  "content/original/original_yard_1.json": "a5492e2430bd7d416c1d78deb4cf3a6a028e7827155e38092cbc90d46e2291d1",
+  "native/CMakeLists.txt": "eede205a8efe89a238e561d3d3b4ad44ad4290fc4840e32f51aa09fd86bd0f99",
+  "native/src/battle_screen.cpp": "9493ffd839d66330b7e75754b62ee86011d1c18db386bfb067dd7bc54b8ba952",
+  "native/src/canonical_sources.hpp": "c082f7206c67a93949f7db0e49f619df46b71bb6df7f2122b90474f5560c00b4",
+  "native/src/catalog.cpp": "55f008db6d0f00bac5ec4983a2b550457690f4877f0b95e4fcfc35dc0b5de2da",
+  "native/src/catalog.hpp": "ccc8c6a07d9932c7387579ea1964680c7d22fc8a59fae5b7a5512e4a0e9e09a2",
+  "native/src/main.cpp": "d161b4af1513745ddde636233ca10d59acd14713cb7dd945d51a7ea94145f2ca",
+  "native/src/replay.cpp": "6cce15d0f6d8c1964592d380d7e9f93fd9cf5f6093cbb0f4ff36d3cb355fa490",
+  "native/tests/original_sample_test.cpp": "5b9f3e258750223cdb1691e34cb9866ac9fe89764dff047fda1fcc9fd2056a4d",
+  "tools/obb/artifacts.py": "67e53846c13d6f26558dbd574b935c501d33047c738dac9f68bdf678eb431739"
+ },
+ "checks": {
+  "complete": true,
+  "corpus_invariant": "the imported corpus stayed at 1809 entries, levels and requirements",
+  "inventory": "1833 files over 25 roles; artifacts.py --check reports a full match",
+  "original_sample_tests": "original_sample passed on the core tree"
+ },
+ "content": {
+  "entrypoints_sha256": "a6ead7354b3bae846c08c889456fa121ae465c297618b54f4f5022b12437c74b",
+  "inventory_sha256": "ffc549b9591f489f10e9a8f5582f1ad327f7a6e7580eff8638abf03faf34f56c",
+  "source_manifest_sha256": "65616e29735be6ead5db935d3bfbd158061419141b1943ebd3523f9aa34ba9a9",
+  "sun_droppers_sha256": "e82c7bcd0ae420c4b3c7c93961b7898bcd3b9cba8aaf42b5f519d5021bee36b8"
+ },
+ "input_snapshots": {
+  "content/native/entrypoints.json": "docs/evidence/snapshots/2026-11-18-original-level/entries-entrypoints.json",
+  "content/native/source_manifest.json": "docs/evidence/snapshots/2026-11-18-original-level/manifest-source_manifest.json",
+  "docs/evidence/obb/composite-shell.bin": "docs/evidence/snapshots/2026-11-18-original-level/blob-composite-shell.bin",
+  "docs/evidence/obb/rton_decode.py": "docs/evidence/snapshots/2026-11-18-original-level/decoder-rton_decode.py",
+  "docs/evidence/sun-dropper-sources.json": "docs/evidence/snapshots/2026-11-18-original-level/ledger-sun-dropper-sources.json"
+ },
+ "inputs": {
+  "content/native/entrypoints.json": "a6ead7354b3bae846c08c889456fa121ae465c297618b54f4f5022b12437c74b",
+  "content/native/source_manifest.json": "65616e29735be6ead5db935d3bfbd158061419141b1943ebd3523f9aa34ba9a9",
+  "docs/evidence/obb/composite-shell.bin": "c8ed1270406c557353b0817731117cf466e39a01b02d3a4736049ecd7e8feec6",
+  "docs/evidence/obb/rton_decode.py": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a",
+  "docs/evidence/sun-dropper-sources.json": "e080a6b81cbb09fc45010f53f616b32a548d6666b5beaffbefaec87c8abecb90"
+ },
+ "reviewed_by": "round 18 batch 4 (original sample level)",
+ "schema": 1,
+ "what": "a first-party level the build designs itself, kept apart from the imported corpus"
+}

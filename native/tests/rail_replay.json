@@ -1,0 +1,12 @@
+{
+  "level": "cowboy_6",
+  "seed": 5,
+  "ticks": 3600,
+  "actions": [
+    { "tick": 0, "action": "select", "card": 0 },
+    { "tick": 0, "action": "select", "card": 1 },
+    { "tick": 0, "action": "select", "card": 2 },
+    { "tick": 0, "action": "select", "card": 3 },
+    { "tick": 0, "action": "start" }
+  ]
+}

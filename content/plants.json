@@ -9,7 +9,7 @@
     "family": "Peashooter",
     "art": "plants/PeashooterPLANT",
     "behavior": "shoot",
-    "damage": 30,
+    "damage": 20,
     "interval": 1.35,
     "projectile": "pea",
     "rows": [
@@ -36,7 +36,7 @@
     "art": "plants/SunflowerPLANT",
     "behavior": "produce",
     "damage": 0,
-    "interval": 24,
+    "interval": 32,
     "projectile": null,
     "rows": [
       0
@@ -50,8 +50,10 @@
     "desc_zh": "向日葵为你提供额外的阳光。种得越多越好！",
     "almanac_no": 2,
     "plantfood": true,
-    "sun_value": 25,
-    "sun_interval": 24
+    "sun_value": 50,
+    "sun_interval": 32,
+    "sun_interval_min": 32,
+    "sun_interval_max": 36
   },
   {
     "id": "wallnut",
@@ -105,7 +107,7 @@
     "almanac_no": 4,
     "plantfood": true,
     "splash": 1.0,
-    "delay": 14
+    "delay": 15
   },
   {
     "id": "snowpea",

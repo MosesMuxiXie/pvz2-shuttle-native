@@ -1,0 +1,11 @@
+execute_process(COMMAND "${PROGRAM}" --replay-first "${CONTENT}" "${SCENARIO}"
+    OUTPUT_VARIABLE replay ERROR_VARIABLE error RESULT_VARIABLE status)
+if(NOT status STREQUAL "0")
+    message(FATAL_ERROR "Rail replay failed: ${error}")
+endif()
+if(NOT replay MATCHES "\"event\":\"replay_header\"[^\n]*\"level\":\"cowboy_6\"")
+    message(FATAL_ERROR "Replay header did not report the requested level")
+endif()
+if(NOT replay MATCHES "\"event\":\"minecart_launched\"")
+    message(FATAL_ERROR "Rail replay never launched a minecart")
+endif()

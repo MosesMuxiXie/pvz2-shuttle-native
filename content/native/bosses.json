@@ -1,0 +1,7856 @@
+[
+ {
+  "id": "beach_19",
+  "mech": "zombossmech_beach",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 1.5,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 15.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 3,
+      "max_count": 6,
+      "zombies": [
+       "chinesegarden",
+       "chinesegarden_armor1",
+       "chinesegarden_armor2",
+       "chinesegarden_poet",
+       "chinesegarden_umbrella",
+       "beach_snorkel"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.5,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 14000.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 1.0,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 12,
+      "max_count": 12,
+      "zombies": [
+       "chinesegarden_armor1",
+       "chinesegarden_armor2",
+       "chinesegarden_umbrella",
+       "chinesegarden_gargantuar",
+       "beach_snorkel"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.5,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 18000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": 0.75,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 15.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 12,
+      "max_count": 12,
+      "zombies": [
+       "chinesegarden_armor1",
+       "chinesegarden_armor2",
+       "chinesegarden_gargantuar",
+       "chinesegarden_umbrella",
+       "dino_bully_veteran",
+       "beach_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.5,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "beach_63",
+  "mech": "zombossmech_modern_beach",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 7000.0,
+    "anim_rate": 1.0,
+    "stun_time": 4.0,
+    "idle_min": 1.5,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 15.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 3,
+      "max_count": 6,
+      "zombies": [
+       "chinesegarden",
+       "chinesegarden_armor1",
+       "chinesegarden_armor2",
+       "chinesegarden_poet",
+       "chinesegarden_umbrella",
+       "beach_snorkel"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.5,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 8000.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.5,
+    "idle_min": 1.0,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 10.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 12,
+      "max_count": 12,
+      "zombies": [
+       "chinesegarden_armor1",
+       "chinesegarden_armor2",
+       "chinesegarden_umbrella",
+       "beach_octopus",
+       "football_mech"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.5,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.25,
+    "stun_time": 3.5,
+    "idle_min": 0.75,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 15.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 10,
+      "max_count": 12,
+      "zombies": [
+       "chinesegarden",
+       "beach_octopus",
+       "chinesegarden_armor1",
+       "chinesegarden_poet"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.5,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "carnival_43",
+  "mech": "zombossmech_circus",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 6300.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": []
+   },
+   {
+    "hit_points": 14514.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": []
+   },
+   {
+    "hit_points": 19191.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.0,
+    "idle_min": 0.2,
+    "idle_max": 0.5,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "carnival_93",
+  "mech": "zombossmech_circus",
+  "spawn_row": 4,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 6300.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": []
+   },
+   {
+    "hit_points": 14514.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": []
+   },
+   {
+    "hit_points": 19191.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.0,
+    "idle_min": 0.2,
+    "idle_max": 0.5,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "chinesegarden_23",
+  "mech": "zombossmech_chinesegarden",
+  "spawn_row": 4,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 4,
+  "death_column": 6,
+  "stages": [
+   {
+    "hit_points": 6000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": 1.5,
+    "idle_max": 3.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 17.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 4,
+      "max_count": 5,
+      "zombies": [
+       "chinesegarden",
+       "chinesegarden_armor1",
+       "chinesegarden_armor2",
+       "chinesegarden_umbrella",
+       "chinesegarden_poet"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 8000.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.0,
+    "idle_min": 1.5,
+    "idle_max": 3.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 8.0,
+      "column_start": 9,
+      "column_end": 10,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "chinesegarden_carpimp"
+      ],
+      "zombie_weights": [
+       25.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 15.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 8,
+      "max_count": 9,
+      "zombies": [
+       "chinesegarden_armor2",
+       "chinesegarden_poet",
+       "chinesegarden_imp",
+       "chinesegarden_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 9000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 1.5,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 25.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 9,
+      "max_count": 10,
+      "zombies": [
+       "chinesegarden_armor1",
+       "chinesegarden_armor2",
+       "chinesegarden_scientist",
+       "chinesegarden_cujustar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "chinesegarden_61",
+  "mech": "zombossmech_added_lostcity",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 6000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": 2.0,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 12.0,
+      "column_start": 4,
+      "column_end": 5,
+      "min_count": 3,
+      "max_count": 3,
+      "zombies": [
+       "lostcity_lostpilot"
+      ],
+      "zombie_weights": [
+       100.0
+      ],
+      "spawn_delay": 3.5,
+      "fall_time": 1.5
+     }
+    ]
+   },
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.0,
+    "idle_min": 1.0,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 12.0,
+      "column_start": 3,
+      "column_end": 5,
+      "min_count": 3,
+      "max_count": 3,
+      "zombies": [
+       "lostcity_relichunter",
+       "lostcity_lostpilot"
+      ],
+      "zombie_weights": [
+       100.0,
+       100.0
+      ],
+      "spawn_delay": 3.5,
+      "fall_time": 1.5
+     }
+    ]
+   },
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 1.0,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 14.0,
+      "column_start": 3,
+      "column_end": 4,
+      "min_count": 7,
+      "max_count": 7,
+      "zombies": [
+       "lostcity_relichunter"
+      ],
+      "zombie_weights": [
+       150.0
+      ],
+      "spawn_delay": 3.5,
+      "fall_time": 1.5
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "chinesegarden_65",
+  "mech": "zombossmech_added_beach",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 2000.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 1.5,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 15.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 3,
+      "max_count": 6,
+      "zombies": [
+       "chinesegarden",
+       "chinesegarden_armor1",
+       "chinesegarden_armor2",
+       "chinesegarden_poet",
+       "chinesegarden_umbrella",
+       "beach_snorkel"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.5,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 45000.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 1.0,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 12,
+      "max_count": 12,
+      "zombies": [
+       "chinesegarden_armor1",
+       "chinesegarden_armor2",
+       "chinesegarden_umbrella",
+       "chinesegarden_gargantuar",
+       "beach_snorkel"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.5,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 15.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 10,
+      "max_count": 12,
+      "zombies": [
+       "chinesegarden",
+       "beach_octopus",
+       "chinesegarden_armor1",
+       "chinesegarden_poet"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.5,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 50000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": 0.75,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 15.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 12,
+      "max_count": 12,
+      "zombies": [
+       "chinesegarden_armor1",
+       "chinesegarden_armor2",
+       "chinesegarden_gargantuar",
+       "chinesegarden_umbrella",
+       "dino_bully_veteran",
+       "beach_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.5,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 10.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 12,
+      "max_count": 12,
+      "zombies": [
+       "chinesegarden_armor1",
+       "chinesegarden_armor2",
+       "chinesegarden_umbrella",
+       "beach_octopus",
+       "football_mech"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.5,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "chinesegarden_69",
+  "mech": "zombossmech_added_chinesegarden",
+  "spawn_row": 4,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 4,
+  "death_column": 6,
+  "stages": [
+   {
+    "hit_points": 12500.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": 1.5,
+    "idle_max": 3.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 17.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 2,
+      "max_count": 4,
+      "zombies": [
+       "chinesegarden_armor2",
+       "chinesegarden_umbrella",
+       "chinesegarden_poet"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 17.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 4,
+      "max_count": 5,
+      "zombies": [
+       "chinesegarden",
+       "chinesegarden_armor1",
+       "chinesegarden_armor2",
+       "chinesegarden_umbrella",
+       "chinesegarden_poet"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 18000.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.0,
+    "idle_min": 1.5,
+    "idle_max": 3.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 8.0,
+      "column_start": 9,
+      "column_end": 10,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "chinesegarden_carpimp"
+      ],
+      "zombie_weights": [
+       25.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 15.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 8,
+      "max_count": 9,
+      "zombies": [
+       "chinesegarden_armor1",
+       "chinesegarden_armor2",
+       "chinesegarden_scientist",
+       "chinesegarden_umbrella",
+       "chinesegarden_poet"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 15.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 8,
+      "max_count": 9,
+      "zombies": [
+       "chinesegarden_armor2",
+       "chinesegarden_poet",
+       "chinesegarden_imp",
+       "chinesegarden_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 22000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 1.5,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 15.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 12,
+      "max_count": 12,
+      "zombies": [
+       "chinesegarden",
+       "chinesegarden_imp",
+       "chinesegarden_armor2",
+       "chinesegarden_poet",
+       "chinesegarden_umbrella"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 15.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 8,
+      "max_count": 10,
+      "zombies": [
+       "chinesegarden",
+       "chinesegarden_armor1",
+       "chinesegarden_armor2",
+       "chinesegarden_scientist",
+       "chinesegarden_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 25.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 9,
+      "max_count": 10,
+      "zombies": [
+       "chinesegarden_armor1",
+       "chinesegarden_armor2",
+       "chinesegarden_scientist",
+       "chinesegarden_cujustar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "cowboy_2",
+  "mech": "zombossmech_cowboy",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 6500.0,
+    "anim_rate": 1.0,
+    "stun_time": 4.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": []
+   },
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.0,
+    "idle_min": 0.3,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 9000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": 0.2,
+    "idle_max": 0.5,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "cowboy_22",
+  "mech": "zombossmech_cowboy2",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 8000.0,
+    "anim_rate": 2.0,
+    "stun_time": 3.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": []
+   },
+   {
+    "hit_points": 12000.0,
+    "anim_rate": 2.5,
+    "stun_time": 2.0,
+    "idle_min": 0.3,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 3.0,
+    "stun_time": 1.0,
+    "idle_min": 0.2,
+    "idle_max": 0.5,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "cowboy_28",
+  "mech": "zombossmech_cowboy",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 6500.0,
+    "anim_rate": 1.0,
+    "stun_time": 4.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": []
+   },
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.0,
+    "idle_min": 0.3,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 9000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": 0.2,
+    "idle_max": 0.5,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "cowboy_29",
+  "mech": "zombossmech_modern_cowboy",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 6500.0,
+    "anim_rate": 1.0,
+    "stun_time": 4.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": []
+   },
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.0,
+    "idle_min": 0.3,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 9000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": 0.2,
+    "idle_max": 0.5,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "dark_24",
+  "mech": "zombossmech_dark",
+  "spawn_row": 3,
+  "spawn_column": 5,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 7000.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 1.5,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 24.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 5,
+      "max_count": 8,
+      "zombies": [
+       "lunar",
+       "lunar_armor1",
+       "lunar_armor2",
+       "money_tree",
+       "dark_wizard"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 9000.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 1.0,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 7,
+      "max_count": 10,
+      "zombies": [
+       "lunar_superfanimp",
+       "lunar_armor2",
+       "dark_armor4",
+       "birthday_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 11000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": 0.75,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 24.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 10,
+      "max_count": 12,
+      "zombies": [
+       "money_tree",
+       "dark_armor4",
+       "roman_healer",
+       "dark_wizard",
+       "money_tree"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "dark_25",
+  "mech": "zombossmech_dark",
+  "spawn_row": 3,
+  "spawn_column": 5,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 7000.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 1.5,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 24.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 5,
+      "max_count": 8,
+      "zombies": [
+       "lunar",
+       "lunar_armor1",
+       "lunar_armor2",
+       "money_tree",
+       "dark_wizard"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 9000.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 1.0,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 7,
+      "max_count": 10,
+      "zombies": [
+       "lunar_superfanimp",
+       "lunar_armor2",
+       "dark_armor4",
+       "birthday_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 11000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": 0.75,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 24.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 10,
+      "max_count": 12,
+      "zombies": [
+       "money_tree",
+       "dark_armor4",
+       "roman_healer",
+       "dark_wizard",
+       "money_tree"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "dark_55",
+  "mech": "zombossmech_modern_dark",
+  "spawn_row": 3,
+  "spawn_column": 5,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 11000.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 1.5,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 24.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 5,
+      "max_count": 8,
+      "zombies": [
+       "lunar",
+       "lunar_armor1",
+       "lunar_armor2",
+       "money_tree",
+       "dark_wizard"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 13000.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 1.0,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 7,
+      "max_count": 10,
+      "zombies": [
+       "lunar_superfanimp",
+       "lunar_armor2",
+       "dark_armor4",
+       "birthday_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 15000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": 0.75,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 25.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 8,
+      "max_count": 11,
+      "zombies": [
+       "dark_wizard",
+       "dark_armor1",
+       "dark_juggler",
+       "dark_armor3",
+       "dark_juggler",
+       "dark_wizard"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "dino_37",
+  "mech": "zombossmech_dino3",
+  "spawn_row": 4,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.0,
+    "idle_min": 1.5,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 4,
+      "max_count": 5,
+      "zombies": [
+       "dino_imp",
+       "dino_armor1",
+       "dino_armor2",
+       "dino_armor3",
+       "dino_bully"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 8000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.5,
+    "idle_min": 1.0,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 6,
+      "max_count": 9,
+      "zombies": [
+       "dino_imp",
+       "dino_armor2",
+       "dino_armor4",
+       "dino_bully",
+       "dino_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 7000.0,
+    "anim_rate": 1.5,
+    "stun_time": 2.0,
+    "idle_min": 0.75,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 6,
+      "max_count": 9,
+      "zombies": [
+       "dino_imp",
+       "dino_armor2",
+       "dino_armor3",
+       "dino_bully_veteran"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 7000.0,
+    "anim_rate": 2.0,
+    "stun_time": 2.0,
+    "idle_min": 0.75,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 7,
+      "max_count": 10,
+      "zombies": [
+       "dino_armor1",
+       "dino_armor4",
+       "dino_bully_veteran",
+       "dino_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "dino_42",
+  "mech": "zombossmech_modern_dino",
+  "spawn_row": 4,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 7000.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 1.5,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 6,
+      "max_count": 9,
+      "zombies": [
+       "dino_imp",
+       "dino_armor2",
+       "dino_armor3",
+       "dino_bully_veteran"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 9500.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 1.0,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 7,
+      "max_count": 10,
+      "zombies": [
+       "dino_armor1",
+       "dino_armor4",
+       "dino_bully_veteran",
+       "dino_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 12000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": 0.75,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 4,
+      "max_count": 8,
+      "zombies": [
+       "dino_imp",
+       "dino_armor3",
+       "dino_armor2",
+       "dino_bully",
+       "dino_armor3"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "egypt_14",
+  "mech": "zombossmech_egypt",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 4000.0,
+    "anim_rate": 1.0,
+    "stun_time": 4.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": []
+   },
+   {
+    "hit_points": 8000.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.5,
+    "idle_min": 0.5,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 6500.0,
+    "anim_rate": 1.25,
+    "stun_time": 3.0,
+    "idle_min": 0.2,
+    "idle_max": 0.5,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "egypt_29",
+  "mech": "zombossmech_egypt2",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 8000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.0,
+    "idle_min": 0.3,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 16000.0,
+    "anim_rate": 1.1,
+    "stun_time": 1.5,
+    "idle_min": 0.3,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 15000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.0,
+    "idle_min": 0.1,
+    "idle_max": 0.3,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "egypt_37",
+  "mech": "zombossmech_egypt2",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 8000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.0,
+    "idle_min": 0.3,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 16000.0,
+    "anim_rate": 1.1,
+    "stun_time": 1.5,
+    "idle_min": 0.3,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 15000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.0,
+    "idle_min": 0.1,
+    "idle_max": 0.3,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "egypt_39",
+  "mech": "zombossmech_modern_egypt",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 5000.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": []
+   },
+   {
+    "hit_points": 9000.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 0.5,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 8500.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": 0.2,
+    "idle_max": 0.5,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "eighties_16",
+  "mech": "zombossmech_eighties",
+  "spawn_row": 4,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 4500.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": 2.5,
+    "idle_max": 3.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 4,
+      "zombies": [
+       "eighties",
+       "eighties_armor1",
+       "eighties_armor2"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 4,
+      "zombies": [
+       "eighties_punk"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 5000.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 2.0,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 3,
+      "max_count": 8,
+      "zombies": [
+       "eighties_arcade"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 5500.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 1.5,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 2,
+      "max_count": 4,
+      "zombies": [
+       "eighties_glitter",
+       "eighties_imp",
+       "eighties"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 6000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 1.5,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 4,
+      "max_count": 6,
+      "zombies": [
+       "eighties_imp",
+       "eighties_breakdancer"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 10.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 2,
+      "max_count": 4,
+      "zombies": [
+       "eighties_mc"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 7000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 2.0,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 8,
+      "max_count": 12,
+      "zombies": [
+       "eighties_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "eighties_17",
+  "mech": "zombossmech_eighties",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 4500.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": 2.5,
+    "idle_max": 3.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 4,
+      "zombies": [
+       "eighties",
+       "eighties_armor1",
+       "eighties_armor2"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 4,
+      "zombies": [
+       "eighties_punk"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 5000.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 2.0,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 3,
+      "max_count": 8,
+      "zombies": [
+       "eighties_arcade"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 5500.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 1.5,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 2,
+      "max_count": 4,
+      "zombies": [
+       "eighties_glitter",
+       "eighties_imp",
+       "eighties"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 6000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 1.5,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 4,
+      "max_count": 6,
+      "zombies": [
+       "eighties_imp",
+       "eighties_breakdancer"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 10.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 2,
+      "max_count": 4,
+      "zombies": [
+       "eighties_mc"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 7000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 2.0,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 8,
+      "max_count": 12,
+      "zombies": [
+       "eighties_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "eighties_33",
+  "mech": "zombossmech_eighties2",
+  "spawn_row": 4,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 4000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": 1.0,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 4,
+      "zombies": [
+       "eighties",
+       "eighties_armor1",
+       "eighties_armor2"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 4,
+      "zombies": [
+       "eighties_punk"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 4000.0,
+    "anim_rate": 1.10000002384185,
+    "stun_time": 2.5,
+    "idle_min": 1.0,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 2,
+      "zombies": [
+       "eighties_armor1"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 2,
+      "max_count": 4,
+      "zombies": [
+       "eighties_glitter",
+       "eighties_imp",
+       "eighties"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 5000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 4,
+      "max_count": 6,
+      "zombies": [
+       "eighties_imp",
+       "eighties_breakdancer"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 10.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 2,
+      "max_count": 4,
+      "zombies": [
+       "eighties_mc"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 5000.0,
+    "anim_rate": 1.10000002384185,
+    "stun_time": 3.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 3,
+      "max_count": 8,
+      "zombies": [
+       "eighties_arcade"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 9000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 1.0,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 8,
+      "max_count": 12,
+      "zombies": [
+       "eighties_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "eighties_36",
+  "mech": "zombossmech_modern_eighties",
+  "spawn_row": 4,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 3500.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": 2.5,
+    "idle_max": 3.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 2,
+      "zombies": [
+       "eighties",
+       "eighties_armor1",
+       "eighties_armor2"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 4,
+      "zombies": [
+       "eighties_punk"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 4000.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 1.5,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 0.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 3,
+      "zombies": [
+       "eighties",
+       "eighties_armor1",
+       "eighties_armor2"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 2,
+      "max_count": 4,
+      "zombies": [
+       "eighties_glitter",
+       "eighties_imp",
+       "eighties"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 4500.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 1.5,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 2,
+      "max_count": 4,
+      "zombies": [
+       "eighties",
+       "eighties_armor1",
+       "eighties_breakdancer"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 10.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 2,
+      "max_count": 4,
+      "zombies": [
+       "eighties_mc"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 5000.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.0,
+    "idle_min": 3.0,
+    "idle_max": 3.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 3,
+      "max_count": 8,
+      "zombies": [
+       "eighties_arcade"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 7000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 4.5,
+    "idle_max": 5.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 8,
+      "max_count": 12,
+      "zombies": [
+       "eighties_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "fairy_27",
+  "mech": "zombossmech_fairytale",
+  "spawn_row": 3,
+  "spawn_column": 5,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 7000.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 1.5,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 15.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 2,
+      "max_count": 6,
+      "zombies": [
+       "fairy",
+       "fairy_armor1",
+       "fairy_armor2",
+       "dark_juggler",
+       "fairy_wizard"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 15.0,
+      "column_start": 5,
+      "column_end": 6,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "fairy_mirror_added"
+      ],
+      "zombie_weights": [
+       100.0
+      ],
+      "spawn_delay": 0.1,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 9000.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 1.0,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 6,
+      "max_count": 9,
+      "zombies": [
+       "fairy",
+       "fairy_armor1",
+       "fairy_armor2",
+       "dark_juggler",
+       "fairy_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 6.0,
+      "column_start": 5,
+      "column_end": 6,
+      "min_count": 2,
+      "max_count": 2,
+      "zombies": [
+       "fairy_mirror_added1",
+       "fairy_mirror_added2"
+      ],
+      "zombie_weights": [
+       100.0,
+       100.0
+      ],
+      "spawn_delay": 0.1,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": 0.75,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 25.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 8,
+      "max_count": 11,
+      "zombies": [
+       "fairy_armed_gargantuar2",
+       "fairy_armor3",
+       "fairy_armor2",
+       "fairy_witch"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 6.0,
+      "column_start": 5,
+      "column_end": 6,
+      "min_count": 2,
+      "max_count": 4,
+      "zombies": [
+       "fairy_mirror_added3",
+       "fairy_mirror_added4"
+      ],
+      "zombie_weights": [
+       100.0,
+       100.0
+      ],
+      "spawn_delay": 0.1,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "fairy_48",
+  "mech": "zombossmech_added_fairytale",
+  "spawn_row": 3,
+  "spawn_column": 5,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 7000.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 1.5,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 24.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 5,
+      "max_count": 8,
+      "zombies": [
+       "lunar",
+       "lunar_armor1",
+       "lunar_armor2",
+       "money_tree",
+       "dark_wizard"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 15.0,
+      "column_start": 5,
+      "column_end": 6,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "fairy_mirror_added"
+      ],
+      "zombie_weights": [
+       100.0
+      ],
+      "spawn_delay": 0.1,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 11000.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 1.0,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 7,
+      "max_count": 10,
+      "zombies": [
+       "lunar_superfanimp",
+       "lunar_armor2",
+       "dark_armor4",
+       "birthday_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 6.0,
+      "column_start": 5,
+      "column_end": 6,
+      "min_count": 2,
+      "max_count": 2,
+      "zombies": [
+       "fairy_mirror_added1",
+       "fairy_mirror_added2"
+      ],
+      "zombie_weights": [
+       100.0,
+       100.0
+      ],
+      "spawn_delay": 0.1,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 12000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": 0.75,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 24.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 10,
+      "max_count": 12,
+      "zombies": [
+       "money_tree",
+       "dark_armor4",
+       "roman_healer",
+       "dark_wizard",
+       "money_tree"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 6.0,
+      "column_start": 5,
+      "column_end": 6,
+      "min_count": 2,
+      "max_count": 4,
+      "zombies": [
+       "fairy_mirror_added3",
+       "fairy_mirror_added4"
+      ],
+      "zombie_weights": [
+       100.0,
+       100.0
+      ],
+      "spawn_delay": 0.1,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "frontyard_165",
+  "mech": "zombossmech_kongfu_qigong",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 8000.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 2.0,
+    "idle_max": 3.5,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 10.0,
+      "column_start": 3,
+      "column_end": 6,
+      "min_count": 1,
+      "max_count": 3,
+      "zombies": [
+       "armrack_torch_spawner",
+       "armrack_hammer_spawner",
+       "armrack_flag_spawner"
+      ],
+      "zombie_weights": [
+       180.0,
+       90.0,
+       90.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 12.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 4,
+      "max_count": 8,
+      "zombies": [
+       "birthday",
+       "birthday_barrel",
+       "birthday_juggler",
+       "kongfu_basic",
+       "kongfu_basic_armor1",
+       "kongfu_basic_armor2",
+       "kongfu_monk_basic",
+       "kongfu_monk_cone",
+       "kongfu_monk_bucket"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 10.0,
+      "column_start": 0,
+      "column_end": 0,
+      "min_count": 4,
+      "max_count": 4,
+      "zombies": [
+       "kongfu_qigong_wave_spawner"
+      ],
+      "zombie_weights": [
+       90.0
+      ],
+      "spawn_delay": 3.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 2.0,
+    "idle_max": 3.5,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 10.0,
+      "column_start": 2,
+      "column_end": 5,
+      "min_count": 3,
+      "max_count": 5,
+      "zombies": [
+       "armrack_blade_spawner",
+       "armrack_monk_torch_spawner",
+       "armrack_bomb_spawner"
+      ],
+      "zombie_weights": [
+       180.0,
+       90.0,
+       90.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 12.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 5,
+      "max_count": 9,
+      "zombies": [
+       "birthday_barrel",
+       "birthday_juggler",
+       "kongfu_basic",
+       "kongfu_basic_armor1",
+       "kongfu_basic_armor2",
+       "kongfu_monk_basic",
+       "kongfu_monk_cone",
+       "kongfu_monk_bucket",
+       "kongfu_monk_torch",
+       "kongfu_qigong_b",
+       "kongfu_hammer"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 12.0,
+      "column_start": 0,
+      "column_end": 0,
+      "min_count": 4,
+      "max_count": 4,
+      "zombies": [
+       "kongfu_qigong_wave_spawner"
+      ],
+      "zombie_weights": [
+       90.0
+      ],
+      "spawn_delay": 3.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 13000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": 2.0,
+    "idle_max": 3.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 10.0,
+      "column_start": 1,
+      "column_end": 5,
+      "min_count": 6,
+      "max_count": 6,
+      "zombies": [
+       "armrack_monk_torch_spawner",
+       "armrack_nunchaku_spawner",
+       "armrack_blade_spawner",
+       "armrack_monk_helmet_spawner"
+      ],
+      "zombie_weights": [
+       90.0,
+       180.0,
+       90.0,
+       180.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 12.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 8,
+      "max_count": 11,
+      "zombies": [
+       "kongfu_monk_basic",
+       "kongfu_basic_armor2",
+       "kongfu_monk_blade",
+       "birthday_barrel",
+       "birthday_pharaoh",
+       "birthday_troglobite",
+       "birthday_gargantuar",
+       "kongfu_qigong_b",
+       "kongfu_monk_drink",
+       "kongfu_monk_nunchaku",
+       "kongfu_hammer"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 12.0,
+      "column_start": 0,
+      "column_end": 0,
+      "min_count": 4,
+      "max_count": 4,
+      "zombies": [
+       "kongfu_qigong_wave_spawner"
+      ],
+      "zombie_weights": [
+       90.0
+      ],
+      "spawn_delay": 3.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 4.0,
+      "column_start": 5,
+      "column_end": 5,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "zomboss_kongfu_qigong_meditate"
+      ],
+      "zombie_weights": [
+       90.0
+      ],
+      "spawn_delay": 4.0,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "frontyard_67",
+  "mech": "zombossmech_adventure2",
+  "spawn_row": 4,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 5,
+  "death_column": 6,
+  "stages": [
+   {
+    "hit_points": 7000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.3,
+    "idle_min": 0.0,
+    "idle_max": 0.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 4,
+      "max_count": 6,
+      "zombies": [
+       "tutorial_armor1",
+       "tutorial_armor2",
+       "modern_balloon",
+       "modern_newspaper",
+       "tutorial_screendoor"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 20.0,
+      "column_start": 6,
+      "column_end": 6,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "zomboss_spawn2_1"
+      ],
+      "zombie_weights": [
+       25.0
+      ],
+      "spawn_delay": 2.4,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 5.0,
+      "column_start": 4,
+      "column_end": 5,
+      "min_count": 3,
+      "max_count": 3,
+      "zombies": [
+       "lostcity_lostpilot"
+      ],
+      "zombie_weights": [
+       100.0
+      ],
+      "spawn_delay": 3.5,
+      "fall_time": 0.5
+     }
+    ]
+   },
+   {
+    "hit_points": 8500.0,
+    "anim_rate": 1.35,
+    "stun_time": 1.2,
+    "idle_min": 0.0,
+    "idle_max": 0.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 18.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 6,
+      "max_count": 9,
+      "zombies": [
+       "tutorial_armor2",
+       "modern_newspaper",
+       "modern_balloon",
+       "modern_superfanimp",
+       "tutorial_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 15.0,
+      "column_start": 6,
+      "column_end": 6,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "zomboss_spawn2_2"
+      ],
+      "zombie_weights": [
+       25.0
+      ],
+      "spawn_delay": 2.4,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 5.0,
+      "column_start": 2,
+      "column_end": 4,
+      "min_count": 3,
+      "max_count": 5,
+      "zombies": [
+       "future_imp_ori",
+       "chinesegarden_imp"
+      ],
+      "zombie_weights": [
+       100.0,
+       100.0
+      ],
+      "spawn_delay": 3.5,
+      "fall_time": 0.5
+     },
+     {
+      "kind": "drop",
+      "weight": 5.0,
+      "column_start": 2,
+      "column_end": 5,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "zomboss_car"
+      ],
+      "zombie_weights": [
+       25.0
+      ],
+      "spawn_delay": 1.4,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.5,
+    "stun_time": 1.1,
+    "idle_min": 0.0,
+    "idle_max": 0.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 18.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 7,
+      "max_count": 10,
+      "zombies": [
+       "tutorial_armor4",
+       "newspaper_veteran",
+       "football_mech",
+       "disco_mech",
+       "dino_bully_veteran",
+       "gang_loudmouth"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 15.0,
+      "column_start": 6,
+      "column_end": 6,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "zomboss_spawn2_3"
+      ],
+      "zombie_weights": [
+       25.0
+      ],
+      "spawn_delay": 2.4,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 5.0,
+      "column_start": 1,
+      "column_end": 4,
+      "min_count": 4,
+      "max_count": 7,
+      "zombies": [
+       "lostcity_lostpilot",
+       "future_imp_ori",
+       "chinesegarden_imp"
+      ],
+      "zombie_weights": [
+       100.0,
+       100.0,
+       100.0
+      ],
+      "spawn_delay": 3.5,
+      "fall_time": 0.5
+     },
+     {
+      "kind": "drop",
+      "weight": 7.0,
+      "column_start": 1,
+      "column_end": 4,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "zomboss_car"
+      ],
+      "zombie_weights": [
+       25.0
+      ],
+      "spawn_delay": 1.4,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "frontyard_74",
+  "mech": "zombossmech_adventure",
+  "spawn_row": 4,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 5,
+  "death_column": 6,
+  "stages": [
+   {
+    "hit_points": 5000.0,
+    "anim_rate": 1.0,
+    "stun_time": 1.5,
+    "idle_min": 0.0,
+    "idle_max": 0.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 20.0,
+      "column_start": 6,
+      "column_end": 6,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "zomboss_spawn_1"
+      ],
+      "zombie_weights": [
+       25.0
+      ],
+      "spawn_delay": 2.4,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 6000.0,
+    "anim_rate": 1.1,
+    "stun_time": 1.4,
+    "idle_min": 0.0,
+    "idle_max": 0.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 10.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 2,
+      "max_count": 6,
+      "zombies": [
+       "tutorial_armor1",
+       "tutorial_armor2",
+       "tutorial_newspaper",
+       "modern_newspaper",
+       "twister_football"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 15.0,
+      "column_start": 6,
+      "column_end": 6,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "zomboss_spawn_2"
+      ],
+      "zombie_weights": [
+       25.0
+      ],
+      "spawn_delay": 2.4,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 7500.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.3,
+    "idle_min": 0.0,
+    "idle_max": 0.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 8.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 4,
+      "max_count": 8,
+      "zombies": [
+       "tutorial_armor1",
+       "tutorial_armor2",
+       "modern_newspaper",
+       "modern_balloon",
+       "modern_superfanimp",
+       "twister_football"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 8.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 4,
+      "max_count": 7,
+      "zombies": [
+       "jackbox",
+       "roman_healer",
+       "carnie_magician",
+       "dark_wizard",
+       "twister_football"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 15.0,
+      "column_start": 6,
+      "column_end": 6,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "zomboss_spawn_3"
+      ],
+      "zombie_weights": [
+       25.0
+      ],
+      "spawn_delay": 2.4,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 4.0,
+      "column_start": 3,
+      "column_end": 5,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "zomboss_car"
+      ],
+      "zombie_weights": [
+       25.0
+      ],
+      "spawn_delay": 1.4,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 8000.0,
+    "anim_rate": 1.35,
+    "stun_time": 1.2,
+    "idle_min": 0.0,
+    "idle_max": 0.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 8.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 5,
+      "max_count": 8,
+      "zombies": [
+       "zamboni",
+       "roman_healer",
+       "carnie_magician",
+       "dark_juggler",
+       "twister_football"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 8.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 6,
+      "max_count": 9,
+      "zombies": [
+       "tutorial_armor4",
+       "newspaper_veteran",
+       "tutorial_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 15.0,
+      "column_start": 6,
+      "column_end": 6,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "zomboss_spawn_4"
+      ],
+      "zombie_weights": [
+       25.0
+      ],
+      "spawn_delay": 2.4,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 5.0,
+      "column_start": 2,
+      "column_end": 5,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "zomboss_car"
+      ],
+      "zombie_weights": [
+       25.0
+      ],
+      "spawn_delay": 1.4,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 8000.0,
+    "anim_rate": 1.5,
+    "stun_time": 1.1,
+    "idle_min": 0.0,
+    "idle_max": 0.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 14.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 6,
+      "max_count": 10,
+      "zombies": [
+       "modern_balloon",
+       "modern_newspaper",
+       "modern_pogo",
+       "modern_superfanimp",
+       "modern_allstar",
+       "zcorp_consultant",
+       "carnie_stiltwalker",
+       "tutorial_armor4",
+       "newspaper_veteran",
+       "tutorial_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 15.0,
+      "column_start": 6,
+      "column_end": 6,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "zomboss_spawn_5"
+      ],
+      "zombie_weights": [
+       25.0
+      ],
+      "spawn_delay": 2.4,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 7.0,
+      "column_start": 1,
+      "column_end": 4,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "zomboss_car"
+      ],
+      "zombie_weights": [
+       25.0
+      ],
+      "spawn_delay": 1.4,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "future_28",
+  "mech": "zombossmech_future",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 13000.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": []
+   },
+   {
+    "hit_points": 14410.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 0.5,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 22000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": 0.2,
+    "idle_max": 0.5,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "future_31",
+  "mech": "zombossmech_modern_future",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 13000.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": []
+   },
+   {
+    "hit_points": 13000.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 0.5,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 13000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.5,
+    "idle_min": 0.2,
+    "idle_max": 0.5,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "future_36",
+  "mech": "zombossmech_future",
+  "spawn_row": 3,
+  "spawn_column": 7,
+  "reserved_columns": 1,
+  "death_row": 3,
+  "death_column": 0,
+  "stages": [
+   {
+    "hit_points": 13000.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": []
+   },
+   {
+    "hit_points": 14410.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 0.5,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 22000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": 0.2,
+    "idle_max": 0.5,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "future_62",
+  "mech": "zombossmech_future2",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 16000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.0,
+    "idle_min": 0.3,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 26000.0,
+    "anim_rate": 1.1,
+    "stun_time": 1.5,
+    "idle_min": 0.3,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 125.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.0,
+    "idle_min": 0.1,
+    "idle_max": 0.3,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "heian_27",
+  "mech": "zombossmech_heian",
+  "spawn_row": 3,
+  "spawn_column": 0,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 7500.0,
+    "anim_rate": 1.0,
+    "stun_time": 4.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": []
+   },
+   {
+    "hit_points": 9750.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.0,
+    "idle_min": 0.3,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 12000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": 0.2,
+    "idle_max": 0.5,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "iceage_32",
+  "mech": "zombossmech_iceage",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 5000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": 1.5,
+    "idle_max": 3.5,
+    "summons": []
+   },
+   {
+    "hit_points": 4000.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.0,
+    "idle_min": 1.5,
+    "idle_max": 3.0,
+    "summons": []
+   },
+   {
+    "hit_points": 4000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 1.5,
+    "idle_max": 2.5,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "iceage_44",
+  "mech": "zombossmech_iceage",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 5000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": 1.5,
+    "idle_max": 3.5,
+    "summons": []
+   },
+   {
+    "hit_points": 4000.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.0,
+    "idle_min": 1.5,
+    "idle_max": 3.0,
+    "summons": []
+   },
+   {
+    "hit_points": 4000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 1.5,
+    "idle_max": 2.5,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "iceage_46",
+  "mech": "zombossmech_iceage",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 5000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": 1.5,
+    "idle_max": 3.5,
+    "summons": []
+   },
+   {
+    "hit_points": 4000.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.0,
+    "idle_min": 1.5,
+    "idle_max": 3.0,
+    "summons": []
+   },
+   {
+    "hit_points": 4000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 1.5,
+    "idle_max": 2.5,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "iceage_47",
+  "mech": "zombossmech_modern_iceage",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 5000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": 1.5,
+    "idle_max": 3.5,
+    "summons": []
+   },
+   {
+    "hit_points": 4000.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.0,
+    "idle_min": 1.5,
+    "idle_max": 3.0,
+    "summons": []
+   },
+   {
+    "hit_points": 4000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 1.5,
+    "idle_max": 2.5,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "kongfu_50",
+  "mech": "zombossmech_kongfu_qigong",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 8000.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 2.0,
+    "idle_max": 3.5,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 10.0,
+      "column_start": 3,
+      "column_end": 6,
+      "min_count": 1,
+      "max_count": 3,
+      "zombies": [
+       "armrack_torch_spawner",
+       "armrack_hammer_spawner",
+       "armrack_flag_spawner"
+      ],
+      "zombie_weights": [
+       180.0,
+       90.0,
+       90.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 12.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 4,
+      "max_count": 8,
+      "zombies": [
+       "birthday",
+       "birthday_barrel",
+       "birthday_juggler",
+       "kongfu_basic",
+       "kongfu_basic_armor1",
+       "kongfu_basic_armor2",
+       "kongfu_monk_basic",
+       "kongfu_monk_cone",
+       "kongfu_monk_bucket"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 10.0,
+      "column_start": 0,
+      "column_end": 0,
+      "min_count": 4,
+      "max_count": 4,
+      "zombies": [
+       "kongfu_qigong_wave_spawner"
+      ],
+      "zombie_weights": [
+       90.0
+      ],
+      "spawn_delay": 3.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 2.0,
+    "idle_max": 3.5,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 10.0,
+      "column_start": 2,
+      "column_end": 5,
+      "min_count": 3,
+      "max_count": 5,
+      "zombies": [
+       "armrack_blade_spawner",
+       "armrack_monk_torch_spawner",
+       "armrack_bomb_spawner"
+      ],
+      "zombie_weights": [
+       180.0,
+       90.0,
+       90.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 12.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 5,
+      "max_count": 9,
+      "zombies": [
+       "birthday_barrel",
+       "birthday_juggler",
+       "kongfu_basic",
+       "kongfu_basic_armor1",
+       "kongfu_basic_armor2",
+       "kongfu_monk_basic",
+       "kongfu_monk_cone",
+       "kongfu_monk_bucket",
+       "kongfu_monk_torch",
+       "kongfu_qigong_b",
+       "kongfu_hammer"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 12.0,
+      "column_start": 0,
+      "column_end": 0,
+      "min_count": 4,
+      "max_count": 4,
+      "zombies": [
+       "kongfu_qigong_wave_spawner"
+      ],
+      "zombie_weights": [
+       90.0
+      ],
+      "spawn_delay": 3.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 13000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": 2.0,
+    "idle_max": 3.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 10.0,
+      "column_start": 1,
+      "column_end": 5,
+      "min_count": 6,
+      "max_count": 6,
+      "zombies": [
+       "armrack_monk_torch_spawner",
+       "armrack_nunchaku_spawner",
+       "armrack_blade_spawner",
+       "armrack_monk_helmet_spawner"
+      ],
+      "zombie_weights": [
+       90.0,
+       180.0,
+       90.0,
+       180.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 12.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 8,
+      "max_count": 11,
+      "zombies": [
+       "kongfu_monk_basic",
+       "kongfu_basic_armor2",
+       "kongfu_monk_blade",
+       "birthday_barrel",
+       "birthday_pharaoh",
+       "birthday_troglobite",
+       "birthday_gargantuar",
+       "kongfu_qigong_b",
+       "kongfu_monk_drink",
+       "kongfu_monk_nunchaku",
+       "kongfu_hammer"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 12.0,
+      "column_start": 0,
+      "column_end": 0,
+      "min_count": 4,
+      "max_count": 4,
+      "zombies": [
+       "kongfu_qigong_wave_spawner"
+      ],
+      "zombie_weights": [
+       90.0
+      ],
+      "spawn_delay": 3.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 4.0,
+      "column_start": 5,
+      "column_end": 5,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "zomboss_kongfu_qigong_meditate"
+      ],
+      "zombie_weights": [
+       90.0
+      ],
+      "spawn_delay": 4.0,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "losantosvice_27",
+  "mech": "zombossmech_added_cowboy",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 15000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": []
+   },
+   {
+    "hit_points": 30000.0,
+    "anim_rate": 1.1,
+    "stun_time": 1.0,
+    "idle_min": 0.2,
+    "idle_max": 0.4,
+    "summons": []
+   },
+   {
+    "hit_points": 50000.0,
+    "anim_rate": 1.25,
+    "stun_time": 0.5,
+    "idle_min": 0.1,
+    "idle_max": 0.2,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "lostcity_32",
+  "mech": "zombossmech_added_lostcity",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 6000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": 2.0,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 12.0,
+      "column_start": 4,
+      "column_end": 5,
+      "min_count": 3,
+      "max_count": 3,
+      "zombies": [
+       "lostcity_lostpilot"
+      ],
+      "zombie_weights": [
+       100.0
+      ],
+      "spawn_delay": 3.5,
+      "fall_time": 1.5
+     }
+    ]
+   },
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.0,
+    "idle_min": 1.0,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 12.0,
+      "column_start": 3,
+      "column_end": 5,
+      "min_count": 3,
+      "max_count": 3,
+      "zombies": [
+       "lostcity_relichunter",
+       "lostcity_lostpilot"
+      ],
+      "zombie_weights": [
+       100.0,
+       100.0
+      ],
+      "spawn_delay": 3.5,
+      "fall_time": 1.5
+     }
+    ]
+   },
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 1.0,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 14.0,
+      "column_start": 3,
+      "column_end": 4,
+      "min_count": 7,
+      "max_count": 7,
+      "zombies": [
+       "lostcity_relichunter"
+      ],
+      "zombie_weights": [
+       150.0
+      ],
+      "spawn_delay": 3.5,
+      "fall_time": 1.5
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "lostcity_41",
+  "mech": "zombossmech_added_lostcity",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 6000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": 2.0,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 12.0,
+      "column_start": 4,
+      "column_end": 5,
+      "min_count": 3,
+      "max_count": 3,
+      "zombies": [
+       "lostcity_lostpilot"
+      ],
+      "zombie_weights": [
+       100.0
+      ],
+      "spawn_delay": 3.5,
+      "fall_time": 1.5
+     }
+    ]
+   },
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.0,
+    "idle_min": 1.0,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 12.0,
+      "column_start": 3,
+      "column_end": 5,
+      "min_count": 3,
+      "max_count": 3,
+      "zombies": [
+       "lostcity_relichunter",
+       "lostcity_lostpilot"
+      ],
+      "zombie_weights": [
+       100.0,
+       100.0
+      ],
+      "spawn_delay": 3.5,
+      "fall_time": 1.5
+     }
+    ]
+   },
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 1.0,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 14.0,
+      "column_start": 3,
+      "column_end": 4,
+      "min_count": 7,
+      "max_count": 7,
+      "zombies": [
+       "lostcity_relichunter"
+      ],
+      "zombie_weights": [
+       150.0
+      ],
+      "spawn_delay": 3.5,
+      "fall_time": 1.5
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "lostcity_42",
+  "mech": "zombossmech_modern_lostcity",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 6000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": 2.0,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 12.0,
+      "column_start": 4,
+      "column_end": 5,
+      "min_count": 3,
+      "max_count": 3,
+      "zombies": [
+       "lostcity_lostpilot"
+      ],
+      "zombie_weights": [
+       100.0
+      ],
+      "spawn_delay": 3.5,
+      "fall_time": 1.5
+     }
+    ]
+   },
+   {
+    "hit_points": 8000.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.0,
+    "idle_min": 1.0,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 12.0,
+      "column_start": 3,
+      "column_end": 5,
+      "min_count": 3,
+      "max_count": 3,
+      "zombies": [
+       "lostcity_relichunter",
+       "lostcity_lostpilot"
+      ],
+      "zombie_weights": [
+       100.0,
+       100.0
+      ],
+      "spawn_delay": 3.5,
+      "fall_time": 1.5
+     }
+    ]
+   },
+   {
+    "hit_points": 9000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 1.0,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 14.0,
+      "column_start": 3,
+      "column_end": 4,
+      "min_count": 7,
+      "max_count": 7,
+      "zombies": [
+       "lostcity_relichunter"
+      ],
+      "zombie_weights": [
+       150.0
+      ],
+      "spawn_delay": 3.5,
+      "fall_time": 1.5
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "lostcity_51",
+  "mech": "zombossmech_lostcity",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 5000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": 2.0,
+    "idle_max": 2.5,
+    "summons": []
+   },
+   {
+    "hit_points": 8000.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.0,
+    "idle_min": 1.0,
+    "idle_max": 2.0,
+    "summons": []
+   },
+   {
+    "hit_points": 9000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 1.0,
+    "idle_max": 1.5,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "lostcity_63",
+  "mech": "zombossmech_added_lostcity",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 6000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": 2.0,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 12.0,
+      "column_start": 4,
+      "column_end": 5,
+      "min_count": 3,
+      "max_count": 3,
+      "zombies": [
+       "lostcity_lostpilot"
+      ],
+      "zombie_weights": [
+       100.0
+      ],
+      "spawn_delay": 3.5,
+      "fall_time": 1.5
+     }
+    ]
+   },
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.0,
+    "idle_min": 1.0,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 12.0,
+      "column_start": 3,
+      "column_end": 5,
+      "min_count": 3,
+      "max_count": 3,
+      "zombies": [
+       "lostcity_relichunter",
+       "lostcity_lostpilot"
+      ],
+      "zombie_weights": [
+       100.0,
+       100.0
+      ],
+      "spawn_delay": 3.5,
+      "fall_time": 1.5
+     }
+    ]
+   },
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 1.0,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 14.0,
+      "column_start": 3,
+      "column_end": 4,
+      "min_count": 7,
+      "max_count": 7,
+      "zombies": [
+       "lostcity_relichunter"
+      ],
+      "zombie_weights": [
+       150.0
+      ],
+      "spawn_delay": 3.5,
+      "fall_time": 1.5
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "lunarrainbowmarket_113",
+  "mech": "zombossmech_added_market",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 2,
+  "death_column": 1,
+  "stages": [
+   {
+    "hit_points": 8000.0,
+    "anim_rate": 1.0,
+    "stun_time": 4.0,
+    "idle_min": 1.2,
+    "idle_max": 1.4,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 10.0,
+      "column_start": 6,
+      "column_end": 7,
+      "min_count": 3,
+      "max_count": 4,
+      "zombies": [
+       "zcorp_armor1",
+       "zcorp_armor2",
+       "af_godmother",
+       "zcorp_fem_armor1",
+       "zcorp_fem_armor2",
+       "zcorp_helpdesk"
+      ],
+      "zombie_weights": [
+       80.0,
+       60.0,
+       70.0,
+       80.0,
+       60.0,
+       45.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 7.0,
+      "column_start": 10,
+      "column_end": 10,
+      "min_count": 2,
+      "max_count": 2,
+      "zombies": [
+       "carnie_trapeze_trio"
+      ],
+      "zombie_weights": [
+       100.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 8.0,
+      "column_start": 5,
+      "column_end": 7,
+      "min_count": 2,
+      "max_count": 2,
+      "zombies": [
+       "zomboss_marketbox_popsmart",
+       "zomboss_marketbox_yetihaunted",
+       "zomboss_marketbox_gumexplosion",
+       "zomboss_marketbox_iceburgfrenzy",
+       "zomboss_marketbox_speedracermower"
+      ],
+      "zombie_weights": [
+       70.0,
+       70.0,
+       50.0,
+       50.0,
+       50.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 1.5
+     }
+    ]
+   },
+   {
+    "hit_points": 12000.0,
+    "anim_rate": 1.5,
+    "stun_time": 3.0,
+    "idle_min": 1.0,
+    "idle_max": 1.2,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 8.0,
+      "column_start": 6,
+      "column_end": 7,
+      "min_count": 4,
+      "max_count": 6,
+      "zombies": [
+       "jttw_armor1",
+       "jttw_armor2",
+       "jttw_gargantuar",
+       "jttw_balloon",
+       "jttw_poncho",
+       "jttw_trident"
+      ],
+      "zombie_weights": [
+       60.0,
+       70.0,
+       20.0,
+       30.0,
+       30.0,
+       40.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 8.0,
+      "column_start": 6,
+      "column_end": 7,
+      "min_count": 4,
+      "max_count": 6,
+      "zombies": [
+       "zombotany_repeater",
+       "zombotany_firepeashooter",
+       "zombotany_primalwallnut",
+       "zombotany_snowlotus",
+       "af_kunz",
+       "zombotany_jalapeno"
+      ],
+      "zombie_weights": [
+       70.0,
+       60.0,
+       50.0,
+       80.0,
+       60.0,
+       20.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 3.0,
+      "column_start": 10,
+      "column_end": 10,
+      "min_count": 2,
+      "max_count": 3,
+      "zombies": [
+       "lostcity_photographer",
+       "af_bald",
+       "dark_archmage"
+      ],
+      "zombie_weights": [
+       80.0,
+       50.0,
+       10.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 5.0,
+      "column_start": 5,
+      "column_end": 7,
+      "min_count": 2,
+      "max_count": 3,
+      "zombies": [
+       "zomboss_marketbox_popsmart",
+       "zomboss_marketbox_undeaddefense",
+       "zomboss_marketbox_iceburgfrenzy"
+      ],
+      "zombie_weights": [
+       60.0,
+       30.0,
+       60.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 6.0,
+      "column_start": 1,
+      "column_end": 4,
+      "min_count": 4,
+      "max_count": 6,
+      "zombies": [
+       "valentines_imp",
+       "bighead_imp",
+       "chinesegarden_carpimp",
+       "halloween_imp",
+       "summer_imp"
+      ],
+      "zombie_weights": [
+       50.0,
+       50.0,
+       40.0,
+       50.0,
+       40.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 1.5
+     }
+    ]
+   },
+   {
+    "hit_points": 18000.0,
+    "anim_rate": 2.0,
+    "stun_time": 2.0,
+    "idle_min": 0.9,
+    "idle_max": 1.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 11.0,
+      "column_start": 6,
+      "column_end": 7,
+      "min_count": 5,
+      "max_count": 5,
+      "zombies": [
+       "hero_electricboogaloo",
+       "hero_rustbolt",
+       "hero_superbrainz",
+       "hero_barrelroller",
+       "hero_smash",
+       "af_bluesexy",
+       "af_kunz"
+      ],
+      "zombie_weights": [
+       30.0,
+       60.0,
+       30.0,
+       80.0,
+       20.0,
+       40.0,
+       70.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 7.0,
+      "column_start": 5,
+      "column_end": 7,
+      "min_count": 5,
+      "max_count": 6,
+      "zombies": [
+       "sportzball_buckethead",
+       "sportzball_balloon",
+       "af_bald",
+       "sportzball_wizard",
+       "foodfight_chefster",
+       "foodfight_gobbler_king",
+       "dark_archmage"
+      ],
+      "zombie_weights": [
+       50.0,
+       80.0,
+       60.0,
+       40.0,
+       40.0,
+       20.0,
+       3.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 7.0,
+      "column_start": 5,
+      "column_end": 7,
+      "min_count": 5,
+      "max_count": 6,
+      "zombies": [
+       "summer_bug",
+       "summer_bug_armor1",
+       "summer_bug_armor2",
+       "summer_gargantuar"
+      ],
+      "zombie_weights": [
+       40.0,
+       50.0,
+       60.0,
+       20.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 3.0,
+      "column_start": 10,
+      "column_end": 10,
+      "min_count": 3,
+      "max_count": 3,
+      "zombies": [
+       "steam_mechanic",
+       "modern_allstar"
+      ],
+      "zombie_weights": [
+       60.0,
+       50.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 5.0,
+      "column_start": 3,
+      "column_end": 6,
+      "min_count": 3,
+      "max_count": 5,
+      "zombies": [
+       "zomboss_marketbox_popsmart",
+       "zomboss_marketbox_iceburgfrenzy",
+       "zomboss_marketbox_highvoltagepoles",
+       "zomboss_marketbox_greedymarket"
+      ],
+      "zombie_weights": [
+       30.0,
+       60.0,
+       20.0,
+       50.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 5.0,
+      "column_start": 4,
+      "column_end": 6,
+      "min_count": 3,
+      "max_count": 3,
+      "zombies": [
+       "spirit_cyan",
+       "spirit_green",
+       "spirit_red",
+       "spirit_white"
+      ],
+      "zombie_weights": [
+       50.0,
+       50.0,
+       50.0,
+       50.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 1.5
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "lunarrainbowmarket_30",
+  "mech": "zombossmech_added_market",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 2,
+  "death_column": 1,
+  "stages": [
+   {
+    "hit_points": 8000.0,
+    "anim_rate": 1.0,
+    "stun_time": 4.0,
+    "idle_min": 1.2,
+    "idle_max": 1.4,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 10.0,
+      "column_start": 6,
+      "column_end": 7,
+      "min_count": 3,
+      "max_count": 4,
+      "zombies": [
+       "zcorp_armor1",
+       "zcorp_armor2",
+       "af_godmother",
+       "zcorp_fem_armor1",
+       "zcorp_fem_armor2",
+       "zcorp_helpdesk"
+      ],
+      "zombie_weights": [
+       80.0,
+       60.0,
+       70.0,
+       80.0,
+       60.0,
+       45.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 7.0,
+      "column_start": 10,
+      "column_end": 10,
+      "min_count": 2,
+      "max_count": 2,
+      "zombies": [
+       "carnie_trapeze_trio"
+      ],
+      "zombie_weights": [
+       100.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 8.0,
+      "column_start": 5,
+      "column_end": 7,
+      "min_count": 2,
+      "max_count": 2,
+      "zombies": [
+       "zomboss_marketbox_popsmart",
+       "zomboss_marketbox_yetihaunted",
+       "zomboss_marketbox_gumexplosion",
+       "zomboss_marketbox_iceburgfrenzy",
+       "zomboss_marketbox_speedracermower"
+      ],
+      "zombie_weights": [
+       70.0,
+       70.0,
+       50.0,
+       50.0,
+       50.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 1.5
+     }
+    ]
+   },
+   {
+    "hit_points": 12000.0,
+    "anim_rate": 1.5,
+    "stun_time": 3.0,
+    "idle_min": 1.0,
+    "idle_max": 1.2,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 8.0,
+      "column_start": 6,
+      "column_end": 7,
+      "min_count": 4,
+      "max_count": 6,
+      "zombies": [
+       "jttw_armor1",
+       "jttw_armor2",
+       "jttw_gargantuar",
+       "jttw_balloon",
+       "jttw_poncho",
+       "jttw_trident"
+      ],
+      "zombie_weights": [
+       60.0,
+       70.0,
+       20.0,
+       30.0,
+       30.0,
+       40.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 8.0,
+      "column_start": 6,
+      "column_end": 7,
+      "min_count": 4,
+      "max_count": 6,
+      "zombies": [
+       "zombotany_repeater",
+       "zombotany_firepeashooter",
+       "zombotany_primalwallnut",
+       "zombotany_snowlotus",
+       "af_kunz",
+       "zombotany_jalapeno"
+      ],
+      "zombie_weights": [
+       70.0,
+       60.0,
+       50.0,
+       80.0,
+       60.0,
+       20.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 3.0,
+      "column_start": 10,
+      "column_end": 10,
+      "min_count": 2,
+      "max_count": 3,
+      "zombies": [
+       "lostcity_photographer",
+       "af_bald",
+       "dark_archmage"
+      ],
+      "zombie_weights": [
+       80.0,
+       50.0,
+       10.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 5.0,
+      "column_start": 5,
+      "column_end": 7,
+      "min_count": 2,
+      "max_count": 3,
+      "zombies": [
+       "zomboss_marketbox_popsmart",
+       "zomboss_marketbox_undeaddefense",
+       "zomboss_marketbox_iceburgfrenzy"
+      ],
+      "zombie_weights": [
+       60.0,
+       30.0,
+       60.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 6.0,
+      "column_start": 1,
+      "column_end": 4,
+      "min_count": 4,
+      "max_count": 6,
+      "zombies": [
+       "valentines_imp",
+       "bighead_imp",
+       "chinesegarden_carpimp",
+       "halloween_imp",
+       "summer_imp"
+      ],
+      "zombie_weights": [
+       50.0,
+       50.0,
+       40.0,
+       50.0,
+       40.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 1.5
+     }
+    ]
+   },
+   {
+    "hit_points": 18000.0,
+    "anim_rate": 2.0,
+    "stun_time": 2.0,
+    "idle_min": 0.9,
+    "idle_max": 1.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 11.0,
+      "column_start": 6,
+      "column_end": 7,
+      "min_count": 5,
+      "max_count": 5,
+      "zombies": [
+       "hero_electricboogaloo",
+       "hero_rustbolt",
+       "hero_superbrainz",
+       "hero_barrelroller",
+       "hero_smash",
+       "af_bluesexy",
+       "af_kunz"
+      ],
+      "zombie_weights": [
+       30.0,
+       60.0,
+       30.0,
+       80.0,
+       20.0,
+       40.0,
+       70.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 7.0,
+      "column_start": 5,
+      "column_end": 7,
+      "min_count": 5,
+      "max_count": 6,
+      "zombies": [
+       "sportzball_buckethead",
+       "sportzball_balloon",
+       "af_bald",
+       "sportzball_wizard",
+       "foodfight_chefster",
+       "foodfight_gobbler_king",
+       "dark_archmage"
+      ],
+      "zombie_weights": [
+       50.0,
+       80.0,
+       60.0,
+       40.0,
+       40.0,
+       20.0,
+       3.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 7.0,
+      "column_start": 5,
+      "column_end": 7,
+      "min_count": 5,
+      "max_count": 6,
+      "zombies": [
+       "summer_bug",
+       "summer_bug_armor1",
+       "summer_bug_armor2",
+       "summer_gargantuar"
+      ],
+      "zombie_weights": [
+       40.0,
+       50.0,
+       60.0,
+       20.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 3.0,
+      "column_start": 10,
+      "column_end": 10,
+      "min_count": 3,
+      "max_count": 3,
+      "zombies": [
+       "steam_mechanic",
+       "modern_allstar"
+      ],
+      "zombie_weights": [
+       60.0,
+       50.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 5.0,
+      "column_start": 3,
+      "column_end": 6,
+      "min_count": 3,
+      "max_count": 5,
+      "zombies": [
+       "zomboss_marketbox_popsmart",
+       "zomboss_marketbox_iceburgfrenzy",
+       "zomboss_marketbox_highvoltagepoles",
+       "zomboss_marketbox_greedymarket"
+      ],
+      "zombie_weights": [
+       30.0,
+       60.0,
+       20.0,
+       50.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 5.0,
+      "column_start": 4,
+      "column_end": 6,
+      "min_count": 3,
+      "max_count": 3,
+      "zombies": [
+       "spirit_cyan",
+       "spirit_green",
+       "spirit_red",
+       "spirit_white"
+      ],
+      "zombie_weights": [
+       50.0,
+       50.0,
+       50.0,
+       50.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 1.5
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "lunarrainbowmarket_84",
+  "mech": "zombossmech_added_market",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 2,
+  "death_column": 1,
+  "stages": [
+   {
+    "hit_points": 8000.0,
+    "anim_rate": 1.0,
+    "stun_time": 4.0,
+    "idle_min": 1.2,
+    "idle_max": 1.4,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 10.0,
+      "column_start": 6,
+      "column_end": 7,
+      "min_count": 3,
+      "max_count": 4,
+      "zombies": [
+       "zcorp_armor1",
+       "zcorp_armor2",
+       "af_godmother",
+       "zcorp_fem_armor1",
+       "zcorp_fem_armor2",
+       "zcorp_helpdesk"
+      ],
+      "zombie_weights": [
+       80.0,
+       60.0,
+       70.0,
+       80.0,
+       60.0,
+       45.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 7.0,
+      "column_start": 10,
+      "column_end": 10,
+      "min_count": 2,
+      "max_count": 2,
+      "zombies": [
+       "carnie_trapeze_trio"
+      ],
+      "zombie_weights": [
+       100.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 8.0,
+      "column_start": 5,
+      "column_end": 7,
+      "min_count": 2,
+      "max_count": 2,
+      "zombies": [
+       "zomboss_marketbox_popsmart",
+       "zomboss_marketbox_yetihaunted",
+       "zomboss_marketbox_gumexplosion",
+       "zomboss_marketbox_iceburgfrenzy",
+       "zomboss_marketbox_speedracermower"
+      ],
+      "zombie_weights": [
+       70.0,
+       70.0,
+       50.0,
+       50.0,
+       50.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 1.5
+     }
+    ]
+   },
+   {
+    "hit_points": 12000.0,
+    "anim_rate": 1.5,
+    "stun_time": 3.0,
+    "idle_min": 1.0,
+    "idle_max": 1.2,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 8.0,
+      "column_start": 6,
+      "column_end": 7,
+      "min_count": 4,
+      "max_count": 6,
+      "zombies": [
+       "jttw_armor1",
+       "jttw_armor2",
+       "jttw_gargantuar",
+       "jttw_balloon",
+       "jttw_poncho",
+       "jttw_trident"
+      ],
+      "zombie_weights": [
+       60.0,
+       70.0,
+       20.0,
+       30.0,
+       30.0,
+       40.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 8.0,
+      "column_start": 6,
+      "column_end": 7,
+      "min_count": 4,
+      "max_count": 6,
+      "zombies": [
+       "zombotany_repeater",
+       "zombotany_firepeashooter",
+       "zombotany_primalwallnut",
+       "zombotany_snowlotus",
+       "af_kunz",
+       "zombotany_jalapeno"
+      ],
+      "zombie_weights": [
+       70.0,
+       60.0,
+       50.0,
+       80.0,
+       60.0,
+       20.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 3.0,
+      "column_start": 10,
+      "column_end": 10,
+      "min_count": 2,
+      "max_count": 3,
+      "zombies": [
+       "lostcity_photographer",
+       "af_bald",
+       "dark_archmage"
+      ],
+      "zombie_weights": [
+       80.0,
+       50.0,
+       10.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 5.0,
+      "column_start": 5,
+      "column_end": 7,
+      "min_count": 2,
+      "max_count": 3,
+      "zombies": [
+       "zomboss_marketbox_popsmart",
+       "zomboss_marketbox_undeaddefense",
+       "zomboss_marketbox_iceburgfrenzy"
+      ],
+      "zombie_weights": [
+       60.0,
+       30.0,
+       60.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 6.0,
+      "column_start": 1,
+      "column_end": 4,
+      "min_count": 4,
+      "max_count": 6,
+      "zombies": [
+       "valentines_imp",
+       "bighead_imp",
+       "chinesegarden_carpimp",
+       "halloween_imp",
+       "summer_imp"
+      ],
+      "zombie_weights": [
+       50.0,
+       50.0,
+       40.0,
+       50.0,
+       40.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 1.5
+     }
+    ]
+   },
+   {
+    "hit_points": 18000.0,
+    "anim_rate": 2.0,
+    "stun_time": 2.0,
+    "idle_min": 0.9,
+    "idle_max": 1.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 11.0,
+      "column_start": 6,
+      "column_end": 7,
+      "min_count": 5,
+      "max_count": 5,
+      "zombies": [
+       "hero_electricboogaloo",
+       "hero_rustbolt",
+       "hero_superbrainz",
+       "hero_barrelroller",
+       "hero_smash",
+       "af_bluesexy",
+       "af_kunz"
+      ],
+      "zombie_weights": [
+       30.0,
+       60.0,
+       30.0,
+       80.0,
+       20.0,
+       40.0,
+       70.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 7.0,
+      "column_start": 5,
+      "column_end": 7,
+      "min_count": 5,
+      "max_count": 6,
+      "zombies": [
+       "sportzball_buckethead",
+       "sportzball_balloon",
+       "af_bald",
+       "sportzball_wizard",
+       "foodfight_chefster",
+       "foodfight_gobbler_king",
+       "dark_archmage"
+      ],
+      "zombie_weights": [
+       50.0,
+       80.0,
+       60.0,
+       40.0,
+       40.0,
+       20.0,
+       3.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 7.0,
+      "column_start": 5,
+      "column_end": 7,
+      "min_count": 5,
+      "max_count": 6,
+      "zombies": [
+       "summer_bug",
+       "summer_bug_armor1",
+       "summer_bug_armor2",
+       "summer_gargantuar"
+      ],
+      "zombie_weights": [
+       40.0,
+       50.0,
+       60.0,
+       20.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 3.0,
+      "column_start": 10,
+      "column_end": 10,
+      "min_count": 3,
+      "max_count": 3,
+      "zombies": [
+       "steam_mechanic",
+       "modern_allstar"
+      ],
+      "zombie_weights": [
+       60.0,
+       50.0
+      ],
+      "spawn_delay": 2.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 5.0,
+      "column_start": 3,
+      "column_end": 6,
+      "min_count": 3,
+      "max_count": 5,
+      "zombies": [
+       "zomboss_marketbox_popsmart",
+       "zomboss_marketbox_iceburgfrenzy",
+       "zomboss_marketbox_highvoltagepoles",
+       "zomboss_marketbox_greedymarket"
+      ],
+      "zombie_weights": [
+       30.0,
+       60.0,
+       20.0,
+       50.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 1.5
+     },
+     {
+      "kind": "drop",
+      "weight": 5.0,
+      "column_start": 4,
+      "column_end": 6,
+      "min_count": 3,
+      "max_count": 3,
+      "zombies": [
+       "spirit_cyan",
+       "spirit_green",
+       "spirit_red",
+       "spirit_white"
+      ],
+      "zombie_weights": [
+       50.0,
+       50.0,
+       50.0,
+       50.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 1.5
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "lunarrainbowmarket_94",
+  "mech": "zombossmech_added_dark",
+  "spawn_row": 3,
+  "spawn_column": 5,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 2.0,
+    "stun_time": 2.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 24.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 5,
+      "max_count": 8,
+      "zombies": [
+       "lunar",
+       "lunar_armor1",
+       "lunar_armor2",
+       "money_tree",
+       "dark_wizard"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 15000.0,
+    "anim_rate": 2.5,
+    "stun_time": 1.5,
+    "idle_min": 0.3,
+    "idle_max": 0.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 7,
+      "max_count": 10,
+      "zombies": [
+       "lunar_superfanimp",
+       "lunar_armor2",
+       "dark_armor4",
+       "birthday_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 5,
+      "max_count": 8,
+      "zombies": [
+       "lunar_armor1",
+       "lunar_armor2",
+       "dark_wizard",
+       "pvza_barrel",
+       "birthday_gargantuar",
+       "money_tree"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 20000.0,
+    "anim_rate": 3.0,
+    "stun_time": 1.0,
+    "idle_min": 0.2,
+    "idle_max": 0.4,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 24.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 10,
+      "max_count": 12,
+      "zombies": [
+       "money_tree",
+       "dark_armor4",
+       "roman_healer",
+       "dark_wizard",
+       "money_tree"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 2.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 10,
+      "max_count": 12,
+      "zombies": [
+       "birthday_gargantuar",
+       "dark_wizard",
+       "money_tree",
+       "wealth_god"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "lunarrainbowmarket_95",
+  "mech": "zombossmech_future2",
+  "spawn_row": 4,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 16000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.0,
+    "idle_min": 0.3,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 26000.0,
+    "anim_rate": 1.1,
+    "stun_time": 1.5,
+    "idle_min": 0.3,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 125.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.0,
+    "idle_min": 0.1,
+    "idle_max": 0.3,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "mausoleum_38",
+  "mech": "zombossmech_mausoleum",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 6000.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 1.5,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 2,
+      "max_count": 4,
+      "zombies": [
+       "mausoleum",
+       "mausoleum_armor1",
+       "mausoleum_armor2",
+       "mausoleum_cavalry",
+       "mausoleum_archer"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 9000.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 1.0,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 5,
+      "max_count": 8,
+      "zombies": [
+       "mausoleum_armor1",
+       "mausoleum_drunk",
+       "mausoleum_cavalry",
+       "mausoleum_assassin",
+       "mausoleum_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": 0.75,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 25.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 7,
+      "max_count": 10,
+      "zombies": [
+       "mausoleum",
+       "mausoleum_spirit_armor2",
+       "mausoleum_token",
+       "mausoleum_token_defend",
+       "mausoleum_vendor",
+       "mausoleum_taoist",
+       "mausoleum_spirit_assassin"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "mausoleum_54",
+  "mech": "zombossmech_added_mausoleum",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 8000.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 1.5,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 2,
+      "max_count": 4,
+      "zombies": [
+       "mausoleum",
+       "mausoleum_armor1",
+       "mausoleum_armor2",
+       "mausoleum_cavalry",
+       "mausoleum_archer"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 1.0,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 5,
+      "max_count": 8,
+      "zombies": [
+       "mausoleum_armor1",
+       "mausoleum_drunk",
+       "mausoleum_cavalry",
+       "mausoleum_assassin",
+       "mausoleum_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 15000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": 0.75,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 25.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 7,
+      "max_count": 10,
+      "zombies": [
+       "mausoleum",
+       "mausoleum_spirit_armor2",
+       "mausoleum_token",
+       "mausoleum_token_defend",
+       "mausoleum_vendor",
+       "mausoleum_taoist",
+       "mausoleum_spirit_assassin"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "modern_125",
+  "mech": "zombossmech_modern1",
+  "spawn_row": 4,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.0,
+    "idle_min": 0.5,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 8270.0,
+    "anim_rate": 1.1,
+    "stun_time": 1.5,
+    "idle_min": 0.3,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 18000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.0,
+    "idle_min": 0.1,
+    "idle_max": 0.3,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "modern_128",
+  "mech": "zombossmech_added_circus",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 20000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 6,
+      "max_count": 9,
+      "zombies": [
+       "tutorial_imp",
+       "egypt_imp",
+       "pirate_imp",
+       "west_bullrider",
+       "future_imp",
+       "dark_imp",
+       "dark_imp_dragon",
+       "plantagenet_imp",
+       "beach_imp",
+       "iceage_imp",
+       "kongfu_imp",
+       "eighties_imp",
+       "dino_imp",
+       "chinesegarden_imp",
+       "carnie_imp_split",
+       "lostcity_impporter"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.5,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 15.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 5,
+      "max_count": 6,
+      "zombies": [
+       "renai_balletimp"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 35000.0,
+    "anim_rate": 1.1,
+    "stun_time": 1.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 8,
+      "max_count": 10,
+      "zombies": [
+       "lunar_superfanimp",
+       "heian_ninja",
+       "sportzball_imp",
+       "feastivus_imp",
+       "hero_impfinity",
+       "valentines_imp",
+       "leprachaun_imp",
+       "holiday_imp",
+       "halloween_imp",
+       "spring_imp",
+       "summer_imp",
+       "plantagenet_imp",
+       "fairy_imp",
+       "dark_imp_dragon",
+       "carnie_imp_twins",
+       "bighead_imp",
+       "lostcity_impporter"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.5,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 10.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 5,
+      "max_count": 9,
+      "zombies": [
+       "carnie_flag_veteran"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 50000.0,
+    "anim_rate": 1.25,
+    "stun_time": 0.5,
+    "idle_min": 0.2,
+    "idle_max": 0.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 15.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 10,
+      "max_count": 12,
+      "zombies": [
+       "zcorp_imp",
+       "dark_imp_dragon",
+       "tutorial_imp",
+       "egypt_imp",
+       "pirate_imp",
+       "west_bullrider",
+       "future_imp",
+       "dark_imp",
+       "plantagenet_imp",
+       "beach_imp",
+       "iceage_imp",
+       "kongfu_imp",
+       "eighties_imp",
+       "dino_imp",
+       "chinesegarden_imp",
+       "lunar_superfanimp",
+       "heian_ninja",
+       "sportzball_imp",
+       "feastivus_imp",
+       "hero_impfinity",
+       "valentines_imp",
+       "leprachaun_imp",
+       "holiday_imp",
+       "halloween_imp",
+       "spring_imp",
+       "summer_imp",
+       "fairy_imp",
+       "carnie_imp_twins",
+       "bighead_imp",
+       "lostcity_impporter"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.5,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "modern_40",
+  "mech": "zombossmech_modern1",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": -15,
+  "stages": [
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.0,
+    "idle_min": 0.5,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 8270.0,
+    "anim_rate": 1.1,
+    "stun_time": 1.5,
+    "idle_min": 0.3,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 18000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.0,
+    "idle_min": 0.1,
+    "idle_max": 0.3,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "modern_93",
+  "mech": "zombossmech_modern1",
+  "spawn_row": 4,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.0,
+    "idle_min": 0.5,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 8270.0,
+    "anim_rate": 1.1,
+    "stun_time": 1.5,
+    "idle_min": 0.3,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 18000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.0,
+    "idle_min": 0.1,
+    "idle_max": 0.3,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "muji_16",
+  "mech": "zombossmech_added_roman",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 6000.0,
+    "anim_rate": 1.0,
+    "stun_time": 4.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": []
+   },
+   {
+    "hit_points": 7500.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.0,
+    "idle_min": 0.3,
+    "idle_max": 0.5,
+    "summons": []
+   },
+   {
+    "hit_points": 9000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": 0.2,
+    "idle_max": 0.5,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "pirate_41",
+  "mech": "zombossmech_modern_pirate",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 15000.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": []
+   },
+   {
+    "hit_points": 18000.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": []
+   },
+   {
+    "hit_points": 20000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.0,
+    "idle_min": 0.2,
+    "idle_max": 0.5,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "pirate_42",
+  "mech": "zombossmech_modern_pirate",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 15000.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": []
+   },
+   {
+    "hit_points": 18000.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": []
+   },
+   {
+    "hit_points": 20000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.0,
+    "idle_min": 0.2,
+    "idle_max": 0.5,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "plantagenet_23",
+  "mech": "zombossmech_lostcity",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 5000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": 2.0,
+    "idle_max": 2.5,
+    "summons": []
+   },
+   {
+    "hit_points": 8000.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.0,
+    "idle_min": 1.0,
+    "idle_max": 2.0,
+    "summons": []
+   },
+   {
+    "hit_points": 9000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 1.0,
+    "idle_max": 1.5,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "plantagenet_43",
+  "mech": "zombossmech_added_cowboy",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 15000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": []
+   },
+   {
+    "hit_points": 30000.0,
+    "anim_rate": 1.1,
+    "stun_time": 1.0,
+    "idle_min": 0.2,
+    "idle_max": 0.4,
+    "summons": []
+   },
+   {
+    "hit_points": 50000.0,
+    "anim_rate": 1.25,
+    "stun_time": 0.5,
+    "idle_min": 0.1,
+    "idle_max": 0.2,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "renai_17",
+  "mech": "zombossmech_dark",
+  "spawn_row": 3,
+  "spawn_column": 5,
+  "reserved_columns": 3,
+  "death_row": -1,
+  "death_column": -15,
+  "stages": [
+   {
+    "hit_points": 7000.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 1.5,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 24.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 5,
+      "max_count": 8,
+      "zombies": [
+       "lunar",
+       "lunar_armor1",
+       "lunar_armor2",
+       "money_tree",
+       "dark_wizard"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 9000.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 1.0,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 7,
+      "max_count": 10,
+      "zombies": [
+       "lunar_superfanimp",
+       "lunar_armor2",
+       "dark_armor4",
+       "birthday_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 11000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": 0.75,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 24.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 10,
+      "max_count": 12,
+      "zombies": [
+       "money_tree",
+       "dark_armor4",
+       "roman_healer",
+       "dark_wizard",
+       "money_tree"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "renai_25",
+  "mech": "zombossmech_dark2",
+  "spawn_row": 3,
+  "spawn_column": 5,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 7000.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 1.5,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 24.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 5,
+      "max_count": 8,
+      "zombies": [
+       "lunar",
+       "lunar_armor1",
+       "lunar_armor2",
+       "money_tree",
+       "dark_wizard"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 9000.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 1.0,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 7,
+      "max_count": 10,
+      "zombies": [
+       "lunar_superfanimp",
+       "lunar_armor2",
+       "dark_armor4",
+       "birthday_gargantuar"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 11000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": 0.75,
+    "idle_max": 1.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 24.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 10,
+      "max_count": 12,
+      "zombies": [
+       "money_tree",
+       "dark_armor4",
+       "roman_healer",
+       "dark_wizard",
+       "money_tree"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 1.0,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "renai_28",
+  "mech": "zombossmech_renai",
+  "spawn_row": 4,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 4,
+  "death_column": 6,
+  "stages": [
+   {
+    "hit_points": 6000.0,
+    "anim_rate": 1.0,
+    "stun_time": 0.0,
+    "idle_min": 3.0,
+    "idle_max": 4.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 0.0,
+      "column_start": 5,
+      "column_end": 5,
+      "min_count": 1,
+      "max_count": 2,
+      "zombies": [
+       "statue_original"
+      ],
+      "zombie_weights": [
+       90.0
+      ],
+      "spawn_delay": 0.1,
+      "fall_time": 0.1
+     },
+     {
+      "kind": "wave",
+      "weight": 10.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "renai_zomboss_missilespawner"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 99.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 2,
+      "zombies": [
+       "renai_worker",
+       "renai_armor1",
+       "renai_armor2",
+       "renai_gliding2"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 30.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 2,
+      "max_count": 3,
+      "zombies": [
+       "renai_sherlock",
+       "renai_antonio"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 21300.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": 0.0,
+    "idle_max": 0.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 10.0,
+      "column_start": 6,
+      "column_end": 6,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "renai_stage1"
+      ],
+      "zombie_weights": [
+       90.0
+      ],
+      "spawn_delay": 3.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 8000.0,
+    "anim_rate": 1.1,
+    "stun_time": 0.0,
+    "idle_min": 2.5,
+    "idle_max": 3.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 10.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "statue_original"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 5.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "renai_zomboss_missilespawner"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 3,
+      "max_count": 6,
+      "zombies": [
+       "renai_armor1",
+       "renai_armor2",
+       "renai_perfumer2",
+       "renai_ballet2",
+       "renai_gargantuar2"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 30.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 3,
+      "zombies": [
+       "renai_hamlet"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 21300.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": -1.0,
+    "idle_max": -1.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 10.0,
+      "column_start": 6,
+      "column_end": 6,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "renai_stage2"
+      ],
+      "zombie_weights": [
+       90.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 11000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 2.0,
+    "idle_max": 3.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 7.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "statue_original"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 15.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "renai_zomboss_missilespawner"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 4,
+      "max_count": 6,
+      "zombies": [
+       "renai_armor2",
+       "renai_perfumer2",
+       "renai_gliding2",
+       "renai_ballet2",
+       "renai_carver"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 30.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 2,
+      "max_count": 3,
+      "zombies": [
+       "renai_romeo",
+       "renai_juliet"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 21300.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": -1.0,
+    "idle_max": -1.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 10.0,
+      "column_start": 6,
+      "column_end": 6,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "renai_stage3"
+      ],
+      "zombie_weights": [
+       90.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "renai_59",
+  "mech": "zombossmech_renai",
+  "spawn_row": 4,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 4,
+  "death_column": 6,
+  "stages": [
+   {
+    "hit_points": 6000.0,
+    "anim_rate": 1.0,
+    "stun_time": 0.0,
+    "idle_min": 3.0,
+    "idle_max": 4.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 0.0,
+      "column_start": 5,
+      "column_end": 5,
+      "min_count": 1,
+      "max_count": 2,
+      "zombies": [
+       "statue_original"
+      ],
+      "zombie_weights": [
+       90.0
+      ],
+      "spawn_delay": 0.1,
+      "fall_time": 0.1
+     },
+     {
+      "kind": "wave",
+      "weight": 10.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "renai_zomboss_missilespawner"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 99.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 2,
+      "zombies": [
+       "renai_worker",
+       "renai_armor1",
+       "renai_armor2",
+       "renai_gliding2"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 30.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 2,
+      "max_count": 3,
+      "zombies": [
+       "renai_sherlock",
+       "renai_antonio"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 21300.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": 0.0,
+    "idle_max": 0.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 10.0,
+      "column_start": 6,
+      "column_end": 6,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "renai_stage1"
+      ],
+      "zombie_weights": [
+       90.0
+      ],
+      "spawn_delay": 3.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 8000.0,
+    "anim_rate": 1.1,
+    "stun_time": 0.0,
+    "idle_min": 2.5,
+    "idle_max": 3.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 10.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "statue_original"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 5.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "renai_zomboss_missilespawner"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 3,
+      "max_count": 6,
+      "zombies": [
+       "renai_armor1",
+       "renai_armor2",
+       "renai_perfumer2",
+       "renai_ballet2",
+       "renai_gargantuar2"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 30.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 3,
+      "zombies": [
+       "renai_hamlet"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 21300.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": -1.0,
+    "idle_max": -1.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 10.0,
+      "column_start": 6,
+      "column_end": 6,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "renai_stage2"
+      ],
+      "zombie_weights": [
+       90.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 11000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 2.0,
+    "idle_max": 3.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 7.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "statue_original"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 15.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "renai_zomboss_missilespawner"
+      ],
+      "zombie_weights": [
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 20.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 4,
+      "max_count": 6,
+      "zombies": [
+       "renai_armor2",
+       "renai_perfumer2",
+       "renai_gliding2",
+       "renai_ballet2",
+       "renai_carver"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "wave",
+      "weight": 30.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 2,
+      "max_count": 3,
+      "zombies": [
+       "renai_romeo",
+       "renai_juliet"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 21300.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": -1.0,
+    "idle_max": -1.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 10.0,
+      "column_start": 6,
+      "column_end": 6,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "renai_stage3"
+      ],
+      "zombie_weights": [
+       90.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "sky_20",
+  "mech": "zombossmech_lostcity",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 5000.0,
+    "anim_rate": 1.0,
+    "stun_time": 2.5,
+    "idle_min": 2.0,
+    "idle_max": 2.5,
+    "summons": []
+   },
+   {
+    "hit_points": 8000.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.0,
+    "idle_min": 1.0,
+    "idle_max": 2.0,
+    "summons": []
+   },
+   {
+    "hit_points": 9000.0,
+    "anim_rate": 1.25,
+    "stun_time": 1.5,
+    "idle_min": 1.0,
+    "idle_max": 1.5,
+    "summons": []
+   }
+  ]
+ },
+ {
+  "id": "sky_36",
+  "mech": "zombossmech_skycity",
+  "spawn_row": 2,
+  "spawn_column": 7,
+  "reserved_columns": 3,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 10000.0,
+    "anim_rate": 1.0,
+    "stun_time": 3.0,
+    "idle_min": 1.5,
+    "idle_max": 2.5,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 50.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 2,
+      "max_count": 4,
+      "zombies": [
+       "skycity",
+       "skycity_armor1",
+       "skycity_armor2"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 15.0,
+      "column_start": 7,
+      "column_end": 7,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "sandstorm"
+      ],
+      "zombie_weights": [
+       100.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 14000.0,
+    "anim_rate": 1.1,
+    "stun_time": 2.5,
+    "idle_min": 1.0,
+    "idle_max": 2.0,
+    "summons": [
+     {
+      "kind": "wave",
+      "weight": 50.0,
+      "column_start": 0,
+      "column_end": 8,
+      "min_count": 4,
+      "max_count": 6,
+      "zombies": [
+       "skycity_armor2",
+       "skycity_armor3",
+       "skycity_battleplane",
+       "skycity_ggtimp"
+      ],
+      "zombie_weights": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 15.0,
+      "column_start": 7,
+      "column_end": 7,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "sandstorm"
+      ],
+      "zombie_weights": [
+       100.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 20000.0,
+    "anim_rate": 1.25,
+    "stun_time": 2.0,
+    "idle_min": -1.0,
+    "idle_max": -1.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 30.0,
+      "column_start": 6,
+      "column_end": 6,
+      "min_count": 2,
+      "max_count": 2,
+      "zombies": [
+       "aircraft"
+      ],
+      "zombie_weights": [
+       100.0
+      ],
+      "spawn_delay": 3.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 40.0,
+      "column_start": 10,
+      "column_end": 10,
+      "min_count": 6,
+      "max_count": 10,
+      "zombies": [
+       "skycity_armor2",
+       "skycity_armor3",
+       "skycity_twinsplane",
+       "skycity_gargantuar",
+       "invisible_plane_invisible"
+      ],
+      "zombie_weights": [
+       300.0,
+       350.0,
+       350.0,
+       100.0,
+       200.0
+      ],
+      "spawn_delay": 3.5,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 15.0,
+      "column_start": 7,
+      "column_end": 7,
+      "min_count": 5,
+      "max_count": 5,
+      "zombies": [
+       "lineshoot"
+      ],
+      "zombie_weights": [
+       100.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     },
+     {
+      "kind": "drop",
+      "weight": 20.0,
+      "column_start": 7,
+      "column_end": 7,
+      "min_count": 5,
+      "max_count": 5,
+      "zombies": [
+       "barrage"
+      ],
+      "zombie_weights": [
+       100.0
+      ],
+      "spawn_delay": 0.0,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "steam_33",
+  "mech": "zombossmech_steam",
+  "spawn_row": 3,
+  "spawn_column": 6,
+  "reserved_columns": 2,
+  "death_row": 3,
+  "death_column": 5,
+  "stages": [
+   {
+    "hit_points": 13000.0,
+    "anim_rate": 1.0,
+    "stun_time": 4.0,
+    "idle_min": 0.5,
+    "idle_max": 1.0,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 3.0,
+      "column_start": 5,
+      "column_end": 5,
+      "min_count": 1,
+      "max_count": 1,
+      "zombies": [
+       "zombieportal_train"
+      ],
+      "zombie_weights": [
+       100.0
+      ],
+      "spawn_delay": 0.01,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 17000.0,
+    "anim_rate": 1.1,
+    "stun_time": 3.5,
+    "idle_min": 0.5,
+    "idle_max": 0.5,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 3.0,
+      "column_start": 5,
+      "column_end": 5,
+      "min_count": 3,
+      "max_count": 3,
+      "zombies": [
+       "zombieportal_train"
+      ],
+      "zombie_weights": [
+       100.0
+      ],
+      "spawn_delay": 0.01,
+      "fall_time": 0.0
+     }
+    ]
+   },
+   {
+    "hit_points": 25000.0,
+    "anim_rate": 1.25,
+    "stun_time": 3.0,
+    "idle_min": 0.2,
+    "idle_max": 0.5,
+    "summons": [
+     {
+      "kind": "drop",
+      "weight": 3.0,
+      "column_start": 5,
+      "column_end": 5,
+      "min_count": 5,
+      "max_count": 5,
+      "zombies": [
+       "zombieportal_train"
+      ],
+      "zombie_weights": [
+       100.0
+      ],
+      "spawn_delay": 0.01,
+      "fall_time": 0.0
+     }
+    ]
+   }
+  ]
+ }
+]

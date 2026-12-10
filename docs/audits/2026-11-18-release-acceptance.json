@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "version": "26.10.1",
+ "channel": "native-dev",
+ "source": {
+  "head": "abcca37fde3fd06b01856779d43c65dc0885280c",
+  "branch": "feature/native-client",
+  "dirty_entries": 154,
+  "input_inventory": "docs/audits/2026-11-18-handover-inputs.json",
+  "input_inventory_digest": "bd491a114b9f82b74ce086b4d72721bf9f58ad946d15e257eb540737dd618e90",
+  "input_files": 3107
+ },
+ "build": {
+  "commands": [
+   "cmake -S native -B build/audit/verification18/native -DPVZ_ENABLE_DESKTOP=OFF -G Ninja",
+   "cmake -S native -B build/audit/verification18/desktop -DPVZ_ENABLE_DESKTOP=ON -G Ninja",
+   "cmake --build <tree> --parallel 4",
+   "ctest --test-dir <tree> -C Release --output-on-failure",
+   "tools/build_native_windows.ps1 -BuildDir build/audit/verification18/desktop -StageDir dist/native-dev -Zip dist/artifacts/<zip>",
+   "tools/build_installer.ps1 -Staging dist/native-dev -Version 26.10.1 -OutDir build/installer18"
+  ],
+  "toolchain": "MSVC 19.44.35228 x64, CMake 4.x (VS 2022 BuildTools), Ninja single-config",
+  "utf8": "MSVC /utf-8 on project targets; C4819 count 0 in both trees"
+ },
+ "tests": {
+  "core": {
+   "total": 33,
+   "failed": 0,
+   "seconds": 92.87,
+   "log_sha256": "fb8ab3e9d4f3c94d48da3241c0a4b137bfbec977ab5882aacfa7e8f766b49e9b"
+  },
+  "desktop": {
+   "total": 43,
+   "failed": 0,
+   "seconds": 128.16,
+   "log_sha256": "1e281820360250059c0a7450e0679a5803901eb50318f2081ab2889eaa97e66d"
+  }
+ },
+ "packages": {
+  "portable_zip": {
+   "path": "dist/artifacts/pvz2shuttle-native-dev-26.10.1.zip",
+   "bytes": 7754794,
+   "sha256": "ed3c0d5ad6cc61ca892da90db24610a6a227c1ce34c0ef1637c595ad8a6611b3",
+   "entries": 2663,
+   "exe_sha256": "7a51359164bff6909782b49a13e7ca4292e0309af6a58387305c8b537c7d0397"
+  },
+  "setup": {
+   "path": "build/installer18/PvZ2SHUTTLE-native-26.10.1-setup.exe",
+   "bytes": 6293188,
+   "sha256": "aa1e1470c6d9baf8583b166cbe66ea564749cb20771fe49332e1a1eee207cdbf",
+   "app_id": "{{C2A7F1D4-9B6E-4E2A-8F3C-5D1B7A9E4F60}",
+   "installs_to": "{localappdata}\\Programs\\PvZ 2 SHUTTLE"
+  },
+  "exe_matches_build_output": true,
+  "third_party_notices": [
+   "LICENSE",
+   "licenses/SDL3.txt",
+   "licenses/SDL3_image.txt",
+   "licenses/nlohmann_json.txt"
+  ]
+ },
+ "install_relationship": {
+  "python_build": {
+   "app_id": "{{8B3E4B3A-6C43-4B7E-9E55-2D6B4A1E7C21}",
+   "installs_to": "{autopf}\\PvZ 2 SHUTTLE"
+  },
+  "decision": "separate product ids: the native client installs per user under localappdata, the Python build keeps its machine-wide id, so the two can coexist and neither is silently replaced by the other"
+ },
+ "known_gaps": [
+  "no clean Windows 10 or Windows 11 machine was used; double-click, window input, standard-user install, upgrade/coexistence, portable start, old save import and uninstall keep-save are unverified",
+  "vendored codec notices (zlib/libpng as pulled in by SDL3_image) are not in licenses/ yet",
+  "the replica content is a placeholder version: cards, plants and the result screen are debug art"
+ ]
+}

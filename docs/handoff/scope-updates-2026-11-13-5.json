@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "audit_id": "20261113T085232Z-verification5",
+  "applies_to": "docs/handoff/scope-backlog.json",
+  "requires_overlays": [
+    "docs/handoff/scope-updates-2026-11-12-late.json",
+    "docs/handoff/scope-updates-2026-11-13.json",
+    "docs/handoff/scope-updates-2026-11-13-2.json",
+    "docs/handoff/scope-updates-2026-11-13-3.json",
+    "docs/handoff/scope-updates-2026-11-13-4.json"
+  ],
+  "base_snapshot_sha256": "42377a58daf7d2e299eb6ee49f37dad5fc4b7a3f44a06d3d2d7a197b1bc9062b",
+  "created_utc": "2026-11-13T09:19:30.284551+00:00",
+  "source": "docs/audits/2026-11-13-native-verification-5.json",
+  "master_work_packages": 81,
+  "counts_unchanged": {
+    "work_packages": 81,
+    "module_tags": 115,
+    "worlds": 26,
+    "legacy_levels": 1809,
+    "actor_identities": 1743,
+    "legacy_plants": 147,
+    "legacy_zombies": 55,
+    "ui_flows": 24,
+    "network_services": 9
+  },
+  "current_level_aggregate": {
+    "parsed": 1809,
+    "initializable": 1797,
+    "mechanism": 0,
+    "compared": 0
+  },
+  "current_blockers": {
+    "boss": 2,
+    "railcart-layout": 5,
+    "vasebreaker": 5
+  },
+  "updates": {
+    "work_packages": [
+      {
+        "id": "P01.1",
+        "status": "reference_isolation_open_emulator_not_found_no_launch",
+        "prerequisite_text": "P00",
+        "work": "`tools/dev/{env_common,capture_reference,start_reference}.py`及参考组记录：保护460.1旧输入与已核SHA的460.9私有OBB，建立隔离实例/副本及自动更新控制；明确对照组合后再启动采样，前后核APK/OBB/core/data/档案身份",
+        "acceptance": "本轮emulator-5554未连接、ready=false，不用历史在线状态替代当前检查；不盲目回滚档案或改配置接受新SHA，不同组证据/地址/时序不混用，当前2116/1809核对仅对旧归档",
+        "latest_audit": "20261113T085232Z-verification5"
+      },
+      {
+        "id": "P02.1",
+        "status": "thread_gate_passed_defensive_publish_lock_root_open",
+        "prerequisite_text": "P00.2",
+        "work": "`save.cpp`、相关存档/线程测试：Task1线程门槛已过；新增publish锁仅作防御性串行化，旧recordBattleWin guard已覆盖replace路径。保存实际AccessDenied/0xC0000409的目标/临时文件、句柄、线程栈和匹配PDB，再确认因果路径",
+        "acceptance": "线程退出/join及并发不丢进度保持；原档/未知字段保留。实际根因必须由可达路径和RED→GREEN证明，锁后回归通过不自动关闭历史故障",
+        "latest_audit": "20261113T085232Z-verification5"
+      },
+      {
+        "id": "P02.3",
+        "status": "local_start_overlap_contact_gate_passed_original_geometry_open",
+        "prerequisite_text": "P03.2可滚动",
+        "work": "定义实体/伤害/碰撞边界及未知能力拒绝；Task6已共享完整区间首次交点，起点重叠t=0在完整Battle通过。保留普通/PF、Boss身后及确定性顺序回归；后续校准原版尺寸",
+        "acceptance": "已过本地碰撞门槛不重复实现；僵尸与Boss重叠不被Boss分支越过。跨排/护甲/目标消失/ID及实体形状按同版证据校准，内部半宽0.5不作原版结论",
+        "latest_audit": "20261113T085232Z-verification5"
+      },
+      {
+        "id": "P03.1",
+        "status": "shared_sun_resolution_wired_incomplete_graph_status_gate_open",
+        "prerequisite_text": "P01.3",
+        "work": "`package_graph.py`、`level_requirements.py`及scope测试：继续闭合2070条边；阳光共享解析已接入，补未知scope/同名歧义与已证实无声明的状态区分，保留完整必要激活链；追踪$ZombieProperties/AwardConfig/运行时覆盖",
+        "acceptance": "CurrentLevel只解析当前文档，不全局别名兜底或删$；无候选不自动表示无声明。实际OBB目录对阳光1809行比较相同，但未解析/歧义不得借no_dropper_declared提高机制",
+        "latest_audit": "20261113T085232Z-verification5"
+      },
+      {
+        "id": "P03.3",
+        "status": "file_identity_range_and_hash_scope_gate_passed_actual_ui_binding_open",
+        "prerequisite_text": "所选入口03.1切片、01.1",
+        "work": "`level_index.py`、`level_packages.py`、`entrypoints.py`与关卡表：Task2合法摘要/精确范围/file.hash_scope本地门槛已过，保留回归；继续贯通APK入口/世界/章节/活动/小游戏原包key与桌面ID，核查163条obb-synth",
+        "acceptance": "静态源身份一致不替代APK实际入口证明；显示标题/注释不是ID，特别核实Day5与首关。缺来源不升mechanism，合成关找到原始替代或有依据分类；绑定逻辑供新sidecar复用",
+        "latest_audit": "20261113T085232Z-verification5"
+      },
+      {
+        "id": "P03.4",
+        "status": "sun_schema2_wired_2_tests_failed_common_input_binding_open",
+        "prerequisite_text": "所选模块03.1切片",
+        "work": "审计Boss/vase及rail/wave/sun生成器，恢复被删权重/冷却/字段；阳光schema2已生成898 resolved/910 no_dropper_declared/1 ambiguous，下一步共用实际OBB/blob/decoder/entry来源核验及无损类型/源pointer；先修2项旧schema测试",
+        "acceptance": "Boss2/vase5/rail5初始化阻塞仍开放；阳光表重生成一致不等于来源门槛健全。wave保留walk/scope回归，补伪entry拒绝、malformed原值与真实JSONPointer；静态波次仍data_only",
+        "latest_audit": "20261113T085232Z-verification5"
+      },
+      {
+        "id": "P03.5",
+        "status": "sun_runtime_wired_source_and_state_gate_open",
+        "prerequisite_text": "所选模块03.1–03.4切片；全量在P13",
+        "work": "`catalog.*`、`module_contracts.*`及实际消费者：阳光五字段/共享表已进入首关路径，首落正式120/native120；补blob/package/document/slot/object/pointer来源绑定、缺/歧义/issue门槛及天空金额选择证据；不把合同白名单当消费证明",
+        "acceptance": "错误来源+initial_delay0.25当前能使首落15，须拒绝或明确untrusted且不认可；ambiguous/冲突当前仍可mechanism=true，须联合运行状态把关。原值base5/max3不得用钳位充当验收；5个implemented不等于全关通过",
+        "latest_audit": "20261113T085232Z-verification5"
+      },
+      {
+        "id": "P05.1",
+        "status": "same_id_first_sky120_120_passed_original_reference_open",
+        "prerequisite_text": "所选入口P03.3切片、P01",
+        "work": "取得可重复的真实首关导航与输入，同时保存已观察Day5教程证据；使用正式Catalog的经核配置建立独立样板，P01.1隔离及所选入口切片先闭合，不等待其余1808关",
+        "acceptance": "已关闭首落270/120分裂，仅证明C++同ID配置接线；完整GUI/回放与原版关卡条件仍需证据，不能拿frontyard_1夹具或自比当原版",
+        "latest_audit": "20261113T085232Z-verification5"
+      },
+      {
+        "id": "P05.2",
+        "status": "local_full_battle_contact_gate_passed_original_sample_open",
+        "prerequisite_text": "P02相关边界、所选演员P03.2切片",
+        "work": "校准样板植物/普通僵尸及护甲、攻击/弹体/技能生命周期；保留Task6完整Battle重叠及顺序已过回归，校准原版实体尺寸和死亡/重种/暂停边界，不等待1743身份全量关闭",
+        "acceptance": "固定种子/输入下生命周期与伤害事件可复查；内部碰撞修复不替代原版几何。普通/护甲/冻结/魅惑/目标消失按对应样本验收，缺静态默认时取证",
+        "latest_audit": "20261113T085232Z-verification5"
+      },
+      {
+        "id": "P05.4",
+        "status": "sun_runtime120_source_state_and_original_cadence_open",
+        "prerequisite_text": "所选模块P03.5切片、05.2、晚审波次修复",
+        "work": "核对原始波次/阈值/旗帜、天空与植物生产者、资源收支/胜负顺序；阳光首落120/120已接线，下一步补来源/状态门槛、base5/max3计时语义及实际天空金额，记录事件轨迹与真实单位",
+        "acceptance": "原版同条件出怪/伤害/资源/输赢按P01误差合同一致；正式入口多事件/回放与原版独立验收。未确认的钳位/金额50不作机制完成，波次静态表不作运行通过",
+        "latest_audit": "20261113T085232Z-verification5"
+      },
+      {
+        "id": "P09.2",
+        "status": "local_overlap_contact_gate_passed_original_boss_geometry_open",
+        "prerequisite_text": "09.1、P04.3",
+        "work": "实现Boss移动/转向/硬直/恢复、阶段/窗口及动作事件；保留Task6普通弹完整Battle重叠t=0和接触顺序回归，PF源码共用同一路径；后续用原版校准几何/技能占位/预告",
+        "acceptance": "当前重叠漏碰撞已通过本地负例，不重做算法；阶段竞态/眩晕/暂停、伤害范围/直击/投射及同排跨排需同版证据，不能用内部半宽断言原版尺寸",
+        "latest_audit": "20261113T085232Z-verification5"
+      },
+      {
+        "id": "P10.3",
+        "status": "local_format_and_budget_passed_migration_semantics_open",
+        "prerequisite_text": "P01、P03.3",
+        "work": "格式输入门槛已过：UID/深度/key复制前计费及2116文档/3档独立核对；继续85字段的普通金币重复控制、c读写路径、pbi/pli、世界/等级/装扮/小游戏/奖励/账号语义证据",
+        "acceptance": "83键静态关联不是业务含义；migration_verified=false保留，受控前后差分及静态路径共同确认。保留未知字段/原档，不为语义任务重写已过解析器",
+        "latest_audit": "20261113T085232Z-verification5"
+      },
+      {
+        "id": "P14.3",
+        "status": "same_commit_macos_run_pending",
+        "prerequisite_text": "P13、P04/P10；测试编译门槛提前到Task7",
+        "work": "`.github/workflows/macos-dmg.yml`已配置为构建BUILD_TESTING=ON无SDL配置全部默认目标并记录元数据；待同提交实际运行，不运行CTest/应用。同一提交arm64+x86_64、最低11.0、所有库Mach-O/依赖/rpath、Info.plist、资源、Applications链接、hdiutil verify/挂载复制",
+        "acceptance": "配置改动不当AppleClang证据，仍需新运行ID；旧HEAD成功包不含脏树。正式分发按批准设计签名/公证/Gatekeeper静态验证，无凭据仅开发包",
+        "latest_audit": "20261113T085232Z-verification5"
+      }
+    ]
+  },
+  "current_task_status": {
+    "1": "local_thread_gate_passed_regressions_only",
+    "2": "local_file_identity_range_and_scope_gate_passed",
+    "3": "shared_schema2_runtime_wired_tests_2_failed_source_state_gate_open",
+    "4": "actual_archive_binding_typed_raw_and_pointer_open_source_unchanged",
+    "5": "local_rton_semantics_and_preallocation_budget_gate_passed",
+    "6": "local_full_battle_start_overlap_contact_gate_passed",
+    "7": "configuration_ready_same_commit_macos_ci_pending",
+    "8": "defensive_publish_lock_added_actual_root_not_proven"
+  },
+  "first_execution_plan": "docs/superpowers/plans/2026-11-13-validation-followup.md",
+  "first_tasks": [
+    "Task3/schema2_test_contract",
+    "Task3/sun_source_binding",
+    "Task3/resolution_and_issue_gate",
+    "Task4/common_archive_binding_and_lossless_pointer"
+  ],
+  "reference_capture_gate": {
+    "ready": false,
+    "reason": "emulator-5554 not found; reference isolation and automatic-update control open",
+    "launched_this_audit": false,
+    "old_archive_group": "data460.1",
+    "last_observed_device_group": "data460.9",
+    "private_4609_archive_rehashed": true
+  },
+  "overall_complete": false
+}

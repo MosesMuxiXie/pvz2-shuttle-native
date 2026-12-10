@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "applies_to": "docs/handoff/scope-backlog.json",
+  "base_snapshot_sha256": "42377a58daf7d2e299eb6ee49f37dad5fc4b7a3f44a06d3d2d7a197b1bc9062b",
+  "master_work_packages": 81,
+  "active_work_packages": 80,
+  "counts_unchanged": {
+    "work_packages": 81,
+    "module_tags": 115,
+    "worlds": 26,
+    "legacy_levels": 1809,
+    "actor_identities": 1743,
+    "legacy_plants": 147,
+    "legacy_zombies": 55,
+    "ui_flows": 24,
+    "network_services": 9
+  },
+  "platform_scope": {
+    "active_platforms": [
+      "Windows 10 x64",
+      "Windows 11 x64"
+    ],
+    "deferred_platforms": [
+      "macOS"
+    ],
+    "deferred_by": "explicit_user_instruction_2026-11-15",
+    "deferred_is_current_blocker": false,
+    "historical_code_and_evidence_retained": true
+  },
+  "audit_id": "20261116T145255Z-verification11-windows",
+  "requires_overlays": [
+    "docs/handoff/scope-updates-2026-11-12-late.json",
+    "docs/handoff/scope-updates-2026-11-13.json",
+    "docs/handoff/scope-updates-2026-11-13-2.json",
+    "docs/handoff/scope-updates-2026-11-13-3.json",
+    "docs/handoff/scope-updates-2026-11-13-4.json",
+    "docs/handoff/scope-updates-2026-11-13-5.json",
+    "docs/handoff/scope-updates-2026-11-13-6.json",
+    "docs/handoff/scope-updates-2026-11-13-7.json",
+    "docs/handoff/scope-updates-2026-11-15-windows.json",
+    "docs/handoff/scope-updates-2026-11-16-windows.json",
+    "docs/handoff/scope-updates-2026-11-16-windows-10.json"
+  ],
+  "created_utc": "2026-11-16T15:12:39.188122+00:00",
+  "source": "docs/audits/2026-11-16-windows-verification-11.json",
+  "current_level_aggregate": {
+    "compared": 0,
+    "initializable": 1797,
+    "mechanism": 0,
+    "parsed": 1809
+  },
+  "current_blockers": {
+    "boss": 2,
+    "railcart-layout": 5,
+    "vasebreaker": 5
+  },
+  "updates": {
+    "work_packages": [
+      {
+        "id": "P01.1",
+        "status": "windows_followup_v11",
+        "prerequisite_text": "P00",
+        "work": "设备本轮已在线且原版进程已运行；保留本地460.1与设备460.9不同组，建立隔离实例/更新控制并选定参考组合后再采样",
+        "acceptance": "当前ready=false因OBB大小/SHA不符；本轮未操作原版、未改配置或回滚档。APK/core相同不能替代data/OBB一致，当前2116/1809静态核对仅属旧归档",
+        "latest_audit": "20261116T145255Z-verification11-windows"
+      },
+      {
+        "id": "P03.1",
+        "status": "windows_followup_v11",
+        "prerequisite_text": "P01.3",
+        "work": "PackageGraph不存在显式路径不再stem兜底；保留合法短scope/CurrentLevel回归，继续完整owner/source/targets和中间激活边、未知alias排除证据",
+        "acceptance": "本轮明确缺失路径unindexed_scope，真实路径/短namespace resolved；不同完整路径仍可有相同sun投影摘要，不能宣称完整激活路径证明",
+        "latest_audit": "20261116T145255Z-verification11-windows"
+      },
+      {
+        "id": "P03.3",
+        "status": "windows_followup_v11",
+        "prerequisite_text": "所选入口03.1切片、01.1",
+        "work": "保持已过reviewed运行时核字节路径；离线full必须逐ID绑定entry定位，当前互换beach_1/beach_10及ledger ID仍complete=true",
+        "acceptance": "保持entrypoints/原包不动的ID互换、同ID重映射和协调改entries负例全部拒绝；固定C++锚未被本轮证明可绕过，不混淆离线验证与运行时",
+        "latest_audit": "20261116T145255Z-verification11-windows"
+      },
+      {
+        "id": "P03.4",
+        "status": "windows_followup_v11",
+        "prerequisite_text": "03.1、03.3",
+        "work": "full/partial基本入口与目录stream/path/slot/payload已核；补已审阅entry身份、完整源链与I/O格式错误报告",
+        "acceptance": "真实1809 full正例通过；缺参数full拒绝、partial complete=false；不存在OBB路径不能抛未处理异常或获得完整通过，错身份不得更新锚",
+        "latest_audit": "20261116T145255Z-verification11-windows"
+      },
+      {
+        "id": "P03.5",
+        "status": "windows_followup_v11",
+        "prerequisite_text": "03.1、03.3",
+        "work": "declared与重建投影逐项比较已拒假内容；继续规范化完整源边/中间路径/目标定位并重算摘要，未知Modules语义和入口四态聚合仍open",
+        "acceptance": "direct与wrapped完整图不同却有同activation的实测须消除；已知Dropper加未知不同alias不得无证据resolved；原字段独立核验先于重签",
+        "latest_audit": "20261116T145255Z-verification11-windows"
+      },
+      {
+        "id": "P14.1",
+        "status": "windows_followup_v11",
+        "prerequisite_text": "P11默认入口、P13候选；开发staging可提前Task7",
+        "work": "编码默认28/28和stage已测边界通过；本轮新ZIP/无参帧成功，ZIP仍接受源码/仓库外/链接输出，统一在副作用前预检",
+        "acceptance": "两shell纯函数拒绝所有非法ZIP、stage/build相等与重叠；无危险实删。安全开发包回归保留，Setup编译沿用第十轮，不等于安装验收",
+        "latest_audit": "20261116T145255Z-verification11-windows"
+      },
+      {
+        "id": "P14.2",
+        "status": "windows_followup_v11",
+        "prerequisite_text": "14.1、P13候选",
+        "work": "执行干净Win10/11普通用户Setup、升级修复/卸载、中文路径/高DPI和完整互动验收，记录同提交包身份",
+        "acceptance": "第十轮Setup编译和本轮ZIP smoke仅开发证据；保存重启、迁移、卸载保留档案、无开发工具依赖均实际通过后才关闭",
+        "latest_audit": "20261116T145255Z-verification11-windows"
+      }
+    ]
+  }
+}

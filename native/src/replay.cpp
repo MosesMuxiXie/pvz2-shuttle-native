@@ -2,6 +2,7 @@
 
 #include "battle.hpp"
 
+#include <algorithm>
 #include <fstream>
 #include <limits>
 #include <stdexcept>
@@ -43,6 +44,12 @@ bool runAction(Battle& battle, const json& input) {
     if (action == "collect_plantfood") {
         return battle.collectPlantfood(row, col);
     }
+    if (action == "apply_plantfood") {
+        return battle.usePlantfood(row, col);
+    }
+    if (action == "break_vase") {
+        return battle.breakVase(row, col);
+    }
     throw std::runtime_error("unknown replay action: " + action);
 }
 
@@ -50,18 +57,57 @@ bool runAction(Battle& battle, const json& input) {
 
 void replayFirst(const std::filesystem::path& content, const std::filesystem::path& scenario, std::ostream& output) {
     const auto catalog = loadCatalog(content);
-    const auto level = loadLevelDefinition(content / "native" / "frontyard_1.json", catalog);
+    // Replay starts from the level the reviewed catalog loaded, not from a side file:
+    // reading content/native/frontyard_1.json here would bypass the byte review (W9-05).
+    auto level = catalog.firstBattleLevel();
     try {
         std::ifstream input(scenario, std::ios::binary);
         if (!input) {
             throw std::runtime_error("cannot open scenario");
         }
         const auto script = json::parse(input);
+        if (const auto named = script.find("level"); named != script.end()) {
+            if (!named->is_string()) {
+                throw std::runtime_error("level must be a level id");
+            }
+            const auto wanted = named->get<std::string>();
+            const auto* entry = catalog.findLevel(wanted);
+            if (entry == nullptr) {
+                throw std::runtime_error("unknown level: " + wanted);
+            }
+            level = *entry;
+        }
         const auto seed = number(script.at("seed"), "seed", std::numeric_limits<std::uint32_t>::max());
+
+        // The replay path answers start requests through the same decision the CLI and the
+        // desktop launcher use, so "missing", "untrusted" and "unplayable" are one vocabulary
+        // and a refused entry never produces a replay header that looks like a run.
+        const auto decision = decideStart(catalog, level.id);
+        if (!decision.allowed) {
+            std::string message = "entry " + level.id + " is " + decision.category;
+            for (const auto& reason : decision.reasons) {
+                message += " [" + reason + "]";
+            }
+            throw std::runtime_error(message);
+        }
         const auto limit = number(script.at("ticks"), "ticks", 36000);
         const auto& actions = script.at("actions");
         if (!actions.is_array()) {
             throw std::runtime_error("actions must be an array");
+        }
+        if (actions.empty()) {
+            // A replay with no actions cannot have started a battle; emitting a header for it
+            // reported a successful run of nothing.
+            throw std::runtime_error("a replay needs at least one action");
+        }
+        if (limit == 0) {
+            const auto starts = std::any_of(actions.begin(), actions.end(), [](const json& action) {
+                return action.at("tick").is_number_integer() && action.at("tick") == 0 &&
+                       action.at("action") == "start";
+            });
+            if (!starts) {
+                throw std::runtime_error("a zero-tick replay must start the battle at tick zero");
+            }
         }
         std::uint32_t previousTick = 0;
         for (const auto& action : actions) {
@@ -95,6 +141,11 @@ void replayFirst(const std::filesystem::path& content, const std::filesystem::pa
                 throw std::runtime_error("battle must start at tick zero");
             }
             battle.step();
+        }
+        if (battle.phase() == Battle::Phase::choosing) {
+            // Nothing the script did moved the battle out of card selection, so the run
+            // described a header and no game.
+            throw std::runtime_error("the replay never started the battle");
         }
         if (next != actions.end()) {
             throw std::runtime_error("replay contains actions after battle ended");

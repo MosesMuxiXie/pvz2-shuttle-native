@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "audit_id": "20261113T005938Z-reaudit",
+  "applies_to": "docs/handoff/scope-backlog.json",
+  "requires_overlays": [
+    "docs/handoff/scope-updates-2026-11-12-late.json"
+  ],
+  "base_snapshot_sha256": "42377a58daf7d2e299eb6ee49f37dad5fc4b7a3f44a06d3d2d7a197b1bc9062b",
+  "created_utc": "2026-11-13T01:16:36.838290+00:00",
+  "source": "docs/audits/2026-11-13-native-reaudit.json",
+  "master_work_packages": 81,
+  "counts_unchanged": {
+    "work_packages": 81,
+    "module_tags": 115,
+    "worlds": 26,
+    "legacy_levels": 1809,
+    "actor_identities": 1743,
+    "legacy_plants": 147,
+    "legacy_zombies": 55,
+    "ui_flows": 24,
+    "network_services": 9
+  },
+  "current_level_aggregate": {
+    "compared": 0,
+    "initializable": 1797,
+    "mechanism": 0,
+    "parsed": 1809
+  },
+  "current_blockers": {
+    "boss": 2,
+    "railcart-layout": 5,
+    "vasebreaker": 5
+  },
+  "updates": {
+    "work_packages": [
+      {
+        "id": "P02.1",
+        "status": "thread_start_open_save_root_cause_open",
+        "work": "`save.cpp`、`progress_test.cpp`、`first_battle_test.cpp`、`save_failure_test.cpp`：用独立fixture和匹配PDB重现AccessDenied/0xC0000409，查实际目标/临时文件句柄与线程异常；确认根因后最小修复",
+        "acceptance": "导入/胜利并发、拒绝删除共享句柄、线程创建/工作异常、重复写入。所有线程有退出/join路径，原档/未知字段保留，不靠增加重试次数宣称根因解决",
+        "latest_audit": "20261113T005938Z-reaudit",
+        "prerequisite_text": "P00.2"
+      },
+      {
+        "id": "P02.3",
+        "status": "behind_boss_fixed_nearest_collision_open",
+        "work": "拆出明确的实体/伤害/碰撞边界；未知角色、技能、场地字段明确阻塞/报告；保留实例队列、行范围及身后Boss修复，按再审Task6补跨目标类别最早碰撞",
+        "acceptance": "普通僵尸比Boss更近时不能被Boss分支越过；铲除/死亡/同格重种/复制体/已飞弹体、同排/邻排Boss、ID交替生成。已有测试不是重写理由；新增角色不能重新引入旧错误",
+        "latest_audit": "20261113T005938Z-reaudit",
+        "prerequisite_text": "P03.2可滚动"
+      },
+      {
+        "id": "P03.1",
+        "status": "decoded_pair_walk_and_shared_scope_open",
+        "work": "`package_graph.py`、`level_requirements.py`、`test_package_graph.py`：按scope逐类解释2070条边（1179未知、366缺目标、525歧义），追查`$ZombieProperties`、AwardConfig及运行时覆盖。记录原始引用、条件与实际目标",
+        "acceptance": "CurrentLevel不跨包、共享节点的本地引用不回主关、重名不任选、循环可终止。未知不靠删`$`或全局兜底“解决”；新状态必须有源规则",
+        "latest_audit": "20261113T005938Z-reaudit",
+        "prerequisite_text": "P01.3"
+      },
+      {
+        "id": "P03.3",
+        "status": "entry_cross_binding_partial",
+        "work": "`level_index.py`、`level_packages.py`、`entrypoints.py`、`content/levels/*.json`；入口表与package/release负例已补。按再审Task2补合法payload/slot/path矛盾与重复需求拒绝，再贯通APK启动/世界/章节/活动/小游戏→完整原包key→桌面ID，核查163条obb-synth",
+        "acceptance": "静态连接表不当APK实际入口证明；显示标题/编号/注释不当ID，特别核实Day5与首关。缺来源不能mechanism=true；所有合成规则有原始替代或有证据的非发布分类，完整来源链通过真实加载负例",
+        "latest_audit": "20261113T005938Z-reaudit",
+        "prerequisite_text": "所选入口03.1切片、01.1"
+      },
+      {
+        "id": "P03.4",
+        "status": "wave_and_layout_semantics_partial",
+        "work": "修`generate_boss_configs.py`、`generate_vase_layouts.py`，复核rail_layouts/wave_layouts。恢复零权重/零等待、原始计数、未消费动作、完整列/行与空列表",
+        "acceptance": "初始化阻塞仍Boss2、vase5、rail5；原8个轨道项语义未闭合。波次重复别名已标歧义，但再审Task4需修引用对walk、共享manager文档、无损原值及来源拒绝；1708个分类变化要解释，诊断计数不直接覆盖正式基线",
+        "latest_audit": "20261113T005938Z-reaudit",
+        "prerequisite_text": "所选模块03.1切片"
+      },
+      {
+        "id": "P03.5",
+        "status": "auxiliary_gate_fixed_runtime_binding_open",
+        "work": "`catalog.*`、`main.cpp`、`module_contracts.py`；capabilities表、辅助tag统一查询已存在。按再审Task2/3补缺入口门槛、真实处理器/activation/字段消费绑定，必要时拆出`module_contracts.*`",
+        "acceptance": "缺来源/合同/未解析引用/未实现字段不得mechanism=true；伪handler仍能通过的负例必须关闭。逐关聚合等于全局，data_only与unimplemented分列；5个implemented声明不当同版验收",
+        "latest_audit": "20261113T005938Z-reaudit",
+        "prerequisite_text": "所选模块03.1–03.4切片；全量在P13"
+      },
+      {
+        "id": "P05.2",
+        "status": "nearest_target_geometry_open",
+        "work": "校准向日葵、豌豆、坚果、土豆雷普通能力，本体/护甲、判定几何、冷却、弹速/出货、产出/掉落、种植/铲除；先修晚审Boss身后命中，不等待1743身份全闭合",
+        "acceptance": "固定输入验证普通/受击/死亡/控制/目标消失；动态自定义LittleSunflower覆盖基础默认时以当前核心取证为准",
+        "latest_audit": "20261113T005938Z-reaudit",
+        "prerequisite_text": "P02相关边界、所选演员P03.2切片"
+      },
+      {
+        "id": "P05.4",
+        "status": "wave_data_only_activation_chain_open",
+        "work": "核对样板波次计时/提前阈值/旗帜警告、天空阳光随机、掉落、推车、费用与目标条件；事件轨迹记录真实单位，不等待115标签全实现",
+        "acceptance": "原版同条件出怪/伤害/资源收支/输赢顺序一致；随机项按P01合同而不是固定一个猜测随机序列",
+        "latest_audit": "20261113T005938Z-reaudit",
+        "prerequisite_text": "所选模块P03.5切片、05.2、晚审波次修复"
+      },
+      {
+        "id": "P09.2",
+        "status": "behind_boss_fixed_nearest_collision_open",
+        "work": "实现移动、转场、攻击、眩晕/恢复、阶段切换、伤害窗口、动画事件与音效；保留列/占位/死亡位置",
+        "acceptance": "阶段交界死亡/眩晕/暂停，玩家范围/直射/投射的实际判定，不同排和不可受击窗口",
+        "latest_audit": "20261113T005938Z-reaudit",
+        "prerequisite_text": "09.1、P04.3"
+      },
+      {
+        "id": "P10.3",
+        "status": "format_verified_semantics_and_global_budget_open",
+        "work": "从已通过的85字段/3样本继续：普通金币重复样本及c读写、pbi/pli、世界/等级/装扮/小游戏/时间/奖励/账号绑定；给每个字段/版本记录证据与保留策略",
+        "acceptance": "已有83键只是静态关联；同一字段跨实例/版本不直接套含义。用受控正常操作与静态路径共同确认；不清空/还原用户原档",
+        "latest_audit": "20261113T005938Z-reaudit",
+        "prerequisite_text": "P01、P03.3"
+      },
+      {
+        "id": "P14.3",
+        "status": "compile_gate_added_incomplete_unrun",
+        "work": "`.github/workflows/macos-dmg.yml`已有BUILD_TESTING=ON独立配置，但手列目标漏测；改为构建无SDL配置全部默认目标，不运行CTest/应用。同一提交arm64+x86_64、最低11.0、所有库Mach-O/依赖/rpath、Info.plist、资源、Applications链接、hdiutil verify/挂载复制",
+        "acceptance": "本地便携guard已编译通过，但Mac实际门槛仍缺新AppleClang运行ID；旧HEAD成功包不含脏树。正式分发按批准设计签名/公证/Gatekeeper静态验证，无凭据仅开发包",
+        "latest_audit": "20261113T005938Z-reaudit",
+        "prerequisite_text": "P13、P04/P10；测试编译门槛提前到再审Task7"
+      }
+    ]
+  },
+  "previous_seven_task_status": {
+    "1": {
+      "status": "partial",
+      "new_tasks": [
+        1,
+        7
+      ]
+    },
+    "2": {
+      "status": "partial",
+      "new_tasks": [
+        2
+      ]
+    },
+    "3": {
+      "status": "partial",
+      "new_tasks": [
+        4
+      ]
+    },
+    "4": {
+      "status": "partial",
+      "new_tasks": [
+        3
+      ]
+    },
+    "5": {
+      "status": "partial",
+      "new_tasks": [
+        6
+      ]
+    },
+    "6": {
+      "status": "partial",
+      "new_tasks": [
+        5
+      ]
+    },
+    "7": {
+      "status": "root_cause_open",
+      "new_tasks": [
+        8
+      ]
+    }
+  },
+  "first_execution_plan": "docs/superpowers/plans/2026-11-13-validation-followup.md",
+  "first_tasks": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "status_rule": "Apply previous layer then this layer by stable id; partial implementation and internal tests do not imply APK reference acceptance.",
+  "overall_complete": false
+}

@@ -16,7 +16,7 @@
 发行包（Releases 中的 exe/zip）**包含上述素材**，其再分发可能不符合 EA 的服务条款。
 详见 `docs/LEGAL.md`。
 
-## 2. 运行时与工具（未随仓库分发，仅构建/运行时依赖）
+## 2. Python 工具链（仓库工具与旧版桌面构建；原生客户端运行时不使用）
 
 | 组件 | 许可 |
 | --- | --- |
@@ -30,5 +30,17 @@
 | vgmstream-cli | 见上游 vgmstream 许可 |
 | pyvz2（RSB/RSG/RTON 解码参考） | GPL-3.0；**仅用于研究格式，未复制进本仓库** |
 | Craft Anything CLI | 仅用于 APK 结构分析，未分发 |
+
+## 3. 原生 Windows 客户端（随发行包分发）
+
+| 组件 | 版本 | 许可 |
+| --- | --- | --- |
+| SDL3 | 3.2.28 | zlib |
+| SDL3_image | 3.2.4 | zlib |
+| stb_image（SDL3_image 的 STB 后端，静态编译进 SDL3_image） | 随 SDL3_image 3.2.4 附带的 stb_image.h | Public Domain / MIT |
+| nlohmann/json | 3.12.0 | MIT |
+| Microsoft Visual C++ 运行库（`vcruntime140*.dll`、`msvcp140*.dll`、`concrt140.dll`） | 14.x | Microsoft 可再分发组件条款 |
+
+完整许可文本随发行包放在 `licenses/`（SDL3.txt、SDL3_image.txt、nlohmann_json.txt）；STB 的许可声明见 SDL3_image 源码树中的 `src/stb_image.h`。
 
 本仓库的 `tools/obb/` 下脚本为作者根据公开格式资料自行实现，未包含 pyvz2 源码。

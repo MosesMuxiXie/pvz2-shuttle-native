@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "audit_id": "20261116T134518Z-verification10-windows",
+  "applies_to": "docs/handoff/scope-backlog.json",
+  "requires_overlays": [
+    "docs/handoff/scope-updates-2026-11-12-late.json",
+    "docs/handoff/scope-updates-2026-11-13.json",
+    "docs/handoff/scope-updates-2026-11-13-2.json",
+    "docs/handoff/scope-updates-2026-11-13-3.json",
+    "docs/handoff/scope-updates-2026-11-13-4.json",
+    "docs/handoff/scope-updates-2026-11-13-5.json",
+    "docs/handoff/scope-updates-2026-11-13-6.json",
+    "docs/handoff/scope-updates-2026-11-13-7.json",
+    "docs/handoff/scope-updates-2026-11-15-windows.json",
+    "docs/handoff/scope-updates-2026-11-16-windows.json"
+  ],
+  "base_snapshot_sha256": "42377a58daf7d2e299eb6ee49f37dad5fc4b7a3f44a06d3d2d7a197b1bc9062b",
+  "created_utc": "2026-11-16T14:03:44.307400+00:00",
+  "source": "docs/audits/2026-11-16-windows-verification-10.json",
+  "master_work_packages": 81,
+  "active_work_packages": 80,
+  "counts_unchanged": {
+    "work_packages": 81,
+    "module_tags": 115,
+    "worlds": 26,
+    "legacy_levels": 1809,
+    "actor_identities": 1743,
+    "legacy_plants": 147,
+    "legacy_zombies": 55,
+    "ui_flows": 24,
+    "network_services": 9
+  },
+  "platform_scope": {
+    "active_platforms": [
+      "Windows 10 x64",
+      "Windows 11 x64"
+    ],
+    "deferred_platforms": [
+      "macOS"
+    ],
+    "deferred_by": "explicit_user_instruction_2026-11-15",
+    "deferred_is_current_blocker": false,
+    "historical_code_and_evidence_retained": true
+  },
+  "current_level_aggregate": {
+    "compared": 0,
+    "initializable": 1797,
+    "mechanism": 0,
+    "parsed": 1809
+  },
+  "current_blockers": {
+    "boss": 2,
+    "railcart-layout": 5,
+    "vasebreaker": 5
+  },
+  "updates": {
+    "work_packages": [
+      {
+        "id": "P03.1",
+        "status": "windows_followup_v10",
+        "prerequisite_text": "P01.3",
+        "work": "PackageGraph显式不存在路径仍会stem兜底到真实同名文件，补精确scope拒绝；完整owner/source/targets和中间激活边继续保留，入口四态/未知alias排除仍open",
+        "acceptance": "合法短scope与CurrentLevel不回退；假显式路径不得resolved。338个resolved有任意blocked边不全算阳光错误，同版原义另需证据",
+        "latest_audit": "20261116T134518Z-verification10-windows"
+      },
+      {
+        "id": "P03.3",
+        "status": "windows_followup_v10",
+        "prerequisite_text": "所选入口03.1切片、01.1",
+        "work": "裸相对路径与缺optional表已修，reviewed输入/回放curated/capabilities已核字节；完整来源需目录/blob/entry ID-document绑定而非manifest自报起点",
+        "acceptance": "本轮content/./content/绝对路径均过，删plantfood已拒；旧修复不重做。默认curated经review不等于原版正式关卡，通过源码/字节不提升compared",
+        "latest_audit": "20261116T134518Z-verification10-windows"
+      },
+      {
+        "id": "P03.4",
+        "status": "windows_followup_v10",
+        "prerequisite_text": "所选模块03.1切片",
+        "work": "有真实OBB/entries可重建1809链和严格字段类型；CLI参数仍可选、假路径/ledger内容/slot边界未充分核。强制full与partial区分，再原始目录/类型/身份逐边验证",
+        "acceptance": "当前正例900候选/4500字段正确；无obb时双假SHA/False仍过，有obb时已拒。假archive_path与假declared仍过，不能关闭完整来源证明",
+        "latest_audit": "20261116T134518Z-verification10-windows"
+      },
+      {
+        "id": "P03.5",
+        "status": "windows_followup_v10",
+        "prerequisite_text": "所选模块03.1–03.4切片；全量在P13",
+        "work": "正式读取与必需表存在门槛保持；full原始核验只在输入齐全时可证明，图投影/入口状态和实际APK运行消费继续逐项核",
+        "acceptance": "三SHA与reviewed正例有效，内部5implemented不等于原版机制；当前0机制关/0对照关，重建与生成共用算法不作独立验收",
+        "latest_audit": "20261116T134518Z-verification10-windows"
+      },
+      {
+        "id": "P14.1",
+        "status": "windows_followup_v10",
+        "prerequisite_text": "P11默认入口、P13候选；开发staging可提前Task7",
+        "work": "本轮重编原生ZIP/Setup与无参打包smoke成功；新增stage守卫仍接受build根/构建树/通配符，先修测试编码与真实边界",
+        "acceptance": "dev缺省21/23，UTF8专项5/5不覆盖失败。纯函数反例不实删；Stage/Build/Zip隔离并用LiteralPath后保留已过开发打包证据",
+        "latest_audit": "20261116T134518Z-verification10-windows"
+      },
+      {
+        "id": "P14.2",
+        "status": "windows_followup_v10",
+        "prerequisite_text": "14.1、P10",
+        "work": "新的Setup仍只编译未执行，按干净Win10/11普通用户完整互动/保存重启/升级卸载/portable迁移取实际证据",
+        "acceptance": "dummy一帧仅证入口/定位；curated配置不是原版整关。用户数据/升级冲突/高DPI/资源恢复与实际系统运行库继续验收",
+        "latest_audit": "20261116T134518Z-verification10-windows"
+      }
+    ]
+  },
+  "current_task_status": {
+    "1": "local_thread_gate_passed",
+    "2": "local_identity_and_runtime_read_gates_passed",
+    "3": "path_missing_optional_replay_fixed_full_source_identity_chain_open",
+    "4": "exact_scope_and_complete_activation_open",
+    "5": "local_rton_gate_passed",
+    "6": "local_contact_gate_passed",
+    "7": "dev_tools_default_21_of23_stage_guard_boundary_and_real_install_open",
+    "8": "real_save_root_open"
+  },
+  "first_execution_plan": "docs/superpowers/plans/2026-11-16-windows-validation-followup-10.md",
+  "overall_complete": false
+}

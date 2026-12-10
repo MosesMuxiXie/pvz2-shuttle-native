@@ -1,0 +1,202 @@
+{
+  "schema_version": 1,
+  "audit_id": "20261113T053228Z-verification4",
+  "applies_to": "docs/handoff/scope-backlog.json",
+  "requires_overlays": [
+    "docs/handoff/scope-updates-2026-11-12-late.json",
+    "docs/handoff/scope-updates-2026-11-13.json",
+    "docs/handoff/scope-updates-2026-11-13-2.json",
+    "docs/handoff/scope-updates-2026-11-13-3.json"
+  ],
+  "base_snapshot_sha256": "42377a58daf7d2e299eb6ee49f37dad5fc4b7a3f44a06d3d2d7a197b1bc9062b",
+  "created_utc": "2026-11-13T05:54:52.684027+00:00",
+  "source": "docs/audits/2026-11-13-native-verification-4.json",
+  "master_work_packages": 81,
+  "counts_unchanged": {
+    "work_packages": 81,
+    "module_tags": 115,
+    "worlds": 26,
+    "legacy_levels": 1809,
+    "actor_identities": 1743,
+    "legacy_plants": 147,
+    "legacy_zombies": 55,
+    "ui_flows": 24,
+    "network_services": 9
+  },
+  "current_level_aggregate": {
+    "compared": 0,
+    "initializable": 1797,
+    "mechanism": 0,
+    "parsed": 1809
+  },
+  "current_blockers": {
+    "boss": 2,
+    "railcart-layout": 5,
+    "vasebreaker": 5
+  },
+  "updates": {
+    "work_packages": [
+      {
+        "id": "P01.1",
+        "status": "reference_isolation_open_device4609_no_launch_this_audit",
+        "prerequisite_text": "P00",
+        "work": "`tools/dev/{env_common,capture_reference,start_reference}.py`及参考组记录：设备启动器期间数据从460.1漂移460.9、新OBB已单独归档；保护本地460.1输入，建立隔离实例/副本和自动更新控制，明确对照组后再采样；前后核APK/OBB/core/data/档案身份",
+        "acceptance": "最后设备ready=false不被中途ready=true覆盖；未点击更新也可能漂移。不盲目还原用户档或改配置接受新SHA；不同组证据/地址/时序不混用，当前离线2116/1809结论仅对旧归档",
+        "latest_audit": "20261113T053228Z-verification4"
+      },
+      {
+        "id": "P02.1",
+        "status": "thread_gate_passed_save_root_open",
+        "prerequisite_text": "P00.2",
+        "work": "`save.cpp`、`progress_test.cpp`、`first_battle_test.cpp`、`save_failure_test.cpp`：用独立fixture和匹配PDB重现AccessDenied/0xC0000409，查实际目标/临时文件句柄与线程异常；确认根因后最小修复",
+        "acceptance": "导入/胜利并发、拒绝删除共享句柄、线程创建/工作异常、重复写入。所有线程有退出/join路径，原档/未知字段保留，不靠增加重试次数宣称根因解决",
+        "latest_audit": "20261113T053228Z-verification4"
+      },
+      {
+        "id": "P02.3",
+        "status": "start_inside_body_interval_contact_regression_open",
+        "prerequisite_text": "P03.2可滚动",
+        "work": "拆出明确的实体/伤害/碰撞边界；未知角色、技能、场地字段明确阻塞/报告；保留实例队列、行范围及身后Boss修复，按Task6使用完整区间交点；仅近边缘在段内会漏起点重叠，必须t=0并由完整Battle回归证明",
+        "acceptance": "普通僵尸比Boss更近时不能被Boss分支越过；铲除/死亡/同格重种/复制体/已飞弹体、同排/邻排Boss、ID交替生成。已有测试不是重写理由；新增角色不能重新引入旧错误",
+        "latest_audit": "20261113T053228Z-verification4"
+      },
+      {
+        "id": "P03.1",
+        "status": "shared_sun_binding_and_wave_identity_open",
+        "prerequisite_text": "P01.3",
+        "work": "`package_graph.py`、`level_requirements.py`、`test_package_graph.py`：按scope逐类解释2070条边（1179未知、366缺目标、525歧义），追查`$ZombieProperties`、AwardConfig及运行时覆盖。记录原始引用、条件与实际目标",
+        "acceptance": "CurrentLevel不跨包、共享节点的本地引用不回主关、重名不任选、循环可终止。未知不靠删`$`或全局兜底“解决”；新状态必须有源规则",
+        "latest_audit": "20261113T053228Z-verification4"
+      },
+      {
+        "id": "P03.3",
+        "status": "file_identity_passed_hash_scope_guard_open",
+        "prerequisite_text": "所选入口03.1切片、01.1",
+        "work": "`level_index.py`、`level_packages.py`、`entrypoints.py`、`content/levels/*.json`；合法payload/slot/path矛盾及重复需求拒绝已过。缺entry/缺file/短file、合法file摘要/精确范围绑定已过；Task2只补file.hash_scope拒绝，再贯通APK启动/世界/章节/活动/小游戏→完整原包key→桌面ID，核查163条obb-synth",
+        "acceptance": "静态连接表不当APK实际入口证明；显示标题/编号/注释不当ID，特别核实Day5与首关。缺来源不能mechanism=true；所有合成规则有原始替代或有证据的非发布分类，完整来源链通过真实加载负例",
+        "latest_audit": "20261113T053228Z-verification4"
+      },
+      {
+        "id": "P03.4",
+        "status": "sun_candidate_table_only_wave_input_binding_open",
+        "prerequisite_text": "所选模块03.1切片",
+        "work": "修`generate_boss_configs.py`、`generate_vase_layouts.py`，复核rail_layouts/wave_layouts。恢复零权重/零等待、原始计数、未消费动作、完整列/行与空列表",
+        "acceptance": "初始化阻塞仍Boss2、vase5、rail5；原8轨道语义未闭合。波次walk/共享scope及resolved原值已修，正式1709声明可达/4扫描候选；Task4仍须OBB与入口输入拒绝、malformed结构化原值及真实源JSONPointer（唯一序号已补）。data_only不当运行时通过",
+        "latest_audit": "20261113T053228Z-verification4"
+      },
+      {
+        "id": "P03.5",
+        "status": "actual_fields_fixture_match_passed_formal_runtime_binding_open",
+        "prerequisite_text": "所选模块03.1–03.4切片；全量在P13",
+        "work": "`catalog.*`、`main.cpp`、`module_contracts.*`；C++规则表已拒绝未知tag/伪handler/activation/越级status。按Task3绑定实际共享dropper与正式入口，阳光候选表1793局部missing不当无模块；首关正式270tick/native夹具120tick需统一，天空50金额仍需实际选择路径",
+        "acceptance": "元数据两份白名单不能代替真实字段消费；按真实五字段及天空生产者选择证明正式路径消费；静态Default与native夹具一致已过，但夹具不替代GUI入口。恢复75额外配置不作为原版必做。缺来源/未消费字段不得mechanism=true；四类合同及逐关聚合一致，5个implemented不当同版验收",
+        "latest_audit": "20261113T053228Z-verification4"
+      },
+      {
+        "id": "P05.1",
+        "status": "production_and_native_fixture_divergence_open",
+        "prerequisite_text": "所选入口P03.3切片、P01",
+        "work": "取得可重复的真实首关档与进入路径，同时保留已观察Day5的单独身份；写`native/tests/reference/<sample-id>/`测试描述和证据索引，不等待其余1808关入口全部闭合",
+        "acceptance": "关卡卡组/预摆/墓碑/波次与原包入口一致；不把现有`frontyard_1`JSON的假设当参考，也不为采样清除用户原档",
+        "latest_audit": "20261113T053228Z-verification4"
+      },
+      {
+        "id": "P05.2",
+        "status": "full_battle_start_overlap_open",
+        "prerequisite_text": "P02相关边界、所选演员P03.2切片",
+        "work": "校准向日葵、豌豆、坚果、土豆雷普通能力，本体/护甲、判定几何、冷却、弹速/出货、产出/掉落、种植/铲除；先修晚审Boss身后命中，不等待1743身份全闭合",
+        "acceptance": "固定输入验证普通/受击/死亡/控制/目标消失；动态自定义LittleSunflower覆盖基础默认时以当前核心取证为准",
+        "latest_audit": "20261113T053228Z-verification4"
+      },
+      {
+        "id": "P05.4",
+        "status": "production_sky270_fixture120_tick_binding_open",
+        "prerequisite_text": "所选模块P03.5切片、05.2、晚审波次修复",
+        "work": "核对样板波次计时/提前阈值/旗帜警告、天空阳光随机、掉落、推车、费用与目标条件；事件轨迹记录真实单位，不等待115标签全实现",
+        "acceptance": "原版同条件出怪/伤害/资源收支/输赢顺序一致；随机项按P01合同而不是固定一个猜测随机序列",
+        "latest_audit": "20261113T053228Z-verification4"
+      },
+      {
+        "id": "P09.2",
+        "status": "body_overlap_can_incorrectly_damage_boss_open",
+        "prerequisite_text": "09.1、P04.3",
+        "work": "实现移动、转场、攻击、眩晕/恢复、阶段切换、伤害窗口、动画事件与音效；保留列/占位/死亡位置",
+        "acceptance": "阶段交界死亡/眩晕/暂停，玩家范围/直射/投射的实际判定，不同排和不可受击窗口",
+        "latest_audit": "20261113T053228Z-verification4"
+      },
+      {
+        "id": "P10.3",
+        "status": "uid_depth_fixed_key_precharge_small_guard_open_migration_semantics_open",
+        "prerequisite_text": "P01、P03.3",
+        "work": "从已通过的85字段/3样本继续：普通金币重复样本及c读写、pbi/pli、世界/等级/装扮/小游戏/时间/奖励/账号绑定；给每个字段/版本记录证据与保留策略",
+        "acceptance": "已有83键只是静态关联；同一字段跨实例/版本不直接套含义。用受控正常操作与静态路径共同确认；不清空/还原用户原档",
+        "latest_audit": "20261113T053228Z-verification4"
+      },
+      {
+        "id": "P14.3",
+        "status": "same_commit_macos_run_pending",
+        "prerequisite_text": "P13、P04/P10；测试编译门槛提前到Task7",
+        "work": "`.github/workflows/macos-dmg.yml`已构建BUILD_TESTING=ON无SDL配置全部默认目标并记录元数据；待同提交实际运行，不运行CTest/应用。同一提交arm64+x86_64、最低11.0、所有库Mach-O/依赖/rpath、Info.plist、资源、Applications链接、hdiutil verify/挂载复制",
+        "acceptance": "配置改动不当AppleClang证据，仍需新运行ID；旧HEAD成功包不含脏树。正式分发按批准设计签名/公证/Gatekeeper静态验证，无凭据仅开发包",
+        "latest_audit": "20261113T053228Z-verification4"
+      }
+    ]
+  },
+  "current_task_status": {
+    "1": {
+      "status": "local_gate_passed_unchanged"
+    },
+    "2": {
+      "status": "identity_cases_fixed_scope_guard_open",
+      "verified": [
+        "valid wrong file hash rejected",
+        "shifted covering range rejected",
+        "missing source downgrade"
+      ],
+      "remaining": "source.file.hash_scope guard"
+    },
+    "3": {
+      "status": "candidate_table_and_fixture_crosscheck_passed_runtime_binding_open",
+      "verified": [
+        "1809 candidate rows source metadata matches",
+        "DefaultSunDropper five fields equal native fixture"
+      ],
+      "remaining": [
+        "shared activation graph",
+        "canonical GUI/replay level",
+        "sky producer selection evidence"
+      ],
+      "scope_decision": "restoring optional75 config is not a required original-fidelity deliverable"
+    },
+    "4": {
+      "status": "open_unchanged_source_fingerprint",
+      "remaining": "actualOBB/entry identity and typed source pointer"
+    },
+    "5": {
+      "status": "uid_and_depth_fixed_small_preallocation_guard_open",
+      "remaining": "key copy charged before allocation"
+    },
+    "6": {
+      "status": "start_overlap_regression_open",
+      "remaining": "whole interval intersection t0 and full Battle tests"
+    },
+    "7": {
+      "status": "same_commit_ci_run_pending"
+    },
+    "8": {
+      "status": "actual_save_failure_root_open"
+    }
+  },
+  "first_execution_plan": "docs/superpowers/plans/2026-11-13-validation-followup.md",
+  "first_tasks": [
+    6,
+    3,
+    4,
+    2,
+    5,
+    7,
+    8
+  ],
+  "reference_capture_gate": "P01.1 before original APK gameplay sampling; audit4 did not launch app",
+  "overall_complete": false
+}

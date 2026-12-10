@@ -1,0 +1,175 @@
+{
+  "client_date": "2026-11-12",
+  "head": "abcca37fde3fd06b01856779d43c65dc0885280c",
+  "uncommitted_work_preserved": true,
+  "tests": {
+    "native": {
+      "passed": 21,
+      "total": 21,
+      "log": "build/environment/final-native-20261112-ctest.log",
+      "death_boundary_additional": "passed",
+      "latest_rerun": "build/environment/final-native-20261112-ctest.log"
+    },
+    "desktop": {
+      "passed": 28,
+      "total": 28,
+      "log": "build/environment/final-desktop-20261112-ctest.log",
+      "latest_rerun": "build/environment/final-desktop-20261112-ctest.log"
+    },
+    "python_unittest": 36,
+    "rton_minimal_cases": 6,
+    "rton_independent_documents": 2116,
+    "rton_document_differences": 0,
+    "private_android_save_documents": 3,
+    "private_android_save_independent_difference": 0,
+    "native_rton_independent": {
+      "documents": 2116,
+      "differences": {},
+      "android_save_equal": true,
+      "private_field_values_recorded": false,
+      "decoder": "native/src/rton.cpp",
+      "decoder_sha256": "23ad6275e0bdafbcd046a88e03b5c9f38a7cdc8e5316248ed2c8cca54b56da9f",
+      "independent_sha256": "441fc8beeebfb14d4bc1dbc2c78475a2bd886241c7f860f41caab2cf04d6c62c",
+      "blob_sha256": "1811fffebf2a2d894cb55801e63228429c844eab1a0c02e5ebeff66e31dc1140"
+    },
+    "playerinfo_tools_unittest": 12
+  },
+  "level_states": {
+    "compared": 0,
+    "initializable": 1794,
+    "mechanism": 0,
+    "parsed": 1809
+  },
+  "blockers": {
+    "boss": 2,
+    "railcart-layout": 8,
+    "vasebreaker": 5
+  },
+  "unresolved_reference_edges": 2070,
+  "direct_modules": {
+    "railcart": 196,
+    "conveyor": 346,
+    "tide": 76
+  },
+  "actor_inventory": {
+    "source": {
+      "obb_name": "main.460.com.ea.game.pvz2_shu.obb",
+      "obb_bytes": 2095579136,
+      "subgroup_index": 684,
+      "subgroup_offset": 386752512,
+      "directory_sha256": "dc4d97d0587af1ce92a48bec0f28b051d031c81f856f366b675ebd0b645c30fc",
+      "decompressed_stream_sha256": "1811fffebf2a2d894cb55801e63228429c844eab1a0c02e5ebeff66e31dc1140",
+      "decompressed_stream_bytes": 23191552,
+      "aligned_rton_starts_verified": 2116,
+      "decoder_sha256": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a"
+    },
+    "actors": {
+      "package:ZombieType": 297,
+      "shared:PlantType": 319,
+      "shared:ZombieType": 1127
+    },
+    "observed_by_module_rtid": 1153,
+    "registry": {
+      "plants": {
+        "unique_name_candidate": 44,
+        "unmapped": 103
+      },
+      "zombies": {
+        "unmapped": 35,
+        "unique_name_candidate": 20
+      }
+    },
+    "properties": {
+      "unindexed_scope": 27,
+      "resolved": 1673,
+      "missing": 36,
+      "ambiguous": 7
+    },
+    "limitations": [
+      "Exact names are candidates, not behavioral equivalence.",
+      "Module RTID reachability excludes plain-string names and menu/shop routes.",
+      "Not observed is not proof of unreachable or hidden content."
+    ]
+  },
+  "save_intermitttent_root_cause": "open; eight fresh isolated reruns passed, not evidence of repair",
+  "macos_ci": [
+    {
+      "id": 42929528070,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "abcca37fde3fd06b01856779d43c65dc0885280c",
+      "head_branch": "feature/native-client",
+      "html_url": "https://github.com/MosesMuxiXie/pvz2-shuttle-pc/actions/runs/42929528070",
+      "updated_at": "2026-11-11T00:15:01Z"
+    }
+  ],
+  "file_sha256": {
+    "native/src/battle.cpp": "61a51946ff5d47df2057eb4ae9b2f6a02021983901025321c31cedb47dd2f797",
+    "native/src/battle.hpp": "2675726c40185d4d55a64882a5b1e50d04ddb82d25dd27ed76b7d706a1915fa9",
+    "native/src/catalog.cpp": "1e38e7ebabbdeb7d280e8617bd14b57756506eed775111e560395234e71ae850",
+    "native/src/save.cpp": "87f7ceebcaf954ce54a0c187a45ea8c3704bdf4417c578867bcbcbdc647e75b1",
+    "native/CMakeLists.txt": "70d92612f173dd6b74dcdfb1b92105ad5dd669154e17fe3c1fe91df9f054cc72",
+    "docs/evidence/obb/rton_decode.py": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a",
+    "tools/obb/package_graph.py": "33a8a27843b694a9e71ae49b9fe570761d8b5fe3d47934394f9b011efca8b8c9",
+    "tools/obb/level_requirements.py": "9d410576119d34286fa2a9f3cca613c21f8ce8c977928966d765f81d76b5ee58",
+    "tools/obb/rail_layouts.py": "aa874bde42da6166b21bb6723d1c57f1489db5378401049d77f60d4efc0d0590",
+    "tools/obb/actor_identities.py": "370052cfb422064851915a4961f6df5c9f24156e699a59dd6b5dc98aca3cc128",
+    "content/native/level_requirements.json": "a0aa807e45446ee5669108fa0985497bab290dd072721485a7d54dfbf1195e32",
+    "content/native/railcarts.json": "475ebc81c78a964c16fd738acd8da16a959b91d7f1617f839f262527550eb102",
+    "native/src/rton.hpp": "2a11ecb5de84703a07437831659b66be526f912bc3afee95c47ae427e92d82bd",
+    "native/src/rton.cpp": "23ad6275e0bdafbcd046a88e03b5c9f38a7cdc8e5316248ed2c8cca54b56da9f",
+    "native/src/main.cpp": "f025a96b7406dd2ced4109fe67a41cfc6b766f681a19b8c63ab763b2bf9fc474",
+    "native/tests/rton_test.cpp": "7a27c419c7e6ef29708f982959cc3d1affbba78f1e9a601003aa86df310995a5",
+    "native/tests/android_save_fixture.cpp": "6815f0f14087a5d95bf73feb9f024d633e5eca20dc0463b54b0a1cbe61f0d44a",
+    "native/tests/android_save_audit.cmake": "184ef1d4b10a0389aa79ade5ea84842ef0a0bb004619e213d91b6171daf92816",
+    "tools/dev/playerinfo_fields.py": "0dc0773107ffcd4e2a5e804933f62201fc78ab2f9f6084610e89b1ba324a5d36",
+    "tools/dev/test_playerinfo_fields.py": "242e55c563a7014db8e6cb201ba31932198200b3baefe4fbe3358c95b9426c26",
+    "docs/evidence/android-playerinfo-fields.json": "aef4412142393777b1244e492c28f343f15ef30c89f6585a102434c47632f985",
+    "docs/evidence/android-coin-sample.json": "d46f94af25f9e0bd6df3265525824082558a6d8174d7084d27daf1bea59774a6"
+  },
+  "overall_complete": false,
+  "android_save_migration_verified": false,
+  "scoped_native_rton_review": {
+    "important_findings": 2,
+    "fixed": [
+      "noncanonical varint acceptance",
+      "invalid UTF-8 acceptance"
+    ],
+    "regression": "RED -> GREEN; full native/desktop suites green"
+  },
+  "playerinfo_fields": {
+    "registration_calls": 85,
+    "unique_static_candidates": 83,
+    "ambiguous_keys": [
+      "pbi",
+      "pli"
+    ],
+    "source": {
+      "library": "libPVZ2.so",
+      "binary_sha256": "3529dd6cdd3a3b92187cc8584c42903106f20083a43f6d6311713f43a4cff944",
+      "code_sha256": "f8cd5be108cb9747af66d3d7630d6d67941a49b76d7e8a009f2ba44a3c955035",
+      "image_base": "0x100000",
+      "rtti_rva": "0x27fae20",
+      "vtable_rva": "0x27fac88",
+      "getclass_rva": "0x1bee5ac",
+      "registrar_rva": "0x1bee64c",
+      "registration_rva": "0x1bf2560",
+      "class_bytes": 1368,
+      "ghidra_version": "12.1.4",
+      "craft_version": "0.6.0",
+      "craft_rtti_evidence": "ev_c80b7750928aeee885a11c78f41c842bb9f5fb0c8adc271c577a8813ce1d529a",
+      "observed_schema_backup_sha256": "fc210e834b68e33d6a237414c8c0b521a0efeec6a16c6cafc68b173d8414b3b1",
+      "semantic_mapping_verified": false
+    },
+    "migration_verified": false,
+    "report": "docs/evidence/android-playerinfo-fields.json"
+  },
+  "coin_sample": {
+    "report": "docs/evidence/android-coin-sample.json",
+    "changed_keys": [
+      "c"
+    ],
+    "semantic_status": "one tutorial pickup candidate; repeated samples and static reader/writer checks remain",
+    "migration_verified": false
+  }
+}

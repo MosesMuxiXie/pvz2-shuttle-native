@@ -1,0 +1,48 @@
+{
+ "baseline": "apk460-data4609-core46010",
+ "changed": {
+  "content/native/artifacts.json": "ce97af73cd7863a81aec3e3d93363f7b600f113a267d715844193d2c1b9d98c8",
+  "content/original/original_yard_1.json": "9b4cf10454a46d3b2d059933abf97e8b5c96e62dfc4a8a605016b5b2ba18c55d",
+  "native/CMakeLists.txt": "7bda6ae665c6cdda90f54abfbbe2b0bab35b70c7ab5d95a2daefbf2f0380e200",
+  "native/src/battle_screen.cpp": "9493ffd839d66330b7e75754b62ee86011d1c18db386bfb067dd7bc54b8ba952",
+  "native/src/canonical_sources.hpp": "2a2926a3996e55777ee4cffb248da1e31f0338b674460e9a3db3d14731dcbbe7",
+  "native/src/catalog.cpp": "55f008db6d0f00bac5ec4983a2b550457690f4877f0b95e4fcfc35dc0b5de2da",
+  "native/src/catalog.hpp": "ccc8c6a07d9932c7387579ea1964680c7d22fc8a59fae5b7a5512e4a0e9e09a2",
+  "native/src/main.cpp": "d161b4af1513745ddde636233ca10d59acd14713cb7dd945d51a7ea94145f2ca",
+  "native/src/replay.cpp": "6cce15d0f6d8c1964592d380d7e9f93fd9cf5f6093cbb0f4ff36d3cb355fa490",
+  "native/tests/original_sample_test.cpp": "dcbfeb01e66c8e16964a302212e91f92a4c5684fa0d80da20cb837e281d759d0",
+  "native/tests/original_settlement_test.cpp": "0015323bc540d45ea00f5f99bd305e92196c14c1900342d5e1feaab213af1519",
+  "tools/obb/artifacts.py": "67e53846c13d6f26558dbd574b935c501d33047c738dac9f68bdf678eb431739"
+ },
+ "checks": {
+  "cadence": "the same script settles identically under 60 Hz, 30 Hz and an alternating cadence",
+  "complete": true,
+  "core_suite": "33 of 33 tests passed in 92.87 s",
+  "desktop_suite": "43 of 43 tests passed in 128.16 s",
+  "original_sample": "level=original_yard_1 waves=3 tick=1200 events=6 corpus=1809",
+  "settlement": "a scripted win lands once under frontyard:900; a repeat and a read-only save change nothing"
+ },
+ "content": {
+  "entrypoints_sha256": "a6ead7354b3bae846c08c889456fa121ae465c297618b54f4f5022b12437c74b",
+  "inventory_sha256": "ce97af73cd7863a81aec3e3d93363f7b600f113a267d715844193d2c1b9d98c8",
+  "source_manifest_sha256": "65616e29735be6ead5db935d3bfbd158061419141b1943ebd3523f9aa34ba9a9",
+  "sun_droppers_sha256": "e82c7bcd0ae420c4b3c7c93961b7898bcd3b9cba8aaf42b5f519d5021bee36b8"
+ },
+ "input_snapshots": {
+  "content/native/entrypoints.json": "docs/evidence/snapshots/2026-11-18-original-sample/entries-entrypoints.json",
+  "content/native/source_manifest.json": "docs/evidence/snapshots/2026-11-18-original-sample/manifest-source_manifest.json",
+  "docs/evidence/obb/composite-shell.bin": "docs/evidence/snapshots/2026-11-18-original-sample/blob-composite-shell.bin",
+  "docs/evidence/obb/rton_decode.py": "docs/evidence/snapshots/2026-11-18-original-sample/decoder-rton_decode.py",
+  "docs/evidence/sun-dropper-sources.json": "docs/evidence/snapshots/2026-11-18-original-sample/ledger-sun-dropper-sources.json"
+ },
+ "inputs": {
+  "content/native/entrypoints.json": "a6ead7354b3bae846c08c889456fa121ae465c297618b54f4f5022b12437c74b",
+  "content/native/source_manifest.json": "65616e29735be6ead5db935d3bfbd158061419141b1943ebd3523f9aa34ba9a9",
+  "docs/evidence/obb/composite-shell.bin": "c8ed1270406c557353b0817731117cf466e39a01b02d3a4736049ecd7e8feec6",
+  "docs/evidence/obb/rton_decode.py": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a",
+  "docs/evidence/sun-dropper-sources.json": "e080a6b81cbb09fc45010f53f616b32a548d6666b5beaffbefaec87c8abecb90"
+ },
+ "reviewed_by": "round 18 batch 4 (original playable sample)",
+ "schema": 1,
+ "what": "the original sample level, its desktop frame and its settlement contract"
+}

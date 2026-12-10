@@ -1,8 +1,16 @@
 # PvZ 2: SHUTTLE — PC 移植版（非官方粉丝复刻）
 
+> **第十六轮：工具/测试修复及原版表名证据已核验。** [报告](docs/audits/2026-11-17-windows-verification-16.md)、[计划](docs/superpowers/plans/2026-11-17-windows-validation-followup-16.md)。本轮OBB158/dev49、核心定向8/桌面定向3通过；仅重编译启动测试，产品/数据未变，30/39及包编译保留第十五轮。egypt5→egypt_6表名归属新增证据，5556当前离线；剩余来源合同/完整原版和实际Windows安装仍未验。
+
+> **2026-11-17当前验证：** [第十二轮报告](docs/audits/2026-11-17-windows-verification-12.md)、[当前计划](docs/superpowers/plans/2026-11-17-windows-validation-followup-12.md)；核心29/29、桌面38/38、OBB115/115、开发工具46/46通过。data460.9不变，ZIP普通路径/双文件ID/激活路径子项已过，可信锚和剩余路径边界及原版整关仍open。
+
+> **当前已切换data460.9基线：** [切换记录](docs/audits/2026-11-16-data4609-baseline-switch.md)、[当前计划](docs/superpowers/plans/2026-11-16-windows-validation-followup-4609.md)。29/29、38/38、最终OBB110/110、dev34/34通过，新ZIP/Setup已编译；原版compared0和真实安装验收仍open，旧460.1保留历史。
+
+> **2026-11-16第十一轮Windows进度：** 29/29、38/38、OBB105/105、dev默认28/28通过；编码/stage已测边界、full基本合同和显式scope子项关闭。ZIP输出/逐ID定位/完整源边与原版compared0仍开放；设备在线但460.9与旧基线不同。见[新报告](docs/audits/2026-11-16-windows-verification-11.md)、[当前计划](docs/superpowers/plans/2026-11-16-windows-validation-followup-11.md)。
+
 > **这不是《植物大战僵尸 2》官方产品，也不是 SHUTTLE 模组的官方 PC 版。**
 > 本项目是社区爱好者以 SHUTTLE v26.10.1 的公开数据、素材与界面为参照，用 Python + pygame 重写的
-> Windows / macOS 单机复刻版，仅用于学习、研究与个人游玩。
+> Windows单机历史复刻版，仅用于学习、研究与个人游玩。
 
 ## 为什么是“复刻”而不是“直接移植”
 
@@ -33,7 +41,7 @@
 - **6×10 动态战场**、**矿车关卡**、夜晚草坪、真实 DragonBones 动画；
 - **电影感世界地图轮播**（26 世界、钥匙解锁、详情分页）；
 - **音频**：21 首 SHUTTLE OBB 还原曲目 + 19 首 Fandom 曲目 + 音效；
-- 存档、设置（高视角/高画质/速度/音乐/音效）、Windows/macOS 打包。
+- 存档、设置（高视角/高画质/速度/音乐/音效）、历史Windows打包。
 
 ## 下载
 
@@ -43,10 +51,7 @@
 | --- | --- | --- |
 | `PvZ2SHUTTLE-Setup-26.10.1.exe` | Windows 10/11 x64 | Inno Setup 安装程序，按用户安装 |
 | `PvZ2SHUTTLE-26.10.1-Windows-portable.zip` | Windows 10/11 x64 | 免安装，解压运行 `PvZ2SHUTTLE.exe` |
-| `PvZ2SHUTTLE-26.10.1-macOS-universal.zip` | macOS 11+（Intel / Apple Silicon） | 内含 `Install PvZ2SHUTTLE.command` 安装脚本，首次右键打开 |
 
-macOS 包为 Windows 交叉组装的通用 `.app`，**未签名、未公证**，首次运行需右键 → 打开；
-或在终端执行 `xattr -dr com.apple.quarantine PvZ2SHUTTLE.app`。
 
 ## 从源码运行
 
@@ -67,7 +72,6 @@ tools/           内容生成、素材烘焙、校验与打包脚本
 tools/obb/       OBB(1BSR/RSG) 解包、RTON 解码、音频提取流水线
 tests/           引擎 / 界面 / 世界地图 / 商店花园测试
 installer/       Inno Setup 安装脚本（Windows）
-packaging/macos/ macOS universal .app 组装脚本
 docs/            来源、构建、法律说明
 ```
 

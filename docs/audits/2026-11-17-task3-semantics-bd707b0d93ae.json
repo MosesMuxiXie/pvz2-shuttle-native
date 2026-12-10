@@ -1,0 +1,31 @@
+{
+ "schema": 1,
+ "baseline": "apk460-data4609-core46010",
+ "what": "round 15 batch A: wrapper transitive semantics, input schema, report identity, append-only history",
+ "content": {
+  "inventory_sha256": "a0430f5503130e6048ad15ca0a1b9c9c302b80d883bf920188bad1e82a1dc2e3",
+  "source_manifest_sha256": "65616e29735be6ead5db935d3bfbd158061419141b1943ebd3523f9aa34ba9a9",
+  "sun_droppers_sha256": "e82c7bcd0ae420c4b3c7c93961b7898bcd3b9cba8aaf42b5f519d5021bee36b8",
+  "entrypoints_sha256": "a6ead7354b3bae846c08c889456fa121ae465c297618b54f4f5022b12437c74b"
+ },
+ "inputs": {
+  "docs/evidence/obb/composite-shell.bin": "c8ed1270406c557353b0817731117cf466e39a01b02d3a4736049ecd7e8feec6",
+  "docs/evidence/obb/rton_decode.py": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a",
+  "content/native/entrypoints.json": "a6ead7354b3bae846c08c889456fa121ae465c297618b54f4f5022b12437c74b",
+  "content/native/source_manifest.json": "65616e29735be6ead5db935d3bfbd158061419141b1943ebd3523f9aa34ba9a9",
+  "docs/evidence/sun-dropper-sources.json": "e080a6b81cbb09fc45010f53f616b32a548d6666b5beaffbefaec87c8abecb90"
+ },
+ "changed": {
+  "tools/obb/sun_droppers.py": "c9ee088089b65f81d3e999d76e2cf37ee090939c4ce402655bad6d1b97e59c9a",
+  "tools/obb/source_validation.py": "147a0d3d6baabb0369ba1f8b1ac8e765b717bc1866c5b8715a8c4600eb9a1c6f",
+  "tools/obb/test_sun_droppers.py": "4b46086eb6fa7b6b48642e19efe49a611554ac329f1ec620667079cb45535dd0",
+  "tools/obb/test_source_validation.py": "7594638b48350c1b1c2f2411acdb7f9ec847396c41868f2bc208bf7097fc7cd7",
+  "tools/obb/content_version.py": "92010db6a9ad4bd812680ce8d18463f194c7e2a23ae06d350aacb9d11ff5ab7e",
+  "tools/obb/test_content_version.py": "949b44051f448b896d544b64e594ae10ceaaf21f39015bf80a67f03b7c1c1454"
+ },
+ "checks": {
+  "complete": true
+ },
+ "reviewed_by": "round 15 batch A (Task 3)",
+ "recorded_utc": "2026-11-17T09:51:30Z"
+}

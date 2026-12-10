@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "applies_to": "docs/handoff/scope-backlog.json",
+  "base_snapshot_sha256": "42377a58daf7d2e299eb6ee49f37dad5fc4b7a3f44a06d3d2d7a197b1bc9062b",
+  "master_work_packages": 81,
+  "active_work_packages": 80,
+  "counts_unchanged": {
+    "work_packages": 81,
+    "module_tags": 115,
+    "worlds": 26,
+    "legacy_levels": 1809,
+    "actor_identities": 1743,
+    "legacy_plants": 147,
+    "legacy_zombies": 55,
+    "ui_flows": 24,
+    "network_services": 9
+  },
+  "platform_scope": {
+    "active_platforms": [
+      "Windows 10 x64",
+      "Windows 11 x64"
+    ],
+    "deferred_platforms": [
+      "macOS"
+    ],
+    "deferred_by": "explicit_user_instruction_2026-11-15",
+    "deferred_is_current_blocker": false,
+    "historical_code_and_evidence_retained": true
+  },
+  "active_reference_id": "apk460-data4609-core46010",
+  "audit_id": "20261117T005943Z-verification12-data4609-windows",
+  "requires_overlays": [
+    "docs/handoff/scope-updates-2026-11-12-late.json",
+    "docs/handoff/scope-updates-2026-11-13.json",
+    "docs/handoff/scope-updates-2026-11-13-2.json",
+    "docs/handoff/scope-updates-2026-11-13-3.json",
+    "docs/handoff/scope-updates-2026-11-13-4.json",
+    "docs/handoff/scope-updates-2026-11-13-5.json",
+    "docs/handoff/scope-updates-2026-11-13-6.json",
+    "docs/handoff/scope-updates-2026-11-13-7.json",
+    "docs/handoff/scope-updates-2026-11-15-windows.json",
+    "docs/handoff/scope-updates-2026-11-16-windows.json",
+    "docs/handoff/scope-updates-2026-11-16-windows-10.json",
+    "docs/handoff/scope-updates-2026-11-16-windows-11.json",
+    "docs/handoff/scope-updates-2026-11-16-data4609.json"
+  ],
+  "source": "docs/audits/2026-11-17-windows-verification-12.json",
+  "current_level_aggregate": {
+    "compared": 0,
+    "initializable": 1797,
+    "mechanism": 0,
+    "parsed": 1809
+  },
+  "current_blockers": {
+    "boss": 2,
+    "railcart-layout": 5,
+    "vasebreaker": 5
+  },
+  "current_content_sha256": {
+    "inventory_sha256": "778c9d51c2e132243d73057aed5a936c144e55f12c06973a7cb3a99393ef1a49",
+    "source_manifest_sha256": "6334e320073cc40b91e4de6186d0a0e222cd6366e63ef28e1ff611589eb53849",
+    "sun_droppers_sha256": "b2ad2bcb5fe9983a41f39ca557c3478210cbdac9c3c446509067c9856f9db5f4",
+    "entrypoints_sha256": "a6ead7354b3bae846c08c889456fa121ae465c297618b54f4f5022b12437c74b"
+  },
+  "updates": {
+    "work_packages": [
+      {
+        "id": "P00.1",
+        "prerequisite_text": "无",
+        "work": "读根接手入口、状态JSON；保存git状态、差异、关键未跟踪源文件/数据清单。核对同机文件与远端HEAD。按职责梳理当前未提交扩展，不整体覆盖或stage原始取证文件；区分原始460.9基线身份、选择时内容快照与当前派生内容版本",
+        "acceptance": "输出本次接管manifest：HEAD、branch、dirty项、必须私传材料；跨机缺少文件要列出准确路径和重建命令；当前内容摘要/验证报告不能沿用已变化的选择时字段",
+        "status": "windows_followup_v12",
+        "latest_audit": "20261117T005943Z-verification12-data4609-windows"
+      },
+      {
+        "id": "P03.3",
+        "prerequisite_text": "所选入口03.1切片、01.1",
+        "work": "逐ID-entry locator比较已拒原入口不动的双文件ID互换；补独立可信entry字节锚，三文件协调互换仍complete=true",
+        "acceptance": "原入口不动的拒绝回归保留；同时改entries/manifest/ledger也必须拒绝，不混淆离线证明与固定C++运行时锚",
+        "status": "windows_followup_v12",
+        "latest_audit": "20261117T005943Z-verification12-data4609-windows"
+      },
+      {
+        "id": "P03.4",
+        "prerequisite_text": "03.1、03.3",
+        "work": "保留full基本合同/目录范围核验；补可信入口预期SHA、派生内容版本自检和输入I/O格式错误报告",
+        "acceptance": "当前1809正例过；缺参数full拒、partial不授完整资格；不存在OBB须结构化失败，错误/陈旧元数据不能重签",
+        "status": "windows_followup_v12",
+        "latest_audit": "20261117T005943Z-verification12-data4609-windows"
+      },
+      {
+        "id": "P03.5",
+        "prerequisite_text": "03.1、03.3",
+        "work": "完整owner/source/targets和通向答案的中间边已使direct/wrapped摘要不同；未知不同alias的排除和入口状态聚合仍open",
+        "acceptance": "保留路径/重复owner/跨文档/环回归；无类型或可达性排除证据不得把未知Modules视为无关，不重复实现已过路径修复",
+        "status": "windows_followup_v12",
+        "latest_audit": "20261117T005943Z-verification12-data4609-windows"
+      },
+      {
+        "id": "P14.1",
+        "prerequisite_text": "P11默认入口、P13候选；开发staging可提前Task7",
+        "work": "ZIP普通危险路径已前置拒绝且LiteralPath压缩通过；补链接目录下缺失parent和Zip为stage/build祖先的拒绝",
+        "acceptance": "两shell只运行验证函数，不能实删危险目标；所有既存前缀都须查reparse、路径双向隔离，新开发包不等于真实安装验收",
+        "status": "windows_followup_v12",
+        "latest_audit": "20261117T005943Z-verification12-data4609-windows"
+      }
+    ]
+  }
+}

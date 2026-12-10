@@ -28,6 +28,34 @@ jobs:
           -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
           '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64'
           -DPVZ_ENABLE_DESKTOP=ON -DBUILD_TESTING=OFF
+      - name: Configure test build (compile only)
+        run: >-
+          cmake -S native -B build/macos-tests
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64'
+          -DPVZ_ENABLE_DESKTOP=OFF -DBUILD_TESTING=ON
+      # Build every default target of this configuration, not a hand-kept list: a new
+      # test that somebody forgets to list here must still fail the macOS build.
+      - name: Compile test configuration (no CTest, no app launch)
+        run: |
+          cmake --build build/macos-tests --config Release --parallel 3
+      - name: Record build metadata
+        shell: bash
+        run: |
+          mkdir -p build/macos-metadata
+          {
+            echo "head_sha=${GITHUB_SHA}"
+            echo "run_id=${GITHUB_RUN_ID}"
+            echo "run_attempt=${GITHUB_RUN_ATTEMPT}"
+            echo "macos_runner=${ImageOS}"
+            echo "deployment_target=11.0"
+            echo "architectures=arm64;x86_64"
+            xcodebuild -version || true
+            clang++ --version || true
+            find build/macos-tests -maxdepth 2 -type f -perm -111 -name '*_test' -print | sort
+          } > build/macos-metadata/build-metadata.txt
+          cat build/macos-metadata/build-metadata.txt
       - name: Build and package
         run: |
           cmake --build build/macos --config Release --parallel 3
@@ -60,4 +88,5 @@ jobs:
           path: |
             build/macos/*.dmg
             build/macos/*.dmg.sha256
+            build/macos-metadata/build-metadata.txt
           if-no-files-found: error

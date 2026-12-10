@@ -1,0 +1,905 @@
+{
+  "schema_version": 1,
+  "audit_id": "20261112T145800Z",
+  "applies_to": "docs/handoff/scope-backlog.json",
+  "base_snapshot_sha256": "42377a58daf7d2e299eb6ee49f37dad5fc4b7a3f44a06d3d2d7a197b1bc9062b",
+  "created_utc": "2026-11-12T15:30:12.594114+00:00",
+  "source": "docs/audits/2026-11-12-native-fresh-audit.json",
+  "master_work_packages": 81,
+  "counts_unchanged": {
+    "work_packages": 81,
+    "module_tags": 115,
+    "worlds": 26,
+    "legacy_levels": 1809,
+    "actor_identities": 1743,
+    "legacy_plants": 147,
+    "legacy_zombies": 55,
+    "ui_flows": 24,
+    "network_services": 9
+  },
+  "current_level_aggregate": {
+    "compared": 0,
+    "initializable": 1797,
+    "mechanism": 0,
+    "parsed": 1809
+  },
+  "current_blockers": {
+    "boss": 2,
+    "railcart-layout": 5,
+    "vasebreaker": 5
+  },
+  "updates": {
+    "work_packages": [
+      {
+        "id": "P02.1",
+        "status": "root_cause_open_with_new_diagnostics",
+        "audit_findings": [
+          "A04"
+        ]
+      },
+      {
+        "id": "P02.3",
+        "status": "new_horizontal_collision_regression",
+        "audit_findings": [
+          "A03"
+        ]
+      },
+      {
+        "id": "P03.1",
+        "status": "scope_audit_only_no_new_resolution",
+        "audit_findings": [
+          "A02"
+        ]
+      },
+      {
+        "id": "P03.3",
+        "prerequisite_text": "所选入口03.1切片、01.1",
+        "work": "`level_index.py`、`level_packages.py`、`entrypoints.py`、`content/levels/*.json`；已有`content/native/entrypoints.json`与静态连接用例。先补晚审Task2来源矛盾拒绝，再贯通APK启动/世界/章节/活动/小游戏→完整原包key→桌面ID，核查163条obb-synth",
+        "acceptance": "静态连接表不当APK实际入口证明；显示标题/编号/注释不当ID，特别核实Day5与首关。所有合成规则有原始替代或有证据的非发布分类，完整来源链通过真实加载负例",
+        "status": "static_join_partial_source_guard_reopened",
+        "audit_findings": [
+          "A01"
+        ]
+      },
+      {
+        "id": "P03.4",
+        "prerequisite_text": "所选模块03.1切片",
+        "work": "修`generate_boss_configs.py`、`generate_vase_layouts.py`，复核rail_layouts/wave_layouts。恢复零权重/零等待、原始计数、未消费动作、完整列/行与空列表",
+        "acceptance": "晚审初始化阻塞Boss2、vase5、rail5；原8个轨道项的语义不因忽略/合并而关闭。先修波次首项/错scope/扫描激活，超网格布局先验证棋盘语义，重复生成字节一致且字段可追溯",
+        "status": "wave_and_rail_projection_contract_open",
+        "audit_findings": [
+          "A02"
+        ]
+      },
+      {
+        "id": "P03.5",
+        "prerequisite_text": "所选模块03.1–03.4切片；全量在P13",
+        "work": "`catalog.*`、`main.cpp`、`module_contracts.py`；已有capabilities表、module_contracts测试和`--audit-level`。按晚审Task2/4补完整来源交叉绑定、辅助tag和真实处理器/字段消费合同，必要时拆出`module_contracts.*`",
+        "acceptance": "缺来源/合同/未解析引用/未实现字段不得mechanism=true；已预填tag不能跳过验证，伪handler字符串不能升级能力。逐关聚合等于全局；5个implemented声明不当同版验收",
+        "status": "capabilities_and_cli_partial_trust_gate_reopened",
+        "audit_findings": [
+          "A01",
+          "A06"
+        ]
+      },
+      {
+        "id": "P05.1",
+        "prerequisite_text": "所选入口P03.3切片、P01",
+        "work": "取得可重复的真实首关档与进入路径，同时保留已观察Day5的单独身份；写`native/tests/reference/<sample-id>/`测试描述和证据索引，不等待其余1808关入口全部闭合",
+        "acceptance": "关卡卡组/预摆/墓碑/波次与原包入口一致；不把现有`frontyard_1`JSON的假设当参考，也不为采样清除用户原档"
+      },
+      {
+        "id": "P05.2",
+        "prerequisite_text": "P02相关边界、所选演员P03.2切片",
+        "work": "校准向日葵、豌豆、坚果、土豆雷普通能力，本体/护甲、判定几何、冷却、弹速/出货、产出/掉落、种植/铲除；先修晚审Boss身后命中，不等待1743身份全闭合",
+        "acceptance": "固定输入验证普通/受击/死亡/控制/目标消失；动态自定义LittleSunflower覆盖基础默认时以当前核心取证为准"
+      },
+      {
+        "id": "P05.4",
+        "prerequisite_text": "所选模块P03.5切片、05.2、晚审波次修复",
+        "work": "核对样板波次计时/提前阈值/旗帜警告、天空阳光随机、掉落、推车、费用与目标条件；事件轨迹记录真实单位，不等待115标签全实现",
+        "acceptance": "原版同条件出怪/伤害/资源收支/输赢顺序一致；随机项按P01合同而不是固定一个猜测随机序列"
+      },
+      {
+        "id": "P10.3",
+        "status": "format_verified_semantics_open_memory_budget_needed",
+        "audit_findings": [
+          "A05"
+        ]
+      },
+      {
+        "id": "P14.3",
+        "prerequisite_text": "P13、P04/P10；测试编译门槛提前到晚审Task1",
+        "work": "扩`.github/workflows/macos-dmg.yml`：增加BUILD_TESTING=ON仅构建测试目标的配置，不运行CTest/应用；同一提交arm64+x86_64、最低11.0、所有库Mach-O/依赖/rpath、Info.plist、资源、Applications链接、hdiutil verify/挂载复制",
+        "acceptance": "Mac免启动不豁免测试源码可编译。当前开发包BUILD_TESTING=OFF掩盖的guard问题需新AppleClang运行ID证明修复；正式分发按批准设计签名/公证/Gatekeeper静态验证，无凭据仅开发包",
+        "status": "test_compile_gate_required_no_application_launch",
+        "audit_findings": [
+          "A04"
+        ]
+      }
+    ],
+    "module_backlog": [
+      {
+        "id": "MOD/apply_zombie_conditions_challenge_props",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/beghouled_arcade",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/beghouled_intro",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/beghouled_preset",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/beghouled_seed_bank",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/beghouled_zombie_spawner",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/big_trouble_little_zombie_minigame",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/bonus_challenge",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/boosterama",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/boss_icon",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/bowling_minigame",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/branch_battle_seed_bank",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/camel_minigame",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/cannon_minigame",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/capitalist",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/chinese_garden_bridge",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/column_minigame",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/conveyor_seed_bank",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/cowboy_minigame",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/crazy_olaf_test",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/danger_room",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/danger_room_level_intro",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/death_explosion_mini_game",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/destroy_grid_items_challenge_props",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/disable_fusion_level",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/disable_skip_level",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/egypt_stage",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/eighties_stage",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/element_reaction",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/general_zombie",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/glacier",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/gravestone",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/happiness_syntax_wave_action_props",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/heian_wind",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/initial_grid_item",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/initial_plant",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/initial_zombie",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/intro_cinema",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/invisighoul_minigame",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/jam_zombies",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/joust_game",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/joust_point_of_loss",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/last_stand_minigame",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/lawn_mower",
+        "current_contract_status_declared": "implemented",
+        "current_handler_declared": "Battle::updateMowers",
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/level_difficulty_scaling",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/level_escalation",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/level_mutator_max_sun_props",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/level_of_the_day",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/level_of_the_day_intro",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/level_scoring",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/level_song_override",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/loot_override",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/magnifying_grass_tutorial_intro",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/mausoleum_tunnel",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/minigame_whack_a_zombie",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/mold_colony_challenge_props",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/ocean_filter",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/p_v_z1_passage",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/padded_room",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/perk_handler",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/pickup_collectable_tutorial",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/pirate_cannon_tutorial",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/pirate_plank",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/plant_cooldown_modifier",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/plantfood_purchase_tutorial_intro",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/plantfood_tutorial_intro",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/power_tile",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/power_tile_intro",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/protect_the_plant",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/railcart",
+        "current_contract_status_declared": "partial",
+        "current_handler_declared": "Battle::updateMinecarts",
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/raining_seeds",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/random_bridge",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/security_gourd",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/seed_bank",
+        "current_contract_status_declared": "implemented",
+        "current_handler_declared": "Battle::makeCard/plant",
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/seeing_stars",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/simple_zombie_spawner",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/six_lane",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/spawn_gravestone_zombies_on_flag_waves",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/spawn_zombies_from_grid_item_spawner_props",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/sprout_override",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/sprout_planting_minigame",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/standard_level_intro",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/star_challenge",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/star_challenge_beat_the_level_props",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/star_challenge_kill_zombies_in_time_props",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/star_challenge_level_timer",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/star_challenge_save_mowers_props",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/star_challenge_simultaneous_plants_props",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/star_challenge_zombie_distance_props",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/sun_bomb",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/sun_dropper",
+        "current_contract_status_declared": "implemented",
+        "current_handler_declared": "Battle::step (sky sun)",
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/symmetry_bond",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/tide",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/tutorial_level1",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/tutorial_level2",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/tutorial_level4",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/tutorial_level_mines",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/tutorial_peashooter_death",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/unrestricted_fusion_level",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/vase_breaker_arcade",
+        "current_contract_status_declared": "partial",
+        "current_handler_declared": "Battle (vasebreaker mode)",
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/vase_breaker_endless",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/vase_breaker_preset",
+        "current_contract_status_declared": "partial",
+        "current_handler_declared": "Battle::breakVase",
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/wave_distributor",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/wave_duplicator",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/wave_manager",
+        "current_contract_status_declared": "data_only",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/zombie_death_seed_drop",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/zombie_modifier",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/zombie_potion",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/zombie_resistances",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/zombies_ate_your_brains",
+        "current_contract_status_declared": "implemented",
+        "current_handler_declared": "Battle::updateZombies/finish",
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/zombies_dead_win_con",
+        "current_contract_status_declared": "implemented",
+        "current_handler_declared": "Battle::step (objective gate)",
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/zomboss_battle",
+        "current_contract_status_declared": "partial",
+        "current_handler_declared": "Battle::updateBoss/summonBossZombies",
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/zomboss_battle_intro",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/zomboss_rift_battle",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "MOD/zomboss_rift_point_of_loss",
+        "current_contract_status_declared": "unimplemented",
+        "current_handler_declared": null,
+        "reference_status": "not_accepted"
+      }
+    ],
+    "level_backlog": [
+      {
+        "id": "LVL/carnival_79",
+        "rail_projection_blockers": [
+          "cart at (5,4) has no containing rail",
+          "cart at (3,4) has no containing rail",
+          "cart at (6,0) has no containing rail"
+        ],
+        "rail_projection_ignored": [],
+        "rail_projection_approximate": [],
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "LVL/future_60",
+        "rail_projection_blockers": [
+          "cart at (4,1) has no containing rail",
+          "cart at (4,3) has no containing rail"
+        ],
+        "rail_projection_ignored": [],
+        "rail_projection_approximate": [],
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "LVL/lostcity_48",
+        "rail_projection_blockers": [
+          "cart at (0,4) has no containing rail",
+          "cart at (0,0) has no containing rail"
+        ],
+        "rail_projection_ignored": [],
+        "rail_projection_approximate": [],
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "LVL/lunarrainbowmarket_34",
+        "rail_projection_blockers": [],
+        "rail_projection_ignored": [],
+        "rail_projection_approximate": [],
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "LVL/memorytour_4",
+        "rail_projection_blockers": [
+          "cart at (2,2) has no containing rail"
+        ],
+        "rail_projection_ignored": [
+          "/modules/0/objdata/Rails/1/RowEnd: unsupported coordinate 5"
+        ],
+        "rail_projection_approximate": [],
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "LVL/pirate_31",
+        "rail_projection_blockers": [],
+        "rail_projection_ignored": [
+          "/modules/0/objdata/Rails/7/Column: unsupported coordinate 9"
+        ],
+        "rail_projection_approximate": [],
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "LVL/pirate_59",
+        "rail_projection_blockers": [
+          "cart at (0,1) has no containing rail",
+          "cart at (0,3) has no containing rail"
+        ],
+        "rail_projection_ignored": [],
+        "rail_projection_approximate": [],
+        "reference_status": "not_accepted"
+      },
+      {
+        "id": "LVL/renai_21",
+        "rail_projection_blockers": [],
+        "rail_projection_ignored": [],
+        "rail_projection_approximate": [
+          "6 RailcartProperties modules merged by module index"
+        ],
+        "reference_status": "not_accepted"
+      }
+    ]
+  },
+  "first_execution_plan": "docs/superpowers/plans/2026-11-12-post-handoff-audit-plan.md",
+  "first_tasks": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "status_rule": "Apply by stable id, retain base snapshot; no task accepted by this documentation update",
+  "overall_complete": false
+}

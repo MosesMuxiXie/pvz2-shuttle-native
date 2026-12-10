@@ -1,0 +1,726 @@
+{
+  "audit_id": "20261112T145800Z",
+  "client_date": "2026-11-12",
+  "captured_utc": "2026-11-12T15:30:12.361973+00:00",
+  "head": "abcca37fde3fd06b01856779d43c65dc0885280c",
+  "branch": "feature/native-client",
+  "working_tree_counts_at_intake": {
+    " M": 19,
+    "??": 183
+  },
+  "previous_audit_fingerprint_changes": [
+    {
+      "path": "native/src/catalog.cpp",
+      "previous": "1e38e7ebabbdeb7d280e8617bd14b57756506eed775111e560395234e71ae850",
+      "current": "bbcdcf9d8a731f413f6ac3d1af6a684fe652a012e9f7a0f85cba06f141610e49"
+    },
+    {
+      "path": "native/src/save.cpp",
+      "previous": "87f7ceebcaf954ce54a0c187a45ea8c3704bdf4417c578867bcbcbdc647e75b1",
+      "current": "c7222f108841762fd123a1e526c9382d11bbc25631b370db6938364e995d7473"
+    },
+    {
+      "path": "native/CMakeLists.txt",
+      "previous": "70d92612f173dd6b74dcdfb1b92105ad5dd669154e17fe3c1fe91df9f054cc72",
+      "current": "156a3dcb510db4cba152c6694cb2c47531eb6d68f5cc3342268e97ab387c90af"
+    },
+    {
+      "path": "tools/obb/rail_layouts.py",
+      "previous": "aa874bde42da6166b21bb6723d1c57f1489db5378401049d77f60d4efc0d0590",
+      "current": "a935083add497eb9a2358ab7d210c74b32efdd47537e2d2f469b9b65fdd29229"
+    },
+    {
+      "path": "content/native/railcarts.json",
+      "previous": "475ebc81c78a964c16fd738acd8da16a959b91d7f1617f839f262527550eb102",
+      "current": "a74dc122f324e084f324a77ae51c351cc103a263f73a2d75945e70325c0ec7da"
+    },
+    {
+      "path": "native/src/main.cpp",
+      "previous": "f025a96b7406dd2ced4109fe67a41cfc6b766f681a19b8c63ab763b2bf9fc474",
+      "current": "ecea9fe6cfde8375b36352b63ee519f3d0fb0d02c678c91922a47915aa6c0501"
+    }
+  ],
+  "audit_directory": "build/audit/20261112T145800Z",
+  "implementation_changes_by_this_audit": false,
+  "tests": {
+    "native": {
+      "passed": 23,
+      "total": 23,
+      "log": "build/audit/20261112T145800Z/native-ctest.log",
+      "fresh_build": true,
+      "configure_log": "build/audit/20261112T145800Z/native-configure.log",
+      "build_log": "build/audit/20261112T145800Z/native-build.log"
+    },
+    "desktop": {
+      "passed": 30,
+      "total": 30,
+      "log": "build/audit/20261112T145800Z/desktop-ctest.log",
+      "fresh_build": true,
+      "configure_log": "build/audit/20261112T145800Z/desktop-configure.log",
+      "build_log": "build/audit/20261112T145800Z/desktop-build.log"
+    },
+    "obb_unittest": 46,
+    "dev_unittest": 12,
+    "rton_minimal_cases": 6,
+    "python_independent": {
+      "decoder": "docs\\evidence\\obb\\rton_decode.py",
+      "decoder_sha256": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a",
+      "independent_sha256": "441fc8beeebfb14d4bc1dbc2c78475a2bd886241c7f860f41caab2cf04d6c62c",
+      "blob": "docs\\evidence\\obb\\composite-shell.bin",
+      "blob_sha256": "1811fffebf2a2d894cb55801e63228429c844eab1a0c02e5ebeff66e31dc1140",
+      "documents": 2116,
+      "decoded": 2116,
+      "mismatched": 0,
+      "differences": {},
+      "first_mismatched": [],
+      "examples": {}
+    },
+    "cpp_independent": {
+      "documents": 2116,
+      "differences": {},
+      "decoder_sha256": "23ad6275e0bdafbcd046a88e03b5c9f38a7cdc8e5316248ed2c8cca54b56da9f",
+      "blob_sha256": "1811fffebf2a2d894cb55801e63228429c844eab1a0c02e5ebeff66e31dc1140"
+    },
+    "private_save_format_checks": [
+      {
+        "sample": "20261112-existing-profile",
+        "bytes": 1088,
+        "sha256": "fc210e834b68e33d6a237414c8c0b521a0efeec6a16c6cafc68b173d8414b3b1",
+        "format_summary": {
+          "file_bytes": 1088,
+          "migration_verified": false,
+          "object_classes": [
+            "PlayerInfo"
+          ],
+          "payload_bytes": 1088,
+          "player_info_objects": 1,
+          "rton_version": 1
+        },
+        "independent_differences": {},
+        "original_unchanged": true
+      },
+      {
+        "sample": "20261112-coin-before",
+        "bytes": 1099,
+        "sha256": "028bce989281e8c596390caa4913426d09b7926f2a61507803e5234683330069",
+        "format_summary": {
+          "file_bytes": 1099,
+          "migration_verified": false,
+          "object_classes": [
+            "PlayerInfo"
+          ],
+          "payload_bytes": 1099,
+          "player_info_objects": 1,
+          "rton_version": 1
+        },
+        "independent_differences": {},
+        "original_unchanged": true
+      },
+      {
+        "sample": "20261112-coin-after-live",
+        "bytes": 1100,
+        "sha256": "2f8a9af849f8b124df3a34fe3ed0f47ca0ddc0d9a6c25b4fb163f0bdbdec0502",
+        "format_summary": {
+          "file_bytes": 1100,
+          "migration_verified": false,
+          "object_classes": [
+            "PlayerInfo"
+          ],
+          "payload_bytes": 1100,
+          "player_info_objects": 1,
+          "rton_version": 1
+        },
+        "independent_differences": {},
+        "original_unchanged": true
+      }
+    ]
+  },
+  "states": {
+    "compared": 0,
+    "initializable": 1797,
+    "mechanism": 0,
+    "parsed": 1809
+  },
+  "blockers": {
+    "boss": 2,
+    "railcart-layout": 5,
+    "vasebreaker": 5
+  },
+  "module_contracts_declared": {
+    "levels": 1809,
+    "tags": 115,
+    "by_status": {
+      "implemented": 5,
+      "partial": 4,
+      "data_only": 1,
+      "unimplemented": 105
+    },
+    "levels_by_worst_module": {
+      "implemented": 0,
+      "partial": 22,
+      "data_only": 13,
+      "unimplemented": 1770,
+      "no_modules": 4
+    }
+  },
+  "entrypoints_summary": {
+    "levels": 1809,
+    "releases": {
+      "obb": 1646,
+      "obb-synth": 163
+    },
+    "synthetic": 163,
+    "synthetic_by_world": {
+      "frontyard": 15,
+      "egypt": 14,
+      "future": 14,
+      "cowboy": 10,
+      "lunarrainbowmarket": 10,
+      "modern": 10,
+      "dark": 9,
+      "lostcity": 8,
+      "pirate": 8,
+      "beach": 7,
+      "carnival": 6,
+      "eighties": 6,
+      "iceage": 6,
+      "chinesegarden": 5,
+      "kongfu": 5,
+      "dino": 4,
+      "heian": 4,
+      "mausoleum": 4,
+      "renai": 4,
+      "losantosvice": 3,
+      "sky": 3,
+      "fairy": 2,
+      "muji": 2,
+      "plantagenet": 2,
+      "steam": 2
+    },
+    "without_aligned_slot": 0,
+    "without_declared_modules": 4,
+    "house_entries": 50,
+    "documents": 1809,
+    "archive_paths": 1809
+  },
+  "wave_plan_summary": {
+    "levels": 1809,
+    "planned": 1713,
+    "no_wave_manager": 96,
+    "unresolved_actions": 135,
+    "unhandled_actions": 8140,
+    "zombie_types": 781,
+    "zombie_types_known": 19,
+    "blob_sha256": "1811fffebf2a2d894cb55801e63228429c844eab1a0c02e5ebeff66e31dc1140",
+    "decoder_sha256": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a"
+  },
+  "wave_discrepancies": {
+    "coverage_discrepancies": [
+      {
+        "id": "beach_95",
+        "issue": "declared/reachable manager not present in local scan",
+        "document": 340
+      },
+      {
+        "id": "chinesegarden_72",
+        "issue": "declared/reachable manager not present in local scan",
+        "document": 418
+      },
+      {
+        "id": "cowboy_41",
+        "issue": "declared/reachable manager not present in local scan",
+        "document": 435
+      },
+      {
+        "id": "cowboy_42",
+        "issue": "declared/reachable manager not present in local scan",
+        "document": 466
+      },
+      {
+        "id": "dino_36",
+        "issue": "WaveManager scanned although not in declared/reachable modules",
+        "document": 780
+      },
+      {
+        "id": "dino_63",
+        "issue": "declared/reachable manager not present in local scan",
+        "document": 606
+      },
+      {
+        "id": "egypt_81",
+        "issue": "declared/reachable manager not present in local scan",
+        "document": 622
+      },
+      {
+        "id": "eighties_72",
+        "issue": "declared/reachable manager not present in local scan",
+        "document": 649
+      },
+      {
+        "id": "frontyard_164",
+        "issue": "WaveManager scanned although not in declared/reachable modules",
+        "document": 1152
+      },
+      {
+        "id": "future_71",
+        "issue": "declared/reachable manager not present in local scan",
+        "document": 1295
+      },
+      {
+        "id": "iceage_72",
+        "issue": "declared/reachable manager not present in local scan",
+        "document": 1368
+      },
+      {
+        "id": "losantosvice_24",
+        "issue": "declared/reachable manager not present in local scan",
+        "document": 1100
+      },
+      {
+        "id": "lostcity_66",
+        "issue": "WaveManager scanned although not in declared/reachable modules",
+        "document": 690
+      },
+      {
+        "id": "lostcity_69",
+        "issue": "declared/reachable manager not present in local scan",
+        "document": 1450
+      },
+      {
+        "id": "lunarrainbowmarket_126",
+        "issue": "declared/reachable manager not present in local scan",
+        "document": 1787
+      },
+      {
+        "id": "modern_113",
+        "issue": "WaveManager scanned although not in declared/reachable modules",
+        "document": 1743
+      },
+      {
+        "id": "modern_129",
+        "issue": "declared/reachable manager not present in local scan",
+        "document": 1528
+      },
+      {
+        "id": "pirate_67",
+        "issue": "declared/reachable manager not present in local scan",
+        "document": 1565
+      },
+      {
+        "id": "renai_37",
+        "issue": "WaveManager scanned although not in declared/reachable modules",
+        "document": 925
+      }
+    ],
+    "resolved_duplicate_actions": 40,
+    "duplicate_examples": [
+      {
+        "level": "carnival_20",
+        "wave": 9,
+        "alias": "Wave9",
+        "scope": "CurrentLevel",
+        "candidates": 2,
+        "selected_object": 11
+      },
+      {
+        "level": "carnival_20",
+        "wave": 9,
+        "alias": "Wave9",
+        "scope": "CurrentLevel",
+        "candidates": 2,
+        "selected_object": 11
+      },
+      {
+        "level": "carnival_20",
+        "wave": 11,
+        "alias": "Wave9",
+        "scope": "CurrentLevel",
+        "candidates": 2,
+        "selected_object": 11
+      },
+      {
+        "level": "carnival_20",
+        "wave": 12,
+        "alias": "Wave12",
+        "scope": "CurrentLevel",
+        "candidates": 2,
+        "selected_object": 12
+      },
+      {
+        "level": "carnival_20",
+        "wave": 12,
+        "alias": "Wave12",
+        "scope": "CurrentLevel",
+        "candidates": 2,
+        "selected_object": 12
+      },
+      {
+        "level": "carnival_20",
+        "wave": 16,
+        "alias": "Wave16",
+        "scope": "CurrentLevel",
+        "candidates": 2,
+        "selected_object": 13
+      },
+      {
+        "level": "carnival_20",
+        "wave": 16,
+        "alias": "Wave16",
+        "scope": "CurrentLevel",
+        "candidates": 2,
+        "selected_object": 13
+      },
+      {
+        "level": "carnival_81",
+        "wave": 7,
+        "alias": "Wave7",
+        "scope": "CurrentLevel",
+        "candidates": 2,
+        "selected_object": 24
+      },
+      {
+        "level": "chinesegarden_45",
+        "wave": 6,
+        "alias": "Wave6PortalsEvent1",
+        "scope": "CurrentLevel",
+        "candidates": 2,
+        "selected_object": 16
+      },
+      {
+        "level": "chinesegarden_45",
+        "wave": 6,
+        "alias": "Wave6PortalsEvent2",
+        "scope": "CurrentLevel",
+        "candidates": 2,
+        "selected_object": 17
+      }
+    ]
+  },
+  "data_crosscheck": {
+    "level_audit": {
+      "levels": 1809,
+      "states": {
+        "compared": 0,
+        "initializable": 1797,
+        "mechanism": 0,
+        "parsed": 1809
+      },
+      "blockers": {
+        "boss": 2,
+        "railcart-layout": 5,
+        "vasebreaker": 5
+      }
+    },
+    "rail": {
+      "unsupported": 5,
+      "ignored": [
+        "memorytour_4",
+        "pirate_31"
+      ],
+      "approximate": [
+        "renai_21"
+      ]
+    },
+    "wave_required_without_plan": [
+      "beach_95",
+      "chinesegarden_72",
+      "cowboy_41",
+      "cowboy_42",
+      "dino_63",
+      "egypt_81",
+      "eighties_72",
+      "future_71",
+      "iceage_72",
+      "losantosvice_24",
+      "lostcity_69",
+      "lunarrainbowmarket_126",
+      "modern_129",
+      "pirate_67"
+    ],
+    "wave_plan_without_required": [
+      "dino_36",
+      "frontyard_164",
+      "lostcity_66",
+      "modern_113",
+      "renai_37"
+    ]
+  },
+  "integrity": {
+    "source_drift": [],
+    "handoff_level_changes": [],
+    "requirement_slot_payload_file_mismatches": [],
+    "actual_entry_cross_binding_mismatches": [],
+    "complete_input_manifest_files": 2723
+  },
+  "safe_probes": {
+    "behind_boss": {
+      "boss_damaged_events": 14,
+      "boss_hp": 99720.0,
+      "boss_x": 4.5,
+      "shooter_col": 7
+    },
+    "bounded_rton_amplification": {
+      "accepted": true,
+      "amplification": 126.82484248424842,
+      "decoded_string_bytes": 2113536,
+      "input_bytes": 16665,
+      "references": 128
+    },
+    "missing_auxiliary_contract": {
+      "mechanism": true,
+      "modules": [
+        "night"
+      ],
+      "unsupported": []
+    },
+    "provenance": {
+      "contradictory_package": {
+        "accepted": true,
+        "entry_package": "pkg_1996",
+        "entry_release": "obb",
+        "level_package": "pkg_0000",
+        "level_source": "obb"
+      },
+      "contradictory_payload_digest": {
+        "accepted": true,
+        "entry_package": "pkg_1996",
+        "entry_release": "obb",
+        "level_package": "pkg_1996",
+        "level_source": "obb"
+      },
+      "contradictory_payload_length": {
+        "accepted": true,
+        "entry_package": "pkg_1996",
+        "entry_release": "obb",
+        "level_package": "pkg_1996",
+        "level_source": "obb"
+      },
+      "contradictory_release": {
+        "accepted": true,
+        "entry_package": "pkg_1996",
+        "entry_release": "obb",
+        "level_package": "pkg_1996",
+        "level_source": "obb-synth"
+      }
+    }
+  },
+  "findings": [
+    {
+      "id": "A01",
+      "priority": "P2",
+      "title": "Incomplete entrypoint provenance cross-binding",
+      "file": "native/src/catalog.cpp",
+      "line": 447,
+      "status": "reproduced",
+      "reproduction": "4 one-field contradictions accepted",
+      "plan_task": 2
+    },
+    {
+      "id": "A02",
+      "priority": "P2",
+      "title": "Wave extraction selects first alias and ignores scope/activation",
+      "file": "tools/obb/wave_layouts.py",
+      "line": 83,
+      "status": "reproduced",
+      "reproduction": "duplicate and foreign scope accepted;40 real duplicate resolutions;19 coverage discrepancies",
+      "plan_task": 3
+    },
+    {
+      "id": "A03",
+      "priority": "P2",
+      "title": "Forward projectiles damage boss behind shooter",
+      "file": "native/src/battle.cpp",
+      "line": 1196,
+      "status": "reproduced",
+      "reproduction": "boss x4.5/shooter col7:14 boss damage events in90 ticks",
+      "plan_task": 5
+    },
+    {
+      "id": "A04",
+      "priority": "P2",
+      "title": "Non-Windows test branch fails to compile",
+      "file": "native/tests/save_failure_test.cpp",
+      "line": 79,
+      "status": "reproduced_with_MSVC_U_WIN32_not_AppleClang",
+      "reproduction": "C2065 readOnly undeclared",
+      "plan_task": 1
+    },
+    {
+      "id": "A05",
+      "priority": "P2",
+      "title": "RTON has no global decoded memory budget",
+      "file": "native/src/rton.cpp",
+      "line": 92,
+      "status": "bounded_amplification_reproduced_large_OOM_not_run",
+      "reproduction": "16665 input bytes ->2113536 decoded string bytes",
+      "plan_task": 6
+    },
+    {
+      "id": "A06",
+      "priority": "P2",
+      "title": "Auxiliary tags bypass capability contract checks",
+      "file": "native/src/catalog.cpp",
+      "line": 697,
+      "status": "reproduced_synthetic_fixture_current_real_mechanism_still_zero",
+      "reproduction": "night tag without contract gets mechanism=true",
+      "plan_task": 4
+    }
+  ],
+  "open_previous_issues": [
+    "Historical AccessDenied and0xC0000409 root cause not proven",
+    "Thread startup failure cancellation/barrier path not fault-injected",
+    "Rail approximation and actual boarding/geometry not reference-accepted",
+    "Android semantic migration unverified"
+  ],
+  "environment": {
+    "tools_missing": [],
+    "reference_device_online_at_first_check": false,
+    "ready_at_first_check": false,
+    "new_android_runtime_sample": false,
+    "local_apk_obb_hashes": {
+      "checked_utc": "2026-11-12T15:20:22.011959+00:00",
+      "inputs": [
+        {
+          "kind": "Apk",
+          "bytes": 48005393,
+          "sha256": "0b7a281f4a61a1c5b98b8e91a6ec237ca687a0aadd16b7057b1cbb0bf5d20adf",
+          "matches_baseline": true,
+          "stable_during_read": true
+        },
+        {
+          "kind": "Obb",
+          "bytes": 2095579136,
+          "sha256": "b0173af535fd0b596f2b928ff43f755482cc2b1498136d12c20f5405cf28f371",
+          "matches_baseline": true,
+          "stable_during_read": true
+        }
+      ]
+    }
+  },
+  "macos_ci": {
+    "fresh_read": true,
+    "method": "gh api after connector transport and anonymous rate-limit failures",
+    "runs": [
+      {
+        "conclusion": "success",
+        "event": "push",
+        "head_branch": "feature/native-client",
+        "head_sha": "abcca37fde3fd06b01856779d43c65dc0885280c",
+        "html_url": "https://github.com/MosesMuxiXie/pvz2-shuttle-pc/actions/runs/42929528070",
+        "id": 42929528070,
+        "status": "completed",
+        "updated_at": "2026-11-11T00:15:01Z"
+      },
+      {
+        "conclusion": "success",
+        "event": "push",
+        "head_branch": "feature/native-client",
+        "head_sha": "4b37b622a16b9cdc6718f0dfe0c961ff1b9a2e7d",
+        "html_url": "https://github.com/MosesMuxiXie/pvz2-shuttle-pc/actions/runs/42823792130",
+        "id": 42823792130,
+        "status": "completed",
+        "updated_at": "2026-11-10T13:24:22Z"
+      },
+      {
+        "conclusion": "failure",
+        "event": "push",
+        "head_branch": "feature/native-client",
+        "head_sha": "e8f013d4ca9ea0b26a4230676e3940ed815ff626",
+        "html_url": "https://github.com/MosesMuxiXie/pvz2-shuttle-pc/actions/runs/42823217114",
+        "id": 42823217114,
+        "status": "completed",
+        "updated_at": "2026-11-10T13:20:44Z"
+      }
+    ],
+    "contains_working_tree_changes": false,
+    "new_run_triggered": false
+  },
+  "independent_review": "/root/fresh_native_audit; read-only, findings validated by controller where stated",
+  "file_sha256": {
+    "native/CMakeLists.txt": "156a3dcb510db4cba152c6694cb2c47531eb6d68f5cc3342268e97ab387c90af",
+    "native/src/battle.cpp": "61a51946ff5d47df2057eb4ae9b2f6a02021983901025321c31cedb47dd2f797",
+    "native/src/battle.hpp": "2675726c40185d4d55a64882a5b1e50d04ddb82d25dd27ed76b7d706a1915fa9",
+    "native/src/battle_screen.cpp": "388731c784b5276cc7bdd5c92c71f670438a678af5ac4e221f0924ff5a10639e",
+    "native/src/battle_screen.hpp": "5bec9876aadb404d4874ae7e1bc3afcd2ea57cc060560389d55d8faa31bf17f9",
+    "native/src/catalog.cpp": "bbcdcf9d8a731f413f6ac3d1af6a684fe652a012e9f7a0f85cba06f141610e49",
+    "native/src/catalog.hpp": "faf32da7c8d76746164c5ff2dec4cf189a0dbf2c9137317042095469796b124c",
+    "native/src/launcher.cpp": "2aaa2231ace726f1d9ebcbeb31b21dd4da725cdb772aa33d749bf388f2e2b5d5",
+    "native/src/launcher.hpp": "d82e409f168f2442f684de0ac187900ead1854345407e2d9c7dd2e05d624fdd1",
+    "native/src/main.cpp": "ecea9fe6cfde8375b36352b63ee519f3d0fb0d02c678c91922a47915aa6c0501",
+    "native/src/replay.cpp": "e8b03752920acca23c61b26d6ef2cc18027ae1db1b45cfffc0d7c40677f89969",
+    "native/src/replay.hpp": "acf99d3d45ab0d18c65d543d6bc28f80b798f31af3127131cf5158ab1ae2e0f4",
+    "native/src/rton.cpp": "23ad6275e0bdafbcd046a88e03b5c9f38a7cdc8e5316248ed2c8cca54b56da9f",
+    "native/src/rton.hpp": "2a11ecb5de84703a07437831659b66be526f912bc3afee95c47ae427e92d82bd",
+    "native/src/save.cpp": "c7222f108841762fd123a1e526c9382d11bbc25631b370db6938364e995d7473",
+    "native/src/save.hpp": "8863c8cb9853d2c4fcf75c75198df69c999c20ce386870ce79a72e436a0b8039",
+    "native/src/video.hpp": "808bbe15893cf813f81de3b11385755dfffe19c7acbff9417c193e04a8994d16",
+    "native/tests/android_save_audit.cmake": "184ef1d4b10a0389aa79ade5ea84842ef0a0bb004619e213d91b6171daf92816",
+    "native/tests/android_save_fixture.cpp": "6815f0f14087a5d95bf73feb9f024d633e5eca20dc0463b54b0a1cbe61f0d44a",
+    "native/tests/attack_lifecycle_test.cpp": "dbbaf238ccab122ff6ee9381f3a3067e0a28223c7bdef4e38ded63275f760d3d",
+    "native/tests/battle_input_test.cpp": "35893565e4e25ebcbf7d095e8ccd972860e1cab8790886be1cd61a44955484d4",
+    "native/tests/behavior_test.cpp": "2bc1aad2c2ac58070ae298b0f9cc434487d5bbcf8ada7e42086907a756f9466d",
+    "native/tests/catalog_test.cpp": "3324a0ab25d8f9a55fa61413574638f868941409031600870e6ea0144e9dcc07",
+    "native/tests/entrypoints_test.cpp": "1a959025be25be5ededc331a78794c0db7f2f8bb0b1d894b707c703ddce1b7a8",
+    "native/tests/first_battle_test.cpp": "986ae54fdc6889e2de07f1f861ddde68b0ca9fec77eeb470c1706a958b98225e",
+    "native/tests/first_replay.cmake": "d096ab777af7c1e1b26da9786fe960bfc4573eb5aaa4d3909a2379db4a7a0065",
+    "native/tests/first_replay.json": "0fe42806d8c883f5742e39ba3d63e1692de9980eccaa29f57f348e56dd5350e7",
+    "native/tests/launcher_missing.cmake": "2093a364deb768a25854be35804891f611a9361511d8b0373b1d3c06e2986dda",
+    "native/tests/level_support_test.cpp": "da5735666e386a0d2b590a4a79146ef4c32ea5f09e512cd724ade21a7b11df58",
+    "native/tests/mode_objective_test.cpp": "fc4db80e7022028e18594c042df733d7cde4fbbf0a729caac0b9d1591a65634a",
+    "native/tests/module_contracts_test.cpp": "b01ac7f80cbfec5879d0440a728be93ee2adf2e015847926eda3b664f5c76295",
+    "native/tests/parity_test.cpp": "06ef53412a97bdaa7b2b856552119955b0e0d891fc8a0618b93714662d8c8413",
+    "native/tests/plant_render_smoke.cmake": "ab24ccef7cae549bdfd1e07c25d5f30bba5010c97319df2f6c1b5f9582ce155e",
+    "native/tests/plantfood_test.cpp": "b262d09f2b9e35941b4f6f065c20da9d921a9928a80e1270f8a0c48937d295f1",
+    "native/tests/progress_test.cpp": "4c33491131813e267104e37557f17f8569149b7a75e37ec9ac6b89c15e8ec919",
+    "native/tests/rail_layout_test.cpp": "b772c2495faf7946ecdecd2fb4edc3047cc15bccd4cb2b8a4e5522f72e6cfd3f",
+    "native/tests/rail_replay.cmake": "bdba603923bc4cb2d58df5be559df52d9df04e9a33239c18099a6b43ad4163ea",
+    "native/tests/rail_replay.json": "6b65eff951a3bd46711ec68e641d3c0524a2c433a2608aec9c9f06ae540435d5",
+    "native/tests/recorded_replay.cmake": "4a4de7183fac4c015fdaf244bce3ffadf11df19c454c95fae6663071780d19b1",
+    "native/tests/requirement_trust_test.cpp": "96e5dad1d7928023daec7b78c33de1c35989e83f310aa6bbb39a99e9da1c1133",
+    "native/tests/rton_test.cpp": "7a27c419c7e6ef29708f982959cc3d1affbba78f1e9a601003aa86df310995a5",
+    "native/tests/save_failure_test.cpp": "1b5f2078cd28529c938eca10a8b1c53f8c15c9498cbd4fc45078d563a3397217",
+    "native/tests/targeting_test.cpp": "c0fa1565adc8c7050a69b3781114cc5c5404c09cab299cb551f18e96cf3c9aa8",
+    "tools/dev/capture_reference.py": "5209e1c8f2eed9a29e4a7973e4a9e2a1d9163336b6c7bcdd07be23f9fd9d48f6",
+    "tools/dev/check_environment.py": "06a71391fb3fc490fce14e0b5c6d554deae27d01f62d5aa7b6bfda30f361c480",
+    "tools/dev/env_common.py": "f5fadd7dae21019d13fbd18d8841e41e39fb91837ffd10dea21af721d6778fd4",
+    "tools/dev/playerinfo_fields.py": "0dc0773107ffcd4e2a5e804933f62201fc78ab2f9f6084610e89b1ba324a5d36",
+    "tools/dev/run_with_dump.py": "e764ed2246b9873104e01d9fa12d2779df7ce5615b82dac7ea8bf6e667fd6347",
+    "tools/dev/start_reference.py": "54ba4ec30b6f8134c83338472ae621be16282906b9bf3b1fd312a3079267e6e8",
+    "tools/dev/test_playerinfo_fields.py": "242e55c563a7014db8e6cb201ba31932198200b3baefe4fbe3358c95b9426c26",
+    "tools/obb/actor_identities.py": "370052cfb422064851915a4961f6df5c9f24156e699a59dd6b5dc98aca3cc128",
+    "tools/obb/bake_audio.py": "d57cfc8a3ccfb7b0549c7ee965b1b87827354da11c724a3f34bf955183684653",
+    "tools/obb/compare_rton.py": "4c5ac0a3a3481e1c6eee99296f1a803fb9dfe07a78476cdf6d36c6cacfecf30e",
+    "tools/obb/entrypoints.py": "59f6065f119457cdf1ec7687196b266caa6bbc794b08cb446db2354f9ca33685",
+    "tools/obb/level_index.py": "5164471077a67579d89bda5845410dd815378b28b8901ec0e73a8d55f33673fb",
+    "tools/obb/level_packages.py": "6424b25e6183cf230651deba893334ce5bee61b44af52a742688b942ef6d4ce3",
+    "tools/obb/level_requirements.py": "9d410576119d34286fa2a9f3cca613c21f8ce8c977928966d765f81d76b5ee58",
+    "tools/obb/module_contracts.py": "a8c9632f05d27c5c25f0d4a97a5e31c8dfcb8ad8ac2efe435f443ea232613821",
+    "tools/obb/obb_dump.py": "fbb8106d45a8fb2ddd8273da6eb4a6d4665f067ae2903f88672926765fc82519",
+    "tools/obb/obb_unpack.py": "2d8d1f0bb4a9c562e77817a37bfd7db8f342fbb02d5aeb989baeac3b87d88243",
+    "tools/obb/package_graph.py": "33a8a27843b694a9e71ae49b9fe570761d8b5fe3d47934394f9b011efca8b8c9",
+    "tools/obb/plant_defaults.py": "218a5cddc35fed1845b080363e17d965eb606b949fb0195f92adfb0ef8861b30",
+    "tools/obb/rail_layouts.py": "a935083add497eb9a2358ab7d210c74b32efdd47537e2d2f469b9b65fdd29229",
+    "tools/obb/rton_convert.py": "a3cf4ed661e86271271656033162a3dd2950d7e844accd270951e32225b6585e",
+    "tools/obb/scope_report.py": "cfa4b072e0382d673fb395b02cf394ba74c371595fd6441f6b1bb77a779c8034",
+    "tools/obb/split_packages.py": "e3efda35b9b8b5d27173acbb9f135b4e859620e5bd470896c35cf1e251993159",
+    "tools/obb/test_actor_identities.py": "2bf88d2d92f8aa0f623e01b0c7ecca546b4966f15d84cd082c5421834113e0fc",
+    "tools/obb/test_level_index.py": "7f82e5d35eaab6d04af7e3c955bab3c63e86de57965a083803c85e3e1861caa7",
+    "tools/obb/test_package_graph.py": "ab9f0eec8eb63ff3aae58c660236258f41c244b829532687a0d06933f5f76776",
+    "tools/obb/test_rail_layouts.py": "6730ca8362a4f92149d879fd2f5daaa703a0167f616a42cd130af439bcaafe80",
+    "tools/obb/test_rton_decode.py": "7d2d2cdd474348761dcc9df094832e7eb11c331d66a6aecfc7b7249bb6bb5023",
+    "tools/obb/test_rton_strings.py": "4b6f57bcffc4060e293a0295adb6180dfc6e6b42241c4473b2d07d61f9c7594a",
+    "tools/obb/test_rton_validation.py": "a2298b3503a40a3ec896e735d97e1ab361da10ff200d9a979f3255158d4c844e",
+    "tools/obb/test_wave_layouts.py": "649c539bba2f3eb86e115a4a124592c9056aeaa2d0fae3a978dc7ba14789e83c",
+    "tools/obb/verify_full_levels.py": "8d23e56e1184d73e0109b45ed99c52567fbf11518e5c8ebe6913a9beddda60ab",
+    "tools/obb/wave_layouts.py": "4f3e26612252ea5f893735d0e9c0f3ae49b49b2c454017ce6aac8805264467c3"
+  },
+  "complete_input_manifest": "build/audit/20261112T145800Z/complete-input-manifest.json",
+  "overall_complete": false,
+  "level_contract_classification_in_cli": {
+    "data_only": 11,
+    "no_modules": 4,
+    "partial": 2,
+    "unimplemented": 1792
+  },
+  "classification_note": "Capabilities summary groups original requirement tags; CLI may add extra auxiliary tags. Counts are not interchangeable."
+}

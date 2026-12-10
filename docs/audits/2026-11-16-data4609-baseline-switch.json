@@ -1,0 +1,668 @@
+{
+  "operation": "adopt_data4609",
+  "user_authorization": "改为使用新版460.9的数据基线",
+  "evidence_directory": "build/audit/20261116T152559Z-adopt-data4609",
+  "completed_utc": "2026-11-16T15:51:30.920851+00:00",
+  "head": "abcca37fde3fd06b01856779d43c65dc0885280c",
+  "baseline_id": "apk460-data4609-core46010",
+  "baseline": {
+    "schema": 1,
+    "id": "apk460-data4609-core46010",
+    "selected_by": "explicit_user_instruction_2026-11-16",
+    "selected_utc": "2026-11-16T15:31:25.357230+00:00",
+    "status": "active_verified",
+    "package": "com.ea.game.pvz2_shu",
+    "apk": {
+      "version_name": "26.10.1",
+      "version_code": 460,
+      "sha256": "0b7a281f4a61a1c5b98b8e91a6ec237ca687a0aadd16b7057b1cbb0bf5d20adf"
+    },
+    "data": {
+      "version_record": "460.9",
+      "obb_name": "main.460.com.ea.game.pvz2_shu.obb",
+      "bytes": 2096463872,
+      "sha256": "93d92e784e9d8e7ff6d006cec1245ca7305a47462efd0ab727b7bf1e3e1496be"
+    },
+    "external_core": {
+      "build_label": "460.10",
+      "sha256": "fda2f09c404ae27e340af11de9ad8e374a47b24cc43f01a814940c8c4b4f272c"
+    },
+    "packages": {
+      "active_blob": "docs/evidence/obb/composite-shell.bin",
+      "sha256": "c8ed1270406c557353b0817731117cf466e39a01b02d3a4736049ecd7e8feec6",
+      "bytes": 23199744,
+      "documents": 2116,
+      "directory_sha256": "267ef205462aebe984aca98a390117ffa1fbfb33b960c78b61552d8f7127332f",
+      "decoder": "docs/evidence/obb/rton_decode.py",
+      "decoder_sha256": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a"
+    },
+    "previous_baseline": {
+      "id": "apk460-data4601-core46010",
+      "obb_sha256": "b0173af535fd0b596f2b928ff43f755482cc2b1498136d12c20f5405cf28f371",
+      "packages_sha256": "1811fffebf2a2d894cb55801e63228429c844eab1a0c02e5ebeff66e31dc1140",
+      "snapshot": "build/audit/20261116T152559Z-adopt-data4609/previous"
+    },
+    "evidence_directory": "build/audit/20261116T152559Z-adopt-data4609",
+    "runtime_parity_inherited": false,
+    "isolation_and_automatic_update_control_verified": false,
+    "content": {
+      "inventory_sha256": "2a589ab5678cd0bef13126180a1d345b906eb786a0282d4a5831b5188f5c4ef4",
+      "source_manifest_sha256": "cba7c713a769dbd538c6b761a00f8b6d9146fd63d9b5eb030a9c1c03ad4231e8",
+      "sun_droppers_sha256": "b2ad2bcb5fe9983a41f39ca557c3478210cbdac9c3c446509067c9856f9db5f4",
+      "entrypoints_sha256": "a6ead7354b3bae846c08c889456fa121ae465c297618b54f4f5022b12437c74b",
+      "decoder_comparison": "docs/evidence/data4609-decoder-crosscheck.json"
+    },
+    "validation_report": "docs/audits/2026-11-16-data4609-baseline-switch.json",
+    "validation_completed_utc": "2026-11-16T15:51:30.920851+00:00"
+  },
+  "file_sha256": {
+    ".github/workflows/macos-dmg.yml": "2879e06ab7d67770c3ed2468f95619a74cfc4c04e708dad6c5bee483ce69f00c",
+    "VERSION": "3014afa546f91b5577f95d33acf1085f7e8c515929db48590c30fe389244b5a4",
+    "content/native/artifacts.json": "2a589ab5678cd0bef13126180a1d345b906eb786a0282d4a5831b5188f5c4ef4",
+    "content/native/bosses.json": "32181b7ed35aeb6ec1fa17f28f80b9bd92dc8b67b886e4a12ae85c922acaa04f",
+    "content/native/capabilities.json": "9fbdeb8820609d50db6924ebb61dfbbb9384232fd2a26809f44c6df57132826f",
+    "content/native/entrypoints.json": "a6ead7354b3bae846c08c889456fa121ae465c297618b54f4f5022b12437c74b",
+    "content/native/frontyard_1.json": "54f5414693cc5e718670d84975a05eb136803fed64789812433910a5a2bcd623",
+    "content/native/level_requirements.json": "8e3afa640bc083810df6de268f08f5d243426042e9c3e42a8b369bac93d1512b",
+    "content/native/plantfood.json": "62fb7d0044e16732cb3cc8761887972c6e135d07f4879bf9e622328350f7170b",
+    "content/native/railcarts.json": "21cbd801ede460a63df4d04e1f2a4f18f76eeb87d9951d93266c281c573d8ab5",
+    "content/native/source_manifest.json": "cba7c713a769dbd538c6b761a00f8b6d9146fd63d9b5eb030a9c1c03ad4231e8",
+    "content/native/sun_droppers.json": "b2ad2bcb5fe9983a41f39ca557c3478210cbdac9c3c446509067c9856f9db5f4",
+    "content/native/vases.json": "f9e98716a8ab7f4006555445014dae0477ed3b88c8ba9044b6ef7d9e1ba4c743",
+    "content/native/waves.json": "949a8ec53fce9ff95c7ddce2d65f1decf66aa5c1d936ca5cf831d551c730edf8",
+    "docs/evidence/active-reference.json": "1faffa05e58891c89a4c4cfd53dac339157231f158795d2fb6d9fbfd47818133",
+    "docs/evidence/obb/active-packages.json": "715f4a8ea16ae62c446fb7272a48ade25b4359e28dd76db45c0ce59c7479031d",
+    "docs/evidence/obb/composite-shell.bin": "c8ed1270406c557353b0817731117cf466e39a01b02d3a4736049ecd7e8feec6",
+    "docs/evidence/reference-builds.json": "95a9d638518f0f42985afcb23a79ad21798c8fd44317e97a22fa3d90e08b9c35",
+    "docs/evidence/sun-dropper-sources.json": "f894534aa0c310b8539b1f459ad4439c9162af2c20d769607ec1597b620ab16f",
+    "installer/PvZ2SHUTTLE-native.iss": "a55af0ad0dd07e16e5dc9e1b3ffbb12b8720eba4053b172aabf52f933fc072e5",
+    "installer/PvZ2SHUTTLE.iss": "b74e58bed8c890ef4a07dfbe6c419a7271b907c33a184c9f8a36dc727b77820d",
+    "native/CMakeLists.txt": "f494dac253cf3460266eba71118a5aa36e55b2c3b44bc74c2d2c507002bd1f0f",
+    "native/src/app_paths.cpp": "d0183d8c8efeca885c1b1e565e7286520e33c626b7b2c0da30fdd2efebf43475",
+    "native/src/app_paths.hpp": "4dbf645d4280cba423dfec87066c01cdfbf462752b89e9b0075b60b4f3cc54c4",
+    "native/src/battle.cpp": "900c29f2e7bfe91292032bf118565be5ca1652b51ed4404a8f0ac6f70d8f3e82",
+    "native/src/battle.hpp": "20ba403bd9b7a3620d77c5ed6ba6af869715c4c7d2ca86aaddf4aa2f83bae28d",
+    "native/src/battle_screen.cpp": "d7e37dbd3666f6053fac252752da93864f9603e638a996021ead6d8dd95993c3",
+    "native/src/battle_screen.hpp": "5bec9876aadb404d4874ae7e1bc3afcd2ea57cc060560389d55d8faa31bf17f9",
+    "native/src/canonical_sources.hpp": "bf6c0ac19c3fd33b0f54b65a01f396689a89352da2f89060db4a000dd20c00bc",
+    "native/src/catalog.cpp": "258fac10ba0da24a55473a339d3cee899b8ce92b96931d468143f08fd494d59c",
+    "native/src/catalog.hpp": "c92f61f27f6de76242fe42d1edaec5394a900a7b7c35362b05b0b1b7909f750d",
+    "native/src/contact.hpp": "320069de9db51f5861b06ef0d8cdadddec92f7a15082c98c7b9a066e876282f0",
+    "native/src/launcher.cpp": "2aaa2231ace726f1d9ebcbeb31b21dd4da725cdb772aa33d749bf388f2e2b5d5",
+    "native/src/launcher.hpp": "d82e409f168f2442f684de0ac187900ead1854345407e2d9c7dd2e05d624fdd1",
+    "native/src/main.cpp": "2812581b049bf39210197a564ec364b1a840a4d89f70ecad95155ed5a9e61eb4",
+    "native/src/module_contracts.cpp": "98558551a5a70bc121be2275c29b2cdb19b775c822f236bf4d018a40ce827889",
+    "native/src/module_contracts.hpp": "2be355256210ff37216b3d54733640f8efb6a6c7fe822174ac096343cbdab614",
+    "native/src/replay.cpp": "5945a2fda6b4adbee5897987ad9813727a44be003c1a1668dbe54e72151164b2",
+    "native/src/replay.hpp": "acf99d3d45ab0d18c65d543d6bc28f80b798f31af3127131cf5158ab1ae2e0f4",
+    "native/src/rton.cpp": "1a902da1ca2f7de019fc63770b4f1f1301f07b615547d4eba96745b6ba2cbc74",
+    "native/src/rton.hpp": "14600ca1983d5c600f946ec98c9f729f60f071dee7b841c8f143da33231db65d",
+    "native/src/save.cpp": "3e8a1d1cde3485fc1b308528e9852513bcb7665b4094713111d177ef95d9088e",
+    "native/src/save.hpp": "8863c8cb9853d2c4fcf75c75198df69c999c20ce386870ce79a72e436a0b8039",
+    "native/src/sha256.hpp": "dc23931e43b2650a09aea9d54816deeedeac552d293040f445fe2de3633b1725",
+    "native/src/video.hpp": "808bbe15893cf813f81de3b11385755dfffe19c7acbff9417c193e04a8994d16",
+    "native/tests/android_save_audit.cmake": "184ef1d4b10a0389aa79ade5ea84842ef0a0bb004619e213d91b6171daf92816",
+    "native/tests/android_save_fixture.cpp": "6815f0f14087a5d95bf73feb9f024d633e5eca20dc0463b54b0a1cbe61f0d44a",
+    "native/tests/app_paths_test.cpp": "93eafe4c33d7ac25b6b113d1d87467096544efe1e9ce3a0280c792f6222645b1",
+    "native/tests/artifact_test.cpp": "902930b657441aafdff10a369f907205710ae22c5b93bee67280e07f6b21f210",
+    "native/tests/attack_lifecycle_test.cpp": "dbbaf238ccab122ff6ee9381f3a3067e0a28223c7bdef4e38ded63275f760d3d",
+    "native/tests/battle_input_test.cpp": "35893565e4e25ebcbf7d095e8ccd972860e1cab8790886be1cd61a44955484d4",
+    "native/tests/behavior_test.cpp": "1ccec9f75802f7edfa5a030f455d2c3dc85560fa1bab745485ae42851edf08c7",
+    "native/tests/catalog_test.cpp": "1c512058e87cda2e51817c51cb482132adf8ed35d4e96ee630607cd35723ed7e",
+    "native/tests/content_trust_test.cpp": "ff4735f0c65b385e2c4110973655083ae760ea805af0558ca1088556df7c1380",
+    "native/tests/default_launch.cmake": "b6f30f00306200f86f11a8c038615086955ad47adc66174b769250abab2fe3a2",
+    "native/tests/entrypoint_trust_test.cpp": "4556f12466e51dfeebe2d68a25c2475f523172539acd0d3884a57951a11d9b48",
+    "native/tests/entrypoints_test.cpp": "1a959025be25be5ededc331a78794c0db7f2f8bb0b1d894b707c703ddce1b7a8",
+    "native/tests/first_battle_test.cpp": "2a5d6dd8879e0618012e8ba91b119a4c3a228de2438de3a56366d84120dd55a9",
+    "native/tests/first_replay.cmake": "d096ab777af7c1e1b26da9786fe960bfc4573eb5aaa4d3909a2379db4a7a0065",
+    "native/tests/first_replay.json": "0fe42806d8c883f5742e39ba3d63e1692de9980eccaa29f57f348e56dd5350e7",
+    "native/tests/install_staging.cmake": "98bf36364c7372e8d3c9ea9eb764d7429db829773e48e166c1e0ba077046bf9b",
+    "native/tests/launcher_missing.cmake": "2093a364deb768a25854be35804891f611a9361511d8b0373b1d3c06e2986dda",
+    "native/tests/level_support_test.cpp": "ef17144a9142a5356ef171188debd378d0d89adeab4c709c135651cbd4e78272",
+    "native/tests/mode_objective_test.cpp": "d2ea39fd21998bf0b44c7a236134078c77396cba9523ca2467c0343e075b4ff8",
+    "native/tests/module_contracts_test.cpp": "4e96444c5626653bb9036757b27459d97db5fb5219775d9573dc943714ca132a",
+    "native/tests/parity_test.cpp": "06ef53412a97bdaa7b2b856552119955b0e0d891fc8a0618b93714662d8c8413",
+    "native/tests/plant_render_smoke.cmake": "ab24ccef7cae549bdfd1e07c25d5f30bba5010c97319df2f6c1b5f9582ce155e",
+    "native/tests/plantfood_test.cpp": "b262d09f2b9e35941b4f6f065c20da9d921a9928a80e1270f8a0c48937d295f1",
+    "native/tests/progress_test.cpp": "6e730dc1d6f1b2c31a78cfa075fde080f24530fb26de936d50a8c8218db31af7",
+    "native/tests/rail_layout_test.cpp": "b772c2495faf7946ecdecd2fb4edc3047cc15bccd4cb2b8a4e5522f72e6cfd3f",
+    "native/tests/rail_replay.cmake": "bdba603923bc4cb2d58df5be559df52d9df04e9a33239c18099a6b43ad4163ea",
+    "native/tests/rail_replay.json": "6b65eff951a3bd46711ec68e641d3c0524a2c433a2608aec9c9f06ae540435d5",
+    "native/tests/recorded_replay.cmake": "4a4de7183fac4c015fdaf244bce3ffadf11df19c454c95fae6663071780d19b1",
+    "native/tests/requirement_trust_test.cpp": "5dd43604caa46f376122a07e5a0755889655355ed91a640a37dfb5c398a40e53",
+    "native/tests/rton_budget_test.cpp": "1c23745f3ddec82e5c457c22f8a5ed1807bd96c06d002a9635e1a5092eb411cf",
+    "native/tests/rton_test.cpp": "96c93aefaaad1b66acd45db6a338c535e1ccc14351e981c67064b3119e380125",
+    "native/tests/save_failure_test.cpp": "b6bb5214cbccadcac361860962bddd6cc6b6de8b820dd33c9b8aa82bf1b9fd00",
+    "native/tests/support/thread_group.hpp": "10a3315726f09f7c809cd84e79f24c81b3590c2bb5aed231ecfb9c8b99e395c0",
+    "native/tests/targeting_test.cpp": "42d85f3c258dc30b3f5cb3a92135821d955a52c9f62d780356487586b7b72633",
+    "native/tests/thread_start_test.cpp": "1de50d1f3fa1484a965ccdb30a30c1f8df2068563df84758f86fade4904c2add",
+    "tools/build_exe.ps1": "7451ea44dc88fab11ae9bdeaef2a428eecf773eef8d3b424a5bc1536af6dc4fb",
+    "tools/build_installer.ps1": "fdbd3ece5559188e2ce5c4ac6fb7f67e6d9c2f73dd7bc37b5319af2420ef3d21",
+    "tools/build_native_windows.ps1": "03ef8e202a152da4730fd1c1257e60c7d5fd03f8f1b5cda8b337d367daa816ff",
+    "tools/dev/Enter-DevEnvironment.ps1": "3f292d208a568703aaf48f576041ef7aad0f00b280c54faf015d7a11499bdd04",
+    "tools/dev/capture_reference.py": "5209e1c8f2eed9a29e4a7973e4a9e2a1d9163336b6c7bcdd07be23f9fd9d48f6",
+    "tools/dev/check_environment.py": "f8f35afc6a8a53121845a33e2a1c37cf68971cbd16658fac4c3157fb0987a2aa",
+    "tools/dev/env_common.py": "1665437ebfb10c468dd601e623f5551ada9bc04eebeb5469f1e9de9d27af581e",
+    "tools/dev/environment.example.json": "2cffaa7968f240f9054783d825a14ee3009b91c750df7bb742302a60922e3c22",
+    "tools/dev/playerinfo_fields.py": "0dc0773107ffcd4e2a5e804933f62201fc78ab2f9f6084610e89b1ba324a5d36",
+    "tools/dev/run_with_dump.py": "e764ed2246b9873104e01d9fa12d2779df7ce5615b82dac7ea8bf6e667fd6347",
+    "tools/dev/start_reference.py": "54ba4ec30b6f8134c83338472ae621be16282906b9bf3b1fd312a3079267e6e8",
+    "tools/dev/test_installer_script.py": "76429fb6b39618adee39151f2b36e75241d45f52873cabe077cc12f3f0c14a65",
+    "tools/dev/test_playerinfo_fields.py": "242e55c563a7014db8e6cb201ba31932198200b3baefe4fbe3358c95b9426c26",
+    "tools/dev/test_reference_baseline.py": "de9ebd8d3cfbd3f6e585ce7d87bdd50891a0ef056c7a5d0e4077bc92ef5244e1",
+    "tools/dev/test_stage_guard.py": "ce0bc9dfd35d6954e2959721f6215a164f14f92eda66e1a2c29122a1defdfae6",
+    "tools/obb/actor_identities.py": "370052cfb422064851915a4961f6df5c9f24156e699a59dd6b5dc98aca3cc128",
+    "tools/obb/artifacts.py": "da82134d2d589eb4c86fc75451e304a4c3b96bb00968691d63fe457e132d8c20",
+    "tools/obb/bake_audio.py": "d57cfc8a3ccfb7b0549c7ee965b1b87827354da11c724a3f34bf955183684653",
+    "tools/obb/compare_rton.py": "4c5ac0a3a3481e1c6eee99296f1a803fb9dfe07a78476cdf6d36c6cacfecf30e",
+    "tools/obb/entrypoints.py": "59f6065f119457cdf1ec7687196b266caa6bbc794b08cb446db2354f9ca33685",
+    "tools/obb/extract_packages.py": "8d0b6c5dd63caafd50b572e868d1f5bd77c416504fb12799e31eaf5a88d3e14a",
+    "tools/obb/level_index.py": "670dffb29bea1d7067239cad6dfb3bd2015e8e63b289bd74a7c87e927c8ae991",
+    "tools/obb/level_packages.py": "6424b25e6183cf230651deba893334ce5bee61b44af52a742688b942ef6d4ce3",
+    "tools/obb/level_requirements.py": "9d410576119d34286fa2a9f3cca613c21f8ce8c977928966d765f81d76b5ee58",
+    "tools/obb/module_contracts.py": "b62b56464e60c154b728ec9c34b11fb9e9fd5237c7f42793ab4b68fd2a68a06c",
+    "tools/obb/obb_dump.py": "fbb8106d45a8fb2ddd8273da6eb4a6d4665f067ae2903f88672926765fc82519",
+    "tools/obb/obb_unpack.py": "2d8d1f0bb4a9c562e77817a37bfd7db8f342fbb02d5aeb989baeac3b87d88243",
+    "tools/obb/package_graph.py": "e4c52428fab998869a201e8b7a52af919c1e856da99b74648892f0937821efe3",
+    "tools/obb/plant_defaults.py": "218a5cddc35fed1845b080363e17d965eb606b949fb0195f92adfb0ef8861b30",
+    "tools/obb/rail_layouts.py": "a935083add497eb9a2358ab7d210c74b32efdd47537e2d2f469b9b65fdd29229",
+    "tools/obb/rton_convert.py": "a3cf4ed661e86271271656033162a3dd2950d7e844accd270951e32225b6585e",
+    "tools/obb/scope_report.py": "cfa4b072e0382d673fb395b02cf394ba74c371595fd6441f6b1bb77a779c8034",
+    "tools/obb/source_validation.py": "d121c9e8572bcaa7b36b4fdb9276181d901efb6952ebb3018fb7d9691631f850",
+    "tools/obb/split_packages.py": "fd6306ed0809e5301ef769dd2b70b9f2c728ca920839119178bc5d1ca51cb1e7",
+    "tools/obb/sun_droppers.py": "571897d824608082f7b4520bed316b8be2558645c51fe331316bc3ae980bc817",
+    "tools/obb/test_actor_identities.py": "2bf88d2d92f8aa0f623e01b0c7ecca546b4966f15d84cd082c5421834113e0fc",
+    "tools/obb/test_artifacts.py": "780bacb658ad88cbd1326dc5cbd676a933240b226d37b6971affc1ba7149f012",
+    "tools/obb/test_extract_packages.py": "7c3e130a7cbede3796dd385c02413269b249e9c54183437aacf78ea750a97982",
+    "tools/obb/test_level_index.py": "7f82e5d35eaab6d04af7e3c955bab3c63e86de57965a083803c85e3e1861caa7",
+    "tools/obb/test_package_graph.py": "0ff81aef6639ec257f66105bdfb31c48a3d968ced254b0727b0707d11a62a242",
+    "tools/obb/test_rail_layouts.py": "6730ca8362a4f92149d879fd2f5daaa703a0167f616a42cd130af439bcaafe80",
+    "tools/obb/test_rton_decode.py": "7d2d2cdd474348761dcc9df094832e7eb11c331d66a6aecfc7b7249bb6bb5023",
+    "tools/obb/test_rton_strings.py": "4b6f57bcffc4060e293a0295adb6180dfc6e6b42241c4473b2d07d61f9c7594a",
+    "tools/obb/test_rton_validation.py": "a2298b3503a40a3ec896e735d97e1ab361da10ff200d9a979f3255158d4c844e",
+    "tools/obb/test_source_validation.py": "6dc112837d7773966c1833285346285c97312d124bc43b163b5fe25397773941",
+    "tools/obb/test_sun_droppers.py": "e7c7125b255fcc673217ccf4485c82c4f02b350ee737ee6b25c22c63b4425fff",
+    "tools/obb/test_wave_layouts.py": "8a8c0d395c77473a8b41dd53041a6c4e3137096fdc5798bd9b4a9fd8193410f7",
+    "tools/obb/verify_full_levels.py": "8d23e56e1184d73e0109b45ed99c52567fbf11518e5c8ebe6913a9beddda60ab",
+    "tools/obb/wave_layouts.py": "5b09583acab495790b461f7629e4f8d562e04d2cb53c3921e6646ae65a180756"
+  },
+  "tests": {
+    "native": {
+      "passed": 29,
+      "total": 29,
+      "seconds": 136.61
+    },
+    "windows_desktop": {
+      "passed": 38,
+      "total": 38,
+      "seconds": 137.31
+    },
+    "obb": {
+      "passed": 110,
+      "total": 110,
+      "seconds": 174.755,
+      "skipped": 0
+    },
+    "dev": {
+      "passed": 34,
+      "total": 34,
+      "seconds": 21.623,
+      "skipped": 0
+    }
+  },
+  "rton_cases": 6,
+  "states": {
+    "compared": 0,
+    "initializable": 1797,
+    "mechanism": 0,
+    "parsed": 1809
+  },
+  "capabilities": {
+    "data_only": 1,
+    "implemented": 5,
+    "partial": 4,
+    "tags": 115,
+    "unimplemented": 105
+  },
+  "blockers": {
+    "boss": 2,
+    "railcart-layout": 5,
+    "vasebreaker": 5
+  },
+  "package_delta": {
+    "old_documents": 2116,
+    "new_documents": 2116,
+    "added_paths": [],
+    "removed_paths": [],
+    "ordinal_paths_equal": true,
+    "changed_payloads": [
+      {
+        "path": "PACKAGES/LAWNSTRINGS-EN-US.RTON",
+        "document": 231,
+        "old_bytes": 1534462,
+        "new_bytes": 1534532,
+        "semantic_equal": false,
+        "old_sha256": "7b0bb48a04dd3f6968dd07be891985d401c44a10a082dac06125caa14c69152e",
+        "new_sha256": "a50304c8b5b7464ddeb28cea6d2fe7e900f447660bc705fb5896874792a654d6"
+      },
+      {
+        "path": "PACKAGES/LAWNSTRINGS-ZH-CN.RTON",
+        "document": 232,
+        "old_bytes": 1548067,
+        "new_bytes": 1548125,
+        "semantic_equal": false,
+        "old_sha256": "71b4022dfae4574bea20493cd55a8821389bc77a6ec1c7fa8b6a80f718d26af2",
+        "new_sha256": "7c2cebac52b31f517f36506c5d41706e7e8f55c115dc0bf7a08f3ce0078a5b73"
+      },
+      {
+        "path": "PACKAGES/LEVELMODULES.RTON",
+        "document": 234,
+        "old_bytes": 199722,
+        "new_bytes": 201161,
+        "semantic_equal": false,
+        "old_sha256": "c686fee74c10c0d6ec508a3e3cf13ba8375914a5c327c775ba1016e03dbf4a23",
+        "new_sha256": "9e025eaf998712fc8244bddeca3c8a1cd0bfc089d157578bf53818fad948745e"
+      },
+      {
+        "path": "PACKAGES/LEVELS/ELEMENT7.RTON",
+        "document": 415,
+        "old_bytes": 13989,
+        "new_bytes": 13979,
+        "semantic_equal": false,
+        "old_sha256": "93a377d27a8c62ac537a480994dc06dd305506d016782d2679181909fa526f7e",
+        "new_sha256": "1f826bfa7341d3296d25c894da2649a3ad5d67d572a049091f1e60e3501272dc"
+      },
+      {
+        "path": "PACKAGES/LEVELS/ELEMENT8.RTON",
+        "document": 416,
+        "old_bytes": 4642,
+        "new_bytes": 4663,
+        "semantic_equal": false,
+        "old_sha256": "0b56fbfa98211bdea85c3c9134ad8ca1bc17be5dce808e8f0c3ff55f49c172a2",
+        "new_sha256": "2a18fb1a5998ef6a60dbef2b828c2c2c97a1708312c099bfb71bbfaa257458a3"
+      },
+      {
+        "path": "PACKAGES/THYMED_EVENT_SCHEDULE.RTON",
+        "document": 2101,
+        "old_bytes": 23626,
+        "new_bytes": 24785,
+        "semantic_equal": false,
+        "old_sha256": "0a34421de614663982134053143a0e3dee0d5d2ab37bb53ab6576f2d67c2f0f6",
+        "new_sha256": "2d9edace220a1958bd1a1c4a299d16fc84e4a93ca84134c401af1ac7cb6040e1"
+      }
+    ],
+    "new_metadata": {
+      "obb_name": "main.460.com.ea.game.pvz2_shu.obb",
+      "obb_bytes": 2096463872,
+      "subgroup_index": 687,
+      "subgroup_offset": 387637248,
+      "directory_sha256": "267ef205462aebe984aca98a390117ffa1fbfb33b960c78b61552d8f7127332f",
+      "decompressed_stream_sha256": "c8ed1270406c557353b0817731117cf466e39a01b02d3a4736049ecd7e8feec6",
+      "decompressed_stream_bytes": 23199744,
+      "aligned_rton_starts_verified": 2116
+    }
+  },
+  "generation": {
+    "requirements": 0,
+    "entrypoints": 0,
+    "contracts": 0,
+    "rails": 0,
+    "sun": 0,
+    "waves": 0,
+    "actors": 0,
+    "plant-defaults": 0,
+    "bosses": 0,
+    "vases": 0
+  },
+  "staged_full_source": {
+    "errors": [],
+    "checked": {
+      "decoder_sha256": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a",
+      "directory": 2116,
+      "path_table": "archive directory",
+      "documents": 2116,
+      "entries": 1809,
+      "slots": 1809,
+      "payloads": 1809,
+      "droppers": 900,
+      "rebuilt_states": {
+        "resolved": 898,
+        "no_dropper_declared": 546,
+        "unresolved": 226,
+        "ambiguous": 139
+      },
+      "ledger_states": {
+        "resolved": 898,
+        "no_dropper_declared": 546,
+        "unresolved": 226,
+        "ambiguous": 139
+      }
+    },
+    "blob_sha256": "c8ed1270406c557353b0817731117cf466e39a01b02d3a4736049ecd7e8feec6",
+    "mode": "full",
+    "missing": [],
+    "complete": true
+  },
+  "independent_decoder": {
+    "decoder": "docs\\evidence\\obb\\rton_decode.py",
+    "decoder_sha256": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a",
+    "independent_sha256": "441fc8beeebfb14d4bc1dbc2c78475a2bd886241c7f860f41caab2cf04d6c62c",
+    "blob": "build\\audit\\20261116T152559Z-adopt-data4609\\packages-4609.bin",
+    "blob_sha256": "c8ed1270406c557353b0817731117cf466e39a01b02d3a4736049ecd7e8feec6",
+    "documents": 2116,
+    "decoded": 2116,
+    "mismatched": 0,
+    "differences": {},
+    "first_mismatched": [],
+    "examples": {}
+  },
+  "new_native_accepts_old_content": false,
+  "old_blob_refusal": {
+    "complete": false,
+    "error_count": 1813,
+    "errors": [
+      "the manifest pins another archive stream",
+      "the archive stream digest is not the blob this table was built from",
+      "the archive stream is 23199744 bytes, the blob is 23191552",
+      "beach_1: offset 5525504 is not where document 325 starts",
+      "beach_10: offset 5611520 is not where document 336 starts",
+      "beach_11: offset 5619712 is not where document 337 starts",
+      "beach_12: offset 5627904 is not where document 338 starts",
+      "beach_13: offset 5636096 is not where document 339 starts",
+      "beach_14: offset 5529600 is not where document 326 starts",
+      "beach_15: offset 5541888 is not where document 327 starts"
+    ],
+    "old_blob": true,
+    "new_obb_manifest_entries": true
+  },
+  "environment": {
+    "captured_utc": "2026-11-16T15:33:38.208350+00:00",
+    "tools": {
+      "Adb": {
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/android/platform-tools/adb.exe",
+        "exists": true,
+        "version": "Android Debug Bridge version 1.0.41"
+      },
+      "ProcDump": {
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/procdump/procdump64.exe",
+        "exists": true
+      },
+      "LdConsole": {
+        "path": "C:/leidian/LDPlayer14/ldconsole.exe",
+        "exists": true
+      },
+      "Craft": {
+        "path": "C:/Program Files/Craft Anything/craft-anything-cli.exe",
+        "exists": true
+      },
+      "CMake": {
+        "path": "C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe",
+        "exists": true,
+        "version": "cmake version 3.31.6-msvc6"
+      },
+      "Python": {
+        "path": "C:/Users/xiemu/.dsh/dsh-runtimes/dsh-next-primary-runtime/dependencies/python/python.exe",
+        "exists": true,
+        "version": "Python 3.12.14"
+      },
+      "JavaHome": {
+        "path": "C:/Users/xiemu/AppData/Local/Programs/jdk-21",
+        "exists": true
+      },
+      "GhidraHome": {
+        "path": "C:/Users/xiemu/AppData/Local/Programs/ghidra_12.1.4_PUBLIC",
+        "exists": true
+      },
+      "Cdb": {
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/debugger/Windows Kits/10/Debuggers/x64/cdb.exe",
+        "exists": true
+      }
+    },
+    "errors": [],
+    "craft_adb": {
+      "authority": "our-run",
+      "confidence": "observed",
+      "coverage": {
+        "examined": 1,
+        "status": "complete",
+        "total": 1
+      },
+      "environment": {
+        "clean_room": false,
+        "engine": "adb",
+        "host": "windows-x86_64"
+      },
+      "id": "ev_cdcdee77fa14d130cd550d07ef9fdc389caaf3d0b0a938f87236d9cfd2c44546",
+      "limitations": [],
+      "links": [],
+      "locations": [],
+      "operation": "engines_adb_check",
+      "params": {},
+      "result": {
+        "available": true,
+        "error": null,
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/android/platform-tools/adb.exe",
+        "remediation": null,
+        "version": "Android Debug Bridge version 1.0.41"
+      },
+      "subject": {
+        "kind": "engine",
+        "name": "adb"
+      },
+      "summary": "adb is available: Android Debug Bridge version 1.0.41 at C:/Users/xiemu/.codex/tools/pvz-shuttle/android/platform-tools/adb.exe."
+    },
+    "reference": {
+      "package": "com.ea.game.pvz2_shu",
+      "version_name": "26.10.1",
+      "version_code": "460",
+      "apk_sha256": "0b7a281f4a61a1c5b98b8e91a6ec237ca687a0aadd16b7057b1cbb0bf5d20adf",
+      "obb_bytes": 2096463872,
+      "obb_sha256": "93d92e784e9d8e7ff6d006cec1245ca7305a47462efd0ab727b7bf1e3e1496be",
+      "obb_hash_verified_this_run": true,
+      "external_core_sha256": "fda2f09c404ae27e340af11de9ad8e374a47b24cc43f01a814940c8c4b4f272c",
+      "data_version_record": "460.9",
+      "android_release": "14",
+      "abis": "x86_64,arm64-v8a,x86,armeabi-v7a,armeabi",
+      "native_bridge": "libhoudini.so",
+      "display": "Physical size: 1600x900",
+      "density": "Physical density: 240",
+      "baseline_mismatches": {}
+    },
+    "ready": true
+  },
+  "windows_packages": {
+    "default_launch_no_content_override": {
+      "exit": 0,
+      "stderr": "",
+      "frame": true,
+      "working_directory": "audit directory, not package or project",
+      "display": "SDL dummy smoke; not interactive play"
+    },
+    "stage_files": 2662,
+    "staged_exe_equals_build": true,
+    "stage_runtime_dlls": [
+      "concrt140.dll",
+      "msvcp140.dll",
+      "msvcp140_1.dll",
+      "msvcp140_2.dll",
+      "msvcp140_atomic_wait.dll",
+      "msvcp140_codecvt_ids.dll",
+      "vcruntime140.dll",
+      "vcruntime140_1.dll"
+    ],
+    "portable": {
+      "path": "build/audit/20261116T152559Z-adopt-data4609/package/PvZ2SHUTTLE-native-dev.zip",
+      "bytes": 7551882,
+      "sha256": "412f38d20e2e8739bf9744718798aad281f50380576da725896cacfe3de3307b",
+      "members": 2662,
+      "contains_exe": true
+    },
+    "setup": [
+      {
+        "path": "build/audit/20261116T152559Z-adopt-data4609/installer/PvZ2SHUTTLE-native-26.10.1-setup.exe",
+        "bytes": 6255174,
+        "sha256": "3836594c27c965ca9e0b8d1a1c06e184a1455503fd6c15296790fe40b525d521"
+      }
+    ],
+    "setup_build_this_round": true,
+    "setup_evidence_retained": null,
+    "installer_executed": false,
+    "clean_windows10_11_acceptance": false,
+    "real_interactive_play_acceptance": false
+  },
+  "new_static_candidates": {
+    "RlConfig": {
+      "source_document": 234,
+      "status": "data_only_entry_unconfirmed"
+    },
+    "additional_event_ids": [
+      29,
+      30,
+      31
+    ],
+    "event_definition_count": 30,
+    "status": "static_definitions_not_service_or_gameplay_acceptance"
+  },
+  "old_sources_preserved": true,
+  "player_data_modified": false,
+  "runtime_parity_inherited": false,
+  "remaining_W11_findings_closed": false,
+  "independent_review": {
+    "agent": "/root/data4609_review",
+    "status": "completed",
+    "important_path_alias_issue": "fixed_RED3failures_GREEN5cases",
+    "minor_legacy_shell_pins": "deferred_use_fresh_terminal_for_historical_config",
+    "declined_gameplay_isolation_and_preexisting_findings": "remain_open"
+  },
+  "overall_replica_complete": false,
+  "environment_final": {
+    "captured_utc": "2026-11-16T15:51:32.367533+00:00",
+    "tools": {
+      "Adb": {
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/android/platform-tools/adb.exe",
+        "exists": true,
+        "version": "Android Debug Bridge version 1.0.41"
+      },
+      "ProcDump": {
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/procdump/procdump64.exe",
+        "exists": true
+      },
+      "LdConsole": {
+        "path": "C:/leidian/LDPlayer14/ldconsole.exe",
+        "exists": true
+      },
+      "Craft": {
+        "path": "C:/Program Files/Craft Anything/craft-anything-cli.exe",
+        "exists": true
+      },
+      "CMake": {
+        "path": "C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe",
+        "exists": true,
+        "version": "cmake version 3.31.6-msvc6"
+      },
+      "Python": {
+        "path": "C:/Users/xiemu/.dsh/dsh-runtimes/dsh-next-primary-runtime/dependencies/python/python.exe",
+        "exists": true,
+        "version": "Python 3.12.14"
+      },
+      "JavaHome": {
+        "path": "C:/Users/xiemu/AppData/Local/Programs/jdk-21",
+        "exists": true
+      },
+      "GhidraHome": {
+        "path": "C:/Users/xiemu/AppData/Local/Programs/ghidra_12.1.4_PUBLIC",
+        "exists": true
+      },
+      "Cdb": {
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/debugger/Windows Kits/10/Debuggers/x64/cdb.exe",
+        "exists": true
+      }
+    },
+    "errors": [],
+    "craft_adb": {
+      "authority": "our-run",
+      "confidence": "observed",
+      "coverage": {
+        "examined": 1,
+        "status": "complete",
+        "total": 1
+      },
+      "environment": {
+        "clean_room": false,
+        "engine": "adb",
+        "host": "windows-x86_64"
+      },
+      "id": "ev_cdcdee77fa14d130cd550d07ef9fdc389caaf3d0b0a938f87236d9cfd2c44546",
+      "limitations": [],
+      "links": [],
+      "locations": [],
+      "operation": "engines_adb_check",
+      "params": {},
+      "result": {
+        "available": true,
+        "error": null,
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/android/platform-tools/adb.exe",
+        "remediation": null,
+        "version": "Android Debug Bridge version 1.0.41"
+      },
+      "subject": {
+        "kind": "engine",
+        "name": "adb"
+      },
+      "summary": "adb is available: Android Debug Bridge version 1.0.41 at C:/Users/xiemu/.codex/tools/pvz-shuttle/android/platform-tools/adb.exe."
+    },
+    "reference": {
+      "package": "com.ea.game.pvz2_shu",
+      "version_name": "26.10.1",
+      "version_code": "460",
+      "apk_sha256": "0b7a281f4a61a1c5b98b8e91a6ec237ca687a0aadd16b7057b1cbb0bf5d20adf",
+      "obb_bytes": 2096463872,
+      "obb_sha256": "93d92e784e9d8e7ff6d006cec1245ca7305a47462efd0ab727b7bf1e3e1496be",
+      "obb_hash_verified_this_run": true,
+      "external_core_sha256": "fda2f09c404ae27e340af11de9ad8e374a47b24cc43f01a814940c8c4b4f272c",
+      "data_version_record": "460.9",
+      "android_release": "14",
+      "abis": "x86_64,arm64-v8a,x86,armeabi-v7a,armeabi",
+      "native_bridge": "libhoudini.so",
+      "display": "Physical size: 1600x900",
+      "density": "Physical density: 240",
+      "baseline_mismatches": {}
+    },
+    "ready": true
+  },
+  "final_validation": {
+    "fingerprinted_inputs": 129,
+    "input_drift": [],
+    "tests": {
+      "native": "29/29",
+      "desktop": "38/38",
+      "obb_final": "110/110",
+      "dev": "34/34",
+      "rton": "6/6",
+      "independent_documents": "2116/2116",
+      "new_group_accepted_old_refused": true,
+      "environment_ready": true,
+      "zip_setup_compiled": true,
+      "installer_executed": false
+    },
+    "scope": {
+      "work_packages": 81,
+      "windows_applicable": 80,
+      "overlays": 13,
+      "task_ids": 8,
+      "base_snapshot_unchanged": true
+    },
+    "local_links": {
+      "checked": 113,
+      "invalid": []
+    },
+    "git_diff_check": {
+      "whole_tree_exit": 2,
+      "whole_tree_stdout": "CHANGELOG.md:233: new blank line at EOF.",
+      "changed_tracked_scope_exit": 0,
+      "changelog_modified_by_this_task": false
+    },
+    "completed_utc": "2026-11-16T15:54:37.137058+00:00",
+    "result": "baseline_switch_verified_with_documented_existing_whitespace_and_remaining_replica_gaps"
+  }
+}

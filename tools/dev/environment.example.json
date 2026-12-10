@@ -1,0 +1,37 @@
+{
+  "SchemaVersion": 1,
+  "Tools": {
+    "Adb": "C:/path/to/platform-tools/adb.exe",
+    "ProcDump": "C:/path/to/Procdump/procdump64.exe",
+    "LdConsole": "C:/leidian/LDPlayer14/ldconsole.exe",
+    "Craft": "C:/Program Files/Craft Anything/craft-anything-cli.exe",
+    "CMake": "C:/path/to/cmake/bin/cmake.exe",
+    "Python": "C:/path/to/python.exe",
+    "JavaHome": "C:/path/to/jdk-21",
+    "GhidraHome": "C:/path/to/ghidra",
+    "Cdb": "C:/path/to/Debuggers/x64/cdb.exe"
+  },
+  "Android": {
+    "Serial": "emulator-5554",
+    "InstanceIndex": 0,
+    "Package": "com.ea.game.pvz2_shu",
+    "LaunchComponent": "com.ea.game.pvz2_shu/per.SmallPeaShota.PVZ2Home.HomeActivity",
+    "ObbPath": "/sdcard/Android/obb/com.ea.game.pvz2_shu/main.460.com.ea.game.pvz2_shu.obb",
+    "PatchPath": "/sdcard/Android/data/com.ea.game.pvz2_shu/files/libczProject.so",
+    "DataVersionPath": "/sdcard/Android/data/com.ea.game.pvz2_shu/files/current_ver.txt"
+  },
+  "Reference": {
+    "Apk": "D:/path/to/PvZ 2 SHUTTLE v26.10.1.apk",
+    "ApkSha256": "0b7a281f4a61a1c5b98b8e91a6ec237ca687a0aadd16b7057b1cbb0bf5d20adf",
+    "VersionName": "26.10.1",
+    "VersionCode": "460",
+    "Obb": "D:/path/to/references/apk460-data4609-core46010/main.460.com.ea.game.pvz2_shu.obb",
+    "ObbBytes": 2096463872,
+    "ObbSha256": "93d92e784e9d8e7ff6d006cec1245ca7305a47462efd0ab727b7bf1e3e1496be",
+    "BaselineId": "apk460-data4609-core46010",
+    "DataVersion": "460.9",
+    "ExternalCoreSha256": "fda2f09c404ae27e340af11de9ad8e374a47b24cc43f01a814940c8c4b4f272c",
+    "PackagesSha256": "c8ed1270406c557353b0817731117cf466e39a01b02d3a4736049ecd7e8feec6",
+    "DecoderSha256": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a"
+  }
+}

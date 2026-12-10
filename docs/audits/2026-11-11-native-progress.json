@@ -1,0 +1,231 @@
+{
+  "audit_date": "2026-11-11",
+  "timezone": "Asia/Shanghai",
+  "head": "abcca37fde3fd06b01856779d43c65dc0885280c",
+  "branch": "feature/native-client",
+  "working_tree_has_uncommitted_runtime_changes": true,
+  "verification": {
+    "committed_logic_ctest": {
+      "passed": 6,
+      "total": 6
+    },
+    "working_logic_ctest": {
+      "passed": 10,
+      "total": 10
+    },
+    "working_desktop_ctest": {
+      "passed": 15,
+      "total": 15
+    },
+    "obb_index_unittest": {
+      "passed": 6,
+      "total": 6
+    },
+    "macos_app_launched": false,
+    "macos_launch_required": false
+  },
+  "corpus": {
+    "worlds": 26,
+    "levels": 1809,
+    "plants": 147,
+    "zombies": 55,
+    "plant_behaviors": {
+      "shoot": 42,
+      "produce": 16,
+      "wall": 14,
+      "mine": 4,
+      "boomerang": 3,
+      "lob": 28,
+      "chomp": 5,
+      "fume": 1,
+      "support": 10,
+      "instant": 13,
+      "spike": 11
+    },
+    "zombie_behaviors": {
+      "walk": 53,
+      "gargantuar": 1,
+      "jump": 1
+    },
+    "vase_overlays": 44,
+    "vase_overlay_levels_with_rewards_missing_from_deck": 39,
+    "boss_overlays": 69
+  },
+  "runtime_probes": {
+    "boss_empty_wave_probe": {
+      "boss_active": true,
+      "boss_defeated": false,
+      "boss_hp": 10000.0,
+      "won": true
+    },
+    "constructed_started_stepped": 1806,
+    "constructor_errors": [],
+    "declared_startable": 1806,
+    "released_seed_probe": {
+      "broken": true,
+      "plant": "bonkchoy",
+      "selectable_card_exists": false
+    },
+    "vase_empty_wave_probe": {
+      "unopened": 20,
+      "won": true
+    }
+  },
+  "obb_index_summary": {
+    "packages": 2116,
+    "levels": 1809,
+    "world_objects": 46,
+    "world_level_events_matched": 1247,
+    "world_level_events_unmatched": 1,
+    "levels_with_world_events": 1247,
+    "reference_status": {
+      "resolved": 54902,
+      "unindexed_scope": 145698,
+      "ambiguous": 88,
+      "missing": 130
+    },
+    "module_status": {
+      "resolved": 14811,
+      "missing": 106,
+      "ambiguous": 19,
+      "unindexed_scope": 1
+    },
+    "mechanic_local_definitions": {
+      "conveyor": 350,
+      "rail": 199,
+      "tide": 90,
+      "vase": 47
+    },
+    "legacy_links": {
+      "resolved_package": 1809
+    },
+    "duplicate_shared_aliases": {
+      "PaddysStage": [
+        {
+          "index": 114,
+          "class": "EightiesStageProperties",
+          "package": "pkg_0234",
+          "path": "PACKAGES/LEVELMODULES.RTON"
+        },
+        {
+          "index": 337,
+          "class": "EightiesStageProperties",
+          "package": "pkg_0234",
+          "path": "PACKAGES/LEVELMODULES.RTON"
+        }
+      ],
+      "LostCityNightsUBStage": [
+        {
+          "index": 211,
+          "class": "LostCityStageProperties",
+          "package": "pkg_0234",
+          "path": "PACKAGES/LEVELMODULES.RTON"
+        },
+        {
+          "index": 314,
+          "class": "LostCityStageProperties",
+          "package": "pkg_0234",
+          "path": "PACKAGES/LEVELMODULES.RTON"
+        }
+      ],
+      "LostCityNightsDMGStage": [
+        {
+          "index": 213,
+          "class": "LostCityStageProperties",
+          "package": "pkg_0234",
+          "path": "PACKAGES/LEVELMODULES.RTON"
+        },
+        {
+          "index": 313,
+          "class": "LostCityStageProperties",
+          "package": "pkg_0234",
+          "path": "PACKAGES/LEVELMODULES.RTON"
+        }
+      ],
+      "RoofNightStage": [
+        {
+          "index": 396,
+          "class": "EightiesStageProperties",
+          "package": "pkg_0234",
+          "path": "PACKAGES/LEVELMODULES.RTON"
+        },
+        {
+          "index": 397,
+          "class": "EightiesStageProperties",
+          "package": "pkg_0234",
+          "path": "PACKAGES/LEVELMODULES.RTON"
+        }
+      ]
+    },
+    "schema_version": 1,
+    "evidence": "static_archive_and_decoded_json",
+    "provenance": {
+      "obb_name": "main.460.com.ea.game.pvz2_shu.obb",
+      "obb_bytes": 2095579136,
+      "subgroup_index": 684,
+      "subgroup_offset": 386752512,
+      "directory_sha256": "dc4d97d0587af1ce92a48bec0f28b051d031c81f856f366b675ebd0b645c30fc",
+      "decompressed_stream_sha256": "1811fffebf2a2d894cb55801e63228429c844eab1a0c02e5ebeff66e31dc1140",
+      "decompressed_stream_bytes": 23191552,
+      "aligned_rton_starts_verified": 2116,
+      "decoded_json_set_sha256": "e183ce51329ce9a3d352e85c7a16f91ada1471b8922863c3deb3eef1016f4c92"
+    },
+    "limitations": [
+      "Package join relies on split_packages.py's ascending aligned RTON order; verified against archive offsets.",
+      "Comments, stage names, and numeric LevelNumber are retained but never used as level identity.",
+      "Only CurrentLevel, '.', and LevelModules namespaces are resolved; other scopes remain unindexed.",
+      "Mechanics are local class definitions, with direct module membership marked; runtime activation is unverified.",
+      "WorldData joins require the complete level key; no basename or stage inference.",
+      "Legacy links preserve existing extra.package assignments, not gameplay fidelity or campaign order."
+    ]
+  },
+  "macos_artifact": {
+    "run": 42929528070,
+    "commit": "abcca37fde3fd06b01856779d43c65dc0885280c",
+    "conclusion": "success",
+    "contains_uncommitted_expansion": false,
+    "sha256": "ba2f91ee959089589a66419f5fae078dcd55c70b52f04ffc7be01f76d3ca51fb"
+  },
+  "source_sha256": {
+    "content/native/bosses.json": "a6a70cf72bd1ffc676a131cf766b2780664a04f7b7c218215eb692e2d1c95590",
+    "content/native/frontyard_1.json": "54f5414693cc5e718670d84975a05eb136803fed64789812433910a5a2bcd623",
+    "content/native/plantfood.json": "62fb7d0044e16732cb3cc8761887972c6e135d07f4879bf9e622328350f7170b",
+    "content/native/vases.json": "e527676da381d4edcdedb5e9253dde30bcef39c214b3e05fae32833983d9f907",
+    "native/CMakeLists.txt": "4c07a7dcb9e4993cb1446a2489093a327c149d484832b37343e45be52ca8f0ce",
+    "native/src/battle.cpp": "91871967ff5daf20cad48ffc9a100a7c794561f81d6f8e0118a3f4e943a2d2a7",
+    "native/src/battle.hpp": "4dbdc507d70572b141a11636520bae128dee39acd49284e864a2039f9410a789",
+    "native/src/battle_screen.cpp": "fb389c1a4b6c0e68c3efff9231763e1284dcdd0b9e1afa2bad8552e530ae8f3b",
+    "native/src/battle_screen.hpp": "3c5010b661a676f45ca259d0396f10fc356d6e49987d857142da456e130eee18",
+    "native/src/catalog.cpp": "f9f1c13a243adb44dbfae4d57a3f610eb1686c2332b9c726afd130b87637a151",
+    "native/src/catalog.hpp": "c70fa0cf226ba0d7e46bd413014bd44e54fcab1197d46083b035f5ce0d6f3069",
+    "native/src/launcher.cpp": "2aaa2231ace726f1d9ebcbeb31b21dd4da725cdb772aa33d749bf388f2e2b5d5",
+    "native/src/launcher.hpp": "d82e409f168f2442f684de0ac187900ead1854345407e2d9c7dd2e05d624fdd1",
+    "native/src/main.cpp": "388152c1c60e63d944860065da4bcb25bc7fe0cd88a5207d2cbd29ac808bd8e3",
+    "native/src/replay.cpp": "e8b03752920acca23c61b26d6ef2cc18027ae1db1b45cfffc0d7c40677f89969",
+    "native/src/replay.hpp": "acf99d3d45ab0d18c65d543d6bc28f80b798f31af3127131cf5158ab1ae2e0f4",
+    "native/src/save.cpp": "2efd36ca2f03db1f291ec486e54fef00b3365e041c90bf45ffb823605bc683c2",
+    "native/src/save.hpp": "a27469e397c6fde17a8d8ea6c5115fb10ae405e8a724d6f9e0ec135494a5644f",
+    "native/src/video.hpp": "808bbe15893cf813f81de3b11385755dfffe19c7acbff9417c193e04a8994d16",
+    "native/tests/behavior_test.cpp": "3d81915b50ab0684f7c2f34cdf2759a3d95c9d6a8aad3a3ace958f766649073e",
+    "native/tests/catalog_test.cpp": "3324a0ab25d8f9a55fa61413574638f868941409031600870e6ea0144e9dcc07",
+    "native/tests/first_battle_test.cpp": "986ae54fdc6889e2de07f1f861ddde68b0ca9fec77eeb470c1706a958b98225e",
+    "native/tests/first_replay.cmake": "d096ab777af7c1e1b26da9786fe960bfc4573eb5aaa4d3909a2379db4a7a0065",
+    "native/tests/first_replay.json": "0fe42806d8c883f5742e39ba3d63e1692de9980eccaa29f57f348e56dd5350e7",
+    "native/tests/launcher.png": "c8925ee90990f1823f2fe59aef538099f5d77f8401f1d74281d31d6f9671f9b2",
+    "native/tests/launcher_missing.cmake": "2093a364deb768a25854be35804891f611a9361511d8b0373b1d3c06e2986dda",
+    "native/tests/level_support_test.cpp": "bd659e351ce3e5aa463f9d7c42682c94be340ee07623d028456740ec5f000a5e",
+    "native/tests/parity_test.cpp": "06ef53412a97bdaa7b2b856552119955b0e0d891fc8a0618b93714662d8c8413",
+    "native/tests/plantfood_test.cpp": "411d7f9ae965566af69c01948d1970f69a5b10b966a05fcb1952fe23c58fdf59",
+    "native/tests/rail_replay.cmake": "bdba603923bc4cb2d58df5be559df52d9df04e9a33239c18099a6b43ad4163ea",
+    "native/tests/rail_replay.json": "6b65eff951a3bd46711ec68e641d3c0524a2c433a2608aec9c9f06ae540435d5",
+    "native/tests/recorded_replay.cmake": "4a4de7183fac4c015fdaf244bce3ffadf11df19c454c95fae6663071780d19b1",
+    "tools/generate_boss_configs.py": "0238b3624d3a34ee62ee56c1dbb9e2bad12d338b0864e5d4ff7b5590b9a4fe6b",
+    "tools/generate_vase_layouts.py": "668c85c812b4006de0f405f0aa8460164799bbac2615591d475605d35ff62652"
+  },
+  "limitations": [
+    "Initialization and one tick are not a whole-level playthrough.",
+    "Generated API-to-CLI replays are consistency tests, not independent APK reference traces.",
+    "No complete level has passed same-version APK visual/audio/gameplay acceptance.",
+    "Repository data and artifact counts do not establish original-feature coverage."
+  ]
+}

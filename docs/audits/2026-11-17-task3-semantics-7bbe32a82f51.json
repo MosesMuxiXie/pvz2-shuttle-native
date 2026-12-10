@@ -1,0 +1,38 @@
+{
+ "schema": 1,
+ "baseline": "apk460-data4609-core46010",
+ "what": "round 16 batch A: recursive wrapper ambiguity, production input schema, five named report inputs with frozen copies, append-only history",
+ "content": {
+  "inventory_sha256": "a0430f5503130e6048ad15ca0a1b9c9c302b80d883bf920188bad1e82a1dc2e3",
+  "source_manifest_sha256": "65616e29735be6ead5db935d3bfbd158061419141b1943ebd3523f9aa34ba9a9",
+  "sun_droppers_sha256": "e82c7bcd0ae420c4b3c7c93961b7898bcd3b9cba8aaf42b5f519d5021bee36b8",
+  "entrypoints_sha256": "a6ead7354b3bae846c08c889456fa121ae465c297618b54f4f5022b12437c74b"
+ },
+ "inputs": {
+  "docs/evidence/obb/composite-shell.bin": "c8ed1270406c557353b0817731117cf466e39a01b02d3a4736049ecd7e8feec6",
+  "docs/evidence/obb/rton_decode.py": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a",
+  "content/native/entrypoints.json": "a6ead7354b3bae846c08c889456fa121ae465c297618b54f4f5022b12437c74b",
+  "docs/evidence/sun-dropper-sources.json": "e080a6b81cbb09fc45010f53f616b32a548d6666b5beaffbefaec87c8abecb90",
+  "content/native/source_manifest.json": "65616e29735be6ead5db935d3bfbd158061419141b1943ebd3523f9aa34ba9a9"
+ },
+ "input_snapshots": {
+  "docs/evidence/obb/composite-shell.bin": "docs/evidence/snapshots/2026-11-17-task3c/blob-composite-shell.bin",
+  "docs/evidence/obb/rton_decode.py": "docs/evidence/snapshots/2026-11-17-task3c/decoder-rton_decode.py",
+  "content/native/entrypoints.json": "docs/evidence/snapshots/2026-11-17-task3c/entries-entrypoints.json",
+  "docs/evidence/sun-dropper-sources.json": "docs/evidence/snapshots/2026-11-17-task3c/ledger-sun-dropper-sources.json",
+  "content/native/source_manifest.json": "docs/evidence/snapshots/2026-11-17-task3c/manifest-source_manifest.json"
+ },
+ "changed": {
+  "tools/obb/sun_droppers.py": "4cf59c94aa153b696d784f673ac784f7859aa6029469645fcde141472ffe713e",
+  "tools/obb/source_validation.py": "30db7cae302f7be5f3770e9a59a051943a562961fe65fa6ecf39a93c5ac41988",
+  "tools/obb/test_sun_droppers.py": "3a9a91cd13b183dd1de3221b6e352e9252cddabd3bb330d073bf65fc8868010b",
+  "tools/obb/test_source_validation.py": "31d24963996b4fedda70cf31f570055959ef2b0c8b087d74cbdd0ad568b59a3c",
+  "tools/obb/content_version.py": "c872e38498fbd4eb8d4a6d9e68c9fbf693c3a1489e51559bbdbcdbc28600e2ae",
+  "tools/obb/test_content_version.py": "bba0bb478df2c424f22d615dadd877f43576524927892f15885541f7afb8cba9"
+ },
+ "checks": {
+  "complete": true
+ },
+ "reviewed_by": "round 16 batch A (Task 3)",
+ "recorded_utc": "2026-11-17T14:39:59Z"
+}

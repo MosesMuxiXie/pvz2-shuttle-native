@@ -1,0 +1,874 @@
+{
+  "audit_id": "20261115T133310Z-verification8-windows",
+  "client_date": "2026-11-15",
+  "started_utc": "2026-11-15T13:33:10.750324+00:00",
+  "captured_utc": "2026-11-15T13:48:11.544197+00:00",
+  "head": "abcca37fde3fd06b01856779d43c65dc0885280c",
+  "branch": "feature/native-client",
+  "platform_scope": {
+    "active_platforms": [
+      "Windows 10 x64",
+      "Windows 11 x64"
+    ],
+    "deferred_platforms": [
+      "macOS"
+    ],
+    "deferred_by": "explicit_user_instruction_2026-11-15",
+    "deferred_is_current_blocker": false,
+    "historical_code_and_evidence_retained": true
+  },
+  "working_tree_counts_at_intake": {
+    "tracked_modified": 21,
+    "untracked": 242
+  },
+  "known_changes": [
+    "docs/evidence/sun-dropper-sources.json",
+    "native/src/catalog.cpp",
+    "native/src/catalog.hpp",
+    "native/tests/artifact_test.cpp",
+    "native/tests/module_contracts_test.cpp",
+    "tools/obb/artifacts.py",
+    "tools/obb/sun_droppers.py",
+    "tools/obb/test_sun_droppers.py"
+  ],
+  "new_source_files": [
+    "native/src/canonical_sources.hpp",
+    "native/src/sha256.hpp"
+  ],
+  "file_sha256": {
+    ".github/workflows/macos-dmg.yml": "2879e06ab7d67770c3ed2468f95619a74cfc4c04e708dad6c5bee483ce69f00c",
+    "content/native/artifacts.json": "eb753f7b13bb795b1d59dda7f6d861b3b0aec912a6cec6911786fe3828d5eb01",
+    "content/native/bosses.json": "32181b7ed35aeb6ec1fa17f28f80b9bd92dc8b67b886e4a12ae85c922acaa04f",
+    "content/native/capabilities.json": "9fbdeb8820609d50db6924ebb61dfbbb9384232fd2a26809f44c6df57132826f",
+    "content/native/entrypoints.json": "dc734e25473f7b2e6fe965a7a0d2b08d77db55970855e2a3aa0214559c00a8d3",
+    "content/native/frontyard_1.json": "54f5414693cc5e718670d84975a05eb136803fed64789812433910a5a2bcd623",
+    "content/native/level_requirements.json": "a0aa807e45446ee5669108fa0985497bab290dd072721485a7d54dfbf1195e32",
+    "content/native/plantfood.json": "62fb7d0044e16732cb3cc8761887972c6e135d07f4879bf9e622328350f7170b",
+    "content/native/railcarts.json": "a74dc122f324e084f324a77ae51c351cc103a263f73a2d75945e70325c0ec7da",
+    "content/native/source_manifest.json": "17f8cccd15d31cfb0f610c825df112de01b7c81043134c977801c4db5d0889da",
+    "content/native/sun_droppers.json": "5f9c3ba349b55ffad1e25c44963279240d37171913621aaa1da8f1df8109c1a6",
+    "content/native/vases.json": "f9e98716a8ab7f4006555445014dae0477ed3b88c8ba9044b6ef7d9e1ba4c743",
+    "content/native/waves.json": "7b802338ba7959b681f19a13a8a2261fb9f3098496d593af4c555a39b4536e1d",
+    "docs/evidence/sun-dropper-sources.json": "6190e991c62e302f832429e47a3f6bb2f201b5e9786c8c7493c3c46285799c94",
+    "native/CMakeLists.txt": "2c026b06cd0da2e8af47c0401cabf92ca1bc942597103696afd5f046bd55e448",
+    "native/src/battle.cpp": "900c29f2e7bfe91292032bf118565be5ca1652b51ed4404a8f0ac6f70d8f3e82",
+    "native/src/battle.hpp": "20ba403bd9b7a3620d77c5ed6ba6af869715c4c7d2ca86aaddf4aa2f83bae28d",
+    "native/src/battle_screen.cpp": "388731c784b5276cc7bdd5c92c71f670438a678af5ac4e221f0924ff5a10639e",
+    "native/src/battle_screen.hpp": "5bec9876aadb404d4874ae7e1bc3afcd2ea57cc060560389d55d8faa31bf17f9",
+    "native/src/canonical_sources.hpp": "6035b1ea56267b7626a723fbdd14fdb60a6602cf2fb362f466b23e4505db7332",
+    "native/src/catalog.cpp": "95b39b644cfca225bf487b60c4aed4a301e9aae94c521e2840150d7c720349fb",
+    "native/src/catalog.hpp": "8acc3e91c9cc1a498dfbb6bd0df229692c4d62e4a2b2156f764a1c6ed0837b01",
+    "native/src/contact.hpp": "320069de9db51f5861b06ef0d8cdadddec92f7a15082c98c7b9a066e876282f0",
+    "native/src/launcher.cpp": "2aaa2231ace726f1d9ebcbeb31b21dd4da725cdb772aa33d749bf388f2e2b5d5",
+    "native/src/launcher.hpp": "d82e409f168f2442f684de0ac187900ead1854345407e2d9c7dd2e05d624fdd1",
+    "native/src/main.cpp": "5b65d300d48171454e7ab287288902bdd3de59f06a23ff16db954616d9e1beef",
+    "native/src/module_contracts.cpp": "98558551a5a70bc121be2275c29b2cdb19b775c822f236bf4d018a40ce827889",
+    "native/src/module_contracts.hpp": "2be355256210ff37216b3d54733640f8efb6a6c7fe822174ac096343cbdab614",
+    "native/src/replay.cpp": "e8b03752920acca23c61b26d6ef2cc18027ae1db1b45cfffc0d7c40677f89969",
+    "native/src/replay.hpp": "acf99d3d45ab0d18c65d543d6bc28f80b798f31af3127131cf5158ab1ae2e0f4",
+    "native/src/rton.cpp": "1a902da1ca2f7de019fc63770b4f1f1301f07b615547d4eba96745b6ba2cbc74",
+    "native/src/rton.hpp": "14600ca1983d5c600f946ec98c9f729f60f071dee7b841c8f143da33231db65d",
+    "native/src/save.cpp": "3e8a1d1cde3485fc1b308528e9852513bcb7665b4094713111d177ef95d9088e",
+    "native/src/save.hpp": "8863c8cb9853d2c4fcf75c75198df69c999c20ce386870ce79a72e436a0b8039",
+    "native/src/sha256.hpp": "74cdf827732a05cb4422620330dc77a05a5d13c629ca523ca87fde841eb26552",
+    "native/src/video.hpp": "808bbe15893cf813f81de3b11385755dfffe19c7acbff9417c193e04a8994d16",
+    "native/tests/android_save_audit.cmake": "184ef1d4b10a0389aa79ade5ea84842ef0a0bb004619e213d91b6171daf92816",
+    "native/tests/android_save_fixture.cpp": "6815f0f14087a5d95bf73feb9f024d633e5eca20dc0463b54b0a1cbe61f0d44a",
+    "native/tests/artifact_test.cpp": "902930b657441aafdff10a369f907205710ae22c5b93bee67280e07f6b21f210",
+    "native/tests/attack_lifecycle_test.cpp": "dbbaf238ccab122ff6ee9381f3a3067e0a28223c7bdef4e38ded63275f760d3d",
+    "native/tests/battle_input_test.cpp": "35893565e4e25ebcbf7d095e8ccd972860e1cab8790886be1cd61a44955484d4",
+    "native/tests/behavior_test.cpp": "2fbcb689d5f2d2fae7a07755afb9dec6dcc0ee779efef0fb1096bea19a326865",
+    "native/tests/catalog_test.cpp": "0ee27ff7f3f117a213b25b353bab3593faf6120aa91a8c67154f596311523f68",
+    "native/tests/entrypoint_trust_test.cpp": "b4c9cc460cec59de1d4e0cffa9b4d250f4b7c3d6f352fada1af9241920d117f5",
+    "native/tests/entrypoints_test.cpp": "1a959025be25be5ededc331a78794c0db7f2f8bb0b1d894b707c703ddce1b7a8",
+    "native/tests/first_battle_test.cpp": "986ae54fdc6889e2de07f1f861ddde68b0ca9fec77eeb470c1706a958b98225e",
+    "native/tests/first_replay.cmake": "d096ab777af7c1e1b26da9786fe960bfc4573eb5aaa4d3909a2379db4a7a0065",
+    "native/tests/first_replay.json": "0fe42806d8c883f5742e39ba3d63e1692de9980eccaa29f57f348e56dd5350e7",
+    "native/tests/launcher_missing.cmake": "2093a364deb768a25854be35804891f611a9361511d8b0373b1d3c06e2986dda",
+    "native/tests/level_support_test.cpp": "da5735666e386a0d2b590a4a79146ef4c32ea5f09e512cd724ade21a7b11df58",
+    "native/tests/mode_objective_test.cpp": "d2ea39fd21998bf0b44c7a236134078c77396cba9523ca2467c0343e075b4ff8",
+    "native/tests/module_contracts_test.cpp": "4e96444c5626653bb9036757b27459d97db5fb5219775d9573dc943714ca132a",
+    "native/tests/parity_test.cpp": "06ef53412a97bdaa7b2b856552119955b0e0d891fc8a0618b93714662d8c8413",
+    "native/tests/plant_render_smoke.cmake": "ab24ccef7cae549bdfd1e07c25d5f30bba5010c97319df2f6c1b5f9582ce155e",
+    "native/tests/plantfood_test.cpp": "b262d09f2b9e35941b4f6f065c20da9d921a9928a80e1270f8a0c48937d295f1",
+    "native/tests/progress_test.cpp": "6e730dc1d6f1b2c31a78cfa075fde080f24530fb26de936d50a8c8218db31af7",
+    "native/tests/rail_layout_test.cpp": "b772c2495faf7946ecdecd2fb4edc3047cc15bccd4cb2b8a4e5522f72e6cfd3f",
+    "native/tests/rail_replay.cmake": "bdba603923bc4cb2d58df5be559df52d9df04e9a33239c18099a6b43ad4163ea",
+    "native/tests/rail_replay.json": "6b65eff951a3bd46711ec68e641d3c0524a2c433a2608aec9c9f06ae540435d5",
+    "native/tests/recorded_replay.cmake": "4a4de7183fac4c015fdaf244bce3ffadf11df19c454c95fae6663071780d19b1",
+    "native/tests/requirement_trust_test.cpp": "96e5dad1d7928023daec7b78c33de1c35989e83f310aa6bbb39a99e9da1c1133",
+    "native/tests/rton_budget_test.cpp": "1c23745f3ddec82e5c457c22f8a5ed1807bd96c06d002a9635e1a5092eb411cf",
+    "native/tests/rton_test.cpp": "96c93aefaaad1b66acd45db6a338c535e1ccc14351e981c67064b3119e380125",
+    "native/tests/save_failure_test.cpp": "b6bb5214cbccadcac361860962bddd6cc6b6de8b820dd33c9b8aa82bf1b9fd00",
+    "native/tests/support/thread_group.hpp": "10a3315726f09f7c809cd84e79f24c81b3590c2bb5aed231ecfb9c8b99e395c0",
+    "native/tests/targeting_test.cpp": "42d85f3c258dc30b3f5cb3a92135821d955a52c9f62d780356487586b7b72633",
+    "native/tests/thread_start_test.cpp": "1de50d1f3fa1484a965ccdb30a30c1f8df2068563df84758f86fade4904c2add",
+    "tools/dev/Enter-DevEnvironment.ps1": "91fabebaa1e0a002b61d06ba1c08fd3d2bede1ac9e6d14447bc8d924446dd3e4",
+    "tools/dev/capture_reference.py": "5209e1c8f2eed9a29e4a7973e4a9e2a1d9163336b6c7bcdd07be23f9fd9d48f6",
+    "tools/dev/check_environment.py": "06a71391fb3fc490fce14e0b5c6d554deae27d01f62d5aa7b6bfda30f361c480",
+    "tools/dev/env_common.py": "f5fadd7dae21019d13fbd18d8841e41e39fb91837ffd10dea21af721d6778fd4",
+    "tools/dev/environment.example.json": "4f2309563e2e09978d7bff6db4fff0556e906a351ed54cddfdc68830eaf0c6e8",
+    "tools/dev/playerinfo_fields.py": "0dc0773107ffcd4e2a5e804933f62201fc78ab2f9f6084610e89b1ba324a5d36",
+    "tools/dev/run_with_dump.py": "e764ed2246b9873104e01d9fa12d2779df7ce5615b82dac7ea8bf6e667fd6347",
+    "tools/dev/start_reference.py": "54ba4ec30b6f8134c83338472ae621be16282906b9bf3b1fd312a3079267e6e8",
+    "tools/dev/test_playerinfo_fields.py": "242e55c563a7014db8e6cb201ba31932198200b3baefe4fbe3358c95b9426c26",
+    "tools/obb/actor_identities.py": "370052cfb422064851915a4961f6df5c9f24156e699a59dd6b5dc98aca3cc128",
+    "tools/obb/artifacts.py": "e89f29cbb79e689c39ccb85663c76f7a218ffe09a8703f42f4a1e681d540ec28",
+    "tools/obb/bake_audio.py": "d57cfc8a3ccfb7b0549c7ee965b1b87827354da11c724a3f34bf955183684653",
+    "tools/obb/compare_rton.py": "4c5ac0a3a3481e1c6eee99296f1a803fb9dfe07a78476cdf6d36c6cacfecf30e",
+    "tools/obb/entrypoints.py": "59f6065f119457cdf1ec7687196b266caa6bbc794b08cb446db2354f9ca33685",
+    "tools/obb/level_index.py": "5164471077a67579d89bda5845410dd815378b28b8901ec0e73a8d55f33673fb",
+    "tools/obb/level_packages.py": "6424b25e6183cf230651deba893334ce5bee61b44af52a742688b942ef6d4ce3",
+    "tools/obb/level_requirements.py": "9d410576119d34286fa2a9f3cca613c21f8ce8c977928966d765f81d76b5ee58",
+    "tools/obb/module_contracts.py": "b62b56464e60c154b728ec9c34b11fb9e9fd5237c7f42793ab4b68fd2a68a06c",
+    "tools/obb/obb_dump.py": "fbb8106d45a8fb2ddd8273da6eb4a6d4665f067ae2903f88672926765fc82519",
+    "tools/obb/obb_unpack.py": "2d8d1f0bb4a9c562e77817a37bfd7db8f342fbb02d5aeb989baeac3b87d88243",
+    "tools/obb/package_graph.py": "33a8a27843b694a9e71ae49b9fe570761d8b5fe3d47934394f9b011efca8b8c9",
+    "tools/obb/plant_defaults.py": "218a5cddc35fed1845b080363e17d965eb606b949fb0195f92adfb0ef8861b30",
+    "tools/obb/rail_layouts.py": "a935083add497eb9a2358ab7d210c74b32efdd47537e2d2f469b9b65fdd29229",
+    "tools/obb/rton_convert.py": "a3cf4ed661e86271271656033162a3dd2950d7e844accd270951e32225b6585e",
+    "tools/obb/scope_report.py": "cfa4b072e0382d673fb395b02cf394ba74c371595fd6441f6b1bb77a779c8034",
+    "tools/obb/split_packages.py": "e3efda35b9b8b5d27173acbb9f135b4e859620e5bd470896c35cf1e251993159",
+    "tools/obb/sun_droppers.py": "d1cf67272e44373de1f06ebe715b9bef969f479e586c39c9e97e40c2d7e93085",
+    "tools/obb/test_actor_identities.py": "2bf88d2d92f8aa0f623e01b0c7ecca546b4966f15d84cd082c5421834113e0fc",
+    "tools/obb/test_artifacts.py": "780bacb658ad88cbd1326dc5cbd676a933240b226d37b6971affc1ba7149f012",
+    "tools/obb/test_level_index.py": "7f82e5d35eaab6d04af7e3c955bab3c63e86de57965a083803c85e3e1861caa7",
+    "tools/obb/test_package_graph.py": "ab9f0eec8eb63ff3aae58c660236258f41c244b829532687a0d06933f5f76776",
+    "tools/obb/test_rail_layouts.py": "6730ca8362a4f92149d879fd2f5daaa703a0167f616a42cd130af439bcaafe80",
+    "tools/obb/test_rton_decode.py": "7d2d2cdd474348761dcc9df094832e7eb11c331d66a6aecfc7b7249bb6bb5023",
+    "tools/obb/test_rton_strings.py": "4b6f57bcffc4060e293a0295adb6180dfc6e6b42241c4473b2d07d61f9c7594a",
+    "tools/obb/test_rton_validation.py": "a2298b3503a40a3ec896e735d97e1ab361da10ff200d9a979f3255158d4c844e",
+    "tools/obb/test_sun_droppers.py": "8d1bb35783a84e04a8c7c097a065ae4e787f0a5d32cc78c40c5b72b54df75478",
+    "tools/obb/test_wave_layouts.py": "3d77980234e31b366ab582be69393feb99792a65cb7e267d578f4d60b2fa76bc",
+    "tools/obb/verify_full_levels.py": "8d23e56e1184d73e0109b45ed99c52567fbf11518e5c8ebe6913a9beddda60ab",
+    "tools/obb/wave_layouts.py": "d4f1f1079609496ac64fe59a5180d56c0d3ac512831a0a38b04b1afd791c36e2"
+  },
+  "windows_delivery_files_at_intake": {
+    "installer/PvZ2SHUTTLE.iss": "b74e58bed8c890ef4a07dfbe6c419a7271b907c33a184c9f8a36dc727b77820d",
+    "tools/build_exe.ps1": "7451ea44dc88fab11ae9bdeaef2a428eecf773eef8d3b424a5bc1536af6dc4fb",
+    "docs/BUILD.md": "cb35697cdab24e8c77d34bf57d4fa0b4d4fd1394fafcade8e92cd5a6f64515af",
+    "VERSION": "3014afa546f91b5577f95d33acf1085f7e8c515929db48590c30fe389244b5a4"
+  },
+  "audit_directory": "build/audit/20261115T133310Z-verification8-windows",
+  "implementation_changes_by_this_audit": false,
+  "overall_complete": false,
+  "tests": {
+    "native": {
+      "passed": 27,
+      "total": 27,
+      "seconds": 84.01,
+      "fresh_build": true
+    },
+    "windows_desktop": {
+      "passed": 34,
+      "total": 34,
+      "seconds": 54.73,
+      "fresh_build": true
+    },
+    "obb": {
+      "passed": 80,
+      "total": 80,
+      "failures": 0
+    },
+    "dev": {
+      "passed": 12,
+      "total": 12
+    },
+    "rton_semantics": {
+      "passed": 6,
+      "total": 6
+    },
+    "independent_sun_subset": {
+      "passed": 19,
+      "total": 19
+    }
+  },
+  "states": {
+    "compared": 0,
+    "initializable": 1797,
+    "mechanism": 0,
+    "parsed": 1809
+  },
+  "blockers": {
+    "boss": 2,
+    "railcart-layout": 5,
+    "vasebreaker": 5
+  },
+  "capabilities": {
+    "data_only": 1,
+    "implemented": 5,
+    "partial": 4,
+    "tags": 115,
+    "unimplemented": 105
+  },
+  "entrypoints": {
+    "imported": 1646,
+    "rebuilt": 163,
+    "total": 1809
+  },
+  "integrity": {
+    "references": {
+      "Apk": {
+        "sha256": "0b7a281f4a61a1c5b98b8e91a6ec237ca687a0aadd16b7057b1cbb0bf5d20adf",
+        "bytes": 48005393
+      },
+      "Obb": {
+        "sha256": "b0173af535fd0b596f2b928ff43f755482cc2b1498136d12c20f5405cf28f371",
+        "bytes": 2095579136
+      }
+    },
+    "blob_sha256": "1811fffebf2a2d894cb55801e63228429c844eab1a0c02e5ebeff66e31dc1140",
+    "archive_stream_matches_blob": true,
+    "records": 1809,
+    "source_mismatches": [],
+    "sun_regeneration_equal": true,
+    "sun_ledger_regeneration_equal": true,
+    "sun_statuses": {
+      "resolved": 898,
+      "unresolved": 764,
+      "no_dropper_declared": 128,
+      "ambiguous": 19
+    },
+    "independent_sun_source_check": {
+      "candidate_rows": 900,
+      "unique_source_objects": 22,
+      "fields": 4500,
+      "mismatches": [],
+      "algorithm": "independent PyVZ2 values/types, raw source object and pointer"
+    },
+    "resolved_rows_with_any_blocked_edge": 881,
+    "interpretation": "Blocked edges may concern actors/other properties; count does not prove solar error.",
+    "manifest_regeneration_equal": true,
+    "manifest_independent_fields": {
+      "entries": 899,
+      "fields": 4495,
+      "mismatches": []
+    },
+    "artifact_inventory": {
+      "files": 1831,
+      "roles": 23,
+      "matches_fresh_tree": true,
+      "source_manifest_sha256": "17f8cccd15d31cfb0f610c825df112de01b7c81043134c977801c4db5d0889da",
+      "inventory_sha256": "eb753f7b13bb795b1d59dda7f6d861b3b0aec912a6cec6911786fe3828d5eb01"
+    }
+  },
+  "sun_probes": {
+    "ambiguous": {
+      "mechanism": false,
+      "ticks": [],
+      "unsupported": [
+        "sun-cadence:ambiguous"
+      ]
+    },
+    "baseline": {
+      "mechanism": true,
+      "ticks": [
+        120
+      ],
+      "unsupported": []
+    },
+    "conflicting_cadence": {
+      "issue": "countdown-max-below-base",
+      "mechanism": false,
+      "source_base": 5.0,
+      "source_max": 3.0,
+      "ticks": [],
+      "unsupported": [
+        "sun-cadence:countdown-max-below-base"
+      ]
+    },
+    "loader": {
+      "baseline": {
+        "accepted": true,
+        "mechanism": true,
+        "ticks": [
+          120
+        ],
+        "unsupported": []
+      },
+      "coordinated_blob_tamper": {
+        "accepted": true,
+        "mechanism": true,
+        "ticks": [
+          120
+        ],
+        "unsupported": []
+      },
+      "coordinated_locator_manifest_tamper": {
+        "accepted": true,
+        "mechanism": true,
+        "ticks": [
+          15
+        ],
+        "unsupported": []
+      },
+      "coordinated_locator_tamper": {
+        "accepted": false,
+        "error": "build\\audit\\20261115T133310Z-verification8-windows\\sun-fixtures\\native\\source_manifest.json: 'frontyard_1' names another dropper than the archive"
+      },
+      "coordinated_manifest_tamper": {
+        "accepted": true,
+        "mechanism": true,
+        "ticks": [
+          15
+        ],
+        "unsupported": []
+      },
+      "field_tamper": {
+        "accepted": false,
+        "error": "build\\audit\\20261115T133310Z-verification8-windows\\sun-fixtures\\native\\sun_droppers.json: 'frontyard_1' carries values the archive does not"
+      },
+      "no_dropper_ambiguous_entry": {
+        "accepted": true,
+        "mechanism": false,
+        "ticks": [],
+        "unsupported": [
+          "sun-declaration:ambiguous"
+        ]
+      },
+      "no_dropper_unresolved_entry": {
+        "accepted": true,
+        "mechanism": false,
+        "ticks": [],
+        "unsupported": [
+          "sun-declaration:unresolved"
+        ]
+      },
+      "no_dropper_with_candidate": {
+        "accepted": false,
+        "error": "build\\audit\\20261115T133310Z-verification8-windows\\sun-fixtures\\native\\sun_droppers.json: 'frontyard_1' hides a dropper behind a no-dropper row"
+      },
+      "nonhex_blob_sha": {
+        "accepted": false,
+        "error": "build\\audit\\20261115T133310Z-verification8-windows\\sun-fixtures\\native\\sun_droppers.json: sun cadences are not pinned to the archive stream"
+      },
+      "wrong_decoder_hex": {
+        "accepted": true,
+        "mechanism": true,
+        "ticks": [
+          120
+        ],
+        "unsupported": []
+      },
+      "wrong_document": {
+        "accepted": false,
+        "error": "build\\audit\\20261115T133310Z-verification8-windows\\sun-fixtures\\native\\sun_droppers.json: 'frontyard_1' points at another document than its entrypoint"
+      },
+      "wrong_object_only": {
+        "accepted": true,
+        "mechanism": true,
+        "ticks": [
+          120
+        ],
+        "unsupported": []
+      },
+      "wrong_object_pointer": {
+        "accepted": false,
+        "error": "build\\audit\\20261115T133310Z-verification8-windows\\sun-fixtures\\native\\sun_droppers.json: 'frontyard_1' reads a dropper the archive does not declare"
+      },
+      "wrong_package": {
+        "accepted": true,
+        "mechanism": true,
+        "ticks": [
+          120
+        ],
+        "unsupported": []
+      },
+      "wrong_slot_sha": {
+        "accepted": false,
+        "error": "build\\audit\\20261115T133310Z-verification8-windows\\sun-fixtures\\native\\sun_droppers.json: 'frontyard_1' carries a slot digest its entrypoint does not"
+      }
+    },
+    "missing_row": {
+      "mechanism": false,
+      "ticks": [],
+      "unsupported": [
+        "sun-cadence:no-row"
+      ]
+    },
+    "unresolved": {
+      "mechanism": false,
+      "ticks": [],
+      "unsupported": [
+        "sun-cadence:unresolved"
+      ]
+    }
+  },
+  "sun_resolution_negative": {
+    "zero_unindexed": {
+      "reached_droppers": 0,
+      "edges": [
+        {
+          "alias": "Absent",
+          "scope": "NoSuchNamespace",
+          "status": "unindexed_scope",
+          "reference": "RTID(Absent@NoSuchNamespace)",
+          "objclasses": [],
+          "objclass": null
+        }
+      ],
+      "status": "unresolved",
+      "status_evidence": [
+        {
+          "alias": "Absent",
+          "scope": "NoSuchNamespace",
+          "status": "unindexed_scope",
+          "reference": "RTID(Absent@NoSuchNamespace)",
+          "objclasses": [],
+          "objclass": null
+        }
+      ]
+    },
+    "zero_ambiguous": {
+      "reached_droppers": 0,
+      "edges": [
+        {
+          "alias": "Other",
+          "scope": "CurrentLevel",
+          "status": "ambiguous",
+          "reference": "RTID(Other@CurrentLevel)",
+          "objclasses": [
+            "SunDropperProperties"
+          ],
+          "objclass": "SunDropperProperties"
+        }
+      ],
+      "status": "ambiguous",
+      "status_evidence": [
+        {
+          "alias": "Other",
+          "scope": "CurrentLevel",
+          "status": "ambiguous",
+          "reference": "RTID(Other@CurrentLevel)",
+          "objclasses": [
+            "SunDropperProperties"
+          ],
+          "objclass": "SunDropperProperties"
+        }
+      ]
+    },
+    "one_plus_unindexed": {
+      "reached_droppers": 1,
+      "edges": [
+        {
+          "alias": "Dropper",
+          "scope": "CurrentLevel",
+          "status": "resolved",
+          "reference": "RTID(Dropper@CurrentLevel)",
+          "objclasses": [
+            "SunDropperProperties"
+          ],
+          "objclass": "SunDropperProperties"
+        },
+        {
+          "alias": "Other",
+          "scope": "NoSuchNamespace",
+          "status": "unindexed_scope",
+          "reference": "RTID(Other@NoSuchNamespace)",
+          "objclasses": [],
+          "objclass": null
+        }
+      ],
+      "status": "resolved",
+      "status_evidence": []
+    },
+    "one_plus_mixed_class": {
+      "reached_droppers": 1,
+      "edges": [
+        {
+          "alias": "Dropper",
+          "scope": "CurrentLevel",
+          "status": "resolved",
+          "reference": "RTID(Dropper@CurrentLevel)",
+          "objclasses": [
+            "SunDropperProperties"
+          ],
+          "objclass": "SunDropperProperties"
+        },
+        {
+          "alias": "Other",
+          "scope": "CurrentLevel",
+          "status": "ambiguous",
+          "reference": "RTID(Other@CurrentLevel)",
+          "objclasses": [
+            "LawnMowerProperties",
+            "SunDropperProperties"
+          ],
+          "objclass": "LawnMowerProperties"
+        }
+      ],
+      "status": "ambiguous",
+      "status_evidence": [
+        {
+          "alias": "Other",
+          "scope": "CurrentLevel",
+          "status": "ambiguous",
+          "reference": "RTID(Other@CurrentLevel)",
+          "objclasses": [
+            "LawnMowerProperties",
+            "SunDropperProperties"
+          ],
+          "objclass": "LawnMowerProperties"
+        }
+      ]
+    },
+    "one_plus_mixed_class_reversed": {
+      "reached_droppers": 1,
+      "edges": [
+        {
+          "alias": "Dropper",
+          "scope": "CurrentLevel",
+          "status": "resolved",
+          "reference": "RTID(Dropper@CurrentLevel)",
+          "objclasses": [
+            "SunDropperProperties"
+          ],
+          "objclass": "SunDropperProperties"
+        },
+        {
+          "alias": "Other",
+          "scope": "CurrentLevel",
+          "status": "ambiguous",
+          "reference": "RTID(Other@CurrentLevel)",
+          "objclasses": [
+            "LawnMowerProperties",
+            "SunDropperProperties"
+          ],
+          "objclass": "LawnMowerProperties"
+        }
+      ],
+      "status": "ambiguous",
+      "status_evidence": [
+        {
+          "alias": "Other",
+          "scope": "CurrentLevel",
+          "status": "ambiguous",
+          "reference": "RTID(Other@CurrentLevel)",
+          "objclasses": [
+            "LawnMowerProperties",
+            "SunDropperProperties"
+          ],
+          "objclass": "LawnMowerProperties"
+        }
+      ]
+    },
+    "one_plus_solar_ambiguous": {
+      "reached_droppers": 1,
+      "edges": [
+        {
+          "alias": "Dropper",
+          "scope": "CurrentLevel",
+          "status": "resolved",
+          "reference": "RTID(Dropper@CurrentLevel)",
+          "objclasses": [
+            "SunDropperProperties"
+          ],
+          "objclass": "SunDropperProperties"
+        },
+        {
+          "alias": "Other",
+          "scope": "CurrentLevel",
+          "status": "ambiguous",
+          "reference": "RTID(Other@CurrentLevel)",
+          "objclasses": [
+            "SunDropperProperties"
+          ],
+          "objclass": "SunDropperProperties"
+        }
+      ],
+      "status": "ambiguous",
+      "status_evidence": [
+        {
+          "alias": "Other",
+          "scope": "CurrentLevel",
+          "status": "ambiguous",
+          "reference": "RTID(Other@CurrentLevel)",
+          "objclasses": [
+            "SunDropperProperties"
+          ],
+          "objclass": "SunDropperProperties"
+        }
+      ]
+    }
+  },
+  "artifact_negative_results": {
+    "baseline_cpp": {
+      "exit": 0,
+      "stdout": "artifacts=1831 roles=23",
+      "stderr": ""
+    },
+    "duplicate_path": {
+      "cpp": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": "artifact row repeats another path: content/levels/beach_1.json"
+      },
+      "python": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": "content/native/artifacts.json: 1831 rows do not match the tree"
+      }
+    },
+    "swapped_roles": {
+      "cpp": {
+        "exit": 0,
+        "stdout": "artifacts=1831 roles=23",
+        "stderr": ""
+      },
+      "python": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": "content/native/artifacts.json: 1831 rows do not match the tree"
+      }
+    },
+    "coordinated_edit_inventory_present": {
+      "exit": 1,
+      "stderr": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261115T133310Z-verification8-windows\\artifact-fixture\\content\\native\\artifacts.json: this is not the reviewed artifact inventory"
+    },
+    "coordinated_edit_inventory_missing": {
+      "exit": 0,
+      "stderr": ""
+    },
+    "missing_inventory_runtime_probe": {
+      "exit": 0,
+      "stderr": "",
+      "baseline": {
+        "mechanism": true,
+        "ticks": [
+          15
+        ],
+        "unsupported": []
+      }
+    },
+    "listed_level_edited_original_inventory": {
+      "runtime_exit": 0,
+      "runtime_stderr": "",
+      "cpp": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": "artifact row records another size: content/levels/frontyard_1.json"
+      },
+      "python": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": "content/native/artifacts.json: 1831 rows do not match the tree"
+      }
+    }
+  },
+  "windows_delivery": {
+    "no_argument_start": {
+      "exit": 2,
+      "stdout": "",
+      "stderr": "Usage: PvZ2SHUTTLE --audit-content <content directory>\n       PvZ2SHUTTLE --audit-levels <content directory>\n       PvZ2SHUTTLE --audit-android-save <pp.dat>\n       PvZ2SHUTTLE --replay-first <content directory> <scenario.json>\n       PvZ2SHUTTLE --import-save <Python save.json> <native save.json>\n       PvZ2SHUTTLE --play-first <content directory> [native save.json]\n       PvZ2SHUTTLE --play-level <content directory> <level id> [native save.json]\n       PvZ2SHUTTLE --play-level-smoke <content directory> <level id>\n       PvZ2SHUTTLE --reward-smoke <content directory>\n       PvZ2SHUTTLE --plant-smoke <content directory>\n       PvZ2SHUTTLE --import-save <Python save.json>\n       PvZ2SHUTTLE --launcher <asset directory>\n       PvZ2SHUTTLE --launcher-smoke <asset directory>"
+    },
+    "stage_install": {
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "stage_files": [],
+    "stage_native_exe_present": false,
+    "dependency_tool_path": "C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Tools\\MSVC\\14.44.35207\\bin\\Hostx64\\x64\\dumpbin.exe",
+    "dependents_exit": 0,
+    "inno_setup_probe": {
+      "path_lookup": null,
+      "usual_paths": {
+        "C:/Program Files (x86)/Inno Setup 6/ISCC.exe": false,
+        "C:/Program Files/Inno Setup 6/ISCC.exe": false
+      },
+      "coverage": "PATH and two usual locations only"
+    },
+    "existing_builder": "tools/build_exe.ps1 invokes PyInstaller/game/main.py; not native CMake output",
+    "existing_installer": "ISS consumes dist/PvZ2SHUTTLE; shortcut and post-install run have no arguments; UninstallDelete removes app/save.json"
+  },
+  "current_task_status": {
+    "1": "local_thread_gate_passed",
+    "2": "local_file_identity_range_scope_passed",
+    "3": "compiled_pins_present_mandatory_mode_all_input_bytes_semantic_chain_open",
+    "4": "wave_actual_input_typed_values_pointer_open",
+    "5": "local_rton_semantics_budget_passed",
+    "6": "local_full_battle_contact_passed",
+    "7": "windows_default_entry_and_native_install_portable_pipeline_open",
+    "8": "defensive_save_lock_actual_root_open"
+  },
+  "findings": [
+    {
+      "id": "W8-01",
+      "priority": 1,
+      "file": "native/src/catalog.cpp",
+      "line": 601,
+      "title": "Missing inventory bypasses compiled hashes",
+      "evidence": "Coordinated0.25 edit+new inventory refused; delete inventory: runtime load succeeds,tick15,controlled mechanism=true."
+    },
+    {
+      "id": "W8-02",
+      "priority": 1,
+      "file": "native/src/catalog.cpp",
+      "line": 602,
+      "title": "Runtime does not verify actual files listed in inventory",
+      "evidence": "Original inventory/sun/manifest retained; change frontyard_1 starting sun: runtime audit exit0 while C++/Python inventory checks reject."
+    },
+    {
+      "id": "W8-03",
+      "priority": 2,
+      "file": "native/tests/artifact_test.cpp",
+      "line": 174,
+      "title": "Full role/path contract still absent in C++ checker",
+      "evidence": "Swapped plants/zombies role: C++ exit0, Python exit1. Duplicate path now correctly refused."
+    },
+    {
+      "id": "W8-04",
+      "priority": 1,
+      "file": "native/src/main.cpp",
+      "line": 220,
+      "title": "Windows native executable has no usable default GUI entry",
+      "evidence": "Fresh SDL EXE invoked without arguments exits2 with Usage; shortcuts/ISS post-install run have no arguments."
+    },
+    {
+      "id": "W8-05",
+      "priority": 1,
+      "file": "native/CMakeLists.txt",
+      "line": 50,
+      "title": "Native Windows staging and installer pipeline missing",
+      "evidence": "cmake --install --prefix scratch exits0 with empty stage/no EXE; tools/build_exe.ps1 still PyInstaller and ISS consumes that dist."
+    }
+  ],
+  "environment": {
+    "captured_utc": "2026-11-15T13:36:20.738048+00:00",
+    "tools": {
+      "Adb": {
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/android/platform-tools/adb.exe",
+        "exists": true,
+        "version": "Android Debug Bridge version 1.0.41"
+      },
+      "ProcDump": {
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/procdump/procdump64.exe",
+        "exists": true
+      },
+      "LdConsole": {
+        "path": "C:/leidian/LDPlayer14/ldconsole.exe",
+        "exists": true
+      },
+      "Craft": {
+        "path": "C:/Program Files/Craft Anything/craft-anything-cli.exe",
+        "exists": true
+      },
+      "CMake": {
+        "path": "C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe",
+        "exists": true,
+        "version": "cmake version 3.31.6-msvc6"
+      },
+      "Python": {
+        "path": "C:/Users/xiemu/.dsh/dsh-runtimes/dsh-next-primary-runtime/dependencies/python/python.exe",
+        "exists": true,
+        "version": "Python 3.12.14"
+      },
+      "JavaHome": {
+        "path": "C:/Users/xiemu/AppData/Local/Programs/jdk-21",
+        "exists": true
+      },
+      "GhidraHome": {
+        "path": "C:/Users/xiemu/AppData/Local/Programs/ghidra_12.1.4_PUBLIC",
+        "exists": true
+      },
+      "Cdb": {
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/debugger/Windows Kits/10/Debuggers/x64/cdb.exe",
+        "exists": true
+      }
+    },
+    "errors": [
+      "adb.exe: exit 1: * daemon not running; starting now at tcp:5037\r\n* daemon started successfully\r\nadb.exe: device 'emulator-5554' not found"
+    ],
+    "craft_adb": {
+      "authority": "our-run",
+      "confidence": "observed",
+      "coverage": {
+        "examined": 1,
+        "status": "complete",
+        "total": 1
+      },
+      "environment": {
+        "clean_room": false,
+        "engine": "adb",
+        "host": "windows-x86_64"
+      },
+      "id": "ev_cdcdee77fa14d130cd550d07ef9fdc389caaf3d0b0a938f87236d9cfd2c44546",
+      "limitations": [],
+      "links": [],
+      "locations": [],
+      "operation": "engines_adb_check",
+      "params": {},
+      "result": {
+        "available": true,
+        "error": null,
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/android/platform-tools/adb.exe",
+        "remediation": null,
+        "version": "Android Debug Bridge version 1.0.41"
+      },
+      "subject": {
+        "kind": "engine",
+        "name": "adb"
+      },
+      "summary": "adb is available: Android Debug Bridge version 1.0.41 at C:/Users/xiemu/.codex/tools/pvz-shuttle/android/platform-tools/adb.exe."
+    },
+    "ready": false
+  },
+  "independent_review": {
+    "agent": "/root/verification8_windows_review",
+    "status": "final_received",
+    "read_only": true,
+    "parent_reproduced_main_dynamic_cases": true
+  },
+  "closed_local_subitems": [
+    "V7 mixed-class order invariance",
+    "V7 explicit unresolved/ambiguous loaded entry gates",
+    "V7 duplicate paths and full level path set",
+    "Compiled whole-file SHA runtime rejection when inventory present"
+  ],
+  "carried_open_semantics": [
+    "entry default absent/free-form status/last declaration wins",
+    "unknown different alias type exclusion and missing target/owner locators",
+    "offline original archive/decoder/activation-chain verification"
+  ],
+  "carried_forward_source_checks": {
+    "native/src/rton.cpp": {
+      "source_unchanged_from_v7": true,
+      "sha256": "1a902da1ca2f7de019fc63770b4f1f1301f07b615547d4eba96745b6ba2cbc74",
+      "prior_evidence": "docs/audits/2026-11-13-native-verification-7.json"
+    },
+    "native/src/contact.hpp": {
+      "source_unchanged_from_v7": true,
+      "sha256": "320069de9db51f5861b06ef0d8cdadddec92f7a15082c98c7b9a066e876282f0",
+      "prior_evidence": "docs/audits/2026-11-13-native-verification-7.json"
+    },
+    "native/src/battle.cpp": {
+      "source_unchanged_from_v7": true,
+      "sha256": "900c29f2e7bfe91292032bf118565be5ca1652b51ed4404a8f0ac6f70d8f3e82",
+      "prior_evidence": "docs/audits/2026-11-13-native-verification-7.json"
+    },
+    "native/src/save.cpp": {
+      "source_unchanged_from_v7": true,
+      "sha256": "3e8a1d1cde3485fc1b308528e9852513bcb7665b4094713111d177ef95d9088e",
+      "prior_evidence": "docs/audits/2026-11-13-native-verification-7.json"
+    },
+    "tools/obb/wave_layouts.py": {
+      "source_unchanged_from_v7": true,
+      "sha256": "d4f1f1079609496ac64fe59a5180d56c0d3ac512831a0a38b04b1afd791c36e2",
+      "prior_evidence": "docs/audits/2026-11-13-native-verification-7.json"
+    }
+  },
+  "notes": [
+    "Only audit/plan/handoff documentation and ignored scratch changed; no product fixes.",
+    "No original APK/emulator or remote CI accessed/launched this round.",
+    "C++2116/3 saves remain round5; full Python2116 remains round6. Current fresh source-field check covers4500+4495 fields.",
+    "Windows delivery helper initially lacked dumpbin on PATH; installed VS absolute path then used. First helper error retained, not a product-test failure.",
+    "ISCC not found only in PATH/two usual locations; not proof of system-wide absence.",
+    "Final source/link/overlay validation in final-validation.json."
+  ],
+  "sun_probes_scope": {
+    "fixture": "sun-fixtures",
+    "inventory_present": false,
+    "purpose": "minimal loader/Battle/support semantics only; compiled-inventory enforcement is separately tested in complete artifact-fixture",
+    "not_a_claim": "accepted edits in this minimal fixture do not mean edits pass when reviewed inventory is present"
+  }
+}

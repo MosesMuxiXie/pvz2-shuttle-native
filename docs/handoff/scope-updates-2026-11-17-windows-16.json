@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "applies_to": "docs/handoff/scope-backlog.json",
+  "base_snapshot_sha256": "42377a58daf7d2e299eb6ee49f37dad5fc4b7a3f44a06d3d2d7a197b1bc9062b",
+  "master_work_packages": 81,
+  "active_work_packages": 80,
+  "counts_unchanged": {
+    "work_packages": 81,
+    "module_tags": 115,
+    "worlds": 26,
+    "legacy_levels": 1809,
+    "actor_identities": 1743,
+    "legacy_plants": 147,
+    "legacy_zombies": 55,
+    "ui_flows": 24,
+    "network_services": 9
+  },
+  "platform_scope": {
+    "active_platforms": [
+      "Windows 10 x64",
+      "Windows 11 x64"
+    ],
+    "deferred_platforms": [
+      "macOS"
+    ],
+    "deferred_by": "explicit_user_instruction_2026-11-15",
+    "deferred_is_current_blocker": false,
+    "historical_code_and_evidence_retained": true
+  },
+  "active_reference_id": "apk460-data4609-core46010",
+  "current_level_aggregate": {
+    "compared": 0,
+    "initializable": 1797,
+    "mechanism": 0,
+    "parsed": 1809
+  },
+  "current_blockers": {
+    "boss": 2,
+    "railcart-layout": 5,
+    "vasebreaker": 5
+  },
+  "current_content_sha256": {
+    "inventory_sha256": "a0430f5503130e6048ad15ca0a1b9c9c302b80d883bf920188bad1e82a1dc2e3",
+    "source_manifest_sha256": "65616e29735be6ead5db935d3bfbd158061419141b1943ebd3523f9aa34ba9a9",
+    "sun_droppers_sha256": "e82c7bcd0ae420c4b3c7c93961b7898bcd3b9cba8aaf42b5f519d5021bee36b8",
+    "entrypoints_sha256": "a6ead7354b3bae846c08c889456fa121ae465c297618b54f4f5022b12437c74b"
+  },
+  "audit_id": "20261117T114927Z-verification16-data4609-windows",
+  "requires_overlays": [
+    "docs/handoff/scope-updates-2026-11-12-late.json",
+    "docs/handoff/scope-updates-2026-11-13.json",
+    "docs/handoff/scope-updates-2026-11-13-2.json",
+    "docs/handoff/scope-updates-2026-11-13-3.json",
+    "docs/handoff/scope-updates-2026-11-13-4.json",
+    "docs/handoff/scope-updates-2026-11-13-5.json",
+    "docs/handoff/scope-updates-2026-11-13-6.json",
+    "docs/handoff/scope-updates-2026-11-13-7.json",
+    "docs/handoff/scope-updates-2026-11-15-windows.json",
+    "docs/handoff/scope-updates-2026-11-16-windows.json",
+    "docs/handoff/scope-updates-2026-11-16-windows-10.json",
+    "docs/handoff/scope-updates-2026-11-16-windows-11.json",
+    "docs/handoff/scope-updates-2026-11-16-data4609.json",
+    "docs/handoff/scope-updates-2026-11-17-windows-12.json",
+    "docs/handoff/scope-updates-2026-11-17-windows-13.json",
+    "docs/handoff/scope-updates-2026-11-17-windows-14.json",
+    "docs/handoff/scope-updates-2026-11-17-windows-15.json"
+  ],
+  "source": "docs/audits/2026-11-17-windows-verification-16.json",
+  "implementation_progress_changed": true,
+  "scope_change": false,
+  "updates": {
+    "work_packages": []
+  },
+  "current_findings": [
+    {
+      "id": "W12-01",
+      "status": "closed_tested_boundary_family",
+      "summary": "builder未变，已测ZIP合同保留；本轮不重造包"
+    },
+    {
+      "id": "W12-02",
+      "status": "closed_with_independent_trusted_pin_contract",
+      "summary": "真实full正例与缺pin/协调修改拒绝继续通过"
+    },
+    {
+      "id": "W12-03",
+      "status": "partially_fixed",
+      "summary": "旧单层wrapper已修；嵌套歧义/未知scope wrapper仍错误resolved",
+      "evidence": [
+        "semantics.json",
+        "independent-review.md"
+      ]
+    },
+    {
+      "id": "W12-04",
+      "status": "partially_fixed",
+      "summary": "id=[]已拒绝，非空id列表仍TypeError；真实manifest候选null仍AttributeError",
+      "evidence": [
+        "source-probes.json",
+        "review-supplement.json"
+      ]
+    },
+    {
+      "id": "W12-05",
+      "status": "partially_fixed",
+      "summary": "真实点名输入/报告SHA与previous不变已有修复；缺必需输入集、历史冻结材料、A-B-A/坏行仍未闭合",
+      "evidence": [
+        "content-version-probes.json",
+        "history-probes.json",
+        "review-supplement.json",
+        "attribution-integrity.json"
+      ]
+    },
+    {
+      "id": "W14-01",
+      "status": "visible_facts_corrected_identity_scope_retained",
+      "summary": "卷心菜/5割草机和场景区分已更正；YourHouse5实际入口仍未知，Egypt表名归属新增证据"
+    },
+    {
+      "id": "W15-01",
+      "status": "closed_comparison_record_semantics",
+      "summary": "对照记录3/3/3、身份unverified、尝试1/通过0已落实；不授完整复刻通过"
+    },
+    {
+      "id": "W16-01",
+      "status": "open_reference_runtime_and_start_condition",
+      "summary": "5556当前离线；选卡仍有空槽，开始条件待验证，不先定论按钮坏或入口未知"
+    }
+  ],
+  "reference_progress": {
+    "isolated_clone_exists": true,
+    "live_ready_this_round": false,
+    "update_freeze_verified": false,
+    "runtime_table_egypt5_to_egypt6_unique_match": true,
+    "runtime_payload_sha_verified": false,
+    "yourhouse5_runtime_entry_bound": false,
+    "complete_comparison": false,
+    "comparison_attempts": 1,
+    "accepted_compared_levels": 0
+  }
+}

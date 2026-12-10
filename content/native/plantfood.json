@@ -1,0 +1,8 @@
+[
+  {"id": "sunflower", "sun_count": 3, "sun_value": 50, "sun_ticks": [35, 43, 51]},
+  {"id": "peashooter", "projectiles": 60, "duration": 2, "projectile_damage": 20},
+  {"id": "wallnut", "shield_health": 8000},
+  {"id": "potatomine", "duplicates": 2, "duplicate_flight": 1, "duplicate_start_ticks": 43,
+   "duplicate_arm_ticks": 22, "food_duration_ticks": 92,
+   "blast_radius": 0.8789, "planting_ranges": [[6, 9], [0, 5]]}
+]

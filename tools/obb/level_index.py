@@ -227,8 +227,8 @@ def build_index(docs, legacy_rows=()):
             "unresolved_references": unresolved, "legacy_links": legacy}
 
 
-def read_packages(obb: Path):
-    """Read only the PACKAGES subgroup; validate ordinal joins against RTON starts."""
+def read_packages_stream(obb: Path):
+    """Read the named PACKAGES subgroup and return its verified directory and bytes."""
     with obb.open("rb") as stream:
         header = stream.read(112)
         if len(header) != 112 or header[:4] != b"1bsr":
@@ -282,6 +282,12 @@ def read_packages(obb: Path):
                 "directory_sha256": hashlib.sha256(table).hexdigest(),
                 "decompressed_stream_sha256": hashlib.sha256(raw).hexdigest(),
                 "decompressed_stream_bytes": len(raw), "aligned_rton_starts_verified": len(starts)}
+    return entries, metadata, raw
+
+
+def read_packages(obb: Path):
+    """Read only the PACKAGES subgroup; validate ordinal joins against RTON starts."""
+    entries, metadata, _raw = read_packages_stream(obb)
     return entries, metadata
 
 

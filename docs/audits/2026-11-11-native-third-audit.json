@@ -1,0 +1,354 @@
+{
+  "audit_date": "2026-11-11",
+  "timezone": "Asia/Shanghai",
+  "round": 3,
+  "head": "abcca37fde3fd06b01856779d43c65dc0885280c",
+  "working_tree_runtime_uncommitted": true,
+  "source_changed_during_audit": false,
+  "source_sha256": {
+    "content/native/bosses.json": "a6a70cf72bd1ffc676a131cf766b2780664a04f7b7c218215eb692e2d1c95590",
+    "content/native/frontyard_1.json": "54f5414693cc5e718670d84975a05eb136803fed64789812433910a5a2bcd623",
+    "content/native/plantfood.json": "62fb7d0044e16732cb3cc8761887972c6e135d07f4879bf9e622328350f7170b",
+    "content/native/railcarts.json": "239ce2eb47ce7381376778f2eef3949a9b08a4818d2ff7b6f2586e63fffd8494",
+    "content/native/vases.json": "909711c8cf81e41af24c30cf5892761799762dfae4f372e427ef35e65cd5168d",
+    "native/CMakeLists.txt": "60001389d1ea51af9d909b915360fdb1fdef41a3d1db9748f2681d821acd2eef",
+    "native/src/battle.cpp": "1d9aa1c743a86dac8fffe16ad71cb095dc364ec53ddd382ca00a0207be9f63ab",
+    "native/src/battle.hpp": "dee25156c1d380295a30156e038d978b7291489cd43bea995b3ad51819469e17",
+    "native/src/battle_screen.cpp": "388731c784b5276cc7bdd5c92c71f670438a678af5ac4e221f0924ff5a10639e",
+    "native/src/battle_screen.hpp": "5bec9876aadb404d4874ae7e1bc3afcd2ea57cc060560389d55d8faa31bf17f9",
+    "native/src/catalog.cpp": "0309432706f2574f60c7a711f81a9ca9ccb9e3d6026f9373782ab125a6752b66",
+    "native/src/catalog.hpp": "7eb7b77aa92268899f657b9b72acdcd46d7834279afcb729be7fe4218e510ba5",
+    "native/src/launcher.cpp": "2aaa2231ace726f1d9ebcbeb31b21dd4da725cdb772aa33d749bf388f2e2b5d5",
+    "native/src/launcher.hpp": "d82e409f168f2442f684de0ac187900ead1854345407e2d9c7dd2e05d624fdd1",
+    "native/src/main.cpp": "c00bce856feb7eff12776cc70f0d322e8e6e35f08bc06900e36d3526a518a0f7",
+    "native/src/replay.cpp": "e8b03752920acca23c61b26d6ef2cc18027ae1db1b45cfffc0d7c40677f89969",
+    "native/src/replay.hpp": "acf99d3d45ab0d18c65d543d6bc28f80b798f31af3127131cf5158ab1ae2e0f4",
+    "native/src/save.cpp": "79044e72bed159af722d456aa181d555bed3e09e8fe914a537bc677ed0e236d8",
+    "native/src/save.hpp": "8863c8cb9853d2c4fcf75c75198df69c999c20ce386870ce79a72e436a0b8039",
+    "native/src/video.hpp": "808bbe15893cf813f81de3b11385755dfffe19c7acbff9417c193e04a8994d16",
+    "native/tests/battle_input_test.cpp": "35893565e4e25ebcbf7d095e8ccd972860e1cab8790886be1cd61a44955484d4",
+    "native/tests/behavior_test.cpp": "15d5baf68873aaa571685fdc90b41ad72b15c898bfe17a249037a60d5805c948",
+    "native/tests/catalog_test.cpp": "3324a0ab25d8f9a55fa61413574638f868941409031600870e6ea0144e9dcc07",
+    "native/tests/first_battle_test.cpp": "986ae54fdc6889e2de07f1f861ddde68b0ca9fec77eeb470c1706a958b98225e",
+    "native/tests/first_replay.cmake": "d096ab777af7c1e1b26da9786fe960bfc4573eb5aaa4d3909a2379db4a7a0065",
+    "native/tests/first_replay.json": "0fe42806d8c883f5742e39ba3d63e1692de9980eccaa29f57f348e56dd5350e7",
+    "native/tests/launcher.png": "c8925ee90990f1823f2fe59aef538099f5d77f8401f1d74281d31d6f9671f9b2",
+    "native/tests/launcher_missing.cmake": "2093a364deb768a25854be35804891f611a9361511d8b0373b1d3c06e2986dda",
+    "native/tests/level_support_test.cpp": "c47126fb2339795d557f934b67e94e10997a5d60caaa3d674532d1097426e676",
+    "native/tests/mode_objective_test.cpp": "fc4db80e7022028e18594c042df733d7cde4fbbf0a729caac0b9d1591a65634a",
+    "native/tests/parity_test.cpp": "06ef53412a97bdaa7b2b856552119955b0e0d891fc8a0618b93714662d8c8413",
+    "native/tests/plant_render_smoke.cmake": "ab24ccef7cae549bdfd1e07c25d5f30bba5010c97319df2f6c1b5f9582ce155e",
+    "native/tests/plantfood_test.cpp": "cc97bddda53b8720fc65206ba945f7eb438296b2f6029cd1ff5706c171c5863f",
+    "native/tests/progress_test.cpp": "1888677051375a59a9eefeabeb0dceb6b83356511aa79a3d671d3917fccc13cf",
+    "native/tests/rail_replay.cmake": "bdba603923bc4cb2d58df5be559df52d9df04e9a33239c18099a6b43ad4163ea",
+    "native/tests/rail_replay.json": "6b65eff951a3bd46711ec68e641d3c0524a2c433a2608aec9c9f06ae540435d5",
+    "native/tests/recorded_replay.cmake": "4a4de7183fac4c015fdaf244bce3ffadf11df19c454c95fae6663071780d19b1",
+    "native/tests/targeting_test.cpp": "c0fa1565adc8c7050a69b3781114cc5c5404c09cab299cb551f18e96cf3c9aa8",
+    "tools/generate_boss_configs.py": "0238b3624d3a34ee62ee56c1dbb9e2bad12d338b0864e5d4ff7b5590b9a4fe6b",
+    "tools/generate_railcarts.py": "f1f7c93cf17963197b92d126766dbc6eaba134d198e2b1b42f1d6dd059fc5d07",
+    "tools/generate_vase_layouts.py": "0c011b903f53b93e59a3c8340a4012dc6df2f68675266f714d37edfd7b73a742",
+    "tools/obb/level_packages.py": "6424b25e6183cf230651deba893334ce5bee61b44af52a742688b942ef6d4ce3"
+  },
+  "changed_from_round2": [
+    "native/CMakeLists.txt",
+    "native/src/battle.cpp",
+    "native/src/battle.hpp",
+    "native/src/battle_screen.cpp",
+    "native/src/battle_screen.hpp",
+    "native/src/main.cpp",
+    "native/tests/behavior_test.cpp",
+    "native/tests/targeting_test.cpp"
+  ],
+  "new_source_paths": [
+    "native/tests/battle_input_test.cpp"
+  ],
+  "source_snapshot": {
+    "path": "build/third-audit-source-snapshot.zip",
+    "sha256": "9e9b47f71064845ba0642071f1fa7ff453edef1b79aac6f67f915a9418eaaecb",
+    "scope": "42 audited runtime/test/config/tool files; original assets and unchanged baseline content are external."
+  },
+  "first_full_suites": {
+    "native": {
+      "passed": 13,
+      "failed": 1,
+      "total": 14,
+      "log": "build/native/third-audit-tests.log"
+    },
+    "desktop": {
+      "passed": 21,
+      "failed": 0,
+      "total": 21,
+      "log": "build/desktop/third-audit-tests.log"
+    }
+  },
+  "intermittent_failure": {
+    "test": "level_progress",
+    "first_full_suite_exit": "0xc0000409",
+    "first_failure_diagnostic_output": "empty",
+    "root_cause": "unknown",
+    "standalone_repeats": {
+      "passed": 5,
+      "attempts": 5,
+      "log": "build/native/third-audit-progress-repeat.log"
+    },
+    "resolved": false,
+    "save_and_progress_test_changed_since_round2": false
+  },
+  "obb_index_tests": {
+    "passed": 6,
+    "total": 6
+  },
+  "runtime_probes": {
+    "adjacent_boss_blast": {
+      "boss_row": 3,
+      "boss_x": 6.5,
+      "hp_after": 8200.0,
+      "hp_before": 10000.0,
+      "plant_row": 2,
+      "planted": true
+    },
+    "burst_probe": {
+      "configured_burst_interval_ticks": 6,
+      "shots_already_in_flight": 1,
+      "tick": 2
+    },
+    "clone_vase_probe": {
+      "clones_on_closed_vases": 0,
+      "source_planted": true,
+      "used": true
+    },
+    "initializable": 1806,
+    "initialization_errors": [],
+    "initialized_started_stepped": 1806,
+    "old_boss_probe": {
+      "active": true,
+      "hp": 10000.0,
+      "won": false
+    },
+    "old_vase_probe": {
+      "unopened": 20,
+      "won": false
+    },
+    "rail_col5_authored": [
+      0,
+      3
+    ],
+    "rail_col5_runtime": [
+      {
+        "rail_end": 1,
+        "rail_start": 0,
+        "row": 0
+      },
+      {
+        "rail_end": 4,
+        "rail_start": 3,
+        "row": 3
+      }
+    ],
+    "removed_shooter_probe": {
+      "plants_remaining": 0,
+      "projectiles_spawned_after_removal": [
+        8,
+        14,
+        20
+      ],
+      "removed_at": 2,
+      "shovelled": true
+    },
+    "reward_probe": {
+      "backend_plant_accepted": true,
+      "card_exists": true,
+      "card_selected": false,
+      "opened": true,
+      "ui_can_select_card": true
+    },
+    "row_wide_boss_probe": {
+      "boss_hp_after": 8200.0,
+      "boss_hp_before": 10000.0,
+      "boss_row": 3,
+      "other_row_zombie_hp": 190.0,
+      "plant_row": 0,
+      "planted": true
+    },
+    "shipped_pea_first_food_projectile_tick": 2
+  },
+  "raw_level_audit": {
+    "blockers": {
+      "boss": 2,
+      "vasebreaker": 1
+    },
+    "levels": 1809,
+    "modules": {
+      "boss": {
+        "levels": 71,
+        "mechanism": 69
+      },
+      "night": {
+        "levels": 187,
+        "mechanism": 185
+      },
+      "railcart": {
+        "levels": 10,
+        "mechanism": 0
+      },
+      "special": {
+        "levels": 45,
+        "mechanism": 0
+      },
+      "vasebreaker": {
+        "levels": 45,
+        "mechanism": 0
+      }
+    },
+    "playable": 1806,
+    "states": {
+      "compared": 0,
+      "initializable": 1806,
+      "mechanism": 1753,
+      "parsed": 1809
+    },
+    "synthetic": {
+      "levels": 163,
+      "playable": 161
+    },
+    "worlds": {
+      "beach": {
+        "playable": 95,
+        "total": 95
+      },
+      "carnival": {
+        "playable": 93,
+        "total": 93
+      },
+      "chinesegarden": {
+        "playable": 72,
+        "total": 72
+      },
+      "cowboy": {
+        "playable": 42,
+        "total": 42
+      },
+      "dark": {
+        "playable": 79,
+        "total": 79
+      },
+      "dino": {
+        "playable": 63,
+        "total": 63
+      },
+      "egypt": {
+        "playable": 84,
+        "total": 84
+      },
+      "eighties": {
+        "playable": 72,
+        "total": 72
+      },
+      "fairy": {
+        "playable": 50,
+        "total": 50
+      },
+      "frontyard": {
+        "playable": 174,
+        "total": 175
+      },
+      "future": {
+        "playable": 71,
+        "total": 71
+      },
+      "heian": {
+        "playable": 42,
+        "total": 42
+      },
+      "iceage": {
+        "playable": 72,
+        "total": 72
+      },
+      "kongfu": {
+        "playable": 82,
+        "total": 83
+      },
+      "losantosvice": {
+        "playable": 27,
+        "total": 27
+      },
+      "lostcity": {
+        "playable": 69,
+        "total": 69
+      },
+      "lunarrainbowmarket": {
+        "playable": 126,
+        "total": 126
+      },
+      "mausoleum": {
+        "playable": 54,
+        "total": 55
+      },
+      "memorytour": {
+        "playable": 11,
+        "total": 11
+      },
+      "modern": {
+        "playable": 129,
+        "total": 129
+      },
+      "muji": {
+        "playable": 30,
+        "total": 30
+      },
+      "pirate": {
+        "playable": 67,
+        "total": 67
+      },
+      "plantagenet": {
+        "playable": 49,
+        "total": 49
+      },
+      "renai": {
+        "playable": 59,
+        "total": 59
+      },
+      "sky": {
+        "playable": 57,
+        "total": 57
+      },
+      "steam": {
+        "playable": 37,
+        "total": 37
+      }
+    }
+  },
+  "last_macos_ci_query": [
+    {
+      "conclusion": "success",
+      "databaseId": 42929528070,
+      "headSha": "abcca37fde3fd06b01856779d43c65dc0885280c",
+      "status": "completed",
+      "url": "https://github.com/MosesMuxiXie/pvz2-shuttle-pc/actions/runs/42929528070"
+    }
+  ],
+  "macos_app_launched": false,
+  "macos_launch_required": false,
+  "round2_status": {
+    "R01": "specific_gate_fixed",
+    "R02": "open",
+    "R03": "open",
+    "R04": "spacing_fixed_source_lifetime_open",
+    "R05": "friendly_pass_fixed_enemy_lobs_unimplemented",
+    "R06": "specific_segment_fixed_full_module_open",
+    "R07": "specific_placement_fixed",
+    "R08": "adjacent_fixed_rowwide_regression",
+    "R09": "open"
+  },
+  "new_findings": {
+    "T01": "unexplained_intermittent_verification_failure",
+    "T02": "queued_projectile_emission_after_source_removal",
+    "T03": "row_wide_blast_hits_boss_across_rows"
+  },
+  "limitations": [
+    "Successful standalone repetitions do not erase the first full-suite failure.",
+    "Reward smoke uses shared helper, not a complete SDL event loop.",
+    "mechanism=1753 remains untrusted; compared=0.",
+    "No macOS artifact contains this uncommitted runtime snapshot."
+  ]
+}

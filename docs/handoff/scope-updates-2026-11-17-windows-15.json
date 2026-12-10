@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "applies_to": "docs/handoff/scope-backlog.json",
+  "base_snapshot_sha256": "42377a58daf7d2e299eb6ee49f37dad5fc4b7a3f44a06d3d2d7a197b1bc9062b",
+  "master_work_packages": 81,
+  "active_work_packages": 80,
+  "counts_unchanged": {
+    "work_packages": 81,
+    "module_tags": 115,
+    "worlds": 26,
+    "legacy_levels": 1809,
+    "actor_identities": 1743,
+    "legacy_plants": 147,
+    "legacy_zombies": 55,
+    "ui_flows": 24,
+    "network_services": 9
+  },
+  "platform_scope": {
+    "active_platforms": [
+      "Windows 10 x64",
+      "Windows 11 x64"
+    ],
+    "deferred_platforms": [
+      "macOS"
+    ],
+    "deferred_by": "explicit_user_instruction_2026-11-15",
+    "deferred_is_current_blocker": false,
+    "historical_code_and_evidence_retained": true
+  },
+  "active_reference_id": "apk460-data4609-core46010",
+  "current_level_aggregate": {
+    "compared": 0,
+    "initializable": 1797,
+    "mechanism": 0,
+    "parsed": 1809
+  },
+  "current_blockers": {
+    "boss": 2,
+    "railcart-layout": 5,
+    "vasebreaker": 5
+  },
+  "current_content_sha256": {
+    "inventory_sha256": "a0430f5503130e6048ad15ca0a1b9c9c302b80d883bf920188bad1e82a1dc2e3",
+    "source_manifest_sha256": "65616e29735be6ead5db935d3bfbd158061419141b1943ebd3523f9aa34ba9a9",
+    "sun_droppers_sha256": "e82c7bcd0ae420c4b3c7c93961b7898bcd3b9cba8aaf42b5f519d5021bee36b8",
+    "entrypoints_sha256": "a6ead7354b3bae846c08c889456fa121ae465c297618b54f4f5022b12437c74b"
+  },
+  "audit_id": "20261117T052801Z-verification15-data4609-windows",
+  "requires_overlays": [
+    "docs/handoff/scope-updates-2026-11-12-late.json",
+    "docs/handoff/scope-updates-2026-11-13.json",
+    "docs/handoff/scope-updates-2026-11-13-2.json",
+    "docs/handoff/scope-updates-2026-11-13-3.json",
+    "docs/handoff/scope-updates-2026-11-13-4.json",
+    "docs/handoff/scope-updates-2026-11-13-5.json",
+    "docs/handoff/scope-updates-2026-11-13-6.json",
+    "docs/handoff/scope-updates-2026-11-13-7.json",
+    "docs/handoff/scope-updates-2026-11-15-windows.json",
+    "docs/handoff/scope-updates-2026-11-16-windows.json",
+    "docs/handoff/scope-updates-2026-11-16-windows-10.json",
+    "docs/handoff/scope-updates-2026-11-16-windows-11.json",
+    "docs/handoff/scope-updates-2026-11-16-data4609.json",
+    "docs/handoff/scope-updates-2026-11-17-windows-12.json",
+    "docs/handoff/scope-updates-2026-11-17-windows-13.json",
+    "docs/handoff/scope-updates-2026-11-17-windows-14.json"
+  ],
+  "source": "docs/audits/2026-11-17-windows-verification-15.json",
+  "implementation_progress_changed": true,
+  "scope_change": false,
+  "updates": {
+    "work_packages": []
+  },
+  "current_findings": [
+    {
+      "id": "W12-01",
+      "status": "closed_tested_boundary_family",
+      "summary": "ZIP已过边界保留；builder未变化，本轮新安全包通过"
+    },
+    {
+      "id": "W12-02",
+      "status": "closed_with_independent_trusted_pin_contract",
+      "summary": "独立可信入口pin仍拒绝缺pin及三文件协调改ID"
+    },
+    {
+      "id": "W12-03",
+      "status": "partially_fixed",
+      "summary": "原Ghost与生成/重建分歧已修；歧义ModuleWrapper内部太阳链仍被错误排除",
+      "evidence": [
+        "semantics.json",
+        "review-supplement.json"
+      ]
+    },
+    {
+      "id": "W12-04",
+      "status": "partially_fixed",
+      "summary": "旧根/行/计数/RTON反例已修；id数组与嵌套candidate类型仍可能抛异常",
+      "evidence": [
+        "source-probes.json",
+        "independent-review.md"
+      ]
+    },
+    {
+      "id": "W12-05",
+      "status": "partially_fixed",
+      "summary": "错reference/缺报告等已拒；报告真实输入与报告SHA未核、同files历史覆写，现有一项changed摘要已过期",
+      "evidence": [
+        "content-version-probes.json",
+        "attribution-integrity.json",
+        "review-supplement.json"
+      ]
+    },
+    {
+      "id": "W14-01",
+      "status": "partly_corrected_reference_not_complete",
+      "summary": "第五张100卡更正为卷心菜投手；地图/选卡存在但不是旧YourHouse5同入口证明，更新/首帧/连续链待证"
+    },
+    {
+      "id": "W15-01",
+      "status": "open_comparison_evidence_contract",
+      "summary": "对照entry_identity误记match，9项实际4/3/2与计划不符，单记录compared=true不授签收",
+      "evidence": [
+        "runtime-results.json",
+        "reference-review.json"
+      ]
+    }
+  ],
+  "reference_progress": {
+    "isolated_clone_ready": true,
+    "update_freeze_verified": false,
+    "runtime_entry_bound": false,
+    "complete_comparison": false,
+    "comparison_attempts": 1,
+    "accepted_compared_levels": 0
+  }
+}

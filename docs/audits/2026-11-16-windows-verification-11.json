@@ -1,0 +1,1075 @@
+{
+  "audit_id": "20261116T145255Z-verification11-windows",
+  "client_date": "2026-11-16",
+  "started_utc": "2026-11-16T14:52:55.592925+00:00",
+  "head": "abcca37fde3fd06b01856779d43c65dc0885280c",
+  "branch": "feature/native-client",
+  "platform_scope": {
+    "active_platforms": [
+      "Windows 10 x64",
+      "Windows 11 x64"
+    ],
+    "deferred_platforms": [
+      "macOS"
+    ],
+    "deferred_by": "explicit_user_instruction_2026-11-15",
+    "deferred_is_current_blocker": false,
+    "historical_code_and_evidence_retained": true
+  },
+  "file_sha256": {
+    ".github/workflows/macos-dmg.yml": "2879e06ab7d67770c3ed2468f95619a74cfc4c04e708dad6c5bee483ce69f00c",
+    "VERSION": "3014afa546f91b5577f95d33acf1085f7e8c515929db48590c30fe389244b5a4",
+    "content/native/artifacts.json": "173648a3bf86156cd50a9da458a079e8ea50f23058d29d8857eedda4b337bada",
+    "content/native/bosses.json": "32181b7ed35aeb6ec1fa17f28f80b9bd92dc8b67b886e4a12ae85c922acaa04f",
+    "content/native/capabilities.json": "9fbdeb8820609d50db6924ebb61dfbbb9384232fd2a26809f44c6df57132826f",
+    "content/native/entrypoints.json": "dc734e25473f7b2e6fe965a7a0d2b08d77db55970855e2a3aa0214559c00a8d3",
+    "content/native/frontyard_1.json": "54f5414693cc5e718670d84975a05eb136803fed64789812433910a5a2bcd623",
+    "content/native/level_requirements.json": "a0aa807e45446ee5669108fa0985497bab290dd072721485a7d54dfbf1195e32",
+    "content/native/plantfood.json": "62fb7d0044e16732cb3cc8761887972c6e135d07f4879bf9e622328350f7170b",
+    "content/native/railcarts.json": "a74dc122f324e084f324a77ae51c351cc103a263f73a2d75945e70325c0ec7da",
+    "content/native/source_manifest.json": "50781e9ce78cfca86e187ec7355a334826b964a2d2e0132a7e96dc259b850572",
+    "content/native/sun_droppers.json": "d1484894028c00af0d2d40f0e49e646bc37cd4c86e81d6590f3c439e289362b9",
+    "content/native/vases.json": "f9e98716a8ab7f4006555445014dae0477ed3b88c8ba9044b6ef7d9e1ba4c743",
+    "content/native/waves.json": "c05516e6366c2ee3b38b84f71aa0f9a8c8d069aca221118f9907e68d5d76af9d",
+    "docs/evidence/sun-dropper-sources.json": "606eb5c680be931647eb146fb1e9346226aa2e29b855b8795e2d6724b3b5a479",
+    "installer/PvZ2SHUTTLE-native.iss": "a55af0ad0dd07e16e5dc9e1b3ffbb12b8720eba4053b172aabf52f933fc072e5",
+    "installer/PvZ2SHUTTLE.iss": "b74e58bed8c890ef4a07dfbe6c419a7271b907c33a184c9f8a36dc727b77820d",
+    "native/CMakeLists.txt": "f494dac253cf3460266eba71118a5aa36e55b2c3b44bc74c2d2c507002bd1f0f",
+    "native/src/app_paths.cpp": "d0183d8c8efeca885c1b1e565e7286520e33c626b7b2c0da30fdd2efebf43475",
+    "native/src/app_paths.hpp": "4dbf645d4280cba423dfec87066c01cdfbf462752b89e9b0075b60b4f3cc54c4",
+    "native/src/battle.cpp": "900c29f2e7bfe91292032bf118565be5ca1652b51ed4404a8f0ac6f70d8f3e82",
+    "native/src/battle.hpp": "20ba403bd9b7a3620d77c5ed6ba6af869715c4c7d2ca86aaddf4aa2f83bae28d",
+    "native/src/battle_screen.cpp": "d7e37dbd3666f6053fac252752da93864f9603e638a996021ead6d8dd95993c3",
+    "native/src/battle_screen.hpp": "5bec9876aadb404d4874ae7e1bc3afcd2ea57cc060560389d55d8faa31bf17f9",
+    "native/src/canonical_sources.hpp": "7e727f041609af67b3842d96030cb44815c8baeea293c34bc834818a2428d3d9",
+    "native/src/catalog.cpp": "258fac10ba0da24a55473a339d3cee899b8ce92b96931d468143f08fd494d59c",
+    "native/src/catalog.hpp": "c92f61f27f6de76242fe42d1edaec5394a900a7b7c35362b05b0b1b7909f750d",
+    "native/src/contact.hpp": "320069de9db51f5861b06ef0d8cdadddec92f7a15082c98c7b9a066e876282f0",
+    "native/src/launcher.cpp": "2aaa2231ace726f1d9ebcbeb31b21dd4da725cdb772aa33d749bf388f2e2b5d5",
+    "native/src/launcher.hpp": "d82e409f168f2442f684de0ac187900ead1854345407e2d9c7dd2e05d624fdd1",
+    "native/src/main.cpp": "2812581b049bf39210197a564ec364b1a840a4d89f70ecad95155ed5a9e61eb4",
+    "native/src/module_contracts.cpp": "98558551a5a70bc121be2275c29b2cdb19b775c822f236bf4d018a40ce827889",
+    "native/src/module_contracts.hpp": "2be355256210ff37216b3d54733640f8efb6a6c7fe822174ac096343cbdab614",
+    "native/src/replay.cpp": "5945a2fda6b4adbee5897987ad9813727a44be003c1a1668dbe54e72151164b2",
+    "native/src/replay.hpp": "acf99d3d45ab0d18c65d543d6bc28f80b798f31af3127131cf5158ab1ae2e0f4",
+    "native/src/rton.cpp": "1a902da1ca2f7de019fc63770b4f1f1301f07b615547d4eba96745b6ba2cbc74",
+    "native/src/rton.hpp": "14600ca1983d5c600f946ec98c9f729f60f071dee7b841c8f143da33231db65d",
+    "native/src/save.cpp": "3e8a1d1cde3485fc1b308528e9852513bcb7665b4094713111d177ef95d9088e",
+    "native/src/save.hpp": "8863c8cb9853d2c4fcf75c75198df69c999c20ce386870ce79a72e436a0b8039",
+    "native/src/sha256.hpp": "dc23931e43b2650a09aea9d54816deeedeac552d293040f445fe2de3633b1725",
+    "native/src/video.hpp": "808bbe15893cf813f81de3b11385755dfffe19c7acbff9417c193e04a8994d16",
+    "native/tests/android_save_audit.cmake": "184ef1d4b10a0389aa79ade5ea84842ef0a0bb004619e213d91b6171daf92816",
+    "native/tests/android_save_fixture.cpp": "6815f0f14087a5d95bf73feb9f024d633e5eca20dc0463b54b0a1cbe61f0d44a",
+    "native/tests/app_paths_test.cpp": "93eafe4c33d7ac25b6b113d1d87467096544efe1e9ce3a0280c792f6222645b1",
+    "native/tests/artifact_test.cpp": "902930b657441aafdff10a369f907205710ae22c5b93bee67280e07f6b21f210",
+    "native/tests/attack_lifecycle_test.cpp": "dbbaf238ccab122ff6ee9381f3a3067e0a28223c7bdef4e38ded63275f760d3d",
+    "native/tests/battle_input_test.cpp": "35893565e4e25ebcbf7d095e8ccd972860e1cab8790886be1cd61a44955484d4",
+    "native/tests/behavior_test.cpp": "1ccec9f75802f7edfa5a030f455d2c3dc85560fa1bab745485ae42851edf08c7",
+    "native/tests/catalog_test.cpp": "1c512058e87cda2e51817c51cb482132adf8ed35d4e96ee630607cd35723ed7e",
+    "native/tests/content_trust_test.cpp": "ff4735f0c65b385e2c4110973655083ae760ea805af0558ca1088556df7c1380",
+    "native/tests/default_launch.cmake": "b6f30f00306200f86f11a8c038615086955ad47adc66174b769250abab2fe3a2",
+    "native/tests/entrypoint_trust_test.cpp": "4556f12466e51dfeebe2d68a25c2475f523172539acd0d3884a57951a11d9b48",
+    "native/tests/entrypoints_test.cpp": "1a959025be25be5ededc331a78794c0db7f2f8bb0b1d894b707c703ddce1b7a8",
+    "native/tests/first_battle_test.cpp": "2a5d6dd8879e0618012e8ba91b119a4c3a228de2438de3a56366d84120dd55a9",
+    "native/tests/first_replay.cmake": "d096ab777af7c1e1b26da9786fe960bfc4573eb5aaa4d3909a2379db4a7a0065",
+    "native/tests/first_replay.json": "0fe42806d8c883f5742e39ba3d63e1692de9980eccaa29f57f348e56dd5350e7",
+    "native/tests/install_staging.cmake": "98bf36364c7372e8d3c9ea9eb764d7429db829773e48e166c1e0ba077046bf9b",
+    "native/tests/launcher_missing.cmake": "2093a364deb768a25854be35804891f611a9361511d8b0373b1d3c06e2986dda",
+    "native/tests/level_support_test.cpp": "ef17144a9142a5356ef171188debd378d0d89adeab4c709c135651cbd4e78272",
+    "native/tests/mode_objective_test.cpp": "d2ea39fd21998bf0b44c7a236134078c77396cba9523ca2467c0343e075b4ff8",
+    "native/tests/module_contracts_test.cpp": "4e96444c5626653bb9036757b27459d97db5fb5219775d9573dc943714ca132a",
+    "native/tests/parity_test.cpp": "06ef53412a97bdaa7b2b856552119955b0e0d891fc8a0618b93714662d8c8413",
+    "native/tests/plant_render_smoke.cmake": "ab24ccef7cae549bdfd1e07c25d5f30bba5010c97319df2f6c1b5f9582ce155e",
+    "native/tests/plantfood_test.cpp": "b262d09f2b9e35941b4f6f065c20da9d921a9928a80e1270f8a0c48937d295f1",
+    "native/tests/progress_test.cpp": "6e730dc1d6f1b2c31a78cfa075fde080f24530fb26de936d50a8c8218db31af7",
+    "native/tests/rail_layout_test.cpp": "b772c2495faf7946ecdecd2fb4edc3047cc15bccd4cb2b8a4e5522f72e6cfd3f",
+    "native/tests/rail_replay.cmake": "bdba603923bc4cb2d58df5be559df52d9df04e9a33239c18099a6b43ad4163ea",
+    "native/tests/rail_replay.json": "6b65eff951a3bd46711ec68e641d3c0524a2c433a2608aec9c9f06ae540435d5",
+    "native/tests/recorded_replay.cmake": "4a4de7183fac4c015fdaf244bce3ffadf11df19c454c95fae6663071780d19b1",
+    "native/tests/requirement_trust_test.cpp": "5dd43604caa46f376122a07e5a0755889655355ed91a640a37dfb5c398a40e53",
+    "native/tests/rton_budget_test.cpp": "1c23745f3ddec82e5c457c22f8a5ed1807bd96c06d002a9635e1a5092eb411cf",
+    "native/tests/rton_test.cpp": "96c93aefaaad1b66acd45db6a338c535e1ccc14351e981c67064b3119e380125",
+    "native/tests/save_failure_test.cpp": "b6bb5214cbccadcac361860962bddd6cc6b6de8b820dd33c9b8aa82bf1b9fd00",
+    "native/tests/support/thread_group.hpp": "10a3315726f09f7c809cd84e79f24c81b3590c2bb5aed231ecfb9c8b99e395c0",
+    "native/tests/targeting_test.cpp": "42d85f3c258dc30b3f5cb3a92135821d955a52c9f62d780356487586b7b72633",
+    "native/tests/thread_start_test.cpp": "1de50d1f3fa1484a965ccdb30a30c1f8df2068563df84758f86fade4904c2add",
+    "tools/build_exe.ps1": "7451ea44dc88fab11ae9bdeaef2a428eecf773eef8d3b424a5bc1536af6dc4fb",
+    "tools/build_installer.ps1": "fdbd3ece5559188e2ce5c4ac6fb7f67e6d9c2f73dd7bc37b5319af2420ef3d21",
+    "tools/build_native_windows.ps1": "03ef8e202a152da4730fd1c1257e60c7d5fd03f8f1b5cda8b337d367daa816ff",
+    "tools/dev/Enter-DevEnvironment.ps1": "91fabebaa1e0a002b61d06ba1c08fd3d2bede1ac9e6d14447bc8d924446dd3e4",
+    "tools/dev/capture_reference.py": "5209e1c8f2eed9a29e4a7973e4a9e2a1d9163336b6c7bcdd07be23f9fd9d48f6",
+    "tools/dev/check_environment.py": "06a71391fb3fc490fce14e0b5c6d554deae27d01f62d5aa7b6bfda30f361c480",
+    "tools/dev/env_common.py": "f5fadd7dae21019d13fbd18d8841e41e39fb91837ffd10dea21af721d6778fd4",
+    "tools/dev/environment.example.json": "4f2309563e2e09978d7bff6db4fff0556e906a351ed54cddfdc68830eaf0c6e8",
+    "tools/dev/playerinfo_fields.py": "0dc0773107ffcd4e2a5e804933f62201fc78ab2f9f6084610e89b1ba324a5d36",
+    "tools/dev/run_with_dump.py": "e764ed2246b9873104e01d9fa12d2779df7ce5615b82dac7ea8bf6e667fd6347",
+    "tools/dev/start_reference.py": "54ba4ec30b6f8134c83338472ae621be16282906b9bf3b1fd312a3079267e6e8",
+    "tools/dev/test_installer_script.py": "76429fb6b39618adee39151f2b36e75241d45f52873cabe077cc12f3f0c14a65",
+    "tools/dev/test_playerinfo_fields.py": "242e55c563a7014db8e6cb201ba31932198200b3baefe4fbe3358c95b9426c26",
+    "tools/dev/test_stage_guard.py": "ce0bc9dfd35d6954e2959721f6215a164f14f92eda66e1a2c29122a1defdfae6",
+    "tools/obb/actor_identities.py": "370052cfb422064851915a4961f6df5c9f24156e699a59dd6b5dc98aca3cc128",
+    "tools/obb/artifacts.py": "da82134d2d589eb4c86fc75451e304a4c3b96bb00968691d63fe457e132d8c20",
+    "tools/obb/bake_audio.py": "d57cfc8a3ccfb7b0549c7ee965b1b87827354da11c724a3f34bf955183684653",
+    "tools/obb/compare_rton.py": "4c5ac0a3a3481e1c6eee99296f1a803fb9dfe07a78476cdf6d36c6cacfecf30e",
+    "tools/obb/entrypoints.py": "59f6065f119457cdf1ec7687196b266caa6bbc794b08cb446db2354f9ca33685",
+    "tools/obb/level_index.py": "5164471077a67579d89bda5845410dd815378b28b8901ec0e73a8d55f33673fb",
+    "tools/obb/level_packages.py": "6424b25e6183cf230651deba893334ce5bee61b44af52a742688b942ef6d4ce3",
+    "tools/obb/level_requirements.py": "9d410576119d34286fa2a9f3cca613c21f8ce8c977928966d765f81d76b5ee58",
+    "tools/obb/module_contracts.py": "b62b56464e60c154b728ec9c34b11fb9e9fd5237c7f42793ab4b68fd2a68a06c",
+    "tools/obb/obb_dump.py": "fbb8106d45a8fb2ddd8273da6eb4a6d4665f067ae2903f88672926765fc82519",
+    "tools/obb/obb_unpack.py": "2d8d1f0bb4a9c562e77817a37bfd7db8f342fbb02d5aeb989baeac3b87d88243",
+    "tools/obb/package_graph.py": "e4c52428fab998869a201e8b7a52af919c1e856da99b74648892f0937821efe3",
+    "tools/obb/plant_defaults.py": "218a5cddc35fed1845b080363e17d965eb606b949fb0195f92adfb0ef8861b30",
+    "tools/obb/rail_layouts.py": "a935083add497eb9a2358ab7d210c74b32efdd47537e2d2f469b9b65fdd29229",
+    "tools/obb/rton_convert.py": "a3cf4ed661e86271271656033162a3dd2950d7e844accd270951e32225b6585e",
+    "tools/obb/scope_report.py": "cfa4b072e0382d673fb395b02cf394ba74c371595fd6441f6b1bb77a779c8034",
+    "tools/obb/source_validation.py": "d121c9e8572bcaa7b36b4fdb9276181d901efb6952ebb3018fb7d9691631f850",
+    "tools/obb/split_packages.py": "e3efda35b9b8b5d27173acbb9f135b4e859620e5bd470896c35cf1e251993159",
+    "tools/obb/sun_droppers.py": "571897d824608082f7b4520bed316b8be2558645c51fe331316bc3ae980bc817",
+    "tools/obb/test_actor_identities.py": "2bf88d2d92f8aa0f623e01b0c7ecca546b4966f15d84cd082c5421834113e0fc",
+    "tools/obb/test_artifacts.py": "780bacb658ad88cbd1326dc5cbd676a933240b226d37b6971affc1ba7149f012",
+    "tools/obb/test_level_index.py": "7f82e5d35eaab6d04af7e3c955bab3c63e86de57965a083803c85e3e1861caa7",
+    "tools/obb/test_package_graph.py": "0ff81aef6639ec257f66105bdfb31c48a3d968ced254b0727b0707d11a62a242",
+    "tools/obb/test_rail_layouts.py": "6730ca8362a4f92149d879fd2f5daaa703a0167f616a42cd130af439bcaafe80",
+    "tools/obb/test_rton_decode.py": "7d2d2cdd474348761dcc9df094832e7eb11c331d66a6aecfc7b7249bb6bb5023",
+    "tools/obb/test_rton_strings.py": "4b6f57bcffc4060e293a0295adb6180dfc6e6b42241c4473b2d07d61f9c7594a",
+    "tools/obb/test_rton_validation.py": "a2298b3503a40a3ec896e735d97e1ab361da10ff200d9a979f3255158d4c844e",
+    "tools/obb/test_source_validation.py": "6dc112837d7773966c1833285346285c97312d124bc43b163b5fe25397773941",
+    "tools/obb/test_sun_droppers.py": "e7c7125b255fcc673217ccf4485c82c4f02b350ee737ee6b25c22c63b4425fff",
+    "tools/obb/test_wave_layouts.py": "8a8c0d395c77473a8b41dd53041a6c4e3137096fdc5798bd9b4a9fd8193410f7",
+    "tools/obb/verify_full_levels.py": "8d23e56e1184d73e0109b45ed99c52567fbf11518e5c8ebe6913a9beddda60ab",
+    "tools/obb/wave_layouts.py": "5b09583acab495790b461f7629e4f8d562e04d2cb53c3921e6646ae65a180756"
+  },
+  "known_changes": [
+    "native/tests/level_support_test.cpp",
+    "tools/build_native_windows.ps1",
+    "tools/dev/test_stage_guard.py",
+    "tools/obb/package_graph.py",
+    "tools/obb/source_validation.py",
+    "tools/obb/test_package_graph.py",
+    "tools/obb/test_source_validation.py"
+  ],
+  "deleted": [],
+  "previous_audit": "20261116T134518Z-verification10-windows",
+  "captured_utc": "2026-11-16T15:12:39.188122+00:00",
+  "audit_directory": "build/audit/20261116T145255Z-verification11-windows",
+  "intake_status_counts": {
+    "tracked_modified": 22,
+    "untracked_entries": 278
+  },
+  "implementation_changes_by_this_audit": false,
+  "overall_complete": false,
+  "tests": {
+    "native": {
+      "passed": 29,
+      "total": 29,
+      "seconds": 141.84,
+      "fresh_build_directory": true
+    },
+    "windows_desktop": {
+      "passed": 38,
+      "total": 38,
+      "seconds": 121.74,
+      "fresh_build_directory": true
+    },
+    "obb": {
+      "passed": 105,
+      "total": 105,
+      "seconds": 311.289,
+      "skipped": 0
+    },
+    "dev_default": {
+      "passed": 28,
+      "total": 28,
+      "seconds": 14.098,
+      "skipped": 0
+    },
+    "rton": {
+      "passed": 6,
+      "total": 6
+    }
+  },
+  "states": {
+    "compared": 0,
+    "initializable": 1797,
+    "mechanism": 0,
+    "parsed": 1809
+  },
+  "capabilities": {
+    "data_only": 1,
+    "implemented": 5,
+    "partial": 4,
+    "tags": 115,
+    "unimplemented": 105
+  },
+  "blockers": {
+    "boss": 2,
+    "railcart-layout": 5,
+    "vasebreaker": 5
+  },
+  "runtime_negatives": {
+    "baseline": {
+      "exit": 0,
+      "stderr": ""
+    },
+    "missing_inventory": {
+      "exit": 1,
+      "stderr": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\runtime-fixture\\content\\native\\artifacts.json: the reviewed content inventory is missing"
+    },
+    "fixture_command": {
+      "exit": 0,
+      "stdout": "worlds=26 plants=147 zombies=55 levels=1809 synthesized=163 vasebreaker=45 synthesized_vasebreaker=42",
+      "stderr": "fixture content: mechanism reports are empty by construction"
+    },
+    "edited_level": {
+      "exit": 1,
+      "stderr": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\runtime-fixture\\content\\levels\\frontyard_1.json: bytes differ from the reviewed inventory"
+    },
+    "missing_listed_optional": {
+      "exit": 1,
+      "stderr": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\runtime-fixture\\content/native/plantfood.json: the reviewed content is missing a listed file"
+    }
+  },
+  "source_probes": {
+    "full_baseline": {
+      "errors": [],
+      "error_count": 0,
+      "checked": {
+        "decoder_sha256": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a",
+        "directory": 2116,
+        "path_table": "archive directory",
+        "documents": 2116,
+        "entries": 1809,
+        "slots": 1809,
+        "payloads": 1809,
+        "droppers": 900,
+        "rebuilt_states": {
+          "resolved": 898,
+          "no_dropper_declared": 546,
+          "unresolved": 226,
+          "ambiguous": 139
+        },
+        "ledger_states": {
+          "resolved": 898,
+          "no_dropper_declared": 546,
+          "unresolved": 226,
+          "ambiguous": 139
+        }
+      },
+      "complete": true,
+      "missing": [],
+      "mode": "full"
+    },
+    "full_missing_obb": {
+      "errors": [
+        "full verification needs obb; pass --mode partial to re-check only what is available"
+      ],
+      "error_count": 1,
+      "checked": {},
+      "complete": false,
+      "missing": [
+        "obb"
+      ],
+      "mode": "full"
+    },
+    "partial_missing_obb": {
+      "errors": [],
+      "error_count": 0,
+      "checked": {
+        "decoder_sha256": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a",
+        "path_table": "unavailable without the archive directory",
+        "documents": 2116,
+        "entries": 1809,
+        "slots": 1809,
+        "payloads": 1809,
+        "droppers": 900,
+        "rebuild": "skipped: no archive directory",
+        "rebuilt_states": {},
+        "ledger_states": {
+          "resolved": 898,
+          "no_dropper_declared": 546,
+          "unresolved": 226,
+          "ambiguous": 139
+        }
+      },
+      "complete": false,
+      "missing": [
+        "obb"
+      ],
+      "mode": "partial"
+    },
+    "full_fake_path": {
+      "errors": [
+        "beach_1: names an archive path the directory does not have"
+      ],
+      "error_count": 1,
+      "checked": {
+        "decoder_sha256": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a",
+        "directory": 2116,
+        "path_table": "archive directory",
+        "documents": 2116,
+        "entries": 1809,
+        "slots": 1809,
+        "payloads": 1809,
+        "droppers": 900,
+        "rebuilt_states": {
+          "resolved": 898,
+          "no_dropper_declared": 546,
+          "unresolved": 226,
+          "ambiguous": 139
+        },
+        "ledger_states": {
+          "resolved": 898,
+          "no_dropper_declared": 546,
+          "unresolved": 226,
+          "ambiguous": 139
+        }
+      },
+      "complete": false,
+      "missing": [],
+      "mode": "full"
+    },
+    "full_fake_ledger": {
+      "errors": [
+        "beach_1: the ledger's edges are not the ones the walk produces"
+      ],
+      "error_count": 1,
+      "checked": {
+        "decoder_sha256": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a",
+        "directory": 2116,
+        "path_table": "archive directory",
+        "documents": 2116,
+        "entries": 1809,
+        "slots": 1809,
+        "payloads": 1809,
+        "droppers": 900,
+        "rebuilt_states": {
+          "resolved": 898,
+          "no_dropper_declared": 546,
+          "unresolved": 226,
+          "ambiguous": 139
+        },
+        "ledger_states": {
+          "resolved": 898,
+          "no_dropper_declared": 546,
+          "unresolved": 226,
+          "ambiguous": 139
+        }
+      },
+      "complete": false,
+      "missing": [],
+      "mode": "full"
+    },
+    "full_swapped_ids": {
+      "errors": [],
+      "error_count": 0,
+      "checked": {
+        "decoder_sha256": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a",
+        "directory": 2116,
+        "path_table": "archive directory",
+        "documents": 2116,
+        "entries": 1809,
+        "slots": 1809,
+        "payloads": 1809,
+        "droppers": 900,
+        "rebuilt_states": {
+          "resolved": 898,
+          "no_dropper_declared": 546,
+          "unresolved": 226,
+          "ambiguous": 139
+        },
+        "ledger_states": {
+          "resolved": 898,
+          "no_dropper_declared": 546,
+          "unresolved": 226,
+          "ambiguous": 139
+        }
+      },
+      "complete": true,
+      "missing": [],
+      "mode": "full",
+      "swapped_ids": [
+        "beach_1",
+        "beach_10"
+      ]
+    },
+    "full_missing_archive_path": {
+      "exception": "FileNotFoundError",
+      "message": "[Errno 2] No such file or directory: 'C:\\\\Users\\\\xiemu\\\\.codex\\\\worktrees\\\\pvz-shuttle-native\\\\pvz2-shuttle-pc\\\\build\\\\audit\\\\20261116T145255Z-verification11-windows\\\\source-fixtures\\\\nonexistent.obb'"
+    }
+  },
+  "scope_probes": {
+    "missing_explicit": {
+      "document": 0,
+      "pointer": "/probe",
+      "reference": "RTID(X@DOES/NOT/EXIST/KNOWN.RTON)",
+      "targets": [],
+      "alias": "X",
+      "scope": "DOES/NOT/EXIST/KNOWN.RTON",
+      "status": "unindexed_scope"
+    },
+    "existing_explicit": {
+      "document": 0,
+      "pointer": "/probe",
+      "reference": "RTID(X@PACKAGES/KNOWN.RTON)",
+      "targets": [
+        {
+          "document": 1,
+          "index": 1,
+          "path": "PACKAGES/KNOWN.RTON",
+          "pointer": "/objects/1",
+          "objclass": "SunDropperProperties"
+        }
+      ],
+      "alias": "X",
+      "scope": "PACKAGES/KNOWN.RTON",
+      "status": "resolved"
+    },
+    "short_namespace": {
+      "document": 0,
+      "pointer": "/probe",
+      "reference": "RTID(X@KNOWN)",
+      "targets": [
+        {
+          "document": 1,
+          "index": 1,
+          "path": "PACKAGES/KNOWN.RTON",
+          "pointer": "/objects/1",
+          "objclass": "SunDropperProperties"
+        }
+      ],
+      "alias": "X",
+      "scope": "KNOWN",
+      "status": "resolved"
+    }
+  },
+  "sun_probes": {
+    "unknown_other_alias": {
+      "droppers": 1,
+      "status": "resolved",
+      "edges": [
+        {
+          "alias": "Dropper",
+          "scope": "CurrentLevel",
+          "status": "resolved",
+          "reference": "RTID(Dropper@CurrentLevel)",
+          "objclasses": [
+            "SunDropperProperties"
+          ],
+          "objclass": "SunDropperProperties"
+        },
+        {
+          "alias": "Other",
+          "scope": "NoSuchNamespace",
+          "status": "unindexed_scope",
+          "reference": "RTID(Other@NoSuchNamespace)",
+          "objclasses": [],
+          "objclass": null
+        }
+      ],
+      "evidence": []
+    },
+    "direct": {
+      "complete_graph": {
+        "definition_count": 1,
+        "declared": [
+          {
+            "document": 0,
+            "pointer": "/objects/0/objdata/Modules/0",
+            "reference": "RTID(Dropper@CurrentLevel)",
+            "targets": [
+              {
+                "document": 0,
+                "index": 1,
+                "path": "PACKAGES/LEVEL.RTON",
+                "pointer": "/objects/1",
+                "objclass": "SunDropperProperties"
+              }
+            ],
+            "alias": "Dropper",
+            "scope": "CurrentLevel",
+            "status": "resolved"
+          }
+        ],
+        "objects": [
+          {
+            "document": 0,
+            "index": 1,
+            "path": "PACKAGES/LEVEL.RTON",
+            "pointer": "/objects/1",
+            "objclass": "SunDropperProperties"
+          }
+        ],
+        "references": [
+          {
+            "document": 0,
+            "pointer": "/objects/0/objdata/Modules/0",
+            "reference": "RTID(Dropper@CurrentLevel)",
+            "targets": [
+              {
+                "document": 0,
+                "index": 1,
+                "path": "PACKAGES/LEVEL.RTON",
+                "pointer": "/objects/1",
+                "objclass": "SunDropperProperties"
+              }
+            ],
+            "alias": "Dropper",
+            "scope": "CurrentLevel",
+            "status": "resolved"
+          }
+        ]
+      },
+      "declared_projection": [
+        {
+          "alias": "Dropper",
+          "scope": "CurrentLevel",
+          "status": "resolved",
+          "reference": "RTID(Dropper@CurrentLevel)",
+          "objclasses": [
+            "SunDropperProperties"
+          ],
+          "objclass": "SunDropperProperties"
+        }
+      ],
+      "activation_sha256": "c4088384a77fc13b6dd7d6fcad462a3c5e5ab831a18df16cb18616e994daefba"
+    },
+    "wrapped": {
+      "complete_graph": {
+        "definition_count": 1,
+        "declared": [
+          {
+            "document": 0,
+            "pointer": "/objects/0/objdata/Modules/0",
+            "reference": "RTID(Wrapper@CurrentLevel)",
+            "targets": [
+              {
+                "document": 0,
+                "index": 1,
+                "path": "PACKAGES/LEVEL.RTON",
+                "pointer": "/objects/1",
+                "objclass": "LevelModuleProperties"
+              }
+            ],
+            "alias": "Wrapper",
+            "scope": "CurrentLevel",
+            "status": "resolved"
+          }
+        ],
+        "objects": [
+          {
+            "document": 0,
+            "index": 1,
+            "path": "PACKAGES/LEVEL.RTON",
+            "pointer": "/objects/1",
+            "objclass": "LevelModuleProperties"
+          },
+          {
+            "document": 0,
+            "index": 2,
+            "path": "PACKAGES/LEVEL.RTON",
+            "pointer": "/objects/2",
+            "objclass": "SunDropperProperties"
+          }
+        ],
+        "references": [
+          {
+            "document": 0,
+            "pointer": "/objects/0/objdata/Modules/0",
+            "reference": "RTID(Wrapper@CurrentLevel)",
+            "targets": [
+              {
+                "document": 0,
+                "index": 1,
+                "path": "PACKAGES/LEVEL.RTON",
+                "pointer": "/objects/1",
+                "objclass": "LevelModuleProperties"
+              }
+            ],
+            "alias": "Wrapper",
+            "scope": "CurrentLevel",
+            "status": "resolved"
+          },
+          {
+            "document": 0,
+            "pointer": "/objects/1/objdata/Next",
+            "reference": "RTID(Dropper@CurrentLevel)",
+            "targets": [
+              {
+                "document": 0,
+                "index": 2,
+                "path": "PACKAGES/LEVEL.RTON",
+                "pointer": "/objects/2",
+                "objclass": "SunDropperProperties"
+              }
+            ],
+            "alias": "Dropper",
+            "scope": "CurrentLevel",
+            "status": "resolved"
+          }
+        ]
+      },
+      "declared_projection": [
+        {
+          "alias": "Dropper",
+          "scope": "CurrentLevel",
+          "status": "resolved",
+          "reference": "RTID(Dropper@CurrentLevel)",
+          "objclasses": [
+            "SunDropperProperties"
+          ],
+          "objclass": "SunDropperProperties"
+        }
+      ],
+      "activation_sha256": "c4088384a77fc13b6dd7d6fcad462a3c5e5ab831a18df16cb18616e994daefba"
+    },
+    "distinct_paths_same_activation": true
+  },
+  "path_probes": {
+    "7": {
+      "deletion_executed": false,
+      "zip_validation_only": true,
+      "packaging_executed": false,
+      "zip": [
+        {
+          "accepted": true,
+          "resolved": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\package.zip",
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\package.zip"
+        },
+        {
+          "accepted": true,
+          "resolved": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\native\\src\\battle.cpp",
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\native\\src\\battle.cpp"
+        },
+        {
+          "accepted": true,
+          "resolved": "D:\\Temp\\User\\pvz-unrelated.bin",
+          "target": "D:\\Temp\\User\\pvz-unrelated.bin"
+        },
+        {
+          "accepted": true,
+          "resolved": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\safe-private-stage",
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\safe-private-stage"
+        },
+        {
+          "accepted": true,
+          "resolved": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\desktop",
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\desktop"
+        },
+        {
+          "error": "refusing to write the archive over the build or staging tree: C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\safe-private-stage\\nested.zip",
+          "accepted": false,
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\safe-private-stage\\nested.zip"
+        },
+        {
+          "error": "refusing to write the archive over the build or staging tree: C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\desktop\\nested.zip",
+          "accepted": false,
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\desktop\\nested.zip"
+        },
+        {
+          "accepted": true,
+          "resolved": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\stage-junction\\package.zip",
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\stage-junction\\package.zip"
+        }
+      ],
+      "stage": [
+        {
+          "error": "refusing to stage into the repository root: C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc",
+          "accepted": false,
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc"
+        },
+        {
+          "error": "refusing to stage into the build root: C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build",
+          "accepted": false,
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build"
+        },
+        {
+          "error": "refusing to stage into the dist root: C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\dist",
+          "accepted": false,
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\dist"
+        },
+        {
+          "error": "refusing to stage over the build directory: C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\desktop",
+          "accepted": false,
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\desktop"
+        },
+        {
+          "error": "refusing to stage over the build directory: C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\desktop\\child",
+          "accepted": false,
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\desktop\\child"
+        },
+        {
+          "error": "refusing to stage over the build directory: C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows",
+          "accepted": false,
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows"
+        },
+        {
+          "error": "refusing to stage into a wildcard path: C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\*",
+          "accepted": false,
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\*"
+        },
+        {
+          "error": "refusing to stage through a reparse point: C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\stage-junction",
+          "accepted": false,
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\stage-junction\\child"
+        },
+        {
+          "accepted": true,
+          "resolved": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\safe-private-stage",
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\safe-private-stage"
+        }
+      ],
+      "stage_guard_only": true,
+      "shell": "7.6.9"
+    },
+    "5": {
+      "zip_validation_only": true,
+      "shell": "5.1.26100.9818",
+      "deletion_executed": false,
+      "stage_guard_only": true,
+      "stage": [
+        {
+          "accepted": false,
+          "error": "refusing to stage into the repository root: C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc",
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc"
+        },
+        {
+          "accepted": false,
+          "error": "refusing to stage into the build root: C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build",
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build"
+        },
+        {
+          "accepted": false,
+          "error": "refusing to stage into the dist root: C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\dist",
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\dist"
+        },
+        {
+          "accepted": false,
+          "error": "refusing to stage over the build directory: C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\desktop",
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\desktop"
+        },
+        {
+          "accepted": false,
+          "error": "refusing to stage over the build directory: C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\desktop\\child",
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\desktop\\child"
+        },
+        {
+          "accepted": false,
+          "error": "refusing to stage over the build directory: C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows",
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows"
+        },
+        {
+          "accepted": false,
+          "error": "refusing to stage into a wildcard path: C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\*",
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\*"
+        },
+        {
+          "accepted": false,
+          "error": "refusing to stage through a reparse point: C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\stage-junction",
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\stage-junction\\child"
+        },
+        {
+          "accepted": true,
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\safe-private-stage",
+          "resolved": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\safe-private-stage"
+        }
+      ],
+      "packaging_executed": false,
+      "zip": [
+        {
+          "accepted": true,
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\package.zip",
+          "resolved": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\package.zip"
+        },
+        {
+          "accepted": true,
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\native\\src\\battle.cpp",
+          "resolved": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\native\\src\\battle.cpp"
+        },
+        {
+          "accepted": true,
+          "target": "D:\\Temp\\User\\pvz-unrelated.bin",
+          "resolved": "D:\\Temp\\User\\pvz-unrelated.bin"
+        },
+        {
+          "accepted": true,
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\safe-private-stage",
+          "resolved": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\safe-private-stage"
+        },
+        {
+          "accepted": true,
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\desktop",
+          "resolved": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\desktop"
+        },
+        {
+          "accepted": false,
+          "error": "refusing to write the archive over the build or staging tree: C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\safe-private-stage\\nested.zip",
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\safe-private-stage\\nested.zip"
+        },
+        {
+          "accepted": false,
+          "error": "refusing to write the archive over the build or staging tree: C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\desktop\\nested.zip",
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\desktop\\nested.zip"
+        },
+        {
+          "accepted": true,
+          "target": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\stage-junction\\package.zip",
+          "resolved": "C:\\Users\\xiemu\\.codex\\worktrees\\pvz-shuttle-native\\pvz2-shuttle-pc\\build\\audit\\20261116T145255Z-verification11-windows\\stage-junction\\package.zip"
+        }
+      ]
+    }
+  },
+  "regeneration_equal": {
+    "sun_table": true,
+    "sun_ledger": true,
+    "source_manifest": true,
+    "wave_table": true,
+    "wave_ledger": true
+  },
+  "local_reference_hashes": {
+    "Apk": {
+      "bytes": 48005393,
+      "sha256": "0b7a281f4a61a1c5b98b8e91a6ec237ca687a0aadd16b7057b1cbb0bf5d20adf",
+      "matches_config": true
+    },
+    "Obb": {
+      "bytes": 2095579136,
+      "sha256": "b0173af535fd0b596f2b928ff43f755482cc2b1498136d12c20f5405cf28f371",
+      "matches_config": true
+    }
+  },
+  "environment": {
+    "captured_utc": "2026-11-16T14:59:34.111637+00:00",
+    "tools": {
+      "Adb": {
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/android/platform-tools/adb.exe",
+        "exists": true,
+        "version": "Android Debug Bridge version 1.0.41"
+      },
+      "ProcDump": {
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/procdump/procdump64.exe",
+        "exists": true
+      },
+      "LdConsole": {
+        "path": "C:/leidian/LDPlayer14/ldconsole.exe",
+        "exists": true
+      },
+      "Craft": {
+        "path": "C:/Program Files/Craft Anything/craft-anything-cli.exe",
+        "exists": true
+      },
+      "CMake": {
+        "path": "C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe",
+        "exists": true,
+        "version": "cmake version 3.31.6-msvc6"
+      },
+      "Python": {
+        "path": "C:/Users/xiemu/.dsh/dsh-runtimes/dsh-next-primary-runtime/dependencies/python/python.exe",
+        "exists": true,
+        "version": "Python 3.12.14"
+      },
+      "JavaHome": {
+        "path": "C:/Users/xiemu/AppData/Local/Programs/jdk-21",
+        "exists": true
+      },
+      "GhidraHome": {
+        "path": "C:/Users/xiemu/AppData/Local/Programs/ghidra_12.1.4_PUBLIC",
+        "exists": true
+      },
+      "Cdb": {
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/debugger/Windows Kits/10/Debuggers/x64/cdb.exe",
+        "exists": true
+      }
+    },
+    "errors": [
+      "Reference APK/OBB does not match configured baseline"
+    ],
+    "craft_adb": {
+      "authority": "our-run",
+      "confidence": "observed",
+      "coverage": {
+        "examined": 1,
+        "status": "complete",
+        "total": 1
+      },
+      "environment": {
+        "clean_room": false,
+        "engine": "adb",
+        "host": "windows-x86_64"
+      },
+      "id": "ev_cdcdee77fa14d130cd550d07ef9fdc389caaf3d0b0a938f87236d9cfd2c44546",
+      "limitations": [],
+      "links": [],
+      "locations": [],
+      "operation": "engines_adb_check",
+      "params": {},
+      "result": {
+        "available": true,
+        "error": null,
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/android/platform-tools/adb.exe",
+        "remediation": null,
+        "version": "Android Debug Bridge version 1.0.41"
+      },
+      "subject": {
+        "kind": "engine",
+        "name": "adb"
+      },
+      "summary": "adb is available: Android Debug Bridge version 1.0.41 at C:/Users/xiemu/.codex/tools/pvz-shuttle/android/platform-tools/adb.exe."
+    },
+    "reference": {
+      "package": "com.ea.game.pvz2_shu",
+      "version_name": "26.10.1",
+      "version_code": "460",
+      "apk_sha256": "0b7a281f4a61a1c5b98b8e91a6ec237ca687a0aadd16b7057b1cbb0bf5d20adf",
+      "obb_bytes": 2096463872,
+      "obb_sha256": "93d92e784e9d8e7ff6d006cec1245ca7305a47462efd0ab727b7bf1e3e1496be",
+      "obb_hash_verified_this_run": true,
+      "external_core_sha256": "fda2f09c404ae27e340af11de9ad8e374a47b24cc43f01a814940c8c4b4f272c",
+      "data_version_record": "460.9",
+      "android_release": "14",
+      "abis": "x86_64,arm64-v8a,x86,armeabi-v7a,armeabi",
+      "native_bridge": "libhoudini.so",
+      "display": "Physical size: 1600x900",
+      "density": "Physical density: 240",
+      "baseline_mismatches": {
+        "obb_bytes": {
+          "expected": 2095579136,
+          "actual": 2096463872
+        },
+        "obb_sha256": {
+          "expected": "b0173af535fd0b596f2b928ff43f755482cc2b1498136d12c20f5405cf28f371",
+          "actual": "93d92e784e9d8e7ff6d006cec1245ca7305a47462efd0ab727b7bf1e3e1496be"
+        }
+      }
+    },
+    "ready": false
+  },
+  "reference_pid_observed": "1814",
+  "reference_state": {
+    "device_connected": true,
+    "already_running_process_observed": true,
+    "started_or_interacted_by_this_audit": false,
+    "baseline_config_rewritten": false,
+    "save_reset_or_restored": false,
+    "current_device_group_accepted": false
+  },
+  "windows_packages": {
+    "default_launch_no_content_override": {
+      "exit": 0,
+      "stderr": "",
+      "frame": true,
+      "working_directory": "audit directory, not package or project",
+      "display": "SDL dummy smoke; not interactive play"
+    },
+    "stage_files": 2662,
+    "staged_exe_equals_build": true,
+    "stage_runtime_dlls": [
+      "concrt140.dll",
+      "msvcp140.dll",
+      "msvcp140_1.dll",
+      "msvcp140_2.dll",
+      "msvcp140_atomic_wait.dll",
+      "msvcp140_codecvt_ids.dll",
+      "vcruntime140.dll",
+      "vcruntime140_1.dll"
+    ],
+    "portable": {
+      "path": "build/audit/20261116T145255Z-verification11-windows/package/PvZ2SHUTTLE-native-dev.zip",
+      "bytes": 7551690,
+      "sha256": "af47c9ede06b795a5617892655cb675dd9e547ffd0375b7ff025b075ace2bc17",
+      "members": 2662,
+      "contains_exe": true
+    },
+    "setup": [],
+    "setup_build_this_round": false,
+    "setup_evidence_retained": "20261116T134518Z-verification10-windows",
+    "installer_executed": false,
+    "clean_windows10_11_acceptance": false,
+    "real_interactive_play_acceptance": false
+  },
+  "findings": [
+    {
+      "id": "W11-01",
+      "priority": 1,
+      "file": "tools/build_native_windows.ps1",
+      "line": 161,
+      "title": "ZIP validation accepts source/outside/reparse paths before later removal",
+      "evidence": "path-probes-7.json,path-probes-5.json; validation only, no delete"
+    },
+    {
+      "id": "W11-02",
+      "priority": 2,
+      "file": "tools/obb/source_validation.py",
+      "line": 370,
+      "title": "Full verification accepts two real level IDs swapped with matching ledger IDs",
+      "evidence": "source-probes.json full_swapped_ids: errors=[],complete=true; original entrypoint table unchanged"
+    },
+    {
+      "id": "W11-03",
+      "priority": 2,
+      "file": "tools/obb/sun_droppers.py",
+      "line": 102,
+      "title": "Activation projection loses owner/target/intermediate path; unknown other alias remains resolved",
+      "evidence": "sun-probes.json distinct_paths_same_activation=true,unknown_other_alias.status=resolved"
+    },
+    {
+      "id": "W11-04",
+      "priority": 2,
+      "file": "tools/obb/source_validation.py",
+      "line": 347,
+      "title": "Nonexistent OBB path raises FileNotFoundError instead of structured incomplete report",
+      "evidence": "source-probes.json full_missing_archive_path"
+    }
+  ],
+  "closed_subitems": [
+    "W10-01 default-locale decoding tests",
+    "W10-02 tested StageDir root/build overlap/wildcard/reparse cases",
+    "W10-04 missing explicit path fallback",
+    "W10-03 missing full parameters, actual directory stream/path/slot/payload and fabricated ledger projection"
+  ],
+  "current_task_status": {
+    "1": "retain_local_thread_pass",
+    "2": "retain_runtime_identity_gates",
+    "3": "full_contract_basic_fixed_id_binding_and_full_edges_open",
+    "4": "explicit_path_fixed_full_activation_semantics_open",
+    "5": "retain_rton_pass",
+    "6": "retain_contact_pass",
+    "7": "encoding_stage_fixed_zip_guard_and_real_install_open",
+    "8": "real_save_root_open"
+  },
+  "retained_not_rerun": {
+    "independent_PyVZ2_4500_sun_and_4500_manifest_fields": "20261116T134518Z-verification10-windows",
+    "setup_build": "20261116T134518Z-verification10-windows",
+    "CXX_2116_and_3_private_saves": "fifth_audit",
+    "Python_2116_full_decode": "sixth_audit"
+  },
+  "notes": [
+    "Only audit helpers and documents written; product sources and formal generated content not modified.",
+    "All dangerous path probes evaluate validation only; no real removal or unsafe packaging.",
+    "Full swapped-ID false positive concerns the offline verifier; no claim that fixed native binary accepts an altered manifest.",
+    "Default native level is reviewed curated development content; smoke is not APK gameplay acceptance.",
+    "Current device460.9 matches historical observed group; old local460.1 inputs remain distinct and configured pins unchanged.",
+    "No new Setup compile/installation or clean Windows interactive acceptance this round.",
+    "Final consistency result is written separately after document validation."
+  ],
+  "working_tree_whitespace": {
+    "whole_tree_exit": 2,
+    "whole_tree_stdout": "CHANGELOG.md:233: new blank line at EOF.",
+    "tracked_docs_exit": 0,
+    "changelog_modified_by_this_audit": false
+  },
+  "verification_completed_utc": "2026-11-16T15:15:05.340645+00:00",
+  "self_review": {
+    "spec_scope": "Windows and prior approved design retained",
+    "task_ids": 8,
+    "stable_work_packages": 81,
+    "negative_evidence_preserved": true,
+    "independent_agent_review_this_round": false
+  },
+  "final_validation": {
+    "evidence_path": "build/audit/20261116T145255Z-verification11-windows/final-validation.json",
+    "result": "evidence_and_document_consistency_passed_with_recorded_tree_whitespace_issue",
+    "source_files_stable": 122,
+    "local_links_checked": 114
+  }
+}

@@ -1,0 +1,687 @@
+{
+  "audit_id": "20261113T085232Z-verification5",
+  "client_date": "2026-11-13",
+  "started_utc": "2026-11-13T08:52:33.971849+00:00",
+  "captured_utc": "2026-11-13T09:19:30.284551+00:00",
+  "head": "abcca37fde3fd06b01856779d43c65dc0885280c",
+  "branch": "feature/native-client",
+  "working_tree_counts_at_intake": {
+    "tracked_modified": 20,
+    "untracked": 217
+  },
+  "known_changes": [
+    "native/src/battle.cpp",
+    "native/src/catalog.cpp",
+    "native/src/catalog.hpp",
+    "native/src/contact.hpp",
+    "native/src/module_contracts.cpp",
+    "native/src/rton.cpp",
+    "native/src/save.cpp",
+    "native/tests/behavior_test.cpp",
+    "native/tests/entrypoint_trust_test.cpp",
+    "native/tests/mode_objective_test.cpp",
+    "native/tests/rton_budget_test.cpp",
+    "native/tests/targeting_test.cpp",
+    "tools/obb/module_contracts.py",
+    "tools/obb/sun_droppers.py",
+    "content/native/capabilities.json",
+    "content/native/sun_droppers.json"
+  ],
+  "new_source_files": [],
+  "file_sha256": {
+    "native/CMakeLists.txt": "38ed30b4b7a303c285ef8264267a08822653581fe538d5e18a226caa9c743aeb",
+    "native/src/battle.cpp": "fa14471699935710553a2bffe9a7fbd7bdc01adbf66938593f4aaf5f79616ab3",
+    "native/src/battle.hpp": "20ba403bd9b7a3620d77c5ed6ba6af869715c4c7d2ca86aaddf4aa2f83bae28d",
+    "native/src/battle_screen.cpp": "388731c784b5276cc7bdd5c92c71f670438a678af5ac4e221f0924ff5a10639e",
+    "native/src/battle_screen.hpp": "5bec9876aadb404d4874ae7e1bc3afcd2ea57cc060560389d55d8faa31bf17f9",
+    "native/src/catalog.cpp": "c459d09926d10aed8074fa29af855e047b4f6b63433b1ea19f11b825ea2f79a1",
+    "native/src/catalog.hpp": "743e9b0d9c84d214a12a9e49055792d77f7105999247091241e2bf8f64aaba9d",
+    "native/src/contact.hpp": "320069de9db51f5861b06ef0d8cdadddec92f7a15082c98c7b9a066e876282f0",
+    "native/src/launcher.cpp": "2aaa2231ace726f1d9ebcbeb31b21dd4da725cdb772aa33d749bf388f2e2b5d5",
+    "native/src/launcher.hpp": "d82e409f168f2442f684de0ac187900ead1854345407e2d9c7dd2e05d624fdd1",
+    "native/src/main.cpp": "5b65d300d48171454e7ab287288902bdd3de59f06a23ff16db954616d9e1beef",
+    "native/src/module_contracts.cpp": "98558551a5a70bc121be2275c29b2cdb19b775c822f236bf4d018a40ce827889",
+    "native/src/module_contracts.hpp": "2be355256210ff37216b3d54733640f8efb6a6c7fe822174ac096343cbdab614",
+    "native/src/replay.cpp": "e8b03752920acca23c61b26d6ef2cc18027ae1db1b45cfffc0d7c40677f89969",
+    "native/src/replay.hpp": "acf99d3d45ab0d18c65d543d6bc28f80b798f31af3127131cf5158ab1ae2e0f4",
+    "native/src/rton.cpp": "1a902da1ca2f7de019fc63770b4f1f1301f07b615547d4eba96745b6ba2cbc74",
+    "native/src/rton.hpp": "14600ca1983d5c600f946ec98c9f729f60f071dee7b841c8f143da33231db65d",
+    "native/src/save.cpp": "3e8a1d1cde3485fc1b308528e9852513bcb7665b4094713111d177ef95d9088e",
+    "native/src/save.hpp": "8863c8cb9853d2c4fcf75c75198df69c999c20ce386870ce79a72e436a0b8039",
+    "native/src/video.hpp": "808bbe15893cf813f81de3b11385755dfffe19c7acbff9417c193e04a8994d16",
+    "native/tests/android_save_audit.cmake": "184ef1d4b10a0389aa79ade5ea84842ef0a0bb004619e213d91b6171daf92816",
+    "native/tests/android_save_fixture.cpp": "6815f0f14087a5d95bf73feb9f024d633e5eca20dc0463b54b0a1cbe61f0d44a",
+    "native/tests/attack_lifecycle_test.cpp": "dbbaf238ccab122ff6ee9381f3a3067e0a28223c7bdef4e38ded63275f760d3d",
+    "native/tests/battle_input_test.cpp": "35893565e4e25ebcbf7d095e8ccd972860e1cab8790886be1cd61a44955484d4",
+    "native/tests/behavior_test.cpp": "3a7ce8adb91ad19f80bf96ca54aaf525c5c141762794ccad4df727a46e0f27be",
+    "native/tests/catalog_test.cpp": "3324a0ab25d8f9a55fa61413574638f868941409031600870e6ea0144e9dcc07",
+    "native/tests/entrypoints_test.cpp": "1a959025be25be5ededc331a78794c0db7f2f8bb0b1d894b707c703ddce1b7a8",
+    "native/tests/entrypoint_trust_test.cpp": "b4c9cc460cec59de1d4e0cffa9b4d250f4b7c3d6f352fada1af9241920d117f5",
+    "native/tests/first_battle_test.cpp": "986ae54fdc6889e2de07f1f861ddde68b0ca9fec77eeb470c1706a958b98225e",
+    "native/tests/first_replay.cmake": "d096ab777af7c1e1b26da9786fe960bfc4573eb5aaa4d3909a2379db4a7a0065",
+    "native/tests/first_replay.json": "0fe42806d8c883f5742e39ba3d63e1692de9980eccaa29f57f348e56dd5350e7",
+    "native/tests/launcher_missing.cmake": "2093a364deb768a25854be35804891f611a9361511d8b0373b1d3c06e2986dda",
+    "native/tests/level_support_test.cpp": "da5735666e386a0d2b590a4a79146ef4c32ea5f09e512cd724ade21a7b11df58",
+    "native/tests/mode_objective_test.cpp": "d2ea39fd21998bf0b44c7a236134078c77396cba9523ca2467c0343e075b4ff8",
+    "native/tests/module_contracts_test.cpp": "ecf81995e3cfac69407d7c02cd9971c96a439e5cc0ca96c6d9dda13f352f1848",
+    "native/tests/parity_test.cpp": "06ef53412a97bdaa7b2b856552119955b0e0d891fc8a0618b93714662d8c8413",
+    "native/tests/plantfood_test.cpp": "b262d09f2b9e35941b4f6f065c20da9d921a9928a80e1270f8a0c48937d295f1",
+    "native/tests/plant_render_smoke.cmake": "ab24ccef7cae549bdfd1e07c25d5f30bba5010c97319df2f6c1b5f9582ce155e",
+    "native/tests/progress_test.cpp": "6e730dc1d6f1b2c31a78cfa075fde080f24530fb26de936d50a8c8218db31af7",
+    "native/tests/rail_layout_test.cpp": "b772c2495faf7946ecdecd2fb4edc3047cc15bccd4cb2b8a4e5522f72e6cfd3f",
+    "native/tests/rail_replay.cmake": "bdba603923bc4cb2d58df5be559df52d9df04e9a33239c18099a6b43ad4163ea",
+    "native/tests/rail_replay.json": "6b65eff951a3bd46711ec68e641d3c0524a2c433a2608aec9c9f06ae540435d5",
+    "native/tests/recorded_replay.cmake": "4a4de7183fac4c015fdaf244bce3ffadf11df19c454c95fae6663071780d19b1",
+    "native/tests/requirement_trust_test.cpp": "96e5dad1d7928023daec7b78c33de1c35989e83f310aa6bbb39a99e9da1c1133",
+    "native/tests/rton_budget_test.cpp": "1c23745f3ddec82e5c457c22f8a5ed1807bd96c06d002a9635e1a5092eb411cf",
+    "native/tests/rton_test.cpp": "96c93aefaaad1b66acd45db6a338c535e1ccc14351e981c67064b3119e380125",
+    "native/tests/save_failure_test.cpp": "b6bb5214cbccadcac361860962bddd6cc6b6de8b820dd33c9b8aa82bf1b9fd00",
+    "native/tests/targeting_test.cpp": "42d85f3c258dc30b3f5cb3a92135821d955a52c9f62d780356487586b7b72633",
+    "native/tests/thread_start_test.cpp": "1de50d1f3fa1484a965ccdb30a30c1f8df2068563df84758f86fade4904c2add",
+    "native/tests/support/thread_group.hpp": "10a3315726f09f7c809cd84e79f24c81b3590c2bb5aed231ecfb9c8b99e395c0",
+    "tools/obb/actor_identities.py": "370052cfb422064851915a4961f6df5c9f24156e699a59dd6b5dc98aca3cc128",
+    "tools/obb/bake_audio.py": "d57cfc8a3ccfb7b0549c7ee965b1b87827354da11c724a3f34bf955183684653",
+    "tools/obb/compare_rton.py": "4c5ac0a3a3481e1c6eee99296f1a803fb9dfe07a78476cdf6d36c6cacfecf30e",
+    "tools/obb/entrypoints.py": "59f6065f119457cdf1ec7687196b266caa6bbc794b08cb446db2354f9ca33685",
+    "tools/obb/level_index.py": "5164471077a67579d89bda5845410dd815378b28b8901ec0e73a8d55f33673fb",
+    "tools/obb/level_packages.py": "6424b25e6183cf230651deba893334ce5bee61b44af52a742688b942ef6d4ce3",
+    "tools/obb/level_requirements.py": "9d410576119d34286fa2a9f3cca613c21f8ce8c977928966d765f81d76b5ee58",
+    "tools/obb/module_contracts.py": "b62b56464e60c154b728ec9c34b11fb9e9fd5237c7f42793ab4b68fd2a68a06c",
+    "tools/obb/obb_dump.py": "fbb8106d45a8fb2ddd8273da6eb4a6d4665f067ae2903f88672926765fc82519",
+    "tools/obb/obb_unpack.py": "2d8d1f0bb4a9c562e77817a37bfd7db8f342fbb02d5aeb989baeac3b87d88243",
+    "tools/obb/package_graph.py": "33a8a27843b694a9e71ae49b9fe570761d8b5fe3d47934394f9b011efca8b8c9",
+    "tools/obb/plant_defaults.py": "218a5cddc35fed1845b080363e17d965eb606b949fb0195f92adfb0ef8861b30",
+    "tools/obb/rail_layouts.py": "a935083add497eb9a2358ab7d210c74b32efdd47537e2d2f469b9b65fdd29229",
+    "tools/obb/rton_convert.py": "a3cf4ed661e86271271656033162a3dd2950d7e844accd270951e32225b6585e",
+    "tools/obb/scope_report.py": "cfa4b072e0382d673fb395b02cf394ba74c371595fd6441f6b1bb77a779c8034",
+    "tools/obb/split_packages.py": "e3efda35b9b8b5d27173acbb9f135b4e859620e5bd470896c35cf1e251993159",
+    "tools/obb/sun_droppers.py": "980c2a1a9bb9669205564f028693d5459a73fab01a53e1325b308c1a34ea3f12",
+    "tools/obb/test_actor_identities.py": "2bf88d2d92f8aa0f623e01b0c7ecca546b4966f15d84cd082c5421834113e0fc",
+    "tools/obb/test_level_index.py": "7f82e5d35eaab6d04af7e3c955bab3c63e86de57965a083803c85e3e1861caa7",
+    "tools/obb/test_package_graph.py": "ab9f0eec8eb63ff3aae58c660236258f41c244b829532687a0d06933f5f76776",
+    "tools/obb/test_rail_layouts.py": "6730ca8362a4f92149d879fd2f5daaa703a0167f616a42cd130af439bcaafe80",
+    "tools/obb/test_rton_decode.py": "7d2d2cdd474348761dcc9df094832e7eb11c331d66a6aecfc7b7249bb6bb5023",
+    "tools/obb/test_rton_strings.py": "4b6f57bcffc4060e293a0295adb6180dfc6e6b42241c4473b2d07d61f9c7594a",
+    "tools/obb/test_rton_validation.py": "a2298b3503a40a3ec896e735d97e1ab361da10ff200d9a979f3255158d4c844e",
+    "tools/obb/test_sun_droppers.py": "6af7dc7ada6cea71ed3858b5c32a56570276b35f70c778a0c482796ef4cb8537",
+    "tools/obb/test_wave_layouts.py": "3d77980234e31b366ab582be69393feb99792a65cb7e267d578f4d60b2fa76bc",
+    "tools/obb/verify_full_levels.py": "8d23e56e1184d73e0109b45ed99c52567fbf11518e5c8ebe6913a9beddda60ab",
+    "tools/obb/wave_layouts.py": "d4f1f1079609496ac64fe59a5180d56c0d3ac512831a0a38b04b1afd791c36e2",
+    "tools/dev/capture_reference.py": "5209e1c8f2eed9a29e4a7973e4a9e2a1d9163336b6c7bcdd07be23f9fd9d48f6",
+    "tools/dev/check_environment.py": "06a71391fb3fc490fce14e0b5c6d554deae27d01f62d5aa7b6bfda30f361c480",
+    "tools/dev/Enter-DevEnvironment.ps1": "91fabebaa1e0a002b61d06ba1c08fd3d2bede1ac9e6d14447bc8d924446dd3e4",
+    "tools/dev/environment.example.json": "4f2309563e2e09978d7bff6db4fff0556e906a351ed54cddfdc68830eaf0c6e8",
+    "tools/dev/env_common.py": "f5fadd7dae21019d13fbd18d8841e41e39fb91837ffd10dea21af721d6778fd4",
+    "tools/dev/playerinfo_fields.py": "0dc0773107ffcd4e2a5e804933f62201fc78ab2f9f6084610e89b1ba324a5d36",
+    "tools/dev/run_with_dump.py": "e764ed2246b9873104e01d9fa12d2779df7ce5615b82dac7ea8bf6e667fd6347",
+    "tools/dev/start_reference.py": "54ba4ec30b6f8134c83338472ae621be16282906b9bf3b1fd312a3079267e6e8",
+    "tools/dev/test_playerinfo_fields.py": "242e55c563a7014db8e6cb201ba31932198200b3baefe4fbe3358c95b9426c26",
+    "content/native/bosses.json": "32181b7ed35aeb6ec1fa17f28f80b9bd92dc8b67b886e4a12ae85c922acaa04f",
+    "content/native/capabilities.json": "9fbdeb8820609d50db6924ebb61dfbbb9384232fd2a26809f44c6df57132826f",
+    "content/native/entrypoints.json": "dc734e25473f7b2e6fe965a7a0d2b08d77db55970855e2a3aa0214559c00a8d3",
+    "content/native/frontyard_1.json": "54f5414693cc5e718670d84975a05eb136803fed64789812433910a5a2bcd623",
+    "content/native/level_requirements.json": "a0aa807e45446ee5669108fa0985497bab290dd072721485a7d54dfbf1195e32",
+    "content/native/plantfood.json": "62fb7d0044e16732cb3cc8761887972c6e135d07f4879bf9e622328350f7170b",
+    "content/native/railcarts.json": "a74dc122f324e084f324a77ae51c351cc103a263f73a2d75945e70325c0ec7da",
+    "content/native/sun_droppers.json": "20e389451309b352ed3ae2ab8d3ef1310bbc9eacbee67a45479a8ad54b492736",
+    "content/native/vases.json": "f9e98716a8ab7f4006555445014dae0477ed3b88c8ba9044b6ef7d9e1ba4c743",
+    "content/native/waves.json": "7b802338ba7959b681f19a13a8a2261fb9f3098496d593af4c555a39b4536e1d",
+    ".github/workflows/macos-dmg.yml": "2879e06ab7d67770c3ed2468f95619a74cfc4c04e708dad6c5bee483ce69f00c"
+  },
+  "audit_directory": "build/audit/20261113T085232Z-verification5",
+  "implementation_changes_by_this_audit": false,
+  "overall_complete": false,
+  "tests": {
+    "native": {
+      "passed": 26,
+      "total": 26,
+      "seconds": 64.03,
+      "fresh_build": true
+    },
+    "desktop": {
+      "passed": 33,
+      "total": 33,
+      "seconds": 40.28,
+      "fresh_build": true
+    },
+    "obb": {
+      "passed": 58,
+      "total": 60,
+      "failures": 2,
+      "first_failure_log": "obb-tests.log"
+    },
+    "dev": {
+      "passed": 12,
+      "total": 12
+    },
+    "rton_semantics": {
+      "passed": 6,
+      "total": 6
+    }
+  },
+  "states": {
+    "compared": 0,
+    "initializable": 1797,
+    "mechanism": 0,
+    "parsed": 1809
+  },
+  "blockers": {
+    "boss": 2,
+    "railcart-layout": 5,
+    "vasebreaker": 5
+  },
+  "capabilities": {
+    "data_only": 1,
+    "implemented": 5,
+    "partial": 4,
+    "tags": 115,
+    "unimplemented": 105
+  },
+  "entrypoints": {
+    "imported": 1646,
+    "rebuilt": 163,
+    "total": 1809
+  },
+  "integrity": {
+    "references": {
+      "Apk": {
+        "sha256": "0b7a281f4a61a1c5b98b8e91a6ec237ca687a0aadd16b7057b1cbb0bf5d20adf",
+        "bytes": 48005393
+      },
+      "Obb": {
+        "sha256": "b0173af535fd0b596f2b928ff43f755482cc2b1498136d12c20f5405cf28f371",
+        "bytes": 2095579136
+      }
+    },
+    "blob_sha256": "1811fffebf2a2d894cb55801e63228429c844eab1a0c02e5ebeff66e31dc1140",
+    "records": 1809,
+    "mismatches": [],
+    "sun_statuses": {
+      "resolved": 898,
+      "no_dropper_declared": 910,
+      "ambiguous": 1
+    },
+    "sun_full_archive_paths_comparison": {
+      "rows": 1809,
+      "mismatches": [],
+      "algorithm_note": "same resolver using actual independently read OBB directory instead of inferred path labels"
+    },
+    "sun_regeneration_equal": true,
+    "no_dropper_rows_with_any_unresolved_edge": 364
+  },
+  "python_independent": {
+    "decoder": "docs\\evidence\\obb\\rton_decode.py",
+    "decoder_sha256": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a",
+    "independent_sha256": "441fc8beeebfb14d4bc1dbc2c78475a2bd886241c7f860f41caab2cf04d6c62c",
+    "blob": "docs\\evidence\\obb\\composite-shell.bin",
+    "blob_sha256": "1811fffebf2a2d894cb55801e63228429c844eab1a0c02e5ebeff66e31dc1140",
+    "documents": 2116,
+    "decoded": 2116,
+    "mismatched": 0,
+    "differences": {},
+    "first_mismatched": [],
+    "examples": {}
+  },
+  "cpp_independent": {
+    "documents": 2116,
+    "decode_errors": [],
+    "mismatched": 0,
+    "mismatched_ids": [],
+    "span": "one aligned slot"
+  },
+  "private_save_checks": {
+    "samples": 3,
+    "format_passed": 3,
+    "independent_equal": 3,
+    "originals_unchanged": 3,
+    "migration_verified": false,
+    "private_details": "private-save-checks.json"
+  },
+  "native_probes": {
+    "behind_boss": {
+      "boss_damaged_events": 0,
+      "boss_hp": 100000.0,
+      "boss_x": 4.5,
+      "shooter_col": 7
+    },
+    "binary_uid": {
+      "accepted": true,
+      "value": {
+        "x": "RTID(1.2.000000ff@S)"
+      }
+    },
+    "boss_edge_before_zombie_radius": {
+      "boss_hp": 100000.0,
+      "controlled_state_fixture": true,
+      "expected_boss_hp": 99980,
+      "expected_zombie_hp": 100000,
+      "zombie_hp": 99980.0
+    },
+    "bounded_rton_amplification": {
+      "accepted": true,
+      "amplification": 126.82484248424842,
+      "decoded_string_bytes": 2113536,
+      "input_bytes": 16665,
+      "references": 128
+    },
+    "cache_initial_copy_budget": {
+      "accepted": false,
+      "budget": 6,
+      "error": "RTON at byte 13: budget exceeded: expandedBytes"
+    },
+    "empty_reference_budget": {
+      "accepted": false,
+      "budget": 2,
+      "error": "RTON at byte 11: budget exceeded: expandedBytes"
+    },
+    "fake_handler": {
+      "accepted": false,
+      "error": "build\\audit\\20261113T085232Z-verification5/probe-fixtures\\native/capabilities.json: module 'night' is not in the contract registry"
+    },
+    "file_identity": {
+      "baseline": {
+        "loaded": true,
+        "mechanism": true,
+        "trusted": true,
+        "unsupported": []
+      },
+      "covering_shifted_file": {
+        "loaded": true,
+        "mechanism": false,
+        "trusted": false,
+        "unsupported": [
+          "source-file:identity"
+        ]
+      },
+      "missing_file": {
+        "loaded": true,
+        "mechanism": false,
+        "trusted": false,
+        "unsupported": [
+          "source-file:missing"
+        ]
+      },
+      "short_file_length": {
+        "loaded": true,
+        "mechanism": false,
+        "trusted": false,
+        "unsupported": [
+          "source-file:range"
+        ]
+      },
+      "valid_wrong_file_digest": {
+        "loaded": true,
+        "mechanism": false,
+        "trusted": false,
+        "unsupported": [
+          "source-file:identity"
+        ]
+      },
+      "wrong_file_hash_scope": {
+        "loaded": true,
+        "mechanism": false,
+        "trusted": false,
+        "unsupported": [
+          "source-file:scope"
+        ]
+      }
+    },
+    "implemented_without_consumption_evidence": {
+      "mechanism": true,
+      "module": "sun_dropper",
+      "unsupported": []
+    },
+    "marker_reference_budget": {
+      "accepted": false,
+      "budget": 2,
+      "error": "RTON at byte 11: budget exceeded: expandedBytes"
+    },
+    "missing_auxiliary_contract": {
+      "mechanism": false,
+      "modules": [
+        "night"
+      ],
+      "unsupported": [
+        "night"
+      ]
+    },
+    "missing_entry_provenance": {
+      "mechanism": false,
+      "unsupported": [
+        "source-entry:missing"
+      ]
+    },
+    "named_reference_budget": {
+      "accepted": false,
+      "budget": 6,
+      "error": "RTON at byte 18: budget exceeded: expandedBytes"
+    },
+    "nearest_zombie_before_boss": {
+      "boss_hp": 100000.0,
+      "controlled_state_fixture": true,
+      "expected_boss_hp": 100000,
+      "expected_zombie_hp": 99980,
+      "zombie_hp": 99980.0
+    },
+    "nested_array_depth": {
+      "accepted": false,
+      "error": "RTON at byte 15: budget exceeded: depth"
+    },
+    "padded_same_rton": {
+      "accepted": true,
+      "expanded_string_bytes": 2113536,
+      "input_bytes": 316665,
+      "used": 16665
+    },
+    "provenance": {
+      "contradictory_archive_path": {
+        "accepted": false,
+        "error": "build\\audit\\20261113T085232Z-verification5/probe-fixtures\\native\\entrypoints.json: level 'frontyard_1' disagrees with its requirement document bounds"
+      },
+      "contradictory_package": {
+        "accepted": false,
+        "error": "build\\audit\\20261113T085232Z-verification5/probe-fixtures\\native\\entrypoints.json: level 'frontyard_1' says package 'pkg_0000' but its entrypoint says 'pkg_1996'"
+      },
+      "contradictory_payload_digest": {
+        "accepted": false,
+        "error": "build\\audit\\20261113T085232Z-verification5/probe-fixtures\\native\\entrypoints.json: level 'frontyard_1' disagrees with its requirement document bounds"
+      },
+      "contradictory_payload_length": {
+        "accepted": false,
+        "error": "build\\audit\\20261113T085232Z-verification5/probe-fixtures\\native\\entrypoints.json: level 'frontyard_1' disagrees with its requirement document bounds"
+      },
+      "contradictory_release": {
+        "accepted": false,
+        "error": "build\\audit\\20261113T085232Z-verification5/probe-fixtures\\native\\entrypoints.json: level 'frontyard_1' says source 'obb-synth' but its entrypoint claims release 'obb'"
+      },
+      "contradictory_slot_length": {
+        "accepted": false,
+        "error": "build\\audit\\20261113T085232Z-verification5/probe-fixtures\\native\\entrypoints.json: level 'frontyard_1' disagrees with its requirement document bounds"
+      }
+    },
+    "sky_runtime_paths": {
+      "native_test_fixture": {
+        "amount": 50,
+        "first_tick": 120
+      },
+      "production_catalog": {
+        "amount": 50,
+        "first_tick": 120
+      }
+    },
+    "zombie_radius_before_boss": {
+      "boss_hp": 100000.0,
+      "controlled_state_fixture": true,
+      "expected_boss_hp": 100000,
+      "expected_zombie_hp": 99980,
+      "zombie_hp": 99980.0
+    }
+  },
+  "allocation_probe": {
+    "budget": 4097,
+    "error": "RTON at byte 4107: budget exceeded: expandedBytes",
+    "key_bytes": 4096,
+    "large_allocations_before_refusal": 1
+  },
+  "sun_probes": {
+    "ambiguous": {
+      "mechanism": true,
+      "ticks": []
+    },
+    "baseline": {
+      "mechanism": true,
+      "ticks": [
+        120
+      ]
+    },
+    "conflicting_cadence": {
+      "issue": "countdown-max-below-base",
+      "mechanism": true,
+      "source_base": 5.0,
+      "source_max": 3.0,
+      "ticks": [
+        120,
+        420,
+        720
+      ]
+    },
+    "loader": {
+      "baseline": {
+        "accepted": true,
+        "ticks": [
+          120
+        ]
+      },
+      "nonhex_blob_sha": {
+        "accepted": true,
+        "ticks": [
+          120
+        ]
+      },
+      "wrong_document": {
+        "accepted": true,
+        "ticks": [
+          120
+        ]
+      },
+      "wrong_object_pointer": {
+        "accepted": true,
+        "ticks": [
+          120
+        ]
+      },
+      "wrong_package": {
+        "accepted": true,
+        "ticks": [
+          120
+        ]
+      },
+      "wrong_slot_sha": {
+        "accepted": true,
+        "ticks": [
+          120
+        ]
+      },
+      "wrong_source_and_parameter": {
+        "accepted": true,
+        "ticks": [
+          15
+        ]
+      }
+    }
+  },
+  "sun_resolution_negative": {
+    "unindexed": {
+      "edge_status": [
+        "unindexed_scope"
+      ],
+      "dropper_count": 0,
+      "current_generated_status": "no_dropper_declared"
+    },
+    "ambiguous": {
+      "edge_status": [
+        "ambiguous"
+      ],
+      "dropper_count": 0,
+      "current_generated_status": "no_dropper_declared"
+    }
+  },
+  "last_observed_device_archive": {
+    "group": "device4609_observed_not_accepted",
+    "archive_sha256": "93d92e784e9d8e7ff6d006cec1245ca7305a47462efd0ab727b7bf1e3e1496be",
+    "archive_bytes": 2096463872,
+    "matches_preserved_record": true
+  },
+  "current_task_status": {
+    "1": "local_thread_gate_passed_regressions_only",
+    "2": "local_file_identity_range_and_scope_gate_passed",
+    "3": "shared_schema2_runtime_wired_tests_2_failed_source_state_gate_open",
+    "4": "actual_archive_binding_typed_raw_and_pointer_open_source_unchanged",
+    "5": "local_rton_semantics_and_preallocation_budget_gate_passed",
+    "6": "local_full_battle_start_overlap_contact_gate_passed",
+    "7": "configuration_ready_same_commit_macos_ci_pending",
+    "8": "defensive_publish_lock_added_actual_root_not_proven"
+  },
+  "findings": [
+    {
+      "id": "V5-01",
+      "priority": 1,
+      "task": "3",
+      "status": "open",
+      "file": "native/src/catalog.cpp",
+      "line": 322,
+      "title": "Sun cadence source identities are not bound",
+      "evidence": "Nonhex digest and wrong package/document/slot/object/pointer accepted; wrong source with initial_delay=0.25 changes first sky tick from 120 to 15."
+    },
+    {
+      "id": "V5-02",
+      "priority": 1,
+      "task": "3",
+      "status": "open",
+      "file": "native/src/catalog.cpp",
+      "line": 892,
+      "title": "Cadence ambiguity and issue do not gate mechanism",
+      "evidence": "Controlled source-valid sun-only requirements: ambiguous has no sky events yet mechanism=true; base5/max3 has issue but runtime clamps max to5 and mechanism=true."
+    },
+    {
+      "id": "V5-03",
+      "priority": 2,
+      "task": "3",
+      "status": "open",
+      "file": "tools/obb/sun_droppers.py",
+      "line": 126,
+      "title": "Unresolved and ambiguous references can become false absence",
+      "evidence": "In-memory missing namespace and duplicate alias cases each reach zero droppers and are classified no_dropper_declared; not evidence all910 formal rows are incorrect."
+    },
+    {
+      "id": "V5-04",
+      "priority": 1,
+      "task": "3",
+      "status": "open",
+      "file": "tools/obb/test_sun_droppers.py",
+      "line": 36,
+      "title": "Two schema1 assertions fail against schema2",
+      "evidence": "First complete OBB tool run:60 tests,2 failures; shipped-field and shared-frontyard tests still assert old layout/issue."
+    },
+    {
+      "id": "V5-05",
+      "priority": 2,
+      "task": "8",
+      "status": "root_open",
+      "file": "native/src/save.cpp",
+      "line": 208,
+      "title": "Publish lock is defensive, historical cause unproven",
+      "evidence": "Existing recordBattleWin guard already serializes replace=true public path; no actual failure stack/holder or deterministic causal RED. Passing tests do not close root."
+    }
+  ],
+  "environment": {
+    "captured_utc": "2026-11-13T08:53:50.537057+00:00",
+    "tools": {
+      "Adb": {
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/android/platform-tools/adb.exe",
+        "exists": true,
+        "version": "Android Debug Bridge version 1.0.41"
+      },
+      "ProcDump": {
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/procdump/procdump64.exe",
+        "exists": true
+      },
+      "LdConsole": {
+        "path": "C:/leidian/LDPlayer14/ldconsole.exe",
+        "exists": true
+      },
+      "Craft": {
+        "path": "C:/Program Files/Craft Anything/craft-anything-cli.exe",
+        "exists": true
+      },
+      "CMake": {
+        "path": "C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe",
+        "exists": true,
+        "version": "cmake version 3.31.6-msvc6"
+      },
+      "Python": {
+        "path": "C:/Users/xiemu/.dsh/dsh-runtimes/dsh-next-primary-runtime/dependencies/python/python.exe",
+        "exists": true,
+        "version": "Python 3.12.14"
+      },
+      "JavaHome": {
+        "path": "C:/Users/xiemu/AppData/Local/Programs/jdk-21",
+        "exists": true
+      },
+      "GhidraHome": {
+        "path": "C:/Users/xiemu/AppData/Local/Programs/ghidra_12.1.4_PUBLIC",
+        "exists": true
+      },
+      "Cdb": {
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/debugger/Windows Kits/10/Debuggers/x64/cdb.exe",
+        "exists": true
+      }
+    },
+    "errors": [
+      "adb.exe: exit 1: adb.exe: device 'emulator-5554' not found"
+    ],
+    "craft_adb": {
+      "authority": "our-run",
+      "confidence": "observed",
+      "coverage": {
+        "examined": 1,
+        "status": "complete",
+        "total": 1
+      },
+      "environment": {
+        "clean_room": false,
+        "engine": "adb",
+        "host": "windows-x86_64"
+      },
+      "id": "ev_cdcdee77fa14d130cd550d07ef9fdc389caaf3d0b0a938f87236d9cfd2c44546",
+      "limitations": [],
+      "links": [],
+      "locations": [],
+      "operation": "engines_adb_check",
+      "params": {},
+      "result": {
+        "available": true,
+        "error": null,
+        "path": "C:/Users/xiemu/.codex/tools/pvz-shuttle/android/platform-tools/adb.exe",
+        "remediation": null,
+        "version": "Android Debug Bridge version 1.0.41"
+      },
+      "subject": {
+        "kind": "engine",
+        "name": "adb"
+      },
+      "summary": "adb is available: Android Debug Bridge version 1.0.41 at C:/Users/xiemu/.codex/tools/pvz-shuttle/android/platform-tools/adb.exe."
+    },
+    "ready": false
+  },
+  "macos_ci": [
+    {
+      "conclusion": "success",
+      "event": "push",
+      "head_sha": "abcca37fde3fd06b01856779d43c65dc0885280c",
+      "html_url": "https://github.com/MosesMuxiXie/pvz2-shuttle-pc/actions/runs/42929528070",
+      "id": 42929528070,
+      "status": "completed",
+      "updated_at": "2026-11-11T00:15:01Z"
+    }
+  ],
+  "independent_review": {
+    "agent": "/root/verification5_review",
+    "status": "final_received",
+    "read_only": true,
+    "parent_validated_dynamic_cases": true
+  },
+  "carried_forward_source_checks": {
+    "tools/obb/wave_layouts.py": {
+      "unchanged_from_v4": true,
+      "prior_evidence": "docs/audits/2026-11-13-native-verification-3.json"
+    }
+  },
+  "notes": [
+    "No original app/emulator or Mac program launched; no remote writes.",
+    "Native probe expected_* fields retain prior model labels; conclusions use measured HP and explicit full-Battle overlap cases.",
+    "Current full-archive path sun comparison uses same resolver, not an independent behavior oracle.",
+    "The364 rows with any unresolved graph edge are not364 proven sun errors; current solar-specific unresolved edges were not found.",
+    "Audit changes documentation and ignored evidence only; final-validation.json records end-of-audit source stability."
+  ]
+}

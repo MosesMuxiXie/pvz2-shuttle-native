@@ -1,0 +1,32 @@
+{
+  "date": "2026-11-12",
+  "local_links_checked": 34,
+  "broken_local_links": [],
+  "expected_work_packages": 81,
+  "scope_counts": {
+    "work_packages": 81,
+    "module_tags": 115,
+    "worlds": 26,
+    "legacy_levels": 1809,
+    "actor_identities": 1743,
+    "legacy_plants": 147,
+    "legacy_zombies": 55,
+    "ui_flows": 24,
+    "network_services": 9
+  },
+  "synthetic_legacy_records": 163,
+  "unresolved_edges": 2070,
+  "task_references_valid": true,
+  "source_fingerprints_match": true,
+  "runtime_code_unchanged": true,
+  "runtime_tests_rerun_for_documentation": false,
+  "self_review": {
+    "approved_scope_covered": true,
+    "all15_phases_present": true,
+    "no_new_runtime_dependency_assumed_installed": true,
+    "execution_script_format_explained": true,
+    "snapshot_regeneration_cannot_overwrite_progress_safely": true,
+    "future_paths_labeled_as_planned": true,
+    "private_original_values_not_exported": true
+  }
+}

@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "applies_to": "docs/handoff/scope-backlog.json",
+  "base_snapshot_sha256": "42377a58daf7d2e299eb6ee49f37dad5fc4b7a3f44a06d3d2d7a197b1bc9062b",
+  "master_work_packages": 81,
+  "active_work_packages": 80,
+  "counts_unchanged": {
+    "work_packages": 81,
+    "module_tags": 115,
+    "worlds": 26,
+    "legacy_levels": 1809,
+    "actor_identities": 1743,
+    "legacy_plants": 147,
+    "legacy_zombies": 55,
+    "ui_flows": 24,
+    "network_services": 9
+  },
+  "platform_scope": {
+    "active_platforms": [
+      "Windows 10 x64",
+      "Windows 11 x64"
+    ],
+    "deferred_platforms": [
+      "macOS"
+    ],
+    "deferred_by": "explicit_user_instruction_2026-11-15",
+    "deferred_is_current_blocker": false,
+    "historical_code_and_evidence_retained": true
+  },
+  "audit_id": "20261116T152559Z-adopt-data4609",
+  "requires_overlays": [
+    "docs/handoff/scope-updates-2026-11-12-late.json",
+    "docs/handoff/scope-updates-2026-11-13.json",
+    "docs/handoff/scope-updates-2026-11-13-2.json",
+    "docs/handoff/scope-updates-2026-11-13-3.json",
+    "docs/handoff/scope-updates-2026-11-13-4.json",
+    "docs/handoff/scope-updates-2026-11-13-5.json",
+    "docs/handoff/scope-updates-2026-11-13-6.json",
+    "docs/handoff/scope-updates-2026-11-13-7.json",
+    "docs/handoff/scope-updates-2026-11-15-windows.json",
+    "docs/handoff/scope-updates-2026-11-16-windows.json",
+    "docs/handoff/scope-updates-2026-11-16-windows-10.json",
+    "docs/handoff/scope-updates-2026-11-16-windows-11.json"
+  ],
+  "source": "docs/audits/2026-11-16-data4609-baseline-switch.json",
+  "active_reference_id": "apk460-data4609-core46010",
+  "current_level_aggregate": {
+    "compared": 0,
+    "initializable": 1797,
+    "mechanism": 0,
+    "parsed": 1809
+  },
+  "current_blockers": {
+    "boss": 2,
+    "railcart-layout": 5,
+    "vasebreaker": 5
+  },
+  "static_candidates": {
+    "RlConfig": {
+      "source_document": 234,
+      "status": "data_only_entry_unconfirmed"
+    },
+    "additional_event_ids": [
+      29,
+      30,
+      31
+    ],
+    "event_definition_count": 30,
+    "status": "static_definitions_not_service_or_gameplay_acceptance"
+  },
+  "updates": {
+    "work_packages": [
+      {
+        "id": "P01.1",
+        "prerequisite_text": "P00",
+        "work": "用户已选APK460/data460.9/core460.10；新OBB/活跃blob/native表/编译锚已切换且环境ready=true，保留460.1历史；继续隔离实例和自动更新控制、稳定采样",
+        "acceptance": "所选新组同提交输入/证据可复现，采样前后APK/OBB/core/data/档案身份一致；选择新版已授权，不再等待批准，旧样本不继承玩法/时序资格",
+        "status": "data4609_followup",
+        "latest_audit": "20261116T152559Z-adopt-data4609"
+      },
+      {
+        "id": "P04.1",
+        "prerequisite_text": "P01、P03身份",
+        "work": "复用OBB离线索引，新增`native/src/assets/{resource_catalog,archive_import}.*`和资源manifest。识别RSB/RSG、Zstd、RTON、资源ID/别名/组依赖；确定允许随包与需本地导入的资源；当前资源提取目标改为已核SHA的data460.9 OBB，旧素材不能自动获新组对照资格",
+        "acceptance": "缺包、错版本/摘要、磁盘满、截断、路径穿越、导入中断可恢复；最终本地导入流程本身为C++，不调用Python/Android库",
+        "status": "data4609_followup",
+        "latest_audit": "20261116T152559Z-adopt-data4609"
+      },
+      {
+        "id": "P11.3",
+        "prerequisite_text": "P03.3、P10.5",
+        "work": "全26当前世界及新发现入口的地图、章节、分支、活动、小游戏/Boss路由和锁定反馈；原版动效/解锁提示；460.9新增RlConfig静态候选需确认真实入口/流程，不因共享配置存在就标玩法完成",
+        "acceptance": "每个WORLD所有节点能正确进入对应LVL/MOD，返回位置/滚动/选中状态保留；不按标题近似跳关",
+        "status": "data4609_followup",
+        "latest_audit": "20261116T152559Z-adopt-data4609"
+      },
+      {
+        "id": "P12.7",
+        "prerequisite_text": "12.1、P10.5",
+        "work": "在线活动/日程/任务/奖励，区分本地配置与服务器时间/时区/领取资格；离线状态明确；460.9日程27→30的新增定义逐项核入口、时间与领取资格",
+        "acceptance": "日切/活动边界/过期/时间回拨、重复领取/重试、离线恢复；同一奖励不能本地与服务器各发一次；静态事件配置不作当前服务可用证明",
+        "status": "data4609_followup",
+        "latest_audit": "20261116T152559Z-adopt-data4609"
+      },
+      {
+        "id": "P14.1",
+        "prerequisite_text": "P11默认入口、P13候选；开发staging可提前Task7",
+        "work": "460.9开发工具34/34与stage已测边界通过；新ZIP/Setup和无参帧已重建，ZIP仍接受源码/仓库外/链接输出，统一在副作用前预检",
+        "acceptance": "新包实际匹配新生成物与本轮Release；纯函数非法ZIP仍须拒绝且不实删。Setup编译不等于安装/互动/干净系统验收",
+        "status": "data4609_followup",
+        "latest_audit": "20261116T152559Z-adopt-data4609"
+      }
+    ]
+  }
+}

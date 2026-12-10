@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "audit_id": "20261113T121845Z-verification7",
+  "applies_to": "docs/handoff/scope-backlog.json",
+  "requires_overlays": [
+    "docs/handoff/scope-updates-2026-11-12-late.json",
+    "docs/handoff/scope-updates-2026-11-13.json",
+    "docs/handoff/scope-updates-2026-11-13-2.json",
+    "docs/handoff/scope-updates-2026-11-13-3.json",
+    "docs/handoff/scope-updates-2026-11-13-4.json",
+    "docs/handoff/scope-updates-2026-11-13-5.json",
+    "docs/handoff/scope-updates-2026-11-13-6.json"
+  ],
+  "base_snapshot_sha256": "42377a58daf7d2e299eb6ee49f37dad5fc4b7a3f44a06d3d2d7a197b1bc9062b",
+  "created_utc": "2026-11-13T12:30:13.222066+00:00",
+  "source": "docs/audits/2026-11-13-native-verification-7.json",
+  "master_work_packages": 81,
+  "counts_unchanged": {
+    "work_packages": 81,
+    "module_tags": 115,
+    "worlds": 26,
+    "legacy_levels": 1809,
+    "actor_identities": 1743,
+    "legacy_plants": 147,
+    "legacy_zombies": 55,
+    "ui_flows": 24,
+    "network_services": 9
+  },
+  "current_level_aggregate": {
+    "compared": 0,
+    "initializable": 1797,
+    "mechanism": 0,
+    "parsed": 1809
+  },
+  "current_blockers": {
+    "boss": 2,
+    "railcart-layout": 5,
+    "vasebreaker": 5
+  },
+  "updates": {
+    "work_packages": [
+      {
+        "id": "P03.1",
+        "status": "same_class_case_passed_all_ambiguous_candidates_open",
+        "prerequisite_text": "P01.3",
+        "work": "阳光同类混合歧义和同alias未知scope已保留ambiguous；下一步resolve保留歧义所有targets/class/owner/pointer，修Mower与SunDropper混合目标顺序改变状态，继续闭合2070引用边及激活链",
+        "acceptance": "同一目标集合换顺序不得resolved/ambiguous互变；未知scope不同alias不能靠名字证明actor。881个resolved有任意blocked边不证明881阳光错误，排除非太阳边需分类依据",
+        "latest_audit": "20261113T121845Z-verification7"
+      },
+      {
+        "id": "P03.3",
+        "status": "single_manifest_consistency_passed_four_states_and_trust_root_open",
+        "prerequisite_text": "所选入口03.1切片、01.1",
+        "work": "入口/file身份范围scope回归保留；新增source_manifest对单改字段及单项locator拒绝有效，但入口仍bool且多清单可协调改。接真实原始输入验证与经审阅构建摘要，继续原版导航和163合成入口分类",
+        "acceptance": "1809真实来源本轮核对一致；入口unresolved/ambiguous不得作为absence。联合改entry/sun/manifest仍可15tick，来源可信根未闭合；一致性不替代APK实际入口验收",
+        "latest_audit": "20261113T121845Z-verification7"
+      },
+      {
+        "id": "P03.4",
+        "status": "inventory_basic_passed_unique_coverage_and_actual_source_binding_open",
+        "prerequisite_text": "所选模块03.1切片",
+        "work": "sun表/ledger/source_manifest临时生成一致；1831文件23角色inventory与树匹配，但C++允许重复level row漏实际覆盖。共用原始来源验证并绑定构建锚，保留wave typed malformed原值/真实pointer及Boss/vase/rail原始信息",
+        "acceptance": "当前sun900候选/4500字段及manifest899项/4495字段独立匹配，只是正例。inventory复制level row后C++仍过而Python拒绝，须唯一集合核验；波次静态仍data_only、Boss2/vase5/rail5阻塞仍开放",
+        "latest_audit": "20261113T121845Z-verification7"
+      },
+      {
+        "id": "P03.5",
+        "status": "direct_cases_passed_runtime_trusted_anchor_and_four_states_open",
+        "prerequisite_text": "所选模块03.1–03.4切片；全量在P13",
+        "work": "直接no_dropper+候选矛盾、同类太阳歧义和单改字段已拒绝；下一步入口四态、所有歧义目标/顺序不变性与可信构建锚，artifact SHA提取后接运行，保留正常120tick",
+        "acceptance": "未知入口+无候选仍无天空却机制true；sun+manifest改值并重算inventory可同时通过两种清单检查且15tick。必须绑定经原始输入验证的内置摘要，旁置三份相等仍不充分，原版计时/金额未验收",
+        "latest_audit": "20261113T121845Z-verification7"
+      },
+      {
+        "id": "P05.1",
+        "status": "first_sky120_passed_full_original_reference_open",
+        "prerequisite_text": "所选入口P03.3切片、P01",
+        "work": "正式首落120tick正例保留，等待所选入口四态/真实源与P01隔离切片闭合后取完整样板；保存Day5教程与真实首关导航/输入，不等待1808关全闭合",
+        "acceptance": "内部27/34及清单1831正例不等于完整原版样板；首落修复已过，当前联合源/未知入口负例仍阻止机制签收，完整GUI/独立回放继续待证",
+        "latest_audit": "20261113T121845Z-verification7"
+      },
+      {
+        "id": "P05.4",
+        "status": "local_sun_guards_passed_trusted_source_and_original_cadence_open",
+        "prerequisite_text": "所选模块P03.5切片、05.2、晚审波次修复",
+        "work": "保留标准未知/冲突禁产及正常首落120tick，修入口未知被当absence、混合类别歧义与可互改manifest；继续波次/资源/胜负轨迹和base5/max3原义/天空金额路径取证",
+        "acceptance": "原值与未知不能靠钳位或多清单自比验收；联合改值仍15tick机制true。按P01合同验证正式多事件与原版条件，静态波次不算运行机制通过",
+        "latest_audit": "20261113T121845Z-verification7"
+      }
+    ]
+  },
+  "current_task_status": {
+    "1": "local_thread_gate_passed_regressions_only",
+    "2": "local_file_identity_range_and_scope_gate_passed",
+    "3": "direct_cases_passed_entry_four_states_all_candidates_and_trusted_anchor_open",
+    "4": "actual_archive_binding_typed_raw_and_pointer_open_source_unchanged",
+    "5": "local_rton_semantics_and_preallocation_budget_gate_passed",
+    "6": "local_full_battle_start_overlap_contact_gate_passed",
+    "7": "configuration_ready_same_commit_macos_ci_pending",
+    "8": "defensive_publish_lock_actual_root_not_proven_source_unchanged"
+  },
+  "first_execution_plan": "docs/superpowers/plans/2026-11-13-validation-followup.md",
+  "first_tasks": [
+    "Task3/entry_four_states",
+    "Task3/all_target_ambiguity_order_invariance",
+    "Task3/inventory_unique_coverage_and_trusted_build_anchor",
+    "Task4/common_archive_binding_and_lossless_pointer"
+  ],
+  "reference_capture_gate": {
+    "ready": false,
+    "reason": "emulator-5554 not found; reference isolation and automatic-update control open",
+    "launched_this_audit": false
+  },
+  "overall_complete": false
+}

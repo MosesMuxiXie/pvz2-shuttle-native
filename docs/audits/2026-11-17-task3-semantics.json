@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "baseline": "apk460-data4609-core46010",
+ "what": "the generator and the validator share one alias-type vocabulary, so an unresolvable reference to a name the archive does not declare can no longer be called resolved",
+ "content": {
+  "inventory_sha256": "a0430f5503130e6048ad15ca0a1b9c9c302b80d883bf920188bad1e82a1dc2e3",
+  "source_manifest_sha256": "65616e29735be6ead5db935d3bfbd158061419141b1943ebd3523f9aa34ba9a9",
+  "sun_droppers_sha256": "e82c7bcd0ae420c4b3c7c93961b7898bcd3b9cba8aaf42b5f519d5021bee36b8",
+  "entrypoints_sha256": "a6ead7354b3bae846c08c889456fa121ae465c297618b54f4f5022b12437c74b"
+ },
+ "inputs": {
+  "docs/evidence/obb/composite-shell.bin": "c8ed1270406c557353b0817731117cf466e39a01b02d3a4736049ecd7e8feec6",
+  "docs/evidence/obb/rton_decode.py": "0182f7e82ef4e7f9b4e2d33964d6af15943a48f00aad2f86f3b5d93ff75fa33a",
+  "content/native/entrypoints.json": "a6ead7354b3bae846c08c889456fa121ae465c297618b54f4f5022b12437c74b",
+  "content/native/source_manifest.json": "65616e29735be6ead5db935d3bfbd158061419141b1943ebd3523f9aa34ba9a9",
+  "docs/evidence/sun-dropper-sources.json": "e080a6b81cbb09fc45010f53f616b32a548d6666b5beaffbefaec87c8abecb90"
+ },
+ "changed": {
+  "tools/obb/sun_droppers.py": "4e226bfa070ec927eaa1d26aa3063a4544548498d0a33b3c2d27ca52f82f376e",
+  "tools/obb/source_validation.py": "430ab7f69bf8245ab1b605b33a5850c543384ae777cc55d81dc4e1c7360c9c28",
+  "tools/obb/test_sun_droppers.py": "2a60c38a37a2d90ca7352b50eb5c51704e3ab7a5b834c342cc4aa6878c18fc37",
+  "tools/obb/test_source_validation.py": "736e740266a3037363f6508706578eab42afdc382e758fb3c454dfe5d724e48e",
+  "tools/obb/content_version.py": "ea3956262eec16a413584565fde5c76f1c05aed21bf66630b1767cc1dab2403d",
+  "tools/obb/test_content_version.py": "754956cbd765d560bf31b31ceb3f2698fc6413a605c075a891e74d9923bbdf8e"
+ },
+ "checks": {
+  "complete": true,
+  "generator_states": {
+   "resolved": 860,
+   "no_dropper_declared": 546,
+   "unresolved": 236,
+   "ambiguous": 167
+  },
+  "rows": 1809,
+  "moved_rows": 48,
+  "moved_fields": [
+   "status"
+  ],
+  "full_verification": "rebuilt_states == ledger_states for 1809 entries, 900 droppers"
+ },
+ "reviewed_by": "round 14 batch A (Task 3)"
+}
