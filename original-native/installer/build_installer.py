@@ -1,4 +1,4 @@
-"""Build the Windows x64 or ARM64 development installer from verified game inputs."""
+"""Build a Windows x64 or ARM64 installer for SHUTTLE 26.10.1."""
 import argparse
 import os
 from pathlib import Path
@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 from zipfile import ZipFile
 
-from inputs import OBB, check_file, verify
+from inputs import APK, OBB, SHUTTLE_CORE, check_file, verify
 
 
 INSTALLER = Path(__file__).resolve().parent
@@ -28,12 +28,6 @@ WEBVIEW2_INPUT = {
     "arm64": (283170568, "631ed85e0ef396812afb4e3f02bf9513ae50b483c1584a2c7ace0cd4230799ff"),
 }
 OBB_DIRECTORY = Path("game-data/sdcard/Android/obb/com.ea.game.pvz2_shu")
-SHUTTLE_CORE = (
-    "shuttle-core-460.11.so",
-    5317824,
-    "0083d72b1fde41f284a5c42ef3a86ac2c5f1f6820d544df5f340729de05b0c19",
-)
-
 # These libraries are part of Windows 10 and 11. The ANGLE backend loads
 # d3d11 and d3dcompiler_47 dynamically from Windows on these systems.
 WINDOWS_DLLS = frozenset({
@@ -122,14 +116,16 @@ def stage_payload(args, stage):
     shutil.copyfile(binaries / host.name, host)
     shutil.copyfile(args.consent_dll, consent)
     if arm:
-        shutil.copyfile(binaries / launcher.name, launcher)
-    else:
-        subprocess.run([tools / "clang.exe", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
-                        "-municode", "-mwindows", INSTALLER / "launch.c", "-o", launcher], check=True)
-    angle_license = stage_angle(build / "installer-deps", stage, args.arch)
-    if arm:
         toolchain = Path(os.getenv("LLVM_MINGW", binaries / "llvm-mingw-20261020-ucrt-x86_64"))
-    readobj = (toolchain / "bin" if arm else tools) / "llvm-readobj.exe"
+        tools = toolchain / "bin"
+        compiler = tools / "aarch64-w64-mingw32-clang.exe"
+    else:
+        compiler = tools / "clang.exe"
+    subprocess.run([compiler, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
+                    "-municode", "-mwindows", INSTALLER / "launch.c", INSTALLER / "saves.c",
+                    "-o", launcher, "-lcomdlg32", "-lshell32", "-lgdi32"], check=True)
+    angle_license = stage_angle(build / "installer-deps", stage, args.arch)
+    readobj = tools / "llvm-readobj.exe"
     runtime = runtime_dependencies(readobj, [host, launcher, consent, *(stage / name for name in ANGLE_DLLS)],
                                    binaries if arm else tools, args.arch)
     print(f"Windows {args.arch} additional DLLs:", ", ".join(path.name for path in runtime), flush=True)
@@ -165,6 +161,9 @@ def stage_payload(args, stage):
         ])
     for source, name in notices:
         shutil.copyfile(source, licenses / name)
+    if args.host_only:
+        shutil.copyfile(INSTALLER / "PUBLIC-INSTALLER.txt", stage / "README.txt")
+        return
     notes = "DEVELOPMENT-BUILD-ARM64.txt" if arm else "DEVELOPMENT-BUILD.txt"
     shutil.copyfile(INSTALLER / notes, stage / "README.txt")
 
@@ -190,10 +189,12 @@ def find_iscc():
     raise ValueError("Inno Setup 6 was not found. Pass --iscc with the path to ISCC.exe.")
 
 
-def main():
+def argument_parser():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("apk", type=Path)
-    parser.add_argument("obb", type=Path)
+    parser.add_argument("apk", type=Path, nargs="?")
+    parser.add_argument("obb", type=Path, nargs="?")
+    parser.add_argument("--host-only", action="store_true",
+                        help="build a shareable installer that asks for local original game files")
     parser.add_argument("--arch", choices=("x64", "arm64"), default="x64")
     parser.add_argument("--build", type=Path, default=Path(os.getenv("SHUTTLE_BUILD_DIR", ROOT / "build")))
     parser.add_argument("--core", type=Path,
@@ -201,30 +202,63 @@ def main():
     parser.add_argument("--clang64", type=Path, help="MSYS2 clang64 directory (defaults to BUILD/msys/clang64)")
     parser.add_argument("--consent-dll", type=Path, help="consent DLL built for the selected architecture")
     parser.add_argument("--iscc", type=Path, help="path to ISCC.exe")
-    args = parser.parse_args()
+    return parser
+
+
+def parse_args(argv=None):
+    parser = argument_parser()
+    args = parser.parse_args(argv)
+    if args.host_only:
+        if args.apk or args.obb or args.core:
+            parser.error("--host-only does not accept original game files")
+    elif not (args.apk and args.obb):
+        parser.error("supply the APK and OBB or use --host-only")
+    return args
+
+
+def installer_defines(args):
+    flavor = "host-" if args.host_only else ""
+    defines = {
+        "HostOnly": "1" if args.host_only else "0",
+        "TargetArch": args.arch,
+        "OutputName": f"PvZ2SHUTTLE-OriginalNative-Setup-26.10.1-dev-{flavor}{args.arch}",
+        "ObbName": OBB[0],
+        "CoreName": SHUTTLE_CORE[0],
+    }
+    for name, (_, size, digest) in (("Apk", APK), ("Obb", OBB), ("Core", SHUTTLE_CORE)):
+        defines[f"{name}Size"] = str(size)
+        defines[f"{name}Digest"] = digest
+    return defines
+
+
+def main():
+    args = parse_args()
     args.build = args.build.resolve()
     consent_dir = args.build / "win-arm64/consent" if args.arch == "arm64" else CONSENT_BUILD / "dist"
     args.consent_dll = args.consent_dll or consent_dir / "shuttle-consent.dll"
     args.clang64 = (args.clang64 or args.build / "msys" / "clang64").resolve()
-    args.core = (args.core or args.build / SHUTTLE_CORE[0]).resolve()
+    if not args.host_only:
+        args.core = (args.core or args.build / SHUTTLE_CORE[0]).resolve()
     output = args.build / "installer"
     try:
         iscc = args.iscc or find_iscc()
         webview2 = args.build / "installer-deps" / f"MicrosoftEdgeWebView2RuntimeInstaller{args.arch.upper()}.exe"
         check_file(webview2, *WEBVIEW2_INPUT[args.arch])
-        output_name = f"PvZ2SHUTTLE-OriginalNative-Setup-26.10.1-dev-{args.arch}.exe"
+        defines = installer_defines(args)
+        output_name = defines["OutputName"] + ".exe"
         output.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=output, prefix="stage-") as temp:
             work = Path(temp)
             stage = work / "payload"
             stage.mkdir()
             stage_payload(args, stage)
-            subprocess.run([iscc, "/Qp", f"/DStageDir={stage}", f"/DWebView2Setup={webview2}",
-                            f"/DTargetArch={args.arch}", f"/O{work}", INSTALLER / "setup.iss"],
+            defines.update(StageDir=stage, WebView2Setup=webview2)
+            subprocess.run([iscc, "/Qp", *(f"/D{key}={value}" for key, value in defines.items()),
+                            f"/O{work}", INSTALLER / "setup.iss"],
                            check=True)
             (work / output_name).replace(output / output_name)
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
-        parser.exit(1, f"Installer build failed: {exc}\n")
+        argument_parser().exit(1, f"Installer build failed: {exc}\n")
     print(output / output_name)
 
 

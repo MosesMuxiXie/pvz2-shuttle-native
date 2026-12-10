@@ -20,6 +20,7 @@ static tl_ga_config config;
 static HWND window;
 static int ready;
 static int touch_down;
+static WPARAM touch_key;
 static int app_active = 1;
 static int window_minimized;
 static int guest_in_background;
@@ -99,6 +100,7 @@ static void cancel_touch(void)
 {
     if (!touch_down) return;
     touch_down = 0;
+    touch_key = 0;
     if (ready) tl_pvz2_touch(4, 0, last_touch_x, last_touch_y);
 }
 
@@ -116,6 +118,35 @@ static void update_lifecycle(void)
     guest_in_background = background;
     if (background) tl_pvz2_lifecycle_background();
     else tl_pvz2_lifecycle_foreground();
+}
+
+/* The game renders a fixed 1280 x 720 surface. These are ordinary taps
+ * on its seed bank and shovel, including on boards with locked slots. */
+static int shortcut_tap(HWND hwnd, WPARAM key, LPARAM flags)
+{
+    if (!ready || touch_down || !app_active || window_minimized ||
+        GetFocus() != hwnd || tl_pvz2_keyboard_showing() ||
+        GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_SHIFT) < 0 ||
+        GetKeyState(VK_MENU) < 0) return 0;
+    POINT point;
+    WPARAM physical_key = key;
+    if (key >= VK_NUMPAD1 && key <= VK_NUMPAD8) key = '1' + key - VK_NUMPAD1;
+    if (key >= '1' && key <= '8') {
+        point.x = 72;
+        point.y = 113 + (int)(key - '1') * 71;
+    } else if (key == 'S') {
+        point = (POINT){1202, 681};
+    } else if (key == VK_SPACE) {
+        RECT client;
+        if (!GetCursorPos(&point) || !ScreenToClient(hwnd, &point) ||
+            !GetClientRect(hwnd, &client) || !PtInRect(&client, point)) return 0;
+    } else return 0;
+    if (!(flags & (1L << 30))) {
+        touch_down = 1;
+        touch_key = physical_key;
+        send_touch(0, MAKELPARAM(point.x, point.y));
+    }
+    return 1;
 }
 
 static LRESULT CALLBACK handle(HWND hwnd, UINT msg, WPARAM w, LPARAM l)
@@ -137,6 +168,15 @@ static LRESULT CALLBACK handle(HWND hwnd, UINT msg, WPARAM w, LPARAM l)
             if (l & (1L << 30)) return 0; /* One Back action for each press. */
             if (tl_pvz2_keyboard_showing()) dismiss_text_input();
             else tl_pvz2_request_escape();
+            return 0;
+        }
+        if (shortcut_tap(hwnd, w, l)) return 0;
+        break;
+    case WM_KEYUP:
+        if (touch_key && w == touch_key) {
+            touch_key = 0;
+            touch_down = 0;
+            tl_pvz2_touch(3, 0, last_touch_x, last_touch_y);
             return 0;
         }
         break;
@@ -179,7 +219,7 @@ static LRESULT CALLBACK handle(HWND hwnd, UINT msg, WPARAM w, LPARAM l)
             send_touch(1, l);
         return 0;
     case WM_LBUTTONUP:
-        if (touch_down) {
+        if (touch_down && !touch_key) {
             touch_down = 0;
             send_touch(3, l);
             if (GetCapture() == hwnd) ReleaseCapture();

@@ -8,6 +8,8 @@ APK = ("PvZ 2 SHUTTLE v26.10.1.apk", 48005393,
        "0b7a281f4a61a1c5b98b8e91a6ec237ca687a0aadd16b7057b1cbb0bf5d20adf")
 OBB = ("main.460.com.ea.game.pvz2_shu.obb", 2096463872,
        "93d92e784e9d8e7ff6d006cec1245ca7305a47462efd0ab727b7bf1e3e1496be")
+SHUTTLE_CORE = ("shuttle-core-460.11.so", 5317824,
+                "0083d72b1fde41f284a5c42ef3a86ac2c5f1f6820d544df5f340729de05b0c19")
 GAME = ("lib/arm64-v8a/libPVZ2.so", 42730120,
         "3529dd6cdd3a3b92187cc8584c42903106f20083a43f6d6311713f43a4cff944")
 

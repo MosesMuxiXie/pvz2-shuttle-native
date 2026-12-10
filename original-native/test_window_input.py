@@ -155,6 +155,30 @@ static int test_touch_and_focus(void)
     return 0;
 }
 
+static int test_battle_keys(void)
+{
+    ShowWindow(window, SW_SHOW);
+    SetFocus(window);
+    SendMessageW(window, WM_KEYDOWN, '1', 1);
+    SendMessageW(window, WM_KEYDOWN, '1', 1L << 30);
+    if (touch_count != 1) return 62;
+    SendMessageW(window, WM_KEYUP, '1', 1);
+    SendMessageW(window, WM_KEYDOWN, VK_NUMPAD8, 1);
+    SendMessageW(window, WM_KEYUP, VK_NUMPAD8, 1);
+    SendMessageW(window, WM_KEYDOWN, 'S', 1);
+    SendMessageW(window, WM_KEYUP, 'S', 1);
+    if (touch_count != 6 || touch_phases[0] != 0 || touch_phases[1] != 3 ||
+        touch_x[0] != 72 || touch_y[0] != 113 || touch_y[3] != 610 ||
+        touch_x[5] != 1202 || touch_y[5] != 681) return 60;
+    SendMessageW(window, WM_KEYDOWN, '1', 1L << 30);
+    keyboard_up = 1;
+    SendMessageW(window, WM_KEYDOWN, '2', 1);
+    keyboard_up = 0;
+    SendMessageW(window, WM_ACTIVATEAPP, FALSE, 0);
+    SendMessageW(window, WM_KEYDOWN, 'S', 1);
+    return touch_count == 6 ? 0 : 61;
+}
+
 static int test_startup_and_close(void)
 {
     ready = 0;
@@ -252,6 +276,7 @@ int main(int argc, char **argv)
     if (argc != 2) return 3;
     if (strcmp(argv[1], "text") == 0) status = test_text();
     else if (strcmp(argv[1], "keys") == 0) status = test_keys();
+    else if (strcmp(argv[1], "battle") == 0) status = test_battle_keys();
     else if (strcmp(argv[1], "touch") == 0) status = test_touch_and_focus();
     else if (strcmp(argv[1], "lifecycle") == 0) status = test_startup_and_close();
     else if (strcmp(argv[1], "close-during-startup") == 0) status = test_close_during_startup();
@@ -351,6 +376,9 @@ class WindowInputTests(unittest.TestCase):
 
     def test_text_keys_and_escape_follow_guest_input_actions(self):
         self.run_harness("keys")
+
+    def test_battle_keys_tap_slots_and_shovel_once(self):
+        self.run_harness("battle")
 
     def test_capture_loss_cancels_touch_and_focus_updates_lifecycle(self):
         self.run_harness("touch")

@@ -1,0 +1,15 @@
+PvZ 2 SHUTTLE 26.10.1
+Original Native for Windows
+
+Select the original SHUTTLE 26.10.1 APK, main.460 OBB and 460.11 update core
+(libczProject_official.so) when prompted. Setup verifies and copies all three
+files without changing the originals. An upgrade can reuse the files already
+in the selected installation directory.
+
+Launch the game from the Start menu. The first start translates the original
+game code and may take several minutes. The installation directory holds
+shuttle-startup.log and the writable game-data folder.
+
+Setup installs the bundled WebView2 Runtime if Windows needs it for the
+original consent form. Uninstall keeps generated game configuration and saves.
+Reinstall in the same directory to reuse them.

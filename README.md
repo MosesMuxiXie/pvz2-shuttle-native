@@ -2,7 +2,11 @@
 
 本项目将 **PvZ 2 SHUTTLE 26.10.1** 的原版游戏代码、main.460 OBB 和 460.11 更新核心接入桌面窗口、图形、音频和输入。Windows 版通过安装程序安装，从开始菜单启动。Apple Silicon 开发版以包含 `.app` 的 ZIP 交付。
 
-**获取原版移植源码**　使用本机的原版游戏文件可以从开发快照构建完整安装包。GitHub Releases 中标为 Latest 的 `v26.10.1` 属于 Reimagined 历史版本。[原版 26.10.1 开发快照 2](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.10.1-dev.2)
+**下载安装**　Windows 10、11 请选择与处理器匹配的 x64 或 ARM64 安装程序。安装时选择原版 26.10.1 APK、main.460 OBB 和 460.11 更新核心。Apple Silicon 用户解压 ZIP 并将应用拖入“应用程序”，首次启动时选择同一组文件。[原版 26.10.1 桌面开发版下载](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.10.1-dev.3)
+
+**Windows 安卓存档**　先关闭游戏，在开始菜单打开 **SHUTTLE Save Management**，选择“恢复存档”，打开安卓备份的 `pp.dat` 或 `ppshuttle.dat`。确认后会启动游戏并载入进度。上一次桌面进度保存在同目录的 `pp.before-import.dat`。选择“备份存档”可将当前进度导出为安卓格式。
+
+**Windows 操作**　鼠标单击与拖动对应原版触摸。在战斗中，数字键 `1–8`（含小键盘）依次点击左侧固定卡槽，`S` 点击右下角铲子，空格点击鼠标所在位置。松开按键完成点击。用鼠标点击草坪种植，`Esc` 对应原版返回操作。文本框输入和协议表单使用各自的键盘操作。
 
 | 目标 | 当前交付与验证 |
 | --- | --- |

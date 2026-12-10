@@ -95,18 +95,33 @@ class RuntimeDependencyTests(unittest.TestCase):
         })
 
 
+@unittest.skipUnless((CLANG_BIN / "clang.exe").is_file(), "MSYS2 CLANG64 is required")
 class LauncherTests(unittest.TestCase):
-    @unittest.skipUnless((CLANG_BIN / "clang.exe").is_file(), "MSYS2 CLANG64 is required")
-    def test_launcher_uses_relative_game_paths_from_its_unicode_directory(self):
+    @staticmethod
+    def player_save(profile):
+        return (
+            b"RTON\x01\0\0\0"
+            b"\x90\x07objects\x86\xfd\x01\x85"
+            b"\x90\x08objclass\x90\x0aPlayerInfo"
+            b"\x90\x07objdata\x85\x90\x04Name\x81"
+            + bytes([len(profile)]) + profile
+            + b"\xff\xff\xfe\xffDONE"
+        )
+
+    def setUp(self):
         launcher = INSTALLER / "launch.c"
         self.assertTrue(launcher.is_file(), "installer launcher is missing")
-        with tempfile.TemporaryDirectory(dir=BUILD) as temp:
-            parent = Path(temp)
-            installed = parent / "测试 安装"
-            installed.mkdir()
-            exe = installed / "ShuttleNative.exe"
-            stub = parent / "host.c"
-            stub.write_text(r'''
+        temp = tempfile.TemporaryDirectory(dir=BUILD)
+        self.addCleanup(temp.cleanup)
+        self.parent = Path(temp.name)
+        self.installed = self.parent / "测试 安装"
+        self.installed.mkdir()
+        self.exe = self.installed / "ShuttleNative.exe"
+        self.save = self.installed / "game-data/sdcard/Android/data/com.ea.game.pvz2_shu/files/No_Backup/pp.dat"
+        self.previous = self.save.with_name("pp.before-import.dat")
+        self.log = self.installed / "shuttle-startup.log"
+        stub = self.parent / "host.c"
+        stub.write_text(r'''
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -130,21 +145,94 @@ int main(int argc, char **argv)
     DWORD length = GetFullPathNameW(L"game-data\\cache\\consent-webview2", ARRAYSIZE(expected), expected, NULL);
     if (profile && length && length < ARRAYSIZE(expected) && !wcscmp(profile, expected))
         fprintf(stderr, "Install-specific WebView2 profile verified.\n");
+    FILE *save = fopen("game-data/sdcard/Android/data/com.ea.game.pvz2_shu/files/No_Backup/pp.dat", "rb");
+    if (save) {
+        unsigned char bytes[256];
+        size_t count = fread(bytes, 1, sizeof(bytes), save);
+        if (count > 1) fwrite(bytes, 1, count, stdout);
+        fclose(save);
+    }
     return 0;
 }
 ''', encoding="utf-8")
-            (installed / "shuttle.apk").touch()
-            clang = CLANG_BIN / "clang.exe"
-            for args in (
-                ["-municode", "-mwindows", f'-DAPP_MUTEX=L"ShuttleLauncherTest-{parent.name}"',
-                 str(launcher), "-o", str(exe)],
-                [str(stub), "-o", str(installed / "shuttle-window.exe")],
-            ):
-                subprocess.run([clang, *args], check=True)
-            subprocess.run([exe], cwd=parent, timeout=15, check=True)
-            log = (installed / "shuttle-startup.log").read_text(encoding="ascii")
-            self.assertIn("Game arguments and working directory verified.", log)
-            self.assertIn("Install-specific WebView2 profile verified.", log)
+        (self.installed / "shuttle.apk").touch()
+        clang = CLANG_BIN / "clang.exe"
+        for args in (
+            ["-municode", "-mwindows", f'-DAPP_MUTEX=L"ShuttleLauncherTest-{self.parent.name}"',
+             str(launcher), str(INSTALLER / "saves.c"), "-o", str(self.exe),
+             "-lcomdlg32", "-lshell32", "-lgdi32"],
+            [str(stub), "-o", str(self.installed / "shuttle-window.exe")],
+        ):
+            subprocess.run([clang, *args], check=True)
+
+    def launch(self, *args, check=True):
+        return subprocess.run([self.exe, *args], cwd=self.parent, timeout=15, check=check)
+
+    def write_current_save(self, contents):
+        self.save.parent.mkdir(parents=True, exist_ok=True)
+        self.save.write_bytes(contents)
+
+    def test_launcher_uses_relative_game_paths_from_its_unicode_directory(self):
+        self.launch()
+        log = self.log.read_text(encoding="ascii")
+        self.assertIn("Game arguments and working directory verified.", log)
+        self.assertIn("Install-specific WebView2 profile verified.", log)
+
+    def test_restore_android_save_and_load_it_through_the_normal_host(self):
+        old_save = self.player_save(b"desktop profile")
+        imported = self.player_save(b"android profile")
+        self.write_current_save(old_save)
+        backup = self.parent / "手机 存档.dat"
+        backup.write_bytes(imported)
+
+        self.launch("--import-save", backup.name)
+
+        self.assertEqual(self.save.read_bytes(), imported)
+        self.assertEqual(self.previous.read_bytes(), old_save)
+        self.assertEqual(backup.read_bytes(), imported)
+        self.assertIn(b"android profile", self.log.read_bytes())
+
+        self.launch()
+
+        self.assertIn(b"android profile", self.log.read_bytes())
+
+    def test_restore_on_first_launch_creates_the_save_directory(self):
+        imported = self.player_save(b"first launch profile")
+        backup = self.parent / "pp.dat"
+        backup.write_bytes(imported)
+
+        self.launch("--import-save", backup)
+
+        self.assertEqual(self.save.read_bytes(), imported)
+        self.assertFalse(self.previous.exists())
+        self.assertIn(b"first launch profile", self.log.read_bytes())
+
+    def test_corrupt_save_does_not_replace_existing_progress_or_start_the_host(self):
+        old_save = self.player_save(b"desktop profile")
+        self.write_current_save(old_save)
+        backup = self.parent / "damaged.dat"
+        valid = self.player_save(b"other profile")
+        # Keep the recognizable header, class and footer. The byte in the
+        # middle is an invalid RTON value tag for the Name property.
+        backup.write_bytes(valid.replace(b"Name\x81", b"Name\xa0"))
+
+        result = self.launch("--import-save", backup, check=False)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.save.read_bytes(), old_save)
+        self.assertFalse(self.previous.exists())
+        self.assertFalse(self.log.exists())
+
+    def test_backup_exports_android_save_without_starting_the_host(self):
+        current = self.player_save(b"backup profile")
+        self.write_current_save(current)
+        backup = self.parent / "导出 存档.dat"
+
+        self.launch("--backup-save", backup.name)
+
+        self.assertEqual(backup.read_bytes(), current)
+        self.assertEqual(self.save.read_bytes(), current)
+        self.assertFalse(self.log.exists())
 
 
 if __name__ == "__main__":

@@ -59,6 +59,8 @@ Windows 宿主已通过原版加载图。线程退出补丁让由游戏创建的
 
 ## 本地开发包的 SHA-256
 
+下表记录 12 月 10 日的素材内置构建。公开安装包与最新校验值见[发行页](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.10.1-dev.3)。
+
 | 平台 | 文件字节数 | SHA-256 |
 | --- | ---: | --- |
 | Windows x64 | 2,488,270,171 | `A3A89B91C386090B9786FEAB2485A8491487F22AA600B06B1B6293B96233DAE8` |
