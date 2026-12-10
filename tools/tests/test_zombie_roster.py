@@ -240,6 +240,43 @@ class IdempotencyTest(unittest.TestCase):
             self.assertEqual(content.read_bytes(), content_bytes)
             self.assertEqual(art.read_bytes(), artifact_bytes)
 
+    def test_regeneration_from_authored_rows_restores_calibrated_speeds(self):
+        expected = {
+            "atlantis_basic": 0.125,
+            "atlantis_land_basic": 0.125,
+            "cthulhu_jelly_fish": 0.16,
+            "fat_dive": 0.2,
+            "giant_hermit_crab": 0.16,
+            "lanternfish_rider": 0.5,
+            "poseidon_assistant": 0.14,
+            "priest": 0.1,
+            "seaurchinpitcher": 0.12,
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            content = Path(tmp) / "zombies.json"
+            art = Path(tmp) / "zombie_roster.json"
+            authored = [row for row in RosterCache.content() if row.get("source") != "pack"]
+            content.write_text(json.dumps(authored, ensure_ascii=False, indent=1), encoding="utf-8")
+            zr.write_outputs(content_path=content, artifact_path=art)
+
+            rows = json.loads(content.read_text(encoding="utf-8"))
+            self.assertEqual(
+                {row["id"]: row["speed"] for row in rows if row.get("source") == "pack" and "speed" in row},
+                expected,
+            )
+            rows = json.loads(art.read_text(encoding="utf-8"))["added"]
+            self.assertEqual({row["id"]: row["speed"] for row in rows if row.get("speed") is not None}, expected)
+
+    def test_first_write_from_authored_rows_passes_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            content = Path(tmp) / "zombies.json"
+            art = Path(tmp) / "zombie_roster.json"
+            authored = [row for row in RosterCache.content() if row.get("source") != "pack"]
+            content.write_text(json.dumps(authored, ensure_ascii=False, indent=1), encoding="utf-8")
+            zr.write_outputs(content_path=content, artifact_path=art)
+            ok, message, _ = zr.check(content_path=content, artifact_path=art)
+            self.assertTrue(ok, message)
+
 
 class UnresolvedTest(unittest.TestCase):
     def test_unknown_rtid_is_reported_not_invented(self):

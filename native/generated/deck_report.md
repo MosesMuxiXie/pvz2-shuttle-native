@@ -17,15 +17,15 @@
 |---|---|
 | 关卡总数 | 1809 |
 | 世界数 | 26 |
-| deck 槽位总数 | 7194 |
+| deck 槽位总数 | 7198 |
 | 平均 deck 大小 | 3.98 |
-| deck 去重植物 | 41 |
+| deck 去重植物 | 42 |
 | deck 为空 | 0 |
 | deck 超过 8 张 | 1 |
 | 引用 plants.json 之外的 id | 0 |
 | 本轮 deck 里有骨骼模型（actor） | 28 |
 | 本轮 deck 里只有静态图（png） | 13 |
-| 本轮 deck 里无任何美术 | 0 |
+| 本轮 deck 里无任何美术 | 1 |
 
 ## 美术三档
 
@@ -78,7 +78,7 @@
 | egypt | 84 | 335 | 16 | 16 | 15 | 1 | 0 | 0 | 0 |
 | eighties | 72 | 288 | 12 | 12 | 12 | 0 | 0 | 0 | 0 |
 | fairy | 50 | 197 | 10 | 10 | 9 | 1 | 0 | 0 | 0 |
-| frontyard | 175 | 702 | 23 | 23 | 22 | 1 | 0 | 0 | 0 |
+| frontyard | 175 | 706 | 24 | 24 | 22 | 1 | 1 | 0 | 0 |
 | future | 71 | 280 | 11 | 11 | 11 | 0 | 0 | 0 | 0 |
 | heian | 42 | 167 | 7 | 7 | 7 | 0 | 0 | 0 | 0 |
 | iceage | 72 | 286 | 7 | 7 | 7 | 0 | 0 | 0 | 0 |
@@ -95,11 +95,11 @@
 | renai | 59 | 240 | 9 | 9 | 9 | 0 | 0 | 0 | 0 |
 | sky | 57 | 227 | 6 | 6 | 6 | 0 | 0 | 0 | 0 |
 | steam | 37 | 148 | 4 | 4 | 4 | 0 | 0 | 0 | 0 |
-| **合计** | 1809 | 7194 | 41 | 41 | 28 | 13 | 0 | 0 | 1 |
+| **合计** | 1809 | 7198 | 42 | 42 | 28 | 13 | 1 | 0 | 1 |
 
 ## deck 缺真模型的植物
 
-deck 引用到 41 株植物，其中 13 株没有骨骼模型：它们只能出静态图或色块，动作、受击、死亡演出全部缺失。按 deck 引用次数降序。
+deck 引用到 42 株植物，其中 14 株没有骨骼模型：它们只能出静态图或色块，动作、受击、死亡演出全部缺失。按 deck 引用次数降序。
 
 | 植物 | 引用次数 | 行为族 | art | 档位 |
 |---|---|---|---|---|
@@ -114,6 +114,7 @@ deck 引用到 41 株植物，其中 13 株没有骨骼模型：它们只能出�
 | yuccaguardian | 25 | wall | `art/losantosvice/yuccaguardian.png` | png |
 | birdofparadise | 23 | shoot | `art/losantosvice/birdofparadise.png` | png |
 | jasmine | 7 | produce | `art/chinesegarden/jasmine.png` | png |
+| vamporcini | 4 | shoot | `shuttle/shuttle_PLANTVAMPORCINI` | none |
 | poppinpoppies | 3 | shoot | `art/losantosvice/poppinpoppies.png` | png |
 | seapotatomine | 3 | mine | `art/chinesegarden/seapotatomine.png` | png |
 
@@ -134,8 +135,8 @@ deck 引用到 41 株植物，其中 13 株没有骨骼模型：它们只能出�
 ## 结论
 
 1. **有模型不等于有形象。** 注册表 409 株植物里 134 株（33%）能挂到骨骼模型上，但这 134 株只用了 31 套 actor——独立形象只覆盖 31/409（8%），103 株是换皮。另外 36 株只有一张静态 png，239 株连图都没有。
-2. **本轮真正被玩到的只有 41 株。** 1809 关的 deck 一共 7194 个槽位，去重后只引用 41 株植物；其中 28 株（68%）有骨骼模型，13 株只有静态图，0 株无美术。也就是说：现有关卡能跑起来的部分，本质上是“少数几株植物反复出现”，美术缺口集中在少数新世界植物上，而不是均匀分布在 409 株里。
-3. **对“完整复刻”的含义。** 行为族这一侧是齐的（41/41 株 deck 植物都有已实现的 behavior 族），真正的短板是表现层：没有骨骼模型的植物在引擎里只能当静态贴图或色块，补多少行为代码都换不来它的动作演出。若目标是 1809 关全部可玩到“看起来对”，必须先把 deck 实际引用的缺模型植物补齐，而不是去铺满注册表里的每一株。
+2. **本轮真正被玩到的只有 42 株。** 1809 关的 deck 一共 7198 个槽位，去重后只引用 42 株植物；其中 28 株（67%）有骨骼模型，13 株只有静态图，1 株无美术。也就是说：现有关卡能跑起来的部分，本质上是“少数几株植物反复出现”，美术缺口集中在少数新世界植物上，而不是均匀分布在 409 株里。
+3. **对“完整复刻”的含义。** 行为族这一侧是齐的（42/42 株 deck 植物都有已实现的 behavior 族），真正的短板是表现层：没有骨骼模型的植物在引擎里只能当静态贴图或色块，补多少行为代码都换不来它的动作演出。若目标是 1809 关全部可玩到“看起来对”，必须先把 deck 实际引用的缺模型植物补齐，而不是去铺满注册表里的每一株。
 
 建议先补的 id（按 deck 引用频次 top 20；含 deck 未引用的植物，其次数为 0）：
 
@@ -152,16 +153,16 @@ deck 引用到 41 株植物，其中 13 株没有骨骼模型：它们只能出�
 | 9 | `yuccaguardian` | 25 | wall | png |
 | 10 | `birdofparadise` | 23 | shoot | png |
 | 11 | `jasmine` | 7 | produce | png |
-| 12 | `poppinpoppies` | 3 | shoot | png |
-| 13 | `seapotatomine` | 3 | mine | png |
-| 14 | `ailmint` | 0 | support | none |
-| 15 | `akee` | 0 | shoot | none |
-| 16 | `akee1` | 0 | lob | none |
-| 17 | `aloe` | 0 | shoot | none |
-| 18 | `aloes` | 0 | support | none |
-| 19 | `appeasemint` | 0 | instant | none |
-| 20 | `applemortar` | 0 | lob | none |
+| 12 | `vamporcini` | 4 | shoot | none |
+| 13 | `poppinpoppies` | 3 | shoot | png |
+| 14 | `seapotatomine` | 3 | mine | png |
+| 15 | `ailmint` | 0 | support | none |
+| 16 | `akee` | 0 | shoot | none |
+| 17 | `akee1` | 0 | lob | none |
+| 18 | `aloe` | 0 | shoot | none |
+| 19 | `aloes` | 0 | support | none |
+| 20 | `appeasemint` | 0 | instant | none |
 
-缺模型的植物一共 275 株（其中 13 株被 deck 引用），补的顺序建议照这张表的次数走：前几株（`potatochip`、`begonia`、`missiletoast`）占了缺模型引用的大头，先把它们做成 actor，比按世界顺序铺开的收益高得多。
+缺模型的植物一共 275 株（其中 14 株被 deck 引用），补的顺序建议照这张表的次数走：前几株（`potatochip`、`begonia`、`missiletoast`）占了缺模型引用的大头，先把它们做成 actor，比按世界顺序铺开的收益高得多。
 
 （其余 255 株未列出的缺模型植物不影响 1809 关的可玩性，可最后补。）

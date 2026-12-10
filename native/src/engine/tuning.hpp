@@ -96,6 +96,8 @@ inline constexpr double kRailCartHitPoints = 3000.0;      // fallback: tuning co
 // This is the one place a T88 number comes from tuning rather than from the sheet.
 inline constexpr double kFrostWindPushColumns = 0.5; // fallback: tuning constant, no pack evidence
 
+inline constexpr double kFogBankSeconds = 8.0;
+
 // Hard caps so a malformed level can never hang the kernel in CI
 inline constexpr int kMaxZombies = 400;
 inline constexpr int kMaxShots = 800;

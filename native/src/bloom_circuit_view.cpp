@@ -164,7 +164,7 @@ void draw(SDL_Renderer* r, TextRenderer& text, const BloomCircuit& board, const 
     text.draw(739, 381, 20, gold, "带标记的花芽获得双倍能量");
     if (board.frostGoal() > 0)
         text.draw(698, 416, 18, board.frostedCells() >= board.frostGoal() ? lime : muted,
-                  "冷露连消覆盖 " + std::to_string(board.frostedCells()) + " / " + std::to_string(board.frostGoal()));
+                  "附加目标 · 冷露覆盖 " + std::to_string(board.frostedCells()) + " / " + std::to_string(board.frostGoal()));
 
     const bool finished = board.status() != BloomStatus::playing;
     if (finished) {
@@ -174,11 +174,12 @@ void draw(SDL_Renderer* r, TextRenderer& text, const BloomCircuit& board, const 
         text.drawCentered(897, 586, 20, ink, "返回");
     } else {
         text.draw(698, 474, 17, gold, selection.message);
-        text.draw(698, 524, 16, muted, "方向键选格 · 回车交换 · H 提示");
+        text.draw(698, 524, 16, muted, board.canFinish() ? "能量已满，可以完成或继续收集冷露"
+                                                        : "方向键选格 · 回车交换 · H 提示");
         skin.face(hintButton, Material::bronze);
         skin.face(exitButton, Material::leaf);
         text.drawCentered(778, 586, 20, ink, "提示");
-        text.drawCentered(986, 586, 20, ink, "离开");
+        text.drawCentered(986, 586, 20, ink, board.canFinish() ? "完成 [F]" : "离开");
     }
     sdl::present(r, "present bloom circuit");
 }
@@ -211,13 +212,13 @@ BloomCircuitViewResult runBloomCircuitView(const std::filesystem::path& assetRoo
         SDL_Event event{};
         while (SDL_PollEvent(&event)) {
             const bool finished = board.status() != BloomStatus::playing;
-            if (event.type == SDL_EVENT_QUIT) {
+            if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
                 done = true;
                 break;
             }
             if (event.type == SDL_EVENT_KEY_DOWN) {
                 const auto key = event.key.key;
-                if (key == SDLK_ESCAPE || (finished && (key == SDLK_RETURN || key == SDLK_SPACE))) {
+                if (key == SDLK_ESCAPE || (finished && (key == SDLK_RETURN || key == SDLK_KP_ENTER || key == SDLK_SPACE))) {
                     done = true;
                     break;
                 }
@@ -231,21 +232,24 @@ BloomCircuitViewResult runBloomCircuitView(const std::filesystem::path& assetRoo
                 if (event.key.repeat) continue;
                 if (key == SDLK_RETURN || key == SDLK_KP_ENTER || key == SDLK_SPACE) selection.pick(board, selection.cursor);
                 if (key == SDLK_H) selection.showHint(board);
+                if (key == SDLK_F) board.finish();
             }
             if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT &&
                 SDL_ConvertEventToRenderCoordinates(renderer, &event)) {
                 const float x = event.button.x;
                 const float y = event.button.y;
                 if (hits(finished ? finishButton : exitButton, x, y)) {
-                    done = true;
-                    break;
-                }
-                if (finished) continue;
-                if (hits(hintButton, x, y)) selection.showHint(board);
-                for (int i = 0; i < BloomCircuit::side * BloomCircuit::side; ++i) {
-                    if (hits(tileRect(i), x, y)) {
-                        selection.pick(board, i);
+                    if (!board.finish()) {
+                        done = true;
                         break;
+                    }
+                } else if (!finished) {
+                    if (hits(hintButton, x, y)) selection.showHint(board);
+                    for (int i = 0; i < BloomCircuit::side * BloomCircuit::side; ++i) {
+                        if (hits(tileRect(i), x, y)) {
+                            selection.pick(board, i);
+                            break;
+                        }
                     }
                 }
             }
@@ -255,7 +259,8 @@ BloomCircuitViewResult runBloomCircuitView(const std::filesystem::path& assetRoo
     }
     const bool quit = board.status() == BloomStatus::playing;
     const auto elapsed = (resultTime == 0 ? SDL_GetTicks() : resultTime) - start;
-    return {board.status(), std::max<std::uint64_t>(1, elapsed * 60 / 1000), quit};
+    return {board.status(), std::max<std::uint64_t>(1, elapsed * 60 / 1000), quit, board.points(), board.target(),
+            board.movesLeft(), board.frostedCells(), board.frostGoal(), board.frostBonusEarned()};
 }
 
 } // namespace pvz

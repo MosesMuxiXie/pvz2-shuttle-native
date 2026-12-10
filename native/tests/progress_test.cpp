@@ -3,6 +3,7 @@
 //
 // Skeleton of every other native test: `check()` throws on the first failure so
 // the CTest log names the exact assertion instead of a bare exit code.
+#include <algorithm>
 #include <filesystem>
 #include <memory>
 #include <fstream>
@@ -10,6 +11,14 @@
 #include <stdexcept>
 #include <string>
 
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#include <chrono>
+#include <thread>
+#endif
+
+#include "battle_setup.hpp"
 #include "catalog.hpp"
 #include "engine/replay.hpp"
 #include "engine/world.hpp"
@@ -40,12 +49,12 @@ fs::path freshDir(const fs::path& root, const char8_t* name) {
   return dir;
 }
 
-/// beach_23 has a single zombie: five peashooters on row 2 win it in 1538 ticks.
+/// Five peashooters defeat the wave zombie and the fish spawn on beach_23.
 /// `World` is neither copyable nor movable, so the helper hands out ownership.
 std::unique_ptr<engine::World> wonBeach23(const Catalog& catalog, const fs::path& scripts) {
   const auto found = catalog.levels.find("beach_23");
   check(found != catalog.levels.end(), "beach_23 must exist");
-  auto world = std::make_unique<engine::World>(catalog, found->second, 1);
+  auto world = std::make_unique<engine::World>(catalog, found->second, 1, playerBattleOptions(Progress{}));
   const auto script = engine::loadScript(scripts / "beach_23_win.json");
   engine::runScript(*world, script, 120.0);
   check(world->status() == "won", "the reference script must win beach_23, got " + world->status());
@@ -58,21 +67,23 @@ void testStarTable(const fs::path& content) {
   check(table.goals == 5427, "star table must hold 5427 goals, got " + std::to_string(table.goals));
   check(table.unknownKinds == 0, "no goal kind may be unknown");
   check(table.byKind.at("beat") == 1808, "beat goals must be 1808");
-  check(table.byKind.at("mowers") == 1784, "mowers goals must be 1784");
-  check(table.byKind.at("kill") == 1702, "kill goals must be 1702");
+  check(table.byKind.at("mowers") == 1747, "lane mower goals must be 1747");
+  check(table.byKind.at("kill") == 1667, "lane kill goals must be 1667");
   check(table.byKind.at("sun_used") == 31, "sun_used goals must be 31");
-  check(table.byKind.at("sun_produced") == 61, "sun_produced goals must be 61");
+  check(table.byKind.at("sun_produced") == 59, "sun_produced goals must be 59");
   check(table.byKind.at("plants_lost") == 36, "plants_lost goals must be 36");
   check(table.byKind.at("time") == 5, "time goals must be 5");
+  check(table.byKind.at("mode_reserve") == 73, "independent boards must have 73 reserve goals");
+  check(table.byKind.at("mode_frost") == 1, "the cold board must have one frost goal");
 
   const auto* beach = table.find("beach_23");
   check(beach != nullptr && beach->size() == 3, "beach_23 must ship three goals");
   check((*beach)[0].kind == StarKind::beat, "first beach_23 goal must be beat");
   check((*beach)[1].kind == StarKind::mowers && (*beach)[1].value == 5.0,
         "the shipped mower goal asks for five survivors");
-  check((*beach)[2].kind == StarKind::kill && (*beach)[2].count == 10,
-        "third beach_23 goal must be a ten kill goal");
-  check(!(*beach)[2].text.empty(), "goal text must survive parsing");
+  check((*beach)[2].kind == StarKind::kill && (*beach)[2].count == 2 && (*beach)[2].value == 2.0,
+        "third beach_23 goal must count both the wave zombie and the fish spawn");
+  check((*beach)[2].text == "击杀 2 只僵尸", "the goal text must name the same number as the rule");
 }
 
 void testStarEvaluation(const Catalog& catalog, const fs::path& content, const fs::path& scripts) {
@@ -88,11 +99,8 @@ void testStarEvaluation(const Catalog& catalog, const fs::path& content, const f
         "no mower was used, so the mower goal must pass (mowersLeft " +
             std::to_string(world->mowersLeft()) + " of " + std::to_string(world->rows()) +
             ", mowerKills " + std::to_string(world->mowerKills()) + ")");
-  // beach_23 ships one zombie but its kill goal asks for ten: the goal is
-  // unreachable by the content itself, so a clean win must award two stars, and
-  // the model has to say so instead of quietly rounding up.
-  check(!outcome.passed[2], "a ten kill goal cannot pass on a one zombie level");
-  check(outcome.stars == 2, "a clean win on beach_23 must award two stars");
+  check(outcome.passed[2], "the script defeats both zombies, so the kill goal must pass");
+  check(outcome.stars == 3, "a clean win on beach_23 must award three stars");
 
   // A goal the engine cannot measure is reported as failed, never as passed.
   std::vector<StarGoal> unmeasured;
@@ -104,15 +112,11 @@ void testStarEvaluation(const Catalog& catalog, const fs::path& content, const f
   check(!starKindIsMeasured(StarKind::sun_used), "sun_used must be marked unmeasured");
   check(!evaluateStars(unmeasured, *world).passed[0], "an unmeasured goal must not pass");
 
-  // A kill goal above what happened fails: 20 kills are not in this level.
-  std::vector<StarGoal> tooMany;
-  StarGoal kill;
-  kill.kind = StarKind::kill;
-  kill.typeText = "kill";
-  kill.count = 20;
-  kill.hasCount = true;
-  tooMany.push_back(kill);
-  check(!evaluateStars(tooMany, *world).passed[0], "a 20 kill goal cannot pass on one zombie");
+  auto fewerKills = outcomeOf(*world);
+  --fewerKills.zombiesKilled;
+  const auto shortOfGoal = evaluateStars(*goals, fewerKills);
+  check(shortOfGoal.stars == 2 && !shortOfGoal.passed[2],
+        "victory with one kill must leave the two-kill goal unearned");
 }
 
 void testProgressRoundTrip(const fs::path& temp) {
@@ -185,63 +189,28 @@ void testRecordAttempt(const Catalog& catalog, const fs::path& content, const fs
                      ? &progress.levels.at("beach_23")
                      : nullptr;
   check(record != nullptr, "an attempt must create the level record");
-  check(record->cleared && record->stars == 2 && record->attempts == 1, "first win must be two stars");
+  check(record->cleared && record->stars == 3 && record->attempts == 1, "first clean win must earn three stars");
   check(record->bestTick == world->tick(), "best tick must record the win tick");
-
-  // Record a worse attempt: stars and best tick must not regress.
-  Progress again = progress;
-  LevelRecord manual;
-  manual.goals = {true, false, false};
-  manual.stars = 1;
-  manual.attempts = 1;  // the earlier attempt that earned the single star
-  again.levels["beach_23"] = manual;
-  const auto folded = recordAttempt(again, "beach_23", *goals, *world);
-  const auto* foldedRecord = folded.find("beach_23");
-  check(foldedRecord != nullptr, "record must exist after folding");
-  check(foldedRecord->stars == 2, "a later win must not lose the stars of an earlier one");
-  check(foldedRecord->attempts == 2, "attempts must count every play");
-  check(foldedRecord->cleared, "cleared must stay true");
 }
 
-/// Pins a content defect: some levels ask for more kills than their waves can
-/// ever deliver, which would make one star permanently unreachable. The count is
-/// asserted so the number cannot drift without a deliberate update here.
-void testStarGoalsReachable(const Catalog& catalog, const fs::path& content) {
+void testLaneKillGoals(const fs::path& content) {
   const auto table = loadStarTable(content / "stars.json");
-  int unreachable = 0;
-  std::string first;
-  for (const auto& entry : catalog.levels) {
-    const auto* goals = table.find(entry.first);
-    if (goals == nullptr) {
-      continue;
-    }
-    std::size_t zombies = 0;
-    for (const auto& wave : entry.second.waves) {
-      zombies += wave.zombies.size();
-    }
-    for (const auto& goal : *goals) {
-      if (goal.kind != StarKind::kill) {
-        continue;
-      }
-      if (static_cast<std::size_t>(goal.count) > zombies) {
-        ++unreachable;
-        if (first.empty()) {
-          first = entry.first;
-        }
-      }
-    }
-  }
-  check(unreachable == 67,
-        "67 kill goals ask for more zombies than the level spawns, got " + std::to_string(unreachable));
-  check(first == "beach_2", "the first unreachable kill goal must be beach_2, got " + first);
+  const auto checkTarget = [&table](const std::string& id, int target) {
+    const auto* goals = table.find(id);
+    check(goals != nullptr, id + " must have a star row");
+    const auto kill = std::find_if(goals->begin(), goals->end(), [](const StarGoal& goal) {
+      return goal.kind == StarKind::kill;
+    });
+    check(kill != goals->end() && kill->count == target, id + " must ask for " + std::to_string(target) + " kills");
+  };
+  checkTarget("frontyard_14", 6);  // Six regular wave zombies.
+  checkTarget("modern_34", 8);    // The portals reroute these eight zombies.
+  checkTarget("beach_2", 10);     // Five regular wave zombies plus eight tide arrivals support ten kills.
+  checkTarget("carnival_66", 10); // The zombies arrive in vases here.
 }
 
 /// S6.0: the world-map adapter. `outcomeOf` reads public getters only, `recordBattle` folds
 /// the outcome into a save, and `progressReport` is the JSON the CLI prints.
-///
-/// beach_23 ships three goals — beat, mowers, kill 10 — and its single wave holds one zombie,
-/// so the kill goal is genuinely unreachable there (content defect C35, counted by
-/// `testStarGoalsReachable`). A scripted win is therefore worth exactly two stars.
 void testBattleOutcomeAdapter(const Catalog& catalog, const fs::path& content,
                               const fs::path& scripts, const fs::path& temp) {
   const auto table = loadStarTable(content / "stars.json");
@@ -263,33 +232,43 @@ void testBattleOutcomeAdapter(const Catalog& catalog, const fs::path& content,
   check(outcome.mowersLeft == world->rows(), "beach_23 must hold one mower per row, got " +
                                                 std::to_string(outcome.mowersLeft));
   check(outcome.plantsLost == 0, "the reference script must not lose a plant");
-  // One wave zombie plus the one the fish spawner drops (t66 wired that spawner).
+  // One wave zombie plus the arrival from the fish spawner.
   check(outcome.zombiesKilled == 2, "the level spawns two zombies, got " +
                                        std::to_string(outcome.zombiesKilled));
 
   // The save lives under a non-ASCII directory, the shape a Chinese install would use.
   const auto dir = freshDir(temp, u8"S6 进度");
   const auto path = dir / fs::path(u8"存档") / "progress.json";
-  Progress progress;
+  Progress legacy;
+  auto& earlier = legacy.levels["beach_23"];
+  earlier.cleared = true;
+  earlier.stars = 2;
+  earlier.attempts = 1;
+  earlier.bestTick = outcome.tick - 1;
+  earlier.goals = {true, true, false};
+  saveProgress(path, legacy, 1700000000);
+  auto progress = loadProgress(path);
+  check(progressReport(progress, table).at("totalStars") == 2,
+        "loading the older save must retain its two earned stars");
+
   recordBattle(progress, "beach_23", outcome, table);
 
   const auto* record = progress.find("beach_23");
-  check(record != nullptr, "recordBattle must create the level record");
+  check(record != nullptr, "recordBattle must retain the older level record");
   check(record->cleared, "a win must mark the level cleared");
-  check(record->stars == 2, "beat and mowers pass, kill 10 cannot over one zombie: expected 2 stars, got " +
-                                std::to_string(record->stars));
-  check(record->attempts == 1, "one attempt was played");
-  check(record->bestTick == outcome.tick, "bestTick must record the winning tick");
+  check(record->stars == 3, "the reference replay earns three stars, got " + std::to_string(record->stars));
+  check(record->attempts == 2, "the replay must add one attempt to the older record");
+  check(record->bestTick == earlier.bestTick, "the replay must keep the faster historical win");
   check(record->goals.size() == 3, "the record must keep one flag per goal");
   check(record->goals[0] && record->goals[1], "beat and mowers must pass");
-  check(!record->goals[2], "the kill-10 goal must stay unmet: the level spawns one zombie");
+  check(record->goals[2], "the two-kill goal must pass");
 
   const auto report = progressReport(progress, table);
-  check(report.at("totalStars") == 2, "the report must total two stars");
+  check(report.at("totalStars") == 3, "the report must total three stars");
   check(report.at("cleared") == 1, "the report must clear one level");
   const auto& row = report.at("levels").at("beach_23");
   check(row.at("target") == 3, "beach_23 ships three goals");
-  check(row.at("stars") == 2, "the level row must say two stars");
+  check(row.at("stars") == 3, "the level row must say three stars");
 
   // Write and read back through the real save path, including its parent directories.
   saveProgress(path, progress, 1700000000);
@@ -312,7 +291,7 @@ void testRecordBattleKeepsTheBestRun(const Catalog& catalog, const fs::path& con
   Progress progress;
   recordBattle(progress, "beach_23", win, table);
   const auto* first = progress.find("beach_23");
-  check(first != nullptr && first->stars == 2 && first->attempts == 1, "the first win must set the record");
+  check(first != nullptr && first->stars == 3 && first->attempts == 1, "the first win must set the record");
 
   BattleOutcome loss;
   loss.won = false;
@@ -327,7 +306,7 @@ void testRecordBattleKeepsTheBestRun(const Catalog& catalog, const fs::path& con
   const auto* afterLoss = progress.find("beach_23");
   check(afterLoss != nullptr, "the record must survive a loss");
   check(afterLoss->cleared, "a loss must not un-clear the level");
-  check(afterLoss->stars == 2, "a loss must not cost stars, got " + std::to_string(afterLoss->stars));
+  check(afterLoss->stars == 3, "a loss must not cost stars, got " + std::to_string(afterLoss->stars));
   check(afterLoss->attempts == 2, "a loss is still an attempt, got " + std::to_string(afterLoss->attempts));
   check(afterLoss->bestTick == win.tick, "a loss must never become the best tick, got " +
                                              std::to_string(afterLoss->bestTick));
@@ -341,7 +320,7 @@ void testRecordBattleKeepsTheBestRun(const Catalog& catalog, const fs::path& con
                                                 std::to_string(faster.tick));
   check(afterFast->attempts == 3, "attempts must count every play, got " +
                                       std::to_string(afterFast->attempts));
-  check(afterFast->stars == 2, "a faster win must not change the stars");
+  check(afterFast->stars == 3, "a faster win must not change the stars");
 
   // A level the star table does not know still records the attempt instead of vanishing.
   BattleOutcome unknown;
@@ -353,6 +332,31 @@ void testRecordBattleKeepsTheBestRun(const Catalog& catalog, const fs::path& con
   check(odd->stars == 0 && odd->goals.empty(), "an unknown level has no goals to pass");
   const auto report = progressReport(progress, table);
   check(report.at("levels").at("not_a_level").at("target") == 0, "an unknown level has target 0");
+}
+
+void testOpeningWorldKey(const fs::path& content, const fs::path& temp) {
+  const auto stars = loadStarTable(content / "stars.json");
+  Progress progress;
+  BattleOutcome outcome;
+  outcome.tick = 300;
+  recordBattle(progress, "frontyard_1", outcome, stars);
+  check(progress.keys == 0, "losing the opening battle cannot unlock Egypt");
+  outcome.won = true;
+  recordBattle(progress, "frontyard_1", outcome, stars);
+  check(progress.keys == 1, "winning the opening battle must fund entry to Egypt");
+  recordBattle(progress, "frontyard_1", outcome, stars);
+  check(progress.keys == 1, "replaying the opening battle must not award another entry key");
+  const auto path = freshDir(temp, u8"opening-key") / "progress.json";
+  saveProgress(path, progress, 1700000000);
+  check(loadProgress(path).keys == 1, "the entry key must survive a reload");
+
+  const auto prior = R"({"version":1,"keys":0,"levels":{"frontyard_1":{"cleared":true}}})";
+  check(parseProgress(Json::parse(prior), "opening key legacy save").keys == 1,
+        "players who already cleared the opening battle must receive the same entry key");
+  auto wealthy = Json::parse(prior);
+  wealthy["keys"] = 3;
+  check(parseProgress(wealthy, "opening key existing balance").keys == 3,
+        "a legacy balance must keep all previously earned keys");
 }
 
 /// A damaged save must survive a failed load byte for byte: `loadProgress` throws instead of
@@ -386,6 +390,25 @@ void testDamagedSaveIsLeftAlone(const fs::path& temp) {
   check(message.find("progress") != std::string::npos, "the error must name the save: " + message);
   check(readText(path) == before, "a failed load must leave the damaged file untouched");
 }
+
+#ifdef _WIN32
+void testSaveWaitsForReader(const fs::path& temp) {
+  const auto path = freshDir(temp, u8"progress-reader") / "progress.json";
+  Progress progress;
+  progress.coins = 10;
+  saveProgress(path, progress, 1700000000);
+  const auto handle = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                  nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+  check(handle != INVALID_HANDLE_VALUE, "the test reader must open the existing save");
+  std::jthread reader([handle] {
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    CloseHandle(handle);
+  });
+  progress.coins += 20;
+  saveProgress(path, progress, 1700000001);
+  check(loadProgress(path).coins == 30, "the save must update after the reader releases it");
+}
+#endif
 
 void testGardenCareRoundTrip(const fs::path& temp) {
   const std::string day = "2026-12-01";
@@ -442,12 +465,16 @@ int wmain(int argc, wchar_t** argv) {
     testStarEvaluation(catalog, content, scripts);
     testProgressRoundTrip(temp);
     testRecordAttempt(catalog, content, scripts);
-    testStarGoalsReachable(catalog, content);
+    testLaneKillGoals(content);
     // S6.0: World -> BattleOutcome -> save -> report, plus the damaged-save guarantee.
     testBattleOutcomeAdapter(catalog, content, scripts, temp);
     testRecordBattleKeepsTheBestRun(catalog, content, scripts);
+    testOpeningWorldKey(content, temp);
     testDamagedSaveIsLeftAlone(temp);
     testGardenCareRoundTrip(temp);
+#ifdef _WIN32
+    testSaveWaitsForReader(temp);
+#endif
 
     std::cout << "progress tests passed\n";
     return 0;

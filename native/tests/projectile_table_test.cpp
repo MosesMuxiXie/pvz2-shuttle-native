@@ -270,6 +270,41 @@ void testPiercingShotOnlyHitsEachTargetOnce(const Catalog& catalog) {
     check(world.zombies()[1].hp == before - 30.0, "there must still be one hit left for the second target");
 }
 
+void testProjectileTableCapsTotalTargets(const Catalog& catalog) {
+    const auto verify = [&](const std::string& projectile, int maxTargets) {
+        World world(catalog, lawn(catalog, "shot_target_cap"));
+        for (int i = 0; i < 6; ++i) {
+            check(world.spawnZombieAt("basic", 0, 2.0 + i), "a target in the projectile's path can spawn");
+        }
+        const double before = world.zombies().front().hp;
+        world.spawnShot(0, 1.0, 30.0, projectile, 0, 0.0, {}, 0);
+        for (int i = 0; i < 60; ++i) pvz::engine::stepShots(world);
+        for (int i = 0; i < 6; ++i) {
+            const double expected = i < maxTargets ? before - 30.0 : before;
+            check(world.zombies()[i].hp == expected, projectile + " must hit exactly " +
+                  std::to_string(maxTargets) + " targets, including the first");
+        }
+    };
+    verify("HeathSeekerDefaultProjectile", 3);
+    verify("TudoDefaultProjectile", 5);
+}
+
+void testStationaryProjectileExpires(const Catalog& catalog) {
+    const auto verify = [&](const std::string& projectile, int expiryTick) {
+        World world(catalog, lawn(catalog, "stationary_projectile_lifetime"));
+        check(world.spawnZombieAt("basic", 0, 8.0), "the distant target keeps the battle running");
+        const auto shot = world.spawnShot(0, 1.0, 30.0, projectile, 0, 0.0, {}, 0);
+        for (int tick = 1; tick < expiryTick; ++tick) {
+            world.step();
+            check(shotById(world, shot) != nullptr, projectile + " expired before its declared lifetime");
+        }
+        world.step();
+        check(shotById(world, shot) == nullptr, projectile + " outlived its declared lifetime");
+    };
+    verify("TigerstoolProjectileDefault", 3); // 0.04 seconds expires on the third 60 Hz tick.
+    verify("WhiteMelonProjectileDefault", 6); // 0.10 seconds expires on the sixth 60 Hz tick.
+}
+
 void run(const Catalog& catalog) {
     testTableLoads(catalog);
     testPeaUsesTableNumbers();
@@ -281,6 +316,8 @@ void run(const Catalog& catalog) {
     testLobLandingZone(catalog);
     testShotCrossesTargetsInFlightOrder(catalog);
     testPiercingShotOnlyHitsEachTargetOnce(catalog);
+    testProjectileTableCapsTotalTargets(catalog);
+    testStationaryProjectileExpires(catalog);
 }
 
 } // namespace

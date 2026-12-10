@@ -86,6 +86,7 @@ struct GridItemEntity {
     int row = 0, col = 0;
     double hp = 0, maxHp = 0;
     bool alive = true;
+    std::uint64_t expires = 0;
 };
 
 /// A1 (T80) vasebreaker: one vase standing on a cell. Like a grid item it occupies the cell and is
@@ -126,8 +127,11 @@ struct ZombieEntity {
     std::optional<std::size_t> waveIndex;
     std::uint64_t airborneUntil = 0;
     bool airborne(std::uint64_t tick) const { return tick < airborneUntil; }
+    bool supportSpirit = false;
+    std::uint64_t marketAllyUntil = 0;
     std::uint64_t deathTick = 0;
     std::uint64_t nextSpecialTick = 0; // family-specific cooldown (summon / smash / steal)
+    std::uint64_t smashImpactTick = 0;
     std::uint64_t rangedImpactTick = 0;
     int rangedTargetColumn = -1;
     EntityId target = 0; // plant being eaten
@@ -203,6 +207,7 @@ struct ShotEntity {
     double launchYRows = 0;    // presentation offset at release, in lawn rows
     double landX = 0;          // arc/drop: the column the shot returns to the ground at
     bool lobbed = false;       // arc/drop: only the landing zone can be hit
+    std::uint64_t expires = 0; // stationary effects with a declared lifetime
     std::vector<EntityId> hitZombies;
 };
 
@@ -269,6 +274,7 @@ struct ZombieView {
     bool frozen = false;
     bool visible = true;
     std::uint64_t motionTick = 0;
+    bool windingUpSmash = false;
 };
 struct ShotView {
     EntityId id;

@@ -17,16 +17,19 @@ evidence to ``native/generated/zombie_roster.json`` and appends the new rows to
 
 Rules
 -----
-* The 55 authored rows are copied verbatim; the merge is idempotent and
-  ``--check`` compares both files byte for byte.
+* The 55 authored rows are copied verbatim. The merge is idempotent and
+  ``--check`` compares both files as UTF-8 text.
 * An id that already exists in the authored roster is a *conflict*: the
   authored row wins and nothing is appended.
 * An id that cannot be resolved is *unresolved* and never invented.
 * No wall clock: the stamp is ``null`` and the input digests are content
-  addressed.
+  addressed. The roster digest covers the canonical merged content so it is
+  identical before and after regenerating derived rows.
 * The artifact keeps ``hp: null`` when the sheet has no Hitpoints; the row
   written into ``content/zombies.json`` omits the key instead, because
   ``catalog.cpp`` fails on an explicit null (``number(j, "hp", ...)``).
+* The nine movement calibrations shipped in 0.2.1 read Speed from the same
+  property sheet as Hitpoints. Other rows keep their existing speed defaults.
 
 Usage
 -----
@@ -71,6 +74,17 @@ MARKER = "zombie-roster-v1"
 PACK_SOURCE = "pack"
 KINDS = ("spider", "fish", "fish_creature", "minigame")
 FAMILIES = ("walk", "jump", "steal", "summon", "gargantuar", "fly")
+SPEED_CALIBRATED_IDS = frozenset({
+    "atlantis_basic",
+    "atlantis_land_basic",
+    "cthulhu_jelly_fish",
+    "fat_dive",
+    "giant_hermit_crab",
+    "lanternfish_rider",
+    "poseidon_assistant",
+    "priest",
+    "seaurchinpitcher",
+})
 ROW_KEYS = (
     "id",
     "source",
@@ -80,6 +94,7 @@ ROW_KEYS = (
     "family",
     "hp",
     "hpSource",
+    "speed",
     "popAnim",
     "creatureClass",
     "homeWorld",
@@ -200,13 +215,10 @@ def collect_references(mechanics: dict, minigames: dict, obb: Path) -> dict[str,
     return refs
 
 
-def _hp_of(objdata: dict, prop_index: dict) -> tuple[int | None, str | None]:
+def _properties_of(objdata: dict, prop_index: dict) -> tuple[dict, str | None]:
     alias = rtid_name(objdata.get("Properties"))
-    if not alias:
-        return None, None
     sheet = prop_index.get(alias) or {}
-    hp = (sheet.get("objdata") or {}).get("Hitpoints")
-    return (int(hp) if isinstance(hp, (int, float)) else None), alias
+    return sheet.get("objdata") or {}, alias
 
 
 def build(obb: Path = DEFAULT_OBB, mechanics_path: Path = DEFAULT_MECHANICS,
@@ -263,7 +275,13 @@ def build(obb: Path = DEFAULT_OBB, mechanics_path: Path = DEFAULT_MECHANICS,
                 "reason": f"ZombieClass {zombie_class!r} 不在 native/generated/zombie_classes.json 的 183 类里",
             })
             continue
-        hp, hp_source = _hp_of(data, props) if objclass == "ZombieType" else (None, None)
+        properties, sheet_alias = _properties_of(data, props) if objclass == "ZombieType" else ({}, None)
+        hp = properties.get("Hitpoints")
+        speed = None
+        if zid in SPEED_CALIBRATED_IDS:
+            speed = properties.get("Speed")
+            if type(speed) not in (int, float) or not 0 < speed < float("inf"):
+                raise InputError(f"invalid calibrated Speed for {zid!r} in {sheet_alias!r}: {speed!r}")
         referenced = [
             {"kind": kind, "level": level}
             for kind in KINDS
@@ -276,8 +294,9 @@ def build(obb: Path = DEFAULT_OBB, mechanics_path: Path = DEFAULT_MECHANICS,
             "typeName": data.get("TypeName"),
             "zombieClass": zombie_class,
             "family": family,
-            "hp": hp,
-            "hpSource": hp_source,
+            "hp": int(hp) if isinstance(hp, (int, float)) else None,
+            "hpSource": sheet_alias,
+            "speed": speed,
             "popAnim": data.get("PopAnim"),
             "creatureClass": data.get("CreatureClass") if objclass == "CreatureType" else None,
             "homeWorld": data.get("HomeWorld"),
@@ -320,7 +339,6 @@ def build(obb: Path = DEFAULT_OBB, mechanics_path: Path = DEFAULT_MECHANICS,
         ("mechanics", mechanics_path),
         ("minigames", minigames_path),
         ("classes", classes_path),
-        ("zombies", zombies_path),
         ("zombieTypes", obb / ZOMBIE_TYPE_SHEET),
         ("creatureTypes", obb / CREATURE_TYPE_SHEET),
         ("zombieProperties", obb / ZOMBIE_PROP_SHEET),
@@ -339,7 +357,7 @@ def build(obb: Path = DEFAULT_OBB, mechanics_path: Path = DEFAULT_MECHANICS,
         "zombieProperties": f"work/obb_packages/{ZOMBIE_PROP_SHEET}",
     }
 
-    return Roster(
+    roster = Roster(
         rows=rows,
         authored=authored_ids,
         authored_rows=authored_rows,
@@ -350,11 +368,16 @@ def build(obb: Path = DEFAULT_OBB, mechanics_path: Path = DEFAULT_MECHANICS,
         sources=sources,
         digests=digests,
     )
+    content = render_content(merge_content(authored_rows, roster)).encode("utf-8")
+    digests["zombies"] = {"bytes": len(content), "sha256": hashlib.sha256(content).hexdigest()}
+    return roster
 
 
 def content_row(row: dict) -> dict:
     """The row written into content/zombies.json (engine-safe: no explicit nulls)."""
     out: dict = {"id": row["id"]}
+    if row["speed"] is not None:
+        out["speed"] = row["speed"]
     if row["family"]:
         out["behavior"] = row["family"]
         out["family"] = row["family"]

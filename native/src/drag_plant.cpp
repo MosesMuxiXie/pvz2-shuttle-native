@@ -47,6 +47,10 @@ std::string dragVerdictText(DragVerdict verdict) {
 DragRules dragRulesFor(engine::World& world, const Catalog& catalog, const std::string& cardId,
                        const DragCell& cell) {
     DragRules rules;
+    if (world.isConveyorTool(cardId)) {
+        rules.occupied = cell.inside() && !world.canUseConveyorTool(cardId, cell.row, cell.col);
+        return rules;
+    }
     // A card the catalog does not know cannot be planted at all; report it as unaffordable so the
     // preview turns grey instead of promising a plant the world will refuse.
     const auto definition = catalog.plants.find(cardId);

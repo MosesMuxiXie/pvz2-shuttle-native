@@ -79,6 +79,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "atlantis",
    "zombieClass": "ZombieAtlantisBasic"
   },
@@ -169,6 +170,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "atlantis_armor1",
    "zombieClass": "ZombieAtlantisBasic"
   },
@@ -255,6 +257,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "atlantis_armor2",
    "zombieClass": "ZombieAtlantisBasic"
   },
@@ -285,6 +288,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": 0.125,
    "typeName": "atlantis",
    "zombieClass": "ZombieAtlantisBasic"
   },
@@ -371,6 +375,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "atlantis_diver",
    "zombieClass": "ZombieAtlantisDiver"
   },
@@ -417,6 +422,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "atlantis_gargantuar",
    "zombieClass": "ZombieAtlantisGargantuar"
   },
@@ -475,6 +481,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "atlantis_land_armor1",
    "zombieClass": "ZombieAtlantisBasic"
   },
@@ -533,6 +540,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "atlantis_land_armor2",
    "zombieClass": "ZombieAtlantisBasic"
   },
@@ -591,6 +599,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": 0.125,
    "typeName": "atlantis_land",
    "zombieClass": "ZombieAtlantisBasic"
   },
@@ -637,6 +646,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "atlantis_land_gargantuar",
    "zombieClass": "ZombieAtlantisGargantuar"
   },
@@ -707,6 +717,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "atlantis_rider",
    "zombieClass": "ZombieAtlantisRider"
   },
@@ -733,6 +744,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "beach_armor1",
    "zombieClass": "ZombieBasic"
   },
@@ -759,6 +771,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "beach_armor2",
    "zombieClass": "ZombieBasic"
   },
@@ -785,6 +798,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "beach_fem",
    "zombieClass": "ZombieBasic"
   },
@@ -811,6 +825,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "beach_fem_armor1",
    "zombieClass": "ZombieBasic"
   },
@@ -837,6 +852,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "beach_fem_armor2",
    "zombieClass": "ZombieBasic"
   },
@@ -871,6 +887,7 @@
     "spider": 2
    },
    "source": "pack",
+   "speed": null,
    "typeName": "beach_imp",
    "zombieClass": "ZombieImp"
   },
@@ -897,6 +914,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "beach_octopus",
    "zombieClass": "ZombieBeachOctopus"
   },
@@ -923,6 +941,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "beach_snorkel",
    "zombieClass": "ZombieBeachSnorkel"
   },
@@ -949,6 +968,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "beach_surfer",
    "zombieClass": "ZombieBeachSurfer"
   },
@@ -975,6 +995,7 @@
     "spider": 1
    },
    "source": "pack",
+   "speed": null,
    "typeName": "bighead_imp",
    "zombieClass": "ZombieBigHeadImp"
   },
@@ -1001,6 +1022,7 @@
     "spider": 1
    },
    "source": "pack",
+   "speed": null,
    "typeName": "carnie_imp",
    "zombieClass": "ZombieImp"
   },
@@ -1191,6 +1213,7 @@
     "spider": 42
    },
    "source": "pack",
+   "speed": null,
    "typeName": "chinesegarden_imp",
    "zombieClass": "ZombieFutureImp"
   },
@@ -1233,6 +1256,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": 0.16,
    "typeName": "atlantis_land_gargantuar",
    "zombieClass": "ZombieAtlantisGargantuar"
   },
@@ -1259,6 +1283,7 @@
     "spider": 1
    },
    "source": "pack",
+   "speed": null,
    "typeName": "dark_imp_dragon",
    "zombieClass": "ZombieFutureImp"
   },
@@ -1285,6 +1310,7 @@
     "spider": 1
    },
    "source": "pack",
+   "speed": null,
    "typeName": "disco_mech",
    "zombieClass": "ZombieMechDisco"
   },
@@ -1315,6 +1341,7 @@
     "spider": 2
    },
    "source": "pack",
+   "speed": null,
    "typeName": "fairy_imp_normal",
    "zombieClass": "ZombieImp"
   },
@@ -1353,6 +1380,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": 0.2,
    "typeName": "atlantis_diver",
    "zombieClass": "ZombieAtlantisDiver"
   },
@@ -1383,6 +1411,7 @@
     "spider": 2
    },
    "source": "pack",
+   "speed": null,
    "typeName": "feastivus_imp",
    "zombieClass": "ZombieImp"
   },
@@ -1561,6 +1590,7 @@
     "spider": 39
    },
    "source": "pack",
+   "speed": null,
    "typeName": "future_imp",
    "zombieClass": "ZombieFutureImp"
   },
@@ -1595,6 +1625,7 @@
     "spider": 3
    },
    "source": "pack",
+   "speed": null,
    "typeName": "future_imp_ori",
    "zombieClass": "ZombieFutureImp"
   },
@@ -1641,6 +1672,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": 0.16,
    "typeName": "atlantis_land_gargantuar",
    "zombieClass": "ZombieAtlantisGargantuar"
   },
@@ -1695,6 +1727,7 @@
     "spider": 8
    },
    "source": "pack",
+   "speed": null,
    "typeName": "heian_ninja",
    "zombieClass": "ZombieIceAgeHunter"
   },
@@ -1777,6 +1810,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "hermitcrab",
    "zombieClass": null
   },
@@ -1807,6 +1841,7 @@
     "spider": 2
    },
    "source": "pack",
+   "speed": null,
    "typeName": "hero_impfinity",
    "zombieClass": "ZombieFutureImp"
   },
@@ -1837,6 +1872,7 @@
     "spider": 2
    },
    "source": "pack",
+   "speed": null,
    "typeName": "iceage_imp",
    "zombieClass": "ZombieImp"
   },
@@ -1863,6 +1899,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "inkfish",
    "zombieClass": null
   },
@@ -1917,6 +1954,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "jellyfish",
    "zombieClass": null
   },
@@ -1943,6 +1981,7 @@
     "spider": 1
    },
    "source": "pack",
+   "speed": null,
    "typeName": "kongfu_imp",
    "zombieClass": "ZombieImp"
   },
@@ -1969,6 +2008,7 @@
     "spider": 1
    },
    "source": "pack",
+   "speed": null,
    "typeName": "kongfu_selfexplode",
    "zombieClass": "ZombieModernSuperfanImp"
   },
@@ -2019,6 +2059,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "krill",
    "zombieClass": null
   },
@@ -2053,6 +2094,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": 0.5,
    "typeName": "atlantis_rider",
    "zombieClass": "ZombieAtlantisRider"
   },
@@ -2087,6 +2129,7 @@
     "spider": 3
    },
    "source": "pack",
+   "speed": null,
    "typeName": "lostcity_relichunter_veteran",
    "zombieClass": "ZombieCakeTank"
   },
@@ -2113,6 +2156,7 @@
     "spider": 1
    },
    "source": "pack",
+   "speed": null,
    "typeName": "lunar_superfanimp",
    "zombieClass": "ZombieModernSuperfanImp"
   },
@@ -2147,6 +2191,7 @@
     "spider": 3
    },
    "source": "pack",
+   "speed": null,
    "typeName": "modern_superfanimp",
    "zombieClass": "ZombieModernSuperfanImp"
   },
@@ -2201,6 +2246,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": 0.14,
    "typeName": "atlantis_poseidon",
    "zombieClass": "ZombieAtlantisPoseidon"
   },
@@ -2247,6 +2293,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": 0.1,
    "typeName": "atlantis_priest",
    "zombieClass": "ZombieAtlantisBasic"
   },
@@ -2285,6 +2332,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "pufferfish",
    "zombieClass": null
   },
@@ -2327,6 +2375,7 @@
     "spider": 5
    },
    "source": "pack",
+   "speed": null,
    "typeName": "roman_imp",
    "zombieClass": "ZombieRomanImp"
   },
@@ -2373,6 +2422,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": 0.12,
    "typeName": "atlantis_pitcher",
    "zombieClass": "ZombieAtlantisBasic"
   },
@@ -2399,6 +2449,7 @@
     "spider": 1
    },
    "source": "pack",
+   "speed": null,
    "typeName": "skycity_twinsplane",
    "zombieClass": "ZombieGargantuar"
   },
@@ -2437,6 +2488,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "starfish",
    "zombieClass": null
   },
@@ -2483,6 +2535,7 @@
     "spider": 0
    },
    "source": "pack",
+   "speed": null,
    "typeName": "swordfish",
    "zombieClass": null
   },
@@ -2513,6 +2566,7 @@
     "spider": 2
    },
    "source": "pack",
+   "speed": null,
    "typeName": "tutorial_imp",
    "zombieClass": "ZombieImp"
   },
@@ -2539,6 +2593,7 @@
     "spider": 1
    },
    "source": "pack",
+   "speed": null,
    "typeName": "west_bullrider",
    "zombieClass": "ZombieImp"
   },
@@ -2565,6 +2620,7 @@
     "spider": 1
    },
    "source": "pack",
+   "speed": null,
    "typeName": "zcorp_imp",
    "zombieClass": "ZombieZCorpImp"
   }
@@ -2672,8 +2728,8 @@
    "sha256": "18f5bc97a24f9a5e60a0969b7049154ae62e067ce4ceb1781b1dacceecd1f120"
   },
   "mechanics": {
-   "bytes": 5570334,
-   "sha256": "b6da52fca7097c2186f5283459178e9c27f98d4324031e5f8bc5313b00233b87"
+   "bytes": 5575046,
+   "sha256": "b0fe803e01a1dd029711861e59e537c575dd5b2e410137749b73d95e74166fd1"
   },
   "minigames": {
    "bytes": 1222686,
@@ -2688,8 +2744,8 @@
    "sha256": "ca8680faf673b6a7f8bbdf94bb65b7d8de6e4b7dfa968d372a7db2f3631f6776"
   },
   "zombies": {
-   "bytes": 74516,
-   "sha256": "29f9b9f51ca4ca77b5a1de0a5bf98af2080d997f2bd5e37609b1c867635ae45e"
+   "bytes": 70622,
+   "sha256": "009cb4c5e6724b5ed7c96a6e1517d210ddc0a58da17f08bad99060cfe64811a1"
   }
  },
  "marker": "zombie-roster-v1",

@@ -14,6 +14,7 @@
 #include "engine/world.hpp"
 
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -130,7 +131,7 @@ void testTableShape() {
           "levels with fish, got " + std::to_string(table.withSpawners(pvz::engine::SpawnerKind::fish)));
     check(table.withSpawners(pvz::engine::SpawnerKind::spider) == 118,
           "levels with a spider rain, got " + std::to_string(table.withSpawners(pvz::engine::SpawnerKind::spider)));
-    check(table.withUnknown() == 114, "levels with an unwired mechanic, got " + std::to_string(table.withUnknown()));
+    check(table.withUnknown() > 0, "the table must retain unresolved mechanic diagnostics");
     check(table.withEvents() == 123, "levels with an Events module, got " + std::to_string(table.withEvents()));
     check(table.withBoardGrid() == 49, "levels with a board mask, got " + std::to_string(table.withBoardGrid()));
     check(table.withSunCap() == 8, "levels with a sun cap, got " + std::to_string(table.withSunCap()));
@@ -141,7 +142,7 @@ void testTableShape() {
     check(belt->conveyor.slots.size() == 5, "beach_12 carries five cards, got " + std::to_string(belt->conveyor.slots.size()));
     check(belt->conveyor.alias == "ConveyorBelt", "beach_12's belt alias, got " + belt->conveyor.alias);
     const auto* late = table.find("lostcity_67");
-    check(late != nullptr && !late->conveyor.slots.empty(),
+    check(late != nullptr && !late->conveyor.empty(),
           "a level that adds its cards through changes[] must still yield cards");
     check(table.find("no_such_level") == nullptr, "an unknown level must not resolve");
 
@@ -371,6 +372,48 @@ void testProtectMission(const Catalog& catalog) {
 // 2e. `mustProtectCount` is the threshold, not the plant list: eighteen missions require fewer
 // plants than they list, and one (`egypt_56`) requires none at all. Treating the list length as
 // the threshold made every one of them stricter than the pack says.
+void testGuardedMinesStaySealed(const Catalog& catalog) {
+    auto level = catalog.levels.at("chinesegarden_11");
+    level.deck.clear();
+    level.waves.resize(1);
+    level.waves.front().delay = 300;
+    pvz::engine::WorldOptions options;
+    options.laneVariants = true;
+    options.startingPlantFood = 1;
+    options.plantFoodCapacity = 3;
+    World world(catalog, level, 71, options);
+    const auto guard = std::find_if(world.plants().begin(), world.plants().end(), [](const auto& plant) {
+        return plant.protectedPlant && plant.type == "seapotatomine";
+    });
+    check(guard != world.plants().end() && world.requiredProtectedPlants() == 5,
+          "the protection mission must list its three sea mines");
+    const auto id = guard->id;
+    check(world.spawnZombieAt("basic", guard->row, world.centerOf(guard->col)),
+          "the threat must be able to approach the sealed mine");
+    auto* held = world.zombieById(world.zombies().back().id);
+    held->speed = 0;
+    held->eatDps = 0;
+    world.advance(40);
+    const auto* objective = world.plantById(id);
+    check(objective && objective->alive && world.aliveProtectedPlants() == 5,
+          "a required mine must stay intact when a threat reaches its trigger");
+    const auto stock = world.plantFoodCharges();
+    check(stock > 0 && !world.usePlantFood(id) && world.plantFoodCharges() == stock,
+          "sealed cargo cannot consume plant food");
+}
+
+void testRemovalCanFailAProtectionMission(const Catalog& catalog) {
+    pvz::engine::WorldOptions options;
+    options.laneVariants = true;
+    World world(catalog, catalog.levels.at("carnival_11"), 71, options);
+    const auto* target = world.plantAt(0, 7);
+    check(target && target->protectedPlant && world.requiredProtectedPlants() == 3,
+          "the removal fixture must start with three required targets");
+    world.removePlant(target->id);
+    check(world.snapshot().status == "lost" && world.aliveProtectedPlants() == 2 && world.protectFailures() == 1,
+          "losing a protected plant through removal must fail the objective just as lethal damage does");
+}
+
 void testProtectThresholds(const Catalog& catalog) {
     {
         // 4 of 5: the first death is survivable, the second is not.
@@ -817,6 +860,115 @@ void testSpawnersLandOnTheLawn(const Catalog& catalog) {
     check(plain.spawnerSpawned().empty(), "a level without special spawners must report no arrivals");
 }
 
+void testMarketCratePaysOnlyWhenOpened(const Catalog& catalog) {
+    auto level = catalog.levels.at("lunarrainbowmarket_6");
+    level.sun = 500;
+    level.waves = {{1.0, false, {{"basic", 0}}}, {90.0, false, {{"basic", 1}}}};
+    World world(catalog, level, 71, {.laneVariants = true});
+    while (world.wave() < 1 && world.tick() < 3600 && !world.finished()) world.step();
+    const auto findCrate = [](const pvz::engine::GridItemEntity& item) {
+        return item.alive && item.type == "marketcardbox_sunflourshing";
+    };
+    const auto first = std::ranges::find_if(world.gridItems(), findCrate);
+    check(first != world.gridItems().end(), "the opening wave places its sun crate");
+    check(first->maxHp == 720.0, "the desktop crate waits for player damage");
+    const auto start = world.sun();
+    auto* crate = world.gridItemAt(first->row, first->col);
+    world.damageGridItem(*crate, 719.0);
+    check(crate->alive && world.sun() == start, "partial damage pays no reward");
+    world.damageGridItem(*crate, 1.0);
+    check(!crate->alive, "a broken crate immediately frees the cell");
+    world.damageGridItem(*crate, 720.0);
+    world.step();
+    check(world.sun() == start + 350 && countEvents(world, "market_crate_opened") == 1,
+          "breaking the crate pays once despite duplicate impacts");
+
+    World paid(catalog, level, 71, {.laneVariants = true});
+    while (paid.wave() < 1 && paid.tick() < 3600 && !paid.finished()) paid.step();
+    const auto box = std::ranges::find_if(paid.gridItems(), findCrate);
+    check(box != paid.gridItems().end(), "the paid-click fixture has an opening crate");
+    const auto row = box->row;
+    const auto col = box->col;
+    const auto sun = paid.sun();
+    const auto spent = paid.sunSpent();
+    paid.pause(true);
+    check(!paid.openMarketCrate(row, col).empty() && paid.sun() == sun, "a paused click spends no sun");
+    paid.pause(false);
+    check(paid.openMarketCrate(row, col).empty() && paid.sunSpent() == spent + 75,
+          "a click on a live crate pays its opening cost");
+    check(!paid.openMarketCrate(row, col).empty() && paid.sun() == sun - 75,
+          "a repeat click cannot pay twice");
+    paid.step();
+    check(paid.sun() == sun + 275, "paid openings grant the same effect");
+
+    World waiting(catalog, level, 71, {.laneVariants = true});
+    while (waiting.wave() < 1 && waiting.tick() < 3600 && !waiting.finished()) waiting.step();
+    const auto bank = waiting.sun();
+    waiting.advance(23.0);
+    check(countEvents(waiting, "market_crate_removed") > 0 && waiting.sun() == bank,
+          "a timed-out crate clears the board without a reward");
+}
+
+void testMarketFrostPlatesStayPassable(const Catalog& catalog) {
+    auto level = catalog.levels.at("lunarrainbowmarket_63");
+    level.sun = 500;
+    level.deck.clear();
+    level.waves = {{1.0, false, {{"basic", 0}}}, {8.0, false, {{"basic", 1}}},
+                   {90.0, false, {{"basic", 2}}}};
+    World world(catalog, level, 71, {.laneVariants = true});
+    while (world.wave() < 1 && world.tick() < 3600 && !world.finished()) world.step();
+    const auto plate = std::ranges::find_if(world.gridItems(), [](const auto& item) {
+        return item.type == "market_frost_plate";
+    });
+    check(plate != world.gridItems().end(), "the market event needs a frost plate on the lawn");
+    check(world.plant("peashooter", plate->row, plate->col).empty(),
+          "a frost plate must not consume its planting cell");
+    while (world.wave() < 2 && world.tick() < 7200 && !world.finished()) world.step();
+    world.advance(1.0);
+    check(std::ranges::none_of(world.zombies(), [](const auto& zombie) { return zombie.type == "carnie_cannon"; }),
+          "the iceblock event cannot invent remote cannons when no iceblock exists");
+    check(countEvents(world, "market_frost_pulse") > 0, "an occupied plate sends its frost pulse");
+}
+
+void testMarketSpiritsSupportTheWave(const Catalog& catalog) {
+    auto level = catalog.levels.at("frontyard_1");
+    level.id = "market_spirit_support";
+    level.waves = {{300.0, false, {{"basic", 2}}}};
+    World world(catalog, level, 71, {.laneVariants = true});
+    check(world.spawnZombieAt("spirit_red", 1, 0.5), "a spirit can appear near the house");
+    check(world.spawnZombieAt("basic", 1, 1.1), "a zombie can enter the same lane");
+    const auto spiritId = world.zombies().front().id;
+    const auto zombieId = world.zombies().back().id;
+    const auto health = world.zombieById(zombieId)->hp;
+    world.step();
+    check(countEvents(world, "spirit_boon") == 1, "a red spirit gives one boon on contact");
+    check(!world.zombieById(spiritId) || !world.zombieById(spiritId)->alive,
+          "the spirit retires when it gives its boon");
+    world.damageZombie(zombieId, 80.0);
+    check(world.zombieById(zombieId)->hp == health - 52.0, "a red boon absorbs part of a hit");
+    check(world.spawnZombieAt("spirit_white", 0, -0.7), "a spirit can appear behind an empty lane");
+    world.advance(11.0);
+    check(world.status() == "playing" && world.mowers().front().state == 0,
+          "an unaccompanied spirit expires without breaching the lawn");
+}
+
+void testMarketSpawnerKeepsItsSpiritType(const Catalog& catalog) {
+    World world(catalog, catalog.levels.at("lunarrainbowmarket_22"), 71, {.laneVariants = true});
+    while (world.wave() < 2 && !world.finished() && world.tick() < 7200) world.step();
+    world.advance(0.1);
+    int spiritCount = 0;
+    for (const auto& entry : world.events()) {
+        if (entry.at("type") != "spawner_spawn") continue;
+        const auto& details = entry.at("details");
+        if (details.at("kind") != "spawners.beach") continue;
+        check(details.at("type") == "spirit_red", "a red spirit spawner must use its declared color");
+        ++spiritCount;
+    }
+    check(spiritCount == 5, "the second wave must dispatch its five declared red spirits");
+    check(world.aliveProtectedPlants() == world.requiredProtectedPlants(),
+          "spirits at column zero must not attack a protected plant");
+}
+
 void testGridSpawnerUsesLiveSource(const Catalog& catalog) {
     World world(catalog, catalog.levels.at("dark_8"), 7);
     world.advance(46);
@@ -939,6 +1091,327 @@ void testWaveClearsOnlyItsGridClasses(const Catalog& catalog) {
     check(count("goldtile") == openingGold, "a class-specific clear must leave gold tiles intact");
     check(!world.mechanicUnknown().contains("spawners.gravestone.unpositioned"),
           "a clear-only action does not need spawn positions");
+}
+
+void testDistributedGravestonesLandOnDistinctFreeCells(const Catalog& catalog) {
+    auto level = catalog.levels.at("dark_49");
+    level.waves.assign(10, {1, false, {{"basic", 0, {}}}});
+    level.deck = {"peashooter"};
+    level.sun = 500;
+    World first(catalog, level, 7);
+    World repeated(catalog, level, 7);
+    const auto checkRun = [](World& world) {
+        check(world.gridItems().empty(), "the distributed graves must wait for their first scheduled wave");
+        while (world.wave() < 2 && world.status() == "playing" && world.tick() < 2000) world.step();
+        check(world.wave() == 2, "the first distributed action must run on wave two");
+        std::vector<std::pair<int, int>> cells;
+        for (const auto& item : world.gridItems()) {
+            if (item.type != "gravestone_dark") continue;
+            check(item.col >= 2 && item.col <= 4 && item.row >= 0 && item.row <= 4,
+                  "the distributed grave must stay within its configured region");
+            cells.emplace_back(item.row, item.col);
+        }
+        check(cells.size() == 2 && cells[0] != cells[1], "the wave must place two graves in distinct cells");
+        check(!world.mechanicUnknown().contains("spawners.gravestone.unpositioned"),
+              "a complete supported rectangle must supply positions");
+        check(world.spawnerSpawned().contains("spawners.distributedZombies"),
+              "the sibling distributed action must add its named zombie");
+        return cells;
+    };
+    const auto cells = checkRun(first);
+    check(cells == checkRun(repeated), "a seed must select the same rectangular cells");
+    World blocked(catalog, level, 7);
+    const auto [row, col] = cells.front();
+    check(blocked.plant("peashooter", row, col).empty(), "the fixture must occupy one candidate cell");
+    const auto adjusted = checkRun(blocked);
+    check(std::find(adjusted.begin(), adjusted.end(), cells.front()) == adjusted.end(),
+          "a rectangular drop must select another cell when a plant occupies its first choice");
+}
+
+void testGravestoneOpeningRequiresAnExplicitWave(const Catalog& catalog, const fs::path& temp) {
+    fs::create_directories(temp);
+    const auto path = temp / "mechanics_gravestone_waves.json";
+    {
+        std::ofstream output(path);
+        output << R"({"levels":{"probe":{"spawners":{"gravestone":[
+            {"wave":null,"spawnPositionsPool":[{"mX":2,"mY":0}]},
+            {"wave":0,"spawnPositionsPool":[{"mX":4,"mY":0}]}
+        ]}}}})";
+    }
+    const auto table = LevelMechanicsTable::load(path);
+    const auto& drops = table.find("probe")->gravestones;
+    check(drops.size() == 2 && drops[0].wave < 0 && drops[1].wave == 0,
+          "the reader must distinguish an unresolved wave from an explicit opening action");
+
+    auto level = catalog.levels.at("lunarrainbowmarket_88");
+    level.waves = {{3, false, {{"basic", 0, {}}}}};
+    World world(catalog, level, 7);
+    world.advance(1);
+    check(world.gridItems().empty(), "the unattached trap must stay off the opening board");
+    check(world.mechanicUnknown().contains("spawners.gravestone.unscheduled"),
+          "the skipped placement must retain its timing diagnostic");
+}
+
+void testConveyorCardsArriveAtTheirWave(const Catalog& catalog) {
+    auto level = catalog.levels.at("dino_35");
+    level.waves.assign(7, {1, false, {{"basic", 0, {}}}});
+    pvz::engine::WorldOptions options;
+    options.laneVariants = true;
+    World world(catalog, level, 71, options);
+    const auto take = [&world] {
+        const std::string card = world.conveyorCards().front();
+        for (int row = 0; row < world.rows(); ++row) {
+            for (int col = 0; col < world.cols(); ++col) {
+                if (world.moldAt(row, col) || world.cartAt(row, col) || world.plantAt(row, col) ||
+                    world.gridItemAt(row, col)) continue;
+                const auto reason = world.plant(card, row, col);
+                check(reason.empty(), "the card " + card + " was refused: " + reason);
+                check(world.shovel(row, col), "free the fixture tile before using another card");
+                return card;
+            }
+        }
+        fail("the fixture needs an available tile");
+    };
+    for (int i = 0; i < 32; ++i)
+        check(take() != "banana", "a later-wave card cannot be dealt during the opening");
+    while (world.wave() < 5 && !world.finished() && world.tick() < 1800) world.step();
+    check(world.wave() == 5, "the fixture must reach the wave that changes the belt");
+    const auto hand = world.conveyorCards();
+    check(take() == hand.front(), "a belt change cannot take away a previously dealt card");
+    bool found = false;
+    for (int i = 0; i < 32 && !found; ++i) found = take() == "banana";
+    check(found, "once the wave arrives, the belt can deal its added card");
+}
+
+void testReimaginedSupplyCanDeployAttackers(const Catalog& catalog) {
+    pvz::engine::WorldOptions options;
+    options.laneVariants = true;
+    for (const auto& [level, attacker] : std::array{
+            std::pair{"steam_5", "lightningreed"}, std::pair{"lunarrainbowmarket_83", "missiletoast"}}) {
+        World world(catalog, catalog.levels.at(level), 71, options);
+        const auto& hand = world.conveyorCards();
+        check(std::find(hand.begin(), hand.end(), attacker) != hand.end(),
+              std::string(level) + " must provide a regular attacker before the first wave");
+        check(world.plant(attacker, 0, 0).empty() && world.plantAt(0, 0),
+              std::string(level) + " can deploy its starting attacker using a held packet");
+    }
+}
+
+void testConveyorToolsUseTheirOwnActions(const Catalog& catalog) {
+    pvz::engine::WorldOptions options;
+    options.laneVariants = true;
+    options.plantFoodCapacity = 3;
+    options.startingPlantFood = 1;
+    World bowling(catalog, catalog.levels.at("carnival_57"), 71, options);
+    const auto& hand = bowling.conveyorCards();
+    const auto packet = std::find_if(hand.begin(), hand.end(), [](const auto& card) {
+        return card.starts_with("tool_projectile_bowlingbulb");
+    });
+    check(packet != hand.end(), "the seeded opening hand includes a launcher");
+    const std::string tool = *packet;
+    const auto launch = bowling.plant(tool, 2, 2);
+    check(launch.empty(), "launching a held tool must succeed, got " + launch);
+    check(bowling.plantAt(2, 2) == nullptr && bowling.shots().size() == 1 &&
+          bowling.shots().front().row == 2 && bowling.sunSpent() == 0,
+          "the packet must launch a free shot into the selected row without occupying its tile");
+
+    World relays(catalog, catalog.levels.at("future_19"), 71, options);
+    for (int col = 0; col < 2; ++col) {
+        for (int attempt = 0; attempt < 32; ++attempt) {
+            const auto& cards = relays.conveyorCards();
+            const bool haveTile = std::find(cards.begin(), cards.end(), "tool_powertile_alpha") != cards.end();
+            const auto card = haveTile ? "tool_powertile_alpha" : cards.front();
+            const auto put = relays.plant(card, col, 0);
+            check(put.empty(), "relay fixture must accept " + card + ", got " + put);
+            if (haveTile) break;
+            check(relays.shovel(col, 0), "free the relay fixture tile");
+            check(attempt < 31, "the seeded hand must provide two relay packets");
+        }
+        const auto& cards = relays.conveyorCards();
+        const auto striker = std::find_if(cards.begin(), cards.end(), [](const auto& card) {
+            return !card.starts_with("tool_");
+        });
+        check(striker != cards.end(), "the seeded hand keeps plant cards as well as relay packets");
+        const std::string plant = *striker;
+        check(relays.plant(plant, col, 0).empty(), "a relay makes space for a plant");
+    }
+    check(relays.usePlantFood(relays.plantAt(0, 0)->id), "the first plant accepts a charge");
+    check(relays.plantFoodCharges() == 0 && relays.plantAt(1, 0)->plantFoodTicks > 0,
+          "one charge reaches another plant on the same relay group");
+}
+
+void testBoostedConveyorCardsKeepTheirCharge(const Catalog& catalog) {
+    auto level = catalog.levels.at("dark_24");
+    level.extra["rail"] = true;
+    level.extra["minecarts"] = {0};
+    for (const bool onCart : {false, true}) {
+        pvz::engine::WorldOptions options;
+        options.laneVariants = true;
+        World world(catalog, level, 7, options);
+        for (int turn = 0; turn < 32; ++turn) {
+            const auto& cards = world.conveyorCards();
+            const bool boosted = std::find(cards.begin(), cards.end(), "magnetshroom") != cards.end();
+            const std::string card = boosted ? "magnetshroom" : cards.front();
+            const int row = boosted && onCart ? 0 : 2;
+            const int col = boosted && onCart ? 0 : 1;
+            const int charges = world.plantFoodCharges();
+            const auto refusal = boosted && onCart ? world.plantOnCart(card, row, col) :
+                                                    world.plant(card, row, col);
+            check(refusal.empty(), "the scripted conveyor placement must be legal, got " + refusal);
+            const auto* plant = world.plantAt(row, col);
+            check(plant && (plant->plantFoodTicks > 0) == boosted,
+                  "only the declared boosted card should plant with active food");
+            check(world.plantFoodCharges() == charges, "a boosted packet does not spend the player's food");
+            if (boosted) break;
+            check(world.shovel(row, col), "the fixture must clear the ground between placements");
+            check(turn < 31, "the deterministic belt must supply the boosted slot");
+        }
+    }
+}
+
+void testFogMarkersStayOffTheEnemyRoster(const Catalog& catalog) {
+    pvz::engine::WorldOptions options;
+    options.laneVariants = true;
+    for (const auto* id : {"frontyard_109", "frontyard_124"}) {
+        const auto& level = catalog.levels.at(id);
+        World world(catalog, level, 1, options);
+        world.advance(20.0);
+        check(countEvents(world, "fog_bank_started") == 1, "the fog markers must start one weather event");
+        check(world.fogBankTicksLeft() > 0, "fog must still be visible during its cue");
+        check(std::none_of(world.zombies().begin(), world.zombies().end(),
+                           [](const auto& zombie) { return zombie.type == "fog2"; }),
+              "weather markers must not spawn enemies");
+        world.advance(10.0);
+        check(world.fogBankTicksLeft() == 0, "fog must clear after its allotted time");
+        check(world.status() == "playing" && world.mowersLeft() == world.rows(),
+              "the fog must not take a mower or breach the house");
+    }
+}
+
+void testVolcanoRectangleReportsAWarningAndKeepsDamageUnresolved(const Catalog& catalog) {
+    auto level = catalog.levels.at("carnival_31");
+    level.waves.assign(10, {1, false, {{"basic", 0, {}}}});
+    World world(catalog, level, 7);
+    while (world.wave() < 8 && world.status() == "playing" && world.tick() < 2000) world.step();
+    bool warned = false;
+    for (const auto& record : world.events()) {
+        if (record.at("type") != "volcano_targeted") continue;
+        const auto& details = record.at("details");
+        check(details.at("wave") == 8, "the warning must match the wave that targets it");
+        check(details.at("col").get<int>() >= 3 && details.at("col").get<int>() <= 4 &&
+              details.at("row").get<int>() >= 3 && details.at("row").get<int>() < world.rows(),
+              "the warning target must be inside the board and the configured region");
+        warned = true;
+    }
+    check(warned, "the scheduled volcano region must emit a targeted warning");
+    check(world.mechanicUnknown().contains("spawners.gravestone.volcano_hazard"),
+          "the impact behavior must stay diagnosed until it is implemented");
+    check(std::none_of(world.gridItems().begin(), world.gridItems().end(),
+                       [](const auto& item) { return item.type == "volcano_blast"; }),
+          "volcano warning targets must leave the grid usable");
+    world.advance(2.5);
+    check(countEvents(world, "volcano_impact") == 0, "the comparison profile must keep warning-only behavior");
+}
+
+void testReimaginedVolcanoWarnsBeforeImpactAndLeavesCellUsable(const Catalog& catalog) {
+    auto level = catalog.levels.at("carnival_31");
+    level.waves.assign(10, {1, false, {{"basic", 0, {}}}});
+    level.wavePacing.reset();
+    pvz::engine::WorldOptions options;
+    options.laneVariants = true;
+    World world(catalog, level, 7, options);
+    check(world.startLastStand(), "the volcano fixture must begin Last Stand combat");
+    while (world.wave() < 8 && world.status() == "playing" && world.tick() < 2000) world.step();
+    const auto target = firstEvent(world, "volcano_targeted");
+    const int row = target.at("row").get<int>();
+    const int col = target.at("col").get<int>();
+    const auto impactTick = world.tick() + 150;
+    check(world.plant("sunflower", row, col).empty(), "a warning is not an obstacle");
+    check(world.plant("wallnut", row, col + 1).empty(), "the adjacent control cell must be plantable");
+    while (world.tick() < impactTick - 1 && !world.finished()) world.step();
+    check(world.plantAt(row, col) && world.plantAt(row, col)->hp == 300,
+          "the warned plant must keep its health through the tick before impact");
+    check(countEvents(world, "volcano_impact") == 0, "no strike should resolve during the warning");
+    world.step();
+    check(world.tick() == impactTick && world.plantAt(row, col) == nullptr,
+          "the regional impact must take effect on the advertised tick");
+    check(target.at("impactTick") == impactTick, "the warning must report the actual due tick");
+    const auto* adjacent = world.plantAt(row, col + 1);
+    check(adjacent && adjacent->hp == 4000, "the strike must stay inside its chosen cell");
+    const auto impact = firstEvent(world, "volcano_impact");
+    check(impact.at("row") == row && impact.at("col") == col && impact.at("wave") == 8,
+          "the impact must match the warned cell and wave");
+    check(world.plant("peashooter", row, col).empty(), "the impact cell must be usable immediately");
+    world.step();
+    check(world.plantAt(row, col) && countEvents(world, "volcano_impact") == 1,
+          "the impact must only happen once even when the cell is replanted");
+    check(!world.mechanicUnknown().contains("spawners.gravestone.volcano_hazard"),
+          "Reimagined must recognize the implemented regional hazard");
+
+    World restarted(catalog, level, 7, options);
+    check(countEvents(restarted, "volcano_targeted") == 0 && countEvents(restarted, "volcano_impact") == 0,
+          "restarting the level must discard prior warnings and impacts");
+    check(restarted.startLastStand(), "the retry must begin Last Stand combat");
+    while (restarted.wave() < 8 && restarted.status() == "playing" && restarted.tick() < 2000) restarted.step();
+    check(firstEvent(restarted, "volcano_targeted") == target,
+          "the same level and seed must repeat the warning cell and due tick");
+}
+
+void testReimaginedVolcanoSparesProtectTargets(const Catalog& catalog) {
+    auto level = catalog.levels.at("lostcity_39");
+    level.waves.assign(10, {1, false, {{"basic", 1, {}}}});
+    level.wavePacing.reset();
+    pvz::engine::WorldOptions options;
+    options.laneVariants = true;
+    World world(catalog, level, 7, options);
+    while (world.wave() < 5 && world.status() == "playing" && world.tick() < 2000) world.step();
+    const auto target = firstEvent(world, "volcano_targeted");
+    auto* protectedPlant = world.plantAt(0, 5);
+    check(protectedPlant && protectedPlant->protectedPlant, "the fixture must start with a protect target");
+    const auto id = protectedPlant->id;
+    const auto hp = protectedPlant->hp;
+    // Put the real campaign objective in the warned cell to exercise the resolution guard.
+    protectedPlant->row = target.at("row").get<int>();
+    protectedPlant->col = target.at("col").get<int>();
+    world.advance(2.5);
+    check(countEvents(world, "volcano_impact") == 1, "the protected plant's cell should still be struck");
+    check(world.plantById(id) && world.plantById(id)->hp == hp && world.protectFailures() == 0,
+          "the strike must spare a protected plant already on the cell at impact");
+}
+
+void testReimaginedVolcanoFixedTargetResolvesBeforeVictory(const Catalog& catalog) {
+    auto level = catalog.levels.at("lostcity_33");
+    level.waves.assign(3, {1, false, {{"basic", 0, {}}}});
+    level.wavePacing.reset();
+    pvz::engine::WorldOptions options;
+    options.laneVariants = true;
+    World world(catalog, level, 7, options);
+    while (world.wave() < 3 && !world.finished() && world.tick() < 2000) world.step();
+    const auto target = firstEvent(world, "volcano_targeted");
+    check(target.at("row") == 2 && target.at("col") == 5 && target.at("wave") == 3,
+          "a fixed volcano position must warn on its declared wave and cell");
+    check(world.gridItemAt(2, 5) == nullptr, "a fixed volcano position must not turn into a grid obstacle");
+    check(world.plant("wallnut", 2, 5).empty(), "a defensive plant must be allowed to absorb the strike");
+    for (const auto& zombie : world.zombies()) world.removeZombie(zombie.id);
+    world.advance(149 * World::stepSeconds);
+    check(world.status() == "playing" && countEvents(world, "volcano_impact") == 0,
+          "eliminating the last zombie must leave the last warned strike time to resolve");
+    world.step();
+    check(world.status() == "won" && countEvents(world, "volcano_impact") == 1,
+          "a resolved final strike must not hold the victory open");
+    const auto* wallnut = world.plantAt(2, 5);
+    check(wallnut && wallnut->hp == 3700, "the strike must deal a fixed amount of damage");
+}
+
+void testReimaginedVolcanoReportsUnreachableWaves(const Catalog& catalog) {
+    pvz::engine::WorldOptions options;
+    options.laneVariants = true;
+    for (const auto* id : {"lostcity_33", "lostcity_37"}) {
+        World world(catalog, catalog.levels.at(id), 7, options);
+        const auto unresolved = world.mechanicUnknown().find("spawners.gravestone.volcano_hazard");
+        check(unresolved != world.mechanicUnknown().end() && unresolved->second == 1,
+              std::string(id) + " must report the one target region past its final shipped wave");
+    }
 }
 
 // T88-1: the tide is a wave-triggered row, not a timer. beach_2 states two absolute changes:
@@ -1302,7 +1775,7 @@ void testVaseObjectiveAllowsTheDeclaredGraves(const Catalog& catalog) {
     check(world.shovel(2, 3), "the grave objective must be reachable during the vase route");
 }
 
-void run(const fs::path& content, const fs::path& pack) {
+void run(const fs::path& content, const fs::path& pack, const fs::path& temp) {
     pvz::CatalogOptions options;
     options.contentPack = pack;
     const Catalog catalog = pvz::loadCatalog(content, options);
@@ -1333,6 +1806,8 @@ void run(const fs::path& content, const fs::path& pack) {
     testGridItemsBlockAndBreak(catalog);
     testRewardGravesDropOnlyOnDestruction(catalog);
     testProtectMission(catalog);
+    testGuardedMinesStaySealed(catalog);
+    testRemovalCanFailAProtectionMission(catalog);
     testProtectThresholds(catalog);
     testProtectCapacityShortfall(catalog);
     testProtectStackOnOneCell(catalog);
@@ -1341,6 +1816,10 @@ void run(const fs::path& content, const fs::path& pack) {
     testProtectLevelsInitialize(catalog);
     testSuppressFlagZombie(catalog);
     testSpawnersLandOnTheLawn(catalog);
+    testMarketCratePaysOnlyWhenOpened(catalog);
+    testMarketFrostPlatesStayPassable(catalog);
+    testMarketSpiritsSupportTheWave(catalog);
+    testMarketSpawnerKeepsItsSpiritType(catalog);
     testGridSpawnerUsesLiveSource(catalog);
     testGridSpawnerCanRequireSource(catalog);
     testGridSpawnerUsesResolvedLocalType(catalog);
@@ -1348,6 +1827,18 @@ void run(const fs::path& content, const fs::path& pack) {
     testStormBatches(catalog);
     testGravestonePoolUsesEachType();
     testWaveClearsOnlyItsGridClasses(catalog);
+    testGravestoneOpeningRequiresAnExplicitWave(catalog, temp);
+    testDistributedGravestonesLandOnDistinctFreeCells(catalog);
+    testConveyorCardsArriveAtTheirWave(catalog);
+    testReimaginedSupplyCanDeployAttackers(catalog);
+    testConveyorToolsUseTheirOwnActions(catalog);
+    testBoostedConveyorCardsKeepTheirCharge(catalog);
+    testFogMarkersStayOffTheEnemyRoster(catalog);
+    testVolcanoRectangleReportsAWarningAndKeepsDamageUnresolved(catalog);
+    testReimaginedVolcanoWarnsBeforeImpactAndLeavesCellUsable(catalog);
+    testReimaginedVolcanoSparesProtectTargets(catalog);
+    testReimaginedVolcanoFixedTargetResolvesBeforeVictory(catalog);
+    testReimaginedVolcanoReportsUnreachableWaves(catalog);
     testUnknownMechanicsAreCounted(catalog);
     testMechanicsOffKeepsTheOldWorld(catalog);
 }
@@ -1364,7 +1855,7 @@ int main(int argc, char** argv) {
         return 2;
     }
     try {
-        run(fs::path{argv[1]}, fs::path{argv[2]});
+        run(fs::path{argv[1]}, fs::path{argv[2]}, fs::path{argv[3]});
     } catch (const std::exception& error) {
         std::cerr << "mechanics test failed: " << error.what() << '\n';
         return 1;

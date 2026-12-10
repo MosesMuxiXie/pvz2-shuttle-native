@@ -107,6 +107,25 @@ void testCourierDeliversOnlyOnce(const pvz::Catalog& catalog) {
     check(delivered == 1, "the planted cart must deliver exactly one supply shipment");
 }
 
+void testCourierRecoversAfterAnEmptyTrip(const pvz::Catalog& catalog) {
+    auto level = singleZombieLevel();
+    level.id = "frontyard_143";
+    level.waves.clear();
+    pvz::engine::World world(catalog, level, 3, challengeOptions());
+    const auto firstId = world.railCarts().front().id;
+    world.advance(19);
+    check(world.challengeProgress().current == 0 && !world.finished(),
+          "an empty cart must not count as delivery or end the level");
+    check(world.railCarts().size() == 1, "the missed trip must keep exactly one courier cart available");
+    const auto next = world.railCarts().front();
+    check(next.id != firstId && !next.derailed && next.col < level.cols - 1,
+          "an empty cart at the end of the route must be replaced by an active trip");
+    check(world.plantOnCart("wallnut", next.row, next.col).empty(), "players must be able to recover by loading that trip");
+    world.advance(18);
+    check(world.challengeProgress().current == 1 && world.status() == "won",
+          "a replacement cart carrying a plant reaches the target and wins a cleared field");
+}
+
 void testDuelWinsOnCombatScore(const pvz::Catalog& catalog) {
     auto level = singleZombieLevel();
     level.id = "egypt_9";
@@ -204,6 +223,7 @@ int wmain(int argc, wchar_t** argv) {
         testRemovalIsNotAKill(catalog);
         testUnknownZombieTypeIsRejected(catalog);
         testCourierDeliversOnlyOnce(catalog);
+        testCourierRecoversAfterAnEmptyTrip(catalog);
         testDuelWinsOnCombatScore(catalog);
         testBonusDefenseLosesOnCrossing(catalog);
         testDuelCountdownStartsAfterPreparation(catalog);

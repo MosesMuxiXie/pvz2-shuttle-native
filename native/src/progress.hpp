@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -32,6 +33,8 @@ enum class StarKind {
   beat,
   mowers,
   kill,
+  mode_reserve,
+  mode_frost,
   /// The four kinds below exist in `content/stars.json` (sun_used 31,
   /// sun_produced 61, plants_lost 36, time 5) but the engine does not count the
   /// quantities they ask for yet, so they evaluate to `false` and are reported
@@ -271,9 +274,13 @@ struct StarOutcome {
   int stars = 0;
 };
 
-/// What one finished attempt achieved, read from `engine::World`'s public getters only.
-///
-/// A plain value on purpose: the CLI and the tests can hand it around after the world is
+/// Final counters from an independent board, where lane stats do not apply.
+struct ModePerformance {
+  int remaining = 0;
+  int frostedCells = 0;
+};
+
+/// What one finished attempt achieved. The CLI and the tests can hand it around after the world is
 /// gone, and `recordBattle` needs no engine link to fold it into a save.
 struct BattleOutcome {
   bool won = false;
@@ -284,6 +291,7 @@ struct BattleOutcome {
   int zombiesKilled = 0;    ///< damage kills; lawn-mower kills excluded by the engine
   int plantsLost = 0;       ///< plants that died of damage; shovelled/fused ones excluded
   BattleMilestones milestones;
+  std::optional<ModePerformance> mode;
 };
 
 /// Snapshots a finished (or abandoned) world. Uses `status/tick/sun/sunSpent/mowersLeft/

@@ -1,6 +1,8 @@
 #include "catalog.hpp"
 #include "content/model.hpp"
+#include "engine/projectile_table.hpp"
 #include "engine/registry.hpp"
+#include "engine/tuning.hpp"
 #include "engine/replay.hpp"
 #include "engine/world.hpp"
 #include "engine/plant_family.hpp"
@@ -112,6 +114,39 @@ void testOverlappingWaveProgress() {
     check(director.spawnedWaves() == 0, "wave two cannot advance progress past an unfinished wave one");
     check(director.takeDue(director.lastTick()).size() == 1, "wave one's last spawn must still arrive");
     check(director.spawnedWaves() == 2 && director.allSpawned(), "both waves are now complete");
+}
+
+void testTimedWavesWithoutSpawns() {
+    LevelDefinition level;
+    level.waves = {{1.0, false, {}}, {0.5, false, {{"basic", 0, {}}}}, {2.0, true, {}}};
+    std::mt19937 rng(1);
+    Director director(level, 5, rng);
+    director.retimeOpening(2.0);
+    check(director.takeDue(119).empty() && director.spawnedWaves() == 0,
+          "a leading event-only wave must wait for the retimed opening");
+    check(director.takeDue(120).empty() && director.spawnedWaves() == 1,
+          "an event-only wave becomes visible on its declared tick");
+    check(director.takeDue(150).size() == 1 && director.spawnedWaves() == 2 && !director.allSpawned(),
+          "draining zombies must leave the final event-only wave pending");
+    check(director.lastTick() == 270, "the final event-only wave determines the end of the schedule");
+    check(director.takeDue(269).empty() && !director.allSpawned(), "the final wave remains pending before its tick");
+    check(director.takeDue(270).empty() && director.spawnedWaves() == 3 && director.allSpawned(),
+          "the final wave completes without an invented zombie");
+}
+
+void testWaveAdvanceRetimesTrailingEvents() {
+    LevelDefinition level;
+    level.wavePacing = WavePacing{1.0, 0.6};
+    level.waves = {{1.0, false, {{"basic", 0, {}}}}, {4.0, false, {{"basic", 1, {}}}}, {5.0, false, {}}};
+    std::mt19937 rng(1);
+    Director director(level, 5, rng);
+    check(director.takeDue(60).size() == 1, "the baseline wave arrives first");
+    check(director.waveEligibleForAdvance(150, 60) == 0, "the first wave can release its successor");
+    director.advanceNextWave(150);
+    check(director.takeDue(150).size() == 1 && !director.allSpawned() && director.lastTick() == 450,
+          "advancing after combat must preserve the delay of later event-only waves");
+    check(!director.waveEligibleForAdvance(300, 60), "an empty final wave is not a zombie spawn candidate");
+    check(director.takeDue(450).empty() && director.allSpawned(), "the retimed final event completes at tick 450");
 }
 
 void testTwentySixWorlds(const Catalog& catalog, const fs::path& tempRoot) {
@@ -502,6 +537,175 @@ void testExplosionTriggerDoesNotLoop(const Catalog& catalog) {
           "a timed instant explosion must detonate once and clear its cell");
     check(manualBlasts == 0 && world.plantAt(1, 1) != nullptr,
           "manual explosions must stay inactive without player input");
+}
+
+void testHeavyStrikeTargetsTheFrontPlant(const Catalog& catalog) {
+    const auto level = actionLawn(catalog, "heavy_strike_contact");
+    World world(catalog, level, 71, WorldOptions{.laneVariants = true});
+    check(world.plant("sunflower", 2, 4).empty(), "the rear plant must be placeable");
+    check(world.plant("wallnut", 2, 5).empty(), "the front barricade must be placeable");
+    check(world.spawnZombieAt("gargantuar", 2, 5.65), "the heavy walker enters in contact with the barricade");
+    const auto attacker = world.zombies().back().id;
+    world.zombieById(attacker)->nextSpecialTick = world.tick();
+    world.advance(0.25);
+    check(world.plantAt(2, 4) && world.plantAt(2, 5), "the heavy attack must telegraph before it strikes");
+    world.advance(0.7);
+    const auto* rear = world.plantAt(2, 4);
+    const auto* barricade = world.plantAt(2, 5);
+    const auto hit = std::find_if(world.events().begin(), world.events().end(),
+        [](const auto& event) { return event.at("type") == "zombie_smash"; });
+    check(rear && rear->hp == rear->maxHp && barricade && barricade->hp <= barricade->maxHp - 1500 &&
+          hit != world.events().end() && hit->at("details").at("damage") == 1500,
+          "the configured strike damage must land only on the front barricade");
+
+    World replacement(catalog, level, 71, WorldOptions{.laneVariants = true});
+    check(replacement.plant("wallnut", 2, 5).empty(), "the replacement fixture needs a barricade");
+    check(replacement.spawnZombieAt("gargantuar", 2, 5.65), "a heavy walker enters in contact");
+    replacement.zombieById(replacement.zombies().back().id)->nextSpecialTick = replacement.tick();
+    replacement.advance(0.25);
+    check(replacement.shovel(2, 5), "the player can shovel the marked target during the windup");
+    check(replacement.plant("sunflower", 2, 5).empty(), "the player can plant a replacement");
+    replacement.advance(0.7);
+    check(replacement.plantAt(2, 5), "the queued strike must miss a plant placed after its windup");
+}
+
+void testWindPacketClearsOnlyItsAirLanes(const Catalog& catalog) {
+    auto level = actionLawn(catalog, "wind_packet_lanes");
+    World world(catalog, level, 13, WorldOptions{.laneVariants = true});
+    const auto flyer = std::find_if(catalog.rules->zombies.begin(), catalog.rules->zombies.end(),
+                                    [](const auto& type) { return zombieFamilyFor(type.className) == "fly"; });
+    check(flyer != catalog.rules->zombies.end(), "there must be a flight-capable test enemy");
+    check(world.spawnZombieAt(flyer->id, 1, 5.7), "an airborne enemy enters an adjacent lane");
+    const auto near = world.zombies().back().id;
+    check(world.spawnZombieAt(flyer->id, 4, 5.7), "another airborne enemy enters a distant lane");
+    const auto far = world.zombies().back().id;
+    check(world.spawnZombieAt("basic", 2, 4.7), "a grounded enemy crosses the wind packet");
+    const auto ground = world.zombies().back().id;
+    check(world.plant("blover", 2, 4).empty(), "the wind packet must be deployable");
+    world.advance(0.15);
+    check(world.zombieById(near)->alive, "the wind must wait through its startup");
+    world.advance(0.4);
+    const auto* cleared = world.zombieById(near);
+    check((!cleared || !cleared->alive) && world.plantAt(2, 4) == nullptr,
+          "wind must remove the nearby flyer and spend the packet");
+    check(world.zombieById(far)->alive && world.zombieById(ground)->alive &&
+          world.zombieById(ground)->stunnedUntil > world.tick(),
+          "a distant flyer keeps moving and a grounded enemy is staggered");
+}
+
+void testStalliaReleasesOnlyWhenTriggered(const Catalog& catalog) {
+    auto level = actionLawn(catalog, "stallia_contact");
+    level.sun = 9999;
+    World world(catalog, level, 71, WorldOptions{.laneVariants = true,
+                                               .plantFoodCapacity = 3, .startingPlantFood = 1});
+    check(world.plant("stallia", 1, 3).empty(), "the chill trap must plant");
+    world.advance(1.0);
+    const auto blasts = [](const World& scenario) {
+        return std::count_if(scenario.events().begin(), scenario.events().end(), [](const auto& event) {
+            return event.at("type") == "plant_blast" && event.at("details").at("type") == "stallia";
+        });
+    };
+    check(blasts(world) == 0 && world.plantAt(1, 3), "an unfed trap waits for contact");
+    check(world.spawnZombieAt("basic", 1, 3.85), "a walker crosses into the trap's trigger");
+    const auto first = world.zombies().back().id;
+    world.advance(1.0);
+    check(blasts(world) == 1 && !world.plantAt(1, 3) && world.zombieById(first)->slowUntilTick > world.tick(),
+          "the normal trap slows nearby walkers and clears after one pulse");
+
+    World boosted(catalog, level, 71, WorldOptions{.laneVariants = true,
+                                                 .plantFoodCapacity = 3, .startingPlantFood = 1});
+    check(boosted.plant("stallia", 0, 3).empty(), "the charge fixture must plant a second trap");
+    check(boosted.spawnZombieAt("basic", 4, 6.5), "the far lane offers a separate target");
+    const auto far = boosted.zombies().back().id;
+    check(boosted.usePlantFood(boosted.plantAt(0, 3)->id), "the player can charge the trap directly");
+    boosted.advance(1.0);
+    check(blasts(boosted) == 1 && !boosted.plantAt(0, 3) &&
+          boosted.zombieById(far)->slowUntilTick > boosted.tick(),
+          "a paid charge sends one chill pulse across the board");
+}
+
+void testExcavatorShovelBlocksOnlyFrontalShots(const Catalog& catalog) {
+    auto level = actionLawn(catalog, "excavator_shovel");
+    level.waves = {{300.0, false, {{"basic", 2}}}};
+    World world(catalog, level, 1, {.laneVariants = true});
+    const auto spawn = [&](const std::string& type, int row) {
+        check(world.spawnZombieAt(type, row, 5.5), "a fixture zombie must enter the lawn");
+        const auto id = world.zombies().back().id;
+        check(world.useBattleItem("ice_charge", id), "freeze the fixture at a known landing point");
+        return id;
+    };
+    const auto digger = spawn("lostcity_excavator", 2);
+    const auto bucket = spawn("buckethead", 3);
+    const auto diggerHp = world.zombieById(digger)->hp;
+    const auto bucketArmor = world.zombieById(bucket)->armorHp;
+
+    world.spawnShot(2, 5.0, 50.0, "PeaDefault");
+    world.advance(0.5);
+    check(world.zombieById(digger)->hp == diggerHp, "a frontal pea must be blocked by the shovel");
+
+    const auto* projectile = ProjectileTable::shared().find("CabbageDefault");
+    check(projectile && projectile->trajectory == Trajectory::arc && projectile->speedCols > 0.0,
+          "the fixture requires a lobbed cabbage");
+    const double launch = 5.5 - projectile->speedCols * tuning::kLobFlightSeconds;
+    world.spawnShot(2, launch, 50.0, "CabbageDefault");
+    world.spawnShot(3, launch, 50.0, "CabbageDefault");
+    world.advance(80 * World::stepSeconds);
+    check(world.zombieById(digger)->hp == diggerHp - 50.0, "a lob must reach the Excavator behind the shovel");
+    check(world.zombieById(bucket)->armorHp == bucketArmor - 50.0, "a lob still hits ordinary armor");
+}
+
+void testLightningReedChainsAcrossLanes(const Catalog& catalog) {
+    auto level = actionLawn(catalog, "lightning_reed_chain");
+    level.sun = 1000;
+    World world(catalog, level, 71, WorldOptions{.laneVariants = true});
+    check(world.plant("lightningreed", 2, 0).empty(), "Lightning Reed can be planted");
+    const auto spawn = [&](int row, double x) {
+        check(world.spawnZombieAt("basic", row, x), "a target can enter the test lawn");
+        return world.zombies().back().id;
+    };
+    const std::array targets{spawn(1, 4.0), spawn(1, 4.25), spawn(1, 4.5), spawn(1, 4.75),
+                             spawn(1, 5.0), spawn(4, 3.8), spawn(1, 7.0)};
+    const double fullHealth = world.zombieById(targets.front())->hp;
+    for (int frame = 0; frame < 180 && world.zombieById(targets.front())->hp == fullHealth; ++frame) {
+        world.step();
+    }
+    for (std::size_t index = 0; index < targets.size(); ++index) {
+        const double expected = fullHealth - (index < 4 ? 15.0 : 0.0);
+        check(world.zombieById(targets[index])->hp == expected,
+              "one volley hits one target in the adjacent row and jumps at most three times");
+    }
+}
+
+void testMagnifyingGrassWaitsForPlayer(const Catalog& catalog) {
+    auto level = actionLawn(catalog, "magnifying_grass_activation");
+    level.sun = catalog.plants.at("magnifyinggrass").cost + 50;
+    World world(catalog, level, 71, WorldOptions{.laneVariants = true});
+    check(world.plant("magnifyinggrass", 2, 0).empty(), "Magnifying Grass can be planted");
+    check(world.spawnZombie("basic", 2), "a zombie can enter the same lane");
+    const auto target = world.zombies().back().id;
+    const auto hp = world.zombieById(target)->hp;
+    world.advance(4.0);
+    const auto* survivor = world.zombieById(target);
+    check(survivor && survivor->alive && survivor->hp == hp,
+          "Magnifying Grass must wait for a player click");
+    const auto sunBefore = world.sun();
+    const auto spentBefore = world.sunSpent();
+    world.pause(true);
+    check(!world.activatePlant(2, 0).empty() && world.sun() == sunBefore, "paused clicks spend no sun");
+    world.pause(false);
+    const auto activation = parseScript(Json{{"inputs", Json::array({
+        Json{{"op", "activate"}, {"tick", world.tick()}, {"row", 2}, {"col", 0}},
+        Json{{"op", "activate"}, {"tick", world.tick()}, {"row", 2}, {"col", 0}},
+    })}});
+    const auto result = runScript(world, activation, (static_cast<double>(world.tick()) + 1) * World::stepSeconds);
+    check(result.rejected == 1 && world.sun() == sunBefore - 50 &&
+          world.sunSpent() == spentBefore + 50 && world.shots().size() == 1,
+          "the first click must buy a single shot and the second click must wait");
+    world.advance(2.0);
+    const auto* hit = world.zombieById(target);
+    check(hit == nullptr || !hit->alive || hit->hp < hp, "the paid shot hits using regular projectile collisions");
+    check(world.activatePlant(2, 0) == "not enough sun" && world.sun() == sunBefore - 50,
+          "a plant ready again cannot fire when the bank cannot pay");
 }
 
 void testSecondaryShotIsNotAutonomous(const Catalog& catalog) {
@@ -1106,6 +1310,8 @@ int main(int argc, char** argv) {
         testDeterminism(catalog);
         testGeometry(catalog);
         testDirector(catalog);
+        testTimedWavesWithoutSpawns();
+        testWaveAdvanceRetimesTrailingEvents();
         testOverlappingWaveProgress();
         testDeclaredProjectileCondition(catalog, "applemortar", "AppleMortarDefault", 0.75);
         testDeclaredProjectileCondition(catalog, "iceweed", "IceweedPlantfoodDefault", 2.0);
@@ -1125,6 +1331,12 @@ int main(int argc, char** argv) {
         testSnapshotContract(catalog);
         testArmorLayers(catalog);
         testPackActions(catalog);
+        testHeavyStrikeTargetsTheFrontPlant(catalog);
+        testWindPacketClearsOnlyItsAirLanes(catalog);
+        testStalliaReleasesOnlyWhenTriggered(catalog);
+        testExcavatorShovelBlocksOnlyFrontalShots(catalog);
+        testLightningReedChainsAcrossLanes(catalog);
+        testMagnifyingGrassWaitsForPlayer(catalog);
         testSecondaryShotIsNotAutonomous(catalog);
         testPlantProjectileBaseDamage(catalog);
         testZombieBiteContact(catalog);

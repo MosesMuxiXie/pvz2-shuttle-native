@@ -12,12 +12,23 @@
 #include <stdexcept>
 #include <system_error>
 
+#ifdef _WIN32
+#include <thread>
+#endif
+
 #include "engine/entity.hpp"
 #include "engine/plant_levels.hpp"
 #include "engine/world.hpp"
 
 namespace pvz {
 namespace {
+
+void ensureOpeningWorldKey(Progress& progress) {
+  // Egypt requires one key, but ordinary key drops start after Egypt 3.
+  // The opening win guarantees access for both new players and existing saves.
+  const auto* opening = progress.find("frontyard_1");
+  if (opening && opening->cleared) progress.keys = std::max(1, progress.keys);
+}
 
 [[noreturn]] void fail(const std::string& origin, const std::string& what) {
   throw std::runtime_error("progress " + origin + ": " + what);
@@ -60,6 +71,8 @@ std::string stringOr(const Json& json, const char* key) {
 }  // namespace
 
 StarKind starKindOf(const std::string& text) {
+  if (text == "mode_reserve") return StarKind::mode_reserve;
+  if (text == "mode_frost") return StarKind::mode_frost;
   if (text == "beat") {
     return StarKind::beat;
   }
@@ -89,6 +102,8 @@ bool starKindIsMeasured(StarKind kind) {
     case StarKind::beat:
     case StarKind::mowers:
     case StarKind::kill:
+    case StarKind::mode_reserve:
+    case StarKind::mode_frost:
       return true;
     case StarKind::sun_used:
     case StarKind::sun_produced:
@@ -108,6 +123,10 @@ const char* starKindName(StarKind kind) {
       return "mowers";
     case StarKind::kill:
       return "kill";
+    case StarKind::mode_reserve:
+      return "mode_reserve";
+    case StarKind::mode_frost:
+      return "mode_frost";
     case StarKind::sun_used:
       return "sun_used";
     case StarKind::sun_produced:
@@ -268,6 +287,12 @@ StarOutcome evaluateStars(const std::vector<StarGoal>& goals, const BattleOutcom
         break;
       case StarKind::kill:
         passed = outcome.zombiesKilled >= goal.count;
+        break;
+      case StarKind::mode_reserve:
+        passed = outcome.won && outcome.mode && outcome.mode->remaining >= goal.count;
+        break;
+      case StarKind::mode_frost:
+        passed = outcome.won && outcome.mode && outcome.mode->frostedCells >= goal.count;
         break;
       case StarKind::sun_used:
       case StarKind::sun_produced:
@@ -651,6 +676,7 @@ Progress parseProgress(const Json& json, const std::string& origin) {
       progress.levels.emplace(levelId, std::move(record));
     }
   }
+  ensureOpeningWorldKey(progress);
   return progress;
 }
 
@@ -958,6 +984,15 @@ void saveProgress(const std::filesystem::path& path, Progress progress, std::int
   }
   std::error_code error;
   std::filesystem::rename(staging, path, error);
+#ifdef _WIN32
+  // A reader or sync client may briefly hold the old save without delete sharing.
+  // Retry the atomic replacement while the old save is still intact.
+  for (int retry = 0; retry < 8 && (error == std::errc::permission_denied ||
+                                     error == std::errc::device_or_resource_busy); ++retry) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::filesystem::rename(staging, path, error);
+  }
+#endif
   if (error) {
     std::error_code ignored;
     std::filesystem::remove(staging, ignored);
@@ -1010,6 +1045,7 @@ void foldAttempt(Progress& progress, const std::string& levelId, const StarOutco
     if (record.bestTick == 0 || attempt.tick < record.bestTick) {
       record.bestTick = attempt.tick;
     }
+    if (levelId == "frontyard_1") ensureOpeningWorldKey(progress);
   }
 }
 

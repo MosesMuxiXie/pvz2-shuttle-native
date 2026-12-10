@@ -331,6 +331,12 @@ def _first_projectile(row: dict[str, object]) -> dict[str, object] | None:
     return None
 
 
+# Display names for plants explicitly placed in the Reimagined campaign.
+CAMPAIGN_PLANT_NAMES = {
+    "vamporcini": ("照夜菇", "Nightglow Cap"),
+}
+
+
 def _name_en(framework: object) -> str | None:
     text = str(framework or "")
     if not text:
@@ -448,11 +454,12 @@ def build(
             if tag not in deduped:
                 deduped.append(tag)
 
+        campaign_name = CAMPAIGN_PLANT_NAMES.get(pid)
         entry: dict[str, object] = {
             "id": pid,
             "source": "pack",
-            "name_zh": None,
-            "name_en": _name_en(row.get("framework")),
+            "name_zh": campaign_name[0] if campaign_name else None,
+            "name_en": campaign_name[1] if campaign_name else _name_en(row.get("framework")),
             "cost": int(cost),
             "cooldown": cooldown,
             "hp": hp_value,
@@ -470,8 +477,8 @@ def build(
             "plantfood": bool((row.get("plantFoodDuration") or 0) > 0),
             "fieldSources": {
                 "id": "pack",
-                "name_zh": "null",
-                "name_en": "derived-framework",
+                "name_zh": "reimagined-campaign" if campaign_name else "null",
+                "name_en": "reimagined-campaign" if campaign_name else "derived-framework",
                 "cost": cost_source,
                 "cooldown": cooldown_source,
                 "hp": "pack",

@@ -33,21 +33,8 @@ WIRED = {
     "worldmap.cpp": "world.nameZh",
 }
 
-# Every file the bare-key scan reads, wired or not.
-SCANNED = sorted(set(WIRED) | {"level_select_view.cpp"})
-
-# A draw call may still print a key only where the key *is* the honest answer: a panel that says
-# "the table has no row for this" has to show which row it looked for, a screen header shows the
-# world id the caller asked for, and the two almanac fact rows compare the resolved text against the
-# key to decide between "普通" and "只有分级键 …". Keyed by (file, identifier) -> why.
-ALLOWED_RAW_KEY_DRAWS = {
-    # One round-two pass (t118) removed the raw-key lines from almanac_view.cpp and
-    # garden_view.cpp: the almanac stats and the garden pot details now render resolved text
-    # only, so their entries here were stale and had to go (this test fails when one is left
-    # behind - that is the point).
-    ("worldmap_view.cpp", "world.id"): "a world with no table row and no content name shows its id",
-    ("level_select_view.cpp", "worldId"): "screen header names the world the caller asked for",
-}
+# Screen headers and route badges display labels that have already been resolved.
+SCANNED = sorted(set(WIRED) | {"level_select_view.cpp", "worldmap_view.cpp"})
 
 DRAW = re.compile(r"\btext\.draw(?:Centered)?\(")
 KEY_LIKE = re.compile(r"\b(descKey|titleKey|nameKey|valueKey|costKey|hpKey|worldId|world\.id)\b")
@@ -114,24 +101,8 @@ class LocWiringTest(unittest.TestCase):
         for name in SCANNED:
             for line_no, block in draw_lines(read(name)):
                 for token in KEY_LIKE.findall(block):
-                    if (name, token) in ALLOWED_RAW_KEY_DRAWS:
-                        continue
                     offenders.append(f"{name}:{line_no}: draws `{token}` unresolved")
         self.assertEqual([], offenders, "unresolved localisation keys reach the renderer")
-
-    def test_known_fallbacks_stay_documented(self) -> None:
-        # Every allow-list entry has to still be a real draw site: a stale entry would silently
-        # whitelist a future regression in that file.
-        for name, token, why in sorted(
-            (name, token, why) for (name, token), why in ALLOWED_RAW_KEY_DRAWS.items()
-        ):
-            with self.subTest(file=name, token=token):
-                self.assertTrue(why)
-                text = read(name)
-                self.assertTrue(
-                    any(token in block for _, block in draw_lines(text)),
-                    f"{name} no longer draws `{token}`; drop it from the allow-list",
-                )
 
     def test_badge_wired_flag_is_published(self) -> None:
         header = read("level_badges.hpp")
@@ -142,7 +113,10 @@ class LocWiringTest(unittest.TestCase):
             with self.subTest(kind=kind):
                 self.assertIn(f'"{kind}"', impl)
         view = read("level_select_view.cpp")
-        self.assertIn('item["wired"] = !kind.empty() && badgeWired(kind);', view)
+        self.assertIn('item["wired"] = !kind.empty() && stageBadgeWired(result.selectedLevel, kind);', view)
+        self.assertIn('stageBadgeWired(level, badgeKindOfLabel(label))', view)
+        self.assertIn('mechanic.value("engineImplemented", false) && mechanic.value("playable", false)', view)
+        self.assertIn('return badgeWired(kind);', view)
         self.assertIn("（未接入）", view)
 
 

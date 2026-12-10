@@ -20,6 +20,7 @@
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -28,6 +29,7 @@
 #include "bloom_circuit.hpp"
 #include "flow.hpp"
 #include "game_loop.hpp"
+#include "playtest.hpp"
 #include "progress.hpp"
 #include "engine/world.hpp"
 #include "offline_trials.hpp"
@@ -611,16 +613,75 @@ void testBloomCircuitBoard(const Catalog& catalog) {
   while (const auto move = riftBoard.hint()) {
     check(riftBoard.play(*move).has_value(), "the cold puzzle still accepts a regular hint");
   }
-  check(riftBoard.status() == BloomStatus::won && riftBoard.frostedCells() > 0,
-        "cold cascades affect the optional objective during a playable puzzle");
+  check(riftBoard.status() == BloomStatus::won && riftBoard.frostBonusEarned(),
+        "the cold puzzle offers a playable route to both energy and its optional frost goal");
+
+  BloomCircuit regularClear(standaloneLevelSeed(6, "mausoleum_1"), catalog.levels.at("mausoleum_1").index, frost);
+  check(!regularClear.finish(), "a puzzle cannot finish with an empty energy meter");
+  while (regularClear.status() == BloomStatus::playing && !regularClear.canFinish()) {
+    const auto move = regularClear.hint();
+    check(move && regularClear.play(*move), "the player can still make legal swaps toward energy");
+  }
+  check(regularClear.frostedCells() < frost && regularClear.finish() &&
+        regularClear.status() == BloomStatus::won && !regularClear.frostBonusEarned(),
+        "the player can claim a regular win before earning the optional frost bonus");
+
+  BloomCircuit steepBoard(12, catalog.levels.at("modern_13").index);
+  while (const auto move = steepBoard.hint()) {
+    check(steepBoard.play(*move).has_value(), "the high-target puzzle hint names a legal swap");
+  }
+  check(steepBoard.status() == BloomStatus::won, "a high-target puzzle allows enough swaps for its seed");
+
+  BloomCircuit resetBoard(15, catalog.levels.at("modern_13").index);
+  bool refreshed = false;
+  while (const auto move = resetBoard.hint()) {
+    const auto turn = resetBoard.play(*move);
+    check(turn.has_value(), "a hint remains a legal swap after each resolution");
+    if (turn->refreshed) {
+      const auto next = resetBoard.hint();
+      check(next && resetBoard.play(*next), "a dead board refreshes and permits the next legal swap");
+      refreshed = true;
+      break;
+    }
+  }
+  check(refreshed, "the fixed seed exercises a dead board");
+
+  const auto modern = standaloneLevelSeed(7, "modern_8");
+  const auto renai = standaloneLevelSeed(7, "renai_8");
+  check(BloomCircuit(modern, 8).board() != BloomCircuit(renai, 8).board(),
+        "two routed puzzles sharing an index have distinct boards");
+
+  const auto lunarSeed = standaloneLevelSeed(322, "lunarrainbowmarket_117");
+  BloomCircuit lunar(lunarSeed, catalog.levels.at("lunarrainbowmarket_117").index);
+  const BloomMove lunarSolution[]{{8, 9}, {14, 15}, {14, 15}, {16, 22}, {16, 17}, {10, 11}};
+  for (const auto move : lunarSolution) check(lunar.play(move).has_value(), "the Lunar puzzle accepts a legal winning sequence");
+  check(lunar.status() == BloomStatus::won, "the Lunar puzzle is winnable with a planned sequence");
+
+  const auto lossSeed = standaloneLevelSeed(0, "modern_8");
+  BloomCircuit lowEnergy(lossSeed, catalog.levels.at("modern_8").index);
+  const auto original = lowEnergy.board();
+  const BloomMove inefficientSwaps[]{
+      {3, 4}, {26, 27}, {2, 3}, {7, 8}, {13, 14}, {16, 22}, {3, 4},
+      {9, 15}, {3, 4}, {12, 18}, {6, 7}, {14, 20}, {8, 14}, {2, 8},
+  };
+  for (const auto move : inefficientSwaps)
+    check(lowEnergy.play(move).has_value(), "an inefficient legal swap still consumes a move");
+  check(lowEnergy.status() == BloomStatus::lost && !lowEnergy.hint(),
+        "using the full swap budget without meeting energy loses the puzzle");
+  const BloomCircuit retry(lossSeed, catalog.levels.at("modern_8").index);
+  check(retry.board() == original && retry.points() == 0 && retry.status() == BloomStatus::playing,
+        "retry gives the same seed a fresh board and an empty energy meter");
+
   int tagged = 0;
   for (const auto& [id, level] : catalog.levels) {
     if (!isBloomCircuitLevel(id)) continue;
     ++tagged;
-    BloomCircuit first(7, level.index);
-    BloomCircuit second(7, level.index);
+    const auto seed = standaloneLevelSeed(7, id);
+    BloomCircuit first(seed, level.index, bloomFrostGoal(id));
+    BloomCircuit second(seed, level.index, bloomFrostGoal(id));
     const auto opening = first.board();
-    check(!first.play({5, 6}) && first.board() == opening && first.movesLeft() == 12,
+    const auto openingMoves = first.movesLeft();
+    check(!first.play({5, 6}) && first.board() == opening && first.movesLeft() == openingMoves,
           "a swap may not wrap into the next row or spend a move");
     while (first.status() == BloomStatus::playing) {
       const auto move = first.hint();
@@ -629,13 +690,57 @@ void testBloomCircuitBoard(const Catalog& catalog) {
       const auto turn = first.play(*move);
       check(turn && second.play(*move) && turn->cleared >= 3 && first.movesLeft() == before - 1,
             "a legal match must clear tiles and spend one move");
-      check(first.board() == second.board() && first.points() == second.points(),
+      check(first.board() == second.board() && first.points() == second.points() &&
+            first.frostedCells() == second.frostedCells(),
             "a seeded match and refill must reproduce the whole board");
     }
     check(first.status() == BloomStatus::won, id + " can clear with its own Bloom Circuit parameters");
   }
   check(tagged == 11, "all 11 tagged campaign stages must route to the puzzle");
   check(!isBloomCircuitLevel("frontyard_1"), "an ordinary battle must keep its lane route");
+}
+
+bool clearMosaicFromReveals(ArcadeRound& game) {
+    std::map<int, int> memory;
+    while (game.status() == ArcadeStatus::playing) {
+        const auto board = game.snapshot();
+        const auto knownMate = [&](int slot, int glyph) {
+            for (const auto& [other, rememberedGlyph] : memory) {
+                if (other != slot && rememberedGlyph == glyph) return other;
+            }
+            return -1;
+        };
+        const auto hiddenChoice = [&] {
+            for (int i = 0; i < board.rows * board.columns; ++i) {
+                if (board.cells[i].face == ArcadeFace::hidden && !memory.contains(i)) return i;
+            }
+            return -1;
+        };
+        int first = -1;
+        int second = -1;
+        for (const auto& [slot, glyph] : memory) {
+            second = knownMate(slot, glyph);
+            if (second >= 0) {
+                first = slot;
+                break;
+            }
+        }
+        if (first < 0) first = hiddenChoice();
+        check(game.choose(first), "a player can reveal the next Mosaic tile");
+        memory[first] = game.snapshot().cells[first].glyph;
+        if (second < 0) second = knownMate(first, memory.at(first));
+        if (second < 0) second = hiddenChoice();
+        check(game.choose(second), "a player can try a known mate or discover another tile");
+        const auto reveal = game.snapshot();
+        if (reveal.cells[second].face == ArcadeFace::secured) {
+            memory.erase(first);
+            memory.erase(second);
+        } else {
+            memory[second] = reveal.cells[second].glyph;
+            while (game.status() == ArcadeStatus::playing && game.snapshot().busy) game.step();
+        }
+    }
+    return game.status() == ArcadeStatus::won;
 }
 
 void testCampaignPuzzleSettles(const fs::path& content, const fs::path& dir) {
@@ -693,11 +798,19 @@ void testStandaloneArcades(const Catalog& catalog, const fs::path& content, cons
             for (std::uint32_t seed = 0; seed < 16; ++seed)
                 check(autoPlayLevel(catalog, id, 45.0, seed).won, id + " can be cleared with seed " + std::to_string(seed));
         }
+        if (route->mode == ArcadeMode::mosaic) {
+            ArcadeRound board(route->mode, standaloneLevelSeed(7, id), level.index);
+            check(clearMosaicFromReveals(board), id + " can be completed from player-visible reveals");
+        }
     }
     check(counts == std::map<ArcadeMode, int>{{ArcadeMode::pulse, 1}, {ArcadeMode::mosaic, 2},
                                             {ArcadeMode::bank, 15}, {ArcadeMode::signal, 8}},
           "four distinct modes cover their exact catalog tags");
     check(actualOverlaps == expectedOverlaps, "all twelve independent arcade routes keep their exact secondary rules");
+
+    ArcadeRound largeMosaic(ArcadeMode::mosaic, 51, catalog.levels.at("egypt_16").index);
+    check(clearMosaicFromReveals(largeMosaic),
+          "a 16-tile Mosaic can be cleared using only revealed tiles and perfect memory");
 
     const auto railRoute = standaloneArcadeRoute("iceage_69");
     check(railRoute.has_value(), "the three-rule ice arcade has a route");
@@ -721,13 +834,24 @@ void testStandaloneArcades(const Catalog& catalog, const fs::path& content, cons
           "the tidal strip physically deflects a projectile");
 
     ArcadeRound guard(ArcadeMode::bank, 7, 10, {.protect = true});
-    const auto guardSlot = guard.snapshot().columns + 1;
+    const auto guardOpening = guard.snapshot();
+    const auto guardSlot = guardOpening.columns + 1;
+    int layers = 0;
+    for (const auto& cell : guardOpening.cells)
+        if (cell.face == ArcadeFace::pin || cell.face == ArcadeFace::armored) layers += cell.glyph;
+    check(layers == guardOpening.target, "the visible pin layers account for the whole protected-board target");
     for (int impact = 0; impact < 2; ++impact) {
         check(guard.choose(guardSlot), "launch down the guarded lane");
         for (int tick = 0; tick < 120; ++tick) guard.step();
         check(guard.snapshot().protection == 1 - impact, "a collision takes an actual point from the protected plant");
     }
     check(guard.status() == ArcadeStatus::lost, "losing the protected plant ends the arcade attempt");
+    ArcadeRound guardRetry(ArcadeMode::bank, 7, 10, {.protect = true});
+    const auto guardRestart = guardRetry.snapshot();
+    check(guardRetry.status() == ArcadeStatus::playing && guardRestart.score == 0 &&
+          guardRestart.protection == guardOpening.protection && guardRestart.remaining == guardOpening.remaining &&
+          guardRestart.target == guardOpening.target && guardRetry.tick() == 0,
+          "retry restores the same board's opening resources after a failed guard attempt");
 
     ArcadeRound blast(ArcadeMode::signal, 7, 54, {.deathExplosion = true});
     const auto initialShot = blast.assistedMove();
@@ -808,8 +932,68 @@ void testStandaloneArcades(const Catalog& catalog, const fs::path& content, cons
     const auto progress = loadProgress(save);
     check(cleared.attempts.size() == 1 && cleared.attempts.front().saved &&
               progress.find(options.level) && progress.find(options.level)->cleared &&
-              progress.find(options.level)->stars == 1,
-          "the real game loop records a completed arcade and its win star");
+              progress.find(options.level)->stars == 3 && cleared.attempts.front().outcome.mode.has_value(),
+          "the real game loop awards the completion and remaining-ball stars");
+}
+
+void testIndependentModeStars(const Catalog& catalog, const fs::path& content) {
+    const auto table = loadStarTable(content / "stars.json");
+    std::size_t routes = 0;
+    for (const auto& [id, level] : catalog.levels) {
+        if (!standaloneArcadeRoute(id) && !isBloomCircuitLevel(id)) continue;
+        ++routes;
+        const auto* goals = table.find(id);
+        check(goals && goals->size() == 3 && goals->front().typeText == "beat" &&
+                  (*goals)[1].typeText == "mode_reserve" &&
+                  (*goals)[2].typeText == (bloomFrostGoal(id) > 0 ? "mode_frost" : "mode_reserve"),
+              id + " must use stars that can be earned on its own board");
+        bool earnedAll = false;
+        for (unsigned seed = 1; seed <= 16 && !earnedAll; ++seed) {
+            auto result = autoPlayLevel(catalog, id, 90.0, seed);
+            earnedAll = evaluateStars(*goals, result).stars == 3;
+            result.won = false;
+            check(evaluateStars(*goals, result).stars == 0, id + " must finish successfully to earn mode stars");
+        }
+        check(earnedAll, id + " must have a replay that earns all of its stars");
+    }
+    check(routes == 37, "all 37 independent campaign boards must be checked");
+}
+
+std::vector<Json> playtestReplies(const Catalog& catalog, const std::string& level, const std::string& requests) {
+    std::istringstream input(requests);
+    std::ostringstream output;
+    runPlaytest(catalog, level, {}, input, output);
+    std::istringstream lines(output.str());
+    std::vector<Json> replies;
+    for (std::string line; std::getline(lines, line);) replies.push_back(Json::parse(line));
+    return replies;
+}
+
+void testPlaytestCommands(const Catalog& catalog) {
+    const auto lawn = playtestReplies(catalog, "frontyard_1", R"(
+{"op":"start"}
+{"op":"plant","type":"sunflower","row":2,"col":0}
+{"op":"step","ticks":121}
+{"op":"step","ticks":12}
+{"op":"observe"}
+{"op":"quit"}
+)");
+    check(lawn.size() == 7 && lawn.front().at("protocol") == 1, "one reply per command plus greeting");
+    check(!lawn[1].at("ok").get<bool>() && lawn[2].at("ok").get<bool>(), "bad lines leave the session usable");
+    const auto& plant = lawn[3].at("state");
+    check(lawn[3].at("ok").get<bool>() && plant.at("sunSpent") == 50 &&
+              plant.at("tick") == 0 && plant.at("plants").size() == 1, "plant must change the live board immediately");
+    check(!lawn[4].at("ok").get<bool>() && lawn[4].at("state") == plant, "oversized step must change nothing");
+    check(lawn[5].at("state").at("tick") == 12 && lawn[5].at("state") == lawn[6].at("state"),
+          "only step advances the clock");
+
+    const auto mosaic = playtestReplies(catalog, "egypt_16", R"({"op":"start"}
+{"op":"choose","slot":0}
+)");
+    const auto& covered = mosaic.front().at("state").at("cells").at(0);
+    check(covered.at("face") == "hidden" && !covered.contains("glyph"), "a covered tile cannot leak its face");
+    const auto& flipped = mosaic.back().at("state").at("cells").at(0);
+    check(flipped.at("face") == "revealed" && flipped.contains("glyph"), "a flipped tile reveals its face");
 }
 
 }  // namespace
@@ -831,6 +1015,7 @@ int main(int argc, char** argv) {
     testGardenBoostFirstPlant(catalog);
     testCombatMilestones(catalog);
     testOfflineTrials(catalog, content);
+    testIndependentModeStars(catalog, content);
     testBloomCircuitBoard(catalog);
     testStandaloneArcades(catalog, content, dir);
     testCampaignPuzzleSettles(content, dir);
@@ -843,6 +1028,7 @@ int main(int argc, char** argv) {
     testHeadlessWalkVisitsEveryScreen(catalog, content, dir);
     testNamedLevelSkipsTheMap(content, dir);
     testContentRootIsLocatable(content, dir);
+    testPlaytestCommands(catalog);
 
     std::cout << "game loop tests passed\n";
     return 0;
