@@ -6,6 +6,7 @@
 #include <wchar.h>
 
 #include "saves.h"
+#include "settings.h"
 
 #define APP_TITLE L"PvZ 2 SHUTTLE Original Native (Development)"
 #ifndef APP_MUTEX
@@ -22,6 +23,8 @@ static int show_error(const wchar_t *message, DWORD error)
 
 static int start_game(const wchar_t *directory)
 {
+    DWORD settings_error = shuttle_graphics_settings(FALSE);
+    if (settings_error) return show_error(L"Could not apply game graphics settings.", settings_error);
     /* The upstream ZIP and file shims receive ASCII paths. Windows resolves
        them against the Unicode working directory inherited by the child. */
     wchar_t host[32768];
@@ -72,7 +75,7 @@ static int start_game(const wchar_t *directory)
     return 0;
 }
 
-enum action { START_GAME, MANAGE_SAVES, IMPORT_SAVE, BACKUP_SAVE };
+enum action { START_GAME, SETTINGS, MANAGE_SAVES, IMPORT_SAVE, BACKUP_SAVE };
 
 static int save_command_error(const wchar_t *command, DWORD error)
 {
@@ -85,12 +88,14 @@ static int run_launcher(int argc, wchar_t **argv)
     enum action action = START_GAME;
     if (argc == 2 && !wcscmp(argv[1], L"--manage-saves"))
         action = MANAGE_SAVES;
+    else if (argc == 2 && !wcscmp(argv[1], L"--settings"))
+        action = SETTINGS;
     else if (argc == 3 && !wcscmp(argv[1], L"--import-save"))
         action = IMPORT_SAVE;
     else if (argc == 3 && !wcscmp(argv[1], L"--backup-save"))
         action = BACKUP_SAVE;
     else if (argc != 1) {
-        fputws(L"Usage: ShuttleNative.exe [--manage-saves | --import-save PATH | --backup-save PATH]\n",
+        fputws(L"Usage: ShuttleNative.exe [--settings | --manage-saves | --import-save PATH | --backup-save PATH]\n",
                stderr);
         return 1;
     }
@@ -113,6 +118,10 @@ static int run_launcher(int argc, wchar_t **argv)
     if (!SetCurrentDirectoryW(directory))
         return show_error(L"Could not open the installation directory.", GetLastError());
 
+    if (action == SETTINGS) {
+        DWORD error = shuttle_graphics_settings(TRUE);
+        return error ? show_error(L"Could not save game graphics settings.", error) : 0;
+    }
     if (action == MANAGE_SAVES && !manage_saves(directory)) return 0;
     if (action == IMPORT_SAVE) {
         DWORD error = import_save(save_path);

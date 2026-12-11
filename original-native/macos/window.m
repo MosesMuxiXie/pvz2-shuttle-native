@@ -5,6 +5,8 @@
 #import <QuartzCore/CAMetalLayer.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <stdlib.h>
+#include <string.h>
 #include <sys/file.h>
 #include <unistd.h>
 #include "../consent-host.h"
@@ -172,6 +174,14 @@ static void fail(NSString *message)
     NSMenuItem *app = [NSMenuItem new];
     app.submenu = [NSMenu new];
     [main addItem:app];
+    NSMenuItem *quality = [app.submenu addItemWithTitle:local(@"High resolution (next launch)", @"高画质（下次启动生效）")
+                                               action:@selector(toggleQuality:) keyEquivalent:@""];
+    quality.target = self;
+    NSNumber *saved = [NSUserDefaults.standardUserDefaults objectForKey:@"ShuttleHighResolution"];
+    const char *override = getenv("SHUTTLE_HIGH_RESOLUTION");
+    BOOL high = saved ? saved.boolValue : (!override || strcmp(override, "0") != 0);
+    quality.state = high ? NSControlStateValueOn : NSControlStateValueOff;
+    if (saved) setenv("SHUTTLE_HIGH_RESOLUTION", high ? "1" : "0", 1);
     NSMenuItem *saves = [app.submenu addItemWithTitle:local(@"Save Management…", @"存档管理…")
                                               action:@selector(openSaveManager:) keyEquivalent:@""];
     saves.target = self;
@@ -179,6 +189,12 @@ static void fail(NSString *message)
     [app.submenu addItemWithTitle:local(@"Quit PvZ 2 SHUTTLE", @"退出 PvZ 2 SHUTTLE")
                           action:@selector(terminate:) keyEquivalent:@"q"];
     NSApp.mainMenu = main;
+}
+- (void)toggleQuality:(NSMenuItem *)sender
+{
+    BOOL high = sender.state != NSControlStateValueOn;
+    [NSUserDefaults.standardUserDefaults setBool:high forKey:@"ShuttleHighResolution"];
+    sender.state = high ? NSControlStateValueOn : NSControlStateValueOff;
 }
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {

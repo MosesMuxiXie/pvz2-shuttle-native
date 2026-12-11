@@ -94,6 +94,8 @@ int main(int argc, char **argv)
     const char *opt = getenv("TL_X64_OPT");
     if (!opt || strcmp(opt, "0")) return 3;
     fprintf(stderr, "Game arguments and working directory verified.\n");
+    const char *quality = getenv("SHUTTLE_HIGH_RESOLUTION");
+    fprintf(stderr, "High resolution: %s\n", quality ? quality : "default");
     const wchar_t *profile = _wgetenv(L"WEBVIEW2_USER_DATA_FOLDER");
     wchar_t expected[32768];
     DWORD length = GetFullPathNameW(L"game-data\\cache\\consent-webview2", ARRAYSIZE(expected), expected, NULL);
@@ -111,9 +113,13 @@ int main(int argc, char **argv)
 ''', encoding="utf-8")
         (self.installed / "shuttle.apk").touch()
         clang = CLANG_BIN / "clang.exe"
+        resource = self.parent / "launcher-settings.o"
+        subprocess.run([CLANG_BIN / "windres.exe", "-I", INSTALLER, "-i", INSTALLER / "settings.rc",
+                        "-O", "coff", "-o", resource], check=True)
         for args in (
             ["-municode", "-mwindows", f'-DAPP_MUTEX=L"ShuttleLauncherTest-{self.parent.name}"',
-             str(launcher), str(INSTALLER / "saves.c"), str(INSTALLER.parent / "save-profile.c"),
+             str(launcher), str(INSTALLER / "settings.c"), str(resource),
+             str(INSTALLER / "saves.c"), str(INSTALLER.parent / "save-profile.c"),
              "-o", str(self.exe),
              "-lcomdlg32", "-lshell32", "-lgdi32"],
             [str(stub), "-o", str(self.installed / "shuttle-window.exe")],
@@ -134,6 +140,19 @@ int main(int argc, char **argv)
         self.assertIn("Install-specific WebView2 profile verified.", log)
 
     def test_restore_android_save_and_load_it_through_the_normal_host(self):
+        self.check_restore_android_save()
+
+    def test_saved_graphics_setting_reaches_host_on_import_and_restart(self):
+        config = self.installed / "game-data/config"
+        config.mkdir(parents=True)
+        settings = config / "launcher.ini"
+        settings.write_text("[Graphics]\nHighResolution=0\n", encoding="ascii")
+        self.check_restore_android_save(expected_quality=b"High resolution: 0")
+        settings.write_text("[Graphics]\nHighResolution=1\n", encoding="ascii")
+        self.launch()
+        self.assertIn(b"High resolution: 1", self.log.read_bytes())
+
+    def check_restore_android_save(self, expected_quality=None):
         old_save = self.player_save(b"desktop profile")
         imported = self.player_save(b"android profile")
         self.write_current_save(old_save)
@@ -141,6 +160,8 @@ int main(int argc, char **argv)
         backup.write_bytes(imported)
 
         self.launch("--import-save", backup.name)
+        if expected_quality:
+            self.assertIn(expected_quality, self.log.read_bytes())
 
         self.assertEqual(self.save.read_bytes(), imported)
         self.assertEqual(self.previous.read_bytes(), old_save)
@@ -150,6 +171,8 @@ int main(int argc, char **argv)
         self.launch()
 
         self.assertIn(b"android profile", self.log.read_bytes())
+        if expected_quality:
+            self.assertIn(expected_quality, self.log.read_bytes())
 
     def test_restore_on_first_launch_creates_the_save_directory(self):
         imported = self.player_save(b"first launch profile")

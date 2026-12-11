@@ -113,8 +113,13 @@ def stage_payload(args, stage):
         compiler = tools / "aarch64-w64-mingw32-clang.exe"
     else:
         compiler = tools / "clang.exe"
+    resource = stage.parent / "launcher-settings.o"
+    windres = tools / ("aarch64-w64-mingw32-windres.exe" if arm else "windres.exe")
+    subprocess.run([windres, "-I", INSTALLER, "-i", INSTALLER / "settings.rc", "-O", "coff",
+                    "-o", resource], check=True)
     subprocess.run([compiler, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
-                    "-municode", "-mwindows", INSTALLER / "launch.c", INSTALLER / "saves.c",
+                    "-municode", "-mwindows", INSTALLER / "launch.c", INSTALLER / "settings.c",
+                    resource, INSTALLER / "saves.c",
                     INSTALLER.parent / "save-profile.c",
                     "-o", launcher, "-lcomdlg32", "-lshell32", "-lgdi32"], check=True)
     angle_license = stage_angle(build / "installer-deps", stage, args.arch)

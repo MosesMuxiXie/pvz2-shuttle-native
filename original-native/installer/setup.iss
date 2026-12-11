@@ -47,6 +47,7 @@ Source: "{#StageDir}\{#ObbFolder}\{#ObbName}"; DestDir: "{app}\{#ObbFolder}"; Fl
 Source: "{#WebView2Setup}"; DestName: "{#WebView2SetupName}"; Flags: dontcopy nocompression
 
 [Icons]
+Name: "{group}\SHUTTLE Settings"; Filename: "{app}\ShuttleNative.exe"; Parameters: "--settings"; WorkingDir: "{app}"
 Name: "{group}\{#AppName}"; Filename: "{app}\ShuttleNative.exe"; WorkingDir: "{app}"
 Name: "{group}\SHUTTLE Save Management"; Filename: "{app}\ShuttleNative.exe"; Parameters: "--manage-saves"; WorkingDir: "{app}"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"

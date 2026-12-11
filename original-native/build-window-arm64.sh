@@ -65,6 +65,8 @@ for unit in adler32 compress crc32 deflate gzclose gzlib gzread gzwrite infback 
     objects+=("$obj/z-$unit.o" "$obj/guest-z-$unit.o")
 done
 "$cxx" -static -o "$out/shuttle-window.exe" "${objects[@]}" -lcrypt32 -lwinmm -lole32 -luuid -lwinhttp -lshell32 -lcomdlg32 -lpsapi -lws2_32 -lbcrypt -lsynchronization -lpthread
+"$tool/aarch64-w64-mingw32-windres" -I "$here/installer" -i "$here/installer/settings.rc" -O coff -o "$obj/settings-resource.o"
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror -municode -mwindows \
-    "$here/installer/launch.c" "$here/installer/saves.c" "$here/save-profile.c" -o "$out/ShuttleNative.exe" \
+    "$here/installer/launch.c" "$here/installer/settings.c" "$obj/settings-resource.o" \
+    "$here/installer/saves.c" "$here/save-profile.c" -o "$out/ShuttleNative.exe" \
     -lcomdlg32 -lshell32 -lgdi32
