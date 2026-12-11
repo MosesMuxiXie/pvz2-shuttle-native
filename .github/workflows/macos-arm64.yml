@@ -53,9 +53,9 @@ jobs:
               --clang "$(xcrun -f clang)" --lld "$(xcrun -f ld)"
           test "$(lipo -archs build/macos-x86_64/ShuttleNative)" = x86_64
           cmake --build build/macos-x86_64/link --target test_game_module
-          build/macos-x86_64/link/test_game_module "$RUNNER_TEMP/module-cache"
+          build/macos-x86_64/link/test_game_module "$RUNNER_TEMP/module-cache" cold
           test -s "$(find "$RUNNER_TEMP/module-cache" -name '*.intel-macos.objs' -print -quit)"
-          build/macos-x86_64/link/test_game_module "$RUNNER_TEMP/module-cache"
+          build/macos-x86_64/link/test_game_module "$RUNNER_TEMP/module-cache" warm
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
