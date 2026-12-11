@@ -15,6 +15,7 @@
 #if defined(__x86_64__)
 #include "husk-tl-x64.h"
 #endif
+#import "app-icon.h"
 #import "game-inputs.h"
 #import "save-manager.h"
 
@@ -268,6 +269,7 @@ static void fail(NSString *message)
     shuttle_game_inputs(NSBundle.mainBundle.resourceURL, data, ^(NSURL *apk, NSError *inputError) {
         if (inputError) { fail(inputError.localizedDescription); return; }
         if (!apk) { [NSApp terminate:nil]; return; }
+        shuttle_apply_app_icon(apk);
         [self startGameWithAPK:apk dataDirectory:data];
     });
 }
