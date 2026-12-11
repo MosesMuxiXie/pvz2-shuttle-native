@@ -10,6 +10,7 @@
 
 #include "saves.h"
 #include "../save-profile.h"
+#include "../windows-icon.h"
 
 #define SAVE_DIRECTORY L"game-data\\sdcard\\Android\\data\\com.ea.game.pvz2_shu\\files\\No_Backup"
 #define ACTIVE_SAVE SAVE_DIRECTORY L"\\pp.dat"
@@ -244,6 +245,7 @@ static void select_save(HWND owner, BOOL restoring)
 
 static LRESULT CALLBACK save_window(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
+    if (message == WM_DESTROY) shuttle_clear_window_icon(window);
     if (message == WM_COMMAND) {
         switch (LOWORD(wparam)) {
         case BACKUP_BUTTON: select_save(window, FALSE); return 0;
@@ -275,6 +277,7 @@ BOOL manage_saves(const wchar_t *directory)
         save_dialog_error(NULL, FALSE, GetLastError());
         return FALSE;
     }
+    shuttle_set_window_icon(window);
     struct save_manager manager = {.directory = directory};
     SetWindowLongPtrW(window, GWLP_USERDATA, (LONG_PTR)&manager);
     HWND directions = CreateWindowW(L"STATIC", localized(

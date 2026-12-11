@@ -1,6 +1,6 @@
 # PvZ 2 SHUTTLE 原版桌面移植 · 构建与实测记录
 
-**[下载 26.11.1 安装包](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1)** · Windows x64 / ARM64 · Apple Silicon / Intel Mac
+**[下载 26.11.1 安装包](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r2)** · Windows x64 / ARM64 · Apple Silicon / Intel Mac
 
 [English player guide](README.en.md) · [简体中文玩家指南](README.zh-CN.md) · [日本語プレイヤーガイド](README.ja.md)
 

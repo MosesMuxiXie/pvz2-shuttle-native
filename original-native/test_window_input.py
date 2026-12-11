@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -5,8 +6,9 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parent
-UPSTREAM = ROOT / "build" / "Reflourished-Darwin-9e78183476ededd1f14e5ae83b96f906c4d1052f" / "runtime"
-CLANG = ROOT / "build" / "msys" / "clang64" / "bin" / "clang.exe"
+BUILD = Path(os.environ.get("SHUTTLE_BUILD_DIR", ROOT / "build")).resolve()
+UPSTREAM = BUILD / "Reflourished-Darwin-9e78183476ededd1f14e5ae83b96f906c4d1052f" / "runtime"
+CLANG = BUILD / "msys" / "clang64" / "bin" / "clang.exe"
 
 HARNESS = r'''
 #include <windows.h>
@@ -40,6 +42,7 @@ static int foreground_count;
 
 void tl_win_install_crash_handler(void) { }
 void tl_audio_install(void) { }
+int shuttle_write_app_icon(void) { return 1; }
 void tl_jni_set_trace(int trace) { (void)trace; }
 bool tl_xmem_open(size_t size, char *error, size_t capacity)
 {

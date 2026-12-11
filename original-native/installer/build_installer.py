@@ -147,6 +147,8 @@ def stage_payload(args, stage):
         (upstream / "LICENSE", "Reflourished-Darwin-GPL.txt"),
         (build / "zlib" / "zlib-1.3.1" / "LICENSE", "zlib-1.3.1.txt"),
         (upstream / "runtime" / "win" / "licenses" / "zstd.txt", "zstd-decoder.txt"),
+        (build / "libwebp-1.6.0" / "COPYING", "libwebp-license.txt"),
+        (build / "libwebp-1.6.0" / "PATENTS", "libwebp-patents.txt"),
         (INSTALLER / "texture2ddecoder-notices.txt", "texture2ddecoder-notices.txt"),
         (CONSENT_BUILD / "deps" / "webview2-sdk" / "LICENSE.txt", "WebView2-SDK-LICENSE.txt"),
         (CONSENT_BUILD / "deps" / "webview2-sdk" / "NOTICE.txt", "WebView2-SDK-NOTICE.txt"),

@@ -5,7 +5,9 @@
 #include <windowsx.h>
 #include <objbase.h>
 #include <stdio.h>
+#include <string.h>
 #include "consent-host.h"
+#include "windows-icon.h"
 #include "husk-tl-pvz2.h"
 #include "husk-tl-jni.h"
 #include "husk-tl-xmem.h"
@@ -264,6 +266,7 @@ static LRESULT CALLBACK handle(HWND hwnd, UINT msg, WPARAM w, LPARAM l)
         return 0;
     case WM_DESTROY:
         shuttle_consent_detach();
+        shuttle_clear_window_icon(hwnd);
         PostQuitMessage(0);
         return 0;
     }
@@ -272,6 +275,7 @@ static LRESULT CALLBACK handle(HWND hwnd, UINT msg, WPARAM w, LPARAM l)
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "--write-app-icon")) return shuttle_write_app_icon();
     if (argc != 5) {
         fprintf(stderr, "usage: shuttle-window <APK> <data dir> <EGL dll> <GLESv2 dll>\n");
         return 2;
@@ -302,6 +306,7 @@ int main(int argc, char **argv)
                            CW_USEDEFAULT, CW_USEDEFAULT, rect.right - rect.left,
                            rect.bottom - rect.top, NULL, NULL, instance, NULL);
     if (!window) return 1;
+    shuttle_set_window_icon(window);
     config = (tl_ga_config){.apk_path = argv[1], .data_dir = argv[2],
         .package_name = "com.ea.game.pvz2_shu", .width = 1280, .height = 720,
         .metal_layer = window, .angle_egl = argv[3], .angle_gles = argv[4]};

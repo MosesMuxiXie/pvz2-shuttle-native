@@ -1,13 +1,16 @@
+import base64
 import os
 from pathlib import Path
+import struct
 import subprocess
 import tempfile
 import unittest
+from zipfile import ZIP_DEFLATED, ZipFile
 
 
 INSTALLER = Path(__file__).resolve().parent
-BUILD = INSTALLER.parent / "build"
-CLANG_BIN = BUILD / "msys" / "clang64" / "bin"
+BUILD = Path(os.environ.get("SHUTTLE_BUILD_DIR", INSTALLER.parent / "build")).resolve()
+CLANG_BIN = Path(os.environ.get("SHUTTLE_CLANG64", BUILD / "msys" / "clang64")) / "bin"
 HOST = BUILD / "bin" / "shuttle-window.exe"
 
 
@@ -47,6 +50,66 @@ class RuntimeDependencyTests(unittest.TestCase):
             "libllvm-23.dll", "libwinpthread-1.dll", "libc++.dll", "libffi-8.dll",
             "libiconv-2.dll", "libxml2-16.dll", "libzstd.dll", "zlib1.dll",
         })
+
+
+@unittest.skipUnless(HOST.is_file(), "build the native window host first")
+class AppIconTests(unittest.TestCase):
+    # A generated 192x192 lossless WebP with red, half-transparent green,
+    # transparent, and blue quadrants.
+    IMAGE = base64.b64decode(
+        "UklGRkIAAABXRUJQVlA4TDUAAAAvv8AvEB8w/wKCIv9HExAU+T+agKDouuUCeGcC0YCFJz3pSXVVEtH/CQhe/P4blHDj99+gAAA="
+    )
+    MEMBER = "res/mipmap-xxxhdpi/pvz2_icon.webp"
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(dir=BUILD)
+        self.addCleanup(temp.cleanup)
+        self.install = Path(temp.name) / "图标 测试"
+        self.install.mkdir()
+        self.ico = self.install / "shuttle.ico"
+        self.env = dict(os.environ, PATH=str(CLANG_BIN) + os.pathsep + os.environ.get("PATH", ""))
+
+    def generate(self, member, payload):
+        with ZipFile(self.install / "shuttle.apk", "w", compression=ZIP_DEFLATED) as apk:
+            apk.writestr(member, payload)
+        return subprocess.run([HOST, "--write-app-icon"], cwd=self.install, env=self.env,
+                              capture_output=True, timeout=15)
+
+    def test_generates_icon_from_the_android_launcher_image(self):
+        run = self.generate(self.MEMBER, self.IMAGE)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        icon = self.ico.read_bytes()
+        reserved, image_type, count = struct.unpack_from("<HHH", icon)
+        self.assertEqual((reserved, image_type), (0, 1))
+        images = {}
+        for index in range(count):
+            width, height, _, _, planes, bits, length, offset = struct.unpack_from(
+                "<BBBBHHII", icon, 6 + 16 * index)
+            self.assertEqual((width, planes, bits), (height, 1, 32))
+            images[width] = icon[offset:offset + length]
+        self.assertTrue({16, 32, 48, 192}.issubset(images))
+        original = images[192]
+        self.assertEqual(struct.unpack_from("<III", original), (40, 192, 384))
+
+        def pixel(x, y):
+            offset = 40 + ((191 - y) * 192 + x) * 4
+            return original[offset:offset + 4]
+
+        self.assertEqual(pixel(20, 20), bytes((0, 0, 255, 255)))
+        self.assertEqual(pixel(160, 20), bytes((0, 255, 0, 128)))
+        self.assertEqual(pixel(20, 160), bytes((0, 0, 0, 0)))
+        self.assertEqual(pixel(160, 160), bytes((255, 0, 0, 255)))
+
+    def test_invalid_or_missing_image_leaves_previous_icon_usable(self):
+        run = self.generate(self.MEMBER, self.IMAGE)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        previous = self.ico.read_bytes()
+        for member, payload in (("res/another_icon.webp", self.IMAGE), (self.MEMBER, b"invalid WebP")):
+            with self.subTest(member=member):
+                self.assertEqual(self.generate(member, payload).returncode, 1)
+                self.assertEqual(self.ico.read_bytes(), previous)
+                self.assertCountEqual([path.name for path in self.install.iterdir()],
+                                      ["shuttle.apk", "shuttle.ico"])
 
 
 @unittest.skipUnless((CLANG_BIN / "clang.exe").is_file(), "MSYS2 CLANG64 is required")

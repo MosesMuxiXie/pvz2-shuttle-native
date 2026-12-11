@@ -16,9 +16,14 @@ done
 cp "$here/consent-host.c" "$r/win/x64/consent-host.c"
 cp "$here/consent-host.h" "$r/win/x64/consent-host.h"
 cp "$here/window.c" "$r/win/x64/shuttle-window.c"
+cp "$here/windows-icon.h" "$r/win/x64/windows-icon.h"
+bash "$here/build-webp.sh" "$(pwd)" x64 clang
+clang -std=gnu11 -O2 -Wall -Wextra -Werror -include "$r/win/compat/win-compat.h" \
+    -I"$r/src/translation-layer" -I"$(pwd)/libwebp-1.6.0/src" \
+    -c "$here/windows-icon.c" -o "$(pwd)/bin/windows-icon.o"
 # Retain the upstream compiler/link flags and link only the game driver and platform services.
 sed -e 's|\$X/x64-starttest.c|$X/shuttle-window.c $X/consent-host.c $N/husk-tl-pvz2.c $N/husk-tl-pvz2-picker.c $N/husk-tl-opensles.c $H/husk-tl-audio-win.c $H/husk-tl-cdn-win.c $H/husk-tl-pvz2-level-win.c $T/husk-tl-sound.c $H/../tools/vendor/zstd/zstddeclib.c|' \
     -e 's|rfl-x64-starttest.exe|shuttle-window.exe|' "$r/win/x64/build-x64.sh" > build-window-local.sh
 bash "$here/build-textures.sh"
-LDX="$(pwd)/bin/astc-decode.o $(pwd)/bin/shuttle-astc.o -lcrypt32 -lwinmm -lole32 -luuid -lwinhttp -lshell32 -lcomdlg32" \
+LDX="$(pwd)/bin/astc-decode.o $(pwd)/bin/shuttle-astc.o $(pwd)/bin/windows-icon.o $(pwd)/webp-x64/libwebpdecoder.a -lcrypt32 -lwinmm -lole32 -luuid -lwinhttp -lshell32 -lcomdlg32" \
     bash build-window-local.sh "$r" "$s" "$(pwd)/zlib" "$(pwd)/bin" starttest

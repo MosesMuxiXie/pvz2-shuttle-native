@@ -25,6 +25,10 @@ revision is 97d96dab705cf5b856885d42d736e2cd1881a63e.
 https://github.com/mmozeiko/build-angle/releases/tag/2026-11-08
 https://github.com/google/angle/tree/97d96dab705cf5b856885d42d736e2cd1881a63e
 
+The host uses the statically linked libwebp decoder under its BSD-style
+license to read the launcher image from the player's APK. The libwebp
+license and patent grant are included in this directory.
+
 The consent form DLL uses Microsoft's statically linked WebView2Loader.
 The WebView2 SDK license and notices are included in this directory. Setup
 includes Microsoft's Evergreen Standalone Installer for the WebView2 Runtime.

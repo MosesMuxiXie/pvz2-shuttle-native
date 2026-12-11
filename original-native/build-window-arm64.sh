@@ -34,6 +34,7 @@ if [[ ! -x "$cc" && ! -x "$cc.exe" && -z "${LLVM_MINGW:-}" ]]; then
     unzip -qo "$out/$package.zip" -d "$out"
 fi
 bash "$root/runtime/win/fetch-zlib.sh" "$build/zlib"
+bash "$here/build-webp.sh" "$build" arm64 "$cc.exe"
 python "$here/apply-window-overlays.py" "$root"
 cp "$here"/shuttle-{platform,form,locale}.inc "$here/consent-host.h" "$N/"
 decoder="$build/texture2ddecoder-1.0.6/src/Texture2DDecoder"
@@ -54,6 +55,10 @@ for source in "${sources[@]}"; do
     "$cc" "${flags[@]}" -c "$source" -o "$object"
     objects+=("$object")
 done
+"$cc" -std=gnu11 -O2 -Wall -Wextra -Werror -include win/compat/win-compat.h \
+    -I"$T" -I"$build/libwebp-1.6.0/src" \
+    -c "$here/windows-icon.c" -o "$obj/windows-icon.o"
+objects+=("$obj/windows-icon.o")
 for source in "$decoder/astc.cpp" "$here/shuttle-astc.cpp"; do
     object="$obj/$(basename "$source").o"
     "$cxx" -O2 -std=c++17 "-I$decoder" -c "$source" -o "$object"
@@ -64,7 +69,7 @@ for unit in adler32 compress crc32 deflate gzclose gzlib gzread gzwrite infback 
     "$cc" -O2 -DZ_PREFIX -Dz_errmsg=tl_guestz_errmsg -c "$build/zlib/zlib-guest/$unit.c" -o "$obj/guest-z-$unit.o"
     objects+=("$obj/z-$unit.o" "$obj/guest-z-$unit.o")
 done
-"$cxx" -static -o "$out/shuttle-window.exe" "${objects[@]}" -lcrypt32 -lwinmm -lole32 -luuid -lwinhttp -lshell32 -lcomdlg32 -lpsapi -lws2_32 -lbcrypt -lsynchronization -lpthread
+"$cxx" -static -o "$out/shuttle-window.exe" "${objects[@]}" "$build/webp-arm64/libwebpdecoder.a" -lcrypt32 -lwinmm -lole32 -luuid -lwinhttp -lshell32 -lcomdlg32 -lpsapi -lws2_32 -lbcrypt -lsynchronization -lpthread
 "$tool/aarch64-w64-mingw32-windres" -I "$here/installer" -i "$here/installer/settings.rc" -O coff -o "$obj/settings-resource.o"
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror -municode -mwindows \
     "$here/installer/launch.c" "$here/installer/settings.c" "$obj/settings-resource.o" \

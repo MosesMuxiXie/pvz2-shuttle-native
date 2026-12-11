@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #define WIN32_LEAN_AND_MEAN
 #include "settings.h"
+#include "../windows-icon.h"
 #include <wchar.h>
 
 struct graphics_settings {
@@ -13,6 +14,7 @@ static INT_PTR CALLBACK graphics_dialog(HWND window, UINT msg, WPARAM wp, LPARAM
     if (msg == WM_INITDIALOG) {
         struct graphics_settings *settings = (struct graphics_settings *)lp;
         SetWindowLongPtrW(window, DWLP_USER, lp);
+        shuttle_set_window_icon(window);
         if (PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE) {
             SetWindowTextW(window, L"SHUTTLE 设置");
             SetDlgItemTextW(window, SHUTTLE_HIGH_QUALITY, L"高画质（下次启动）");
@@ -32,6 +34,7 @@ static INT_PTR CALLBACK graphics_dialog(HWND window, UINT msg, WPARAM wp, LPARAM
         EndDialog(window, IDCANCEL);
         return TRUE;
     }
+    if (msg == WM_DESTROY) shuttle_clear_window_icon(window);
     return FALSE;
 }
 

@@ -21,6 +21,7 @@
 #endif
 #define WebView2SetupName ExtractFileName(WebView2Setup)
 #define ObbFolder "game-data\sdcard\Android\obb\com.ea.game.pvz2_shu"
+#define IconFile "shuttle.ico"
 
 [Setup]
 AppId={{40EF8BB9-694E-4481-B9D3-2C0F983AEDE8}
@@ -31,7 +32,7 @@ InfoBeforeFile={#StageDir}\README.txt
 DefaultDirName={localappdata}\Programs\PvZ2SHUTTLE-OriginalNative
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
-UninstallDisplayIcon={app}\ShuttleNative.exe
+UninstallDisplayIcon={code:InstalledIcon}
 OutputBaseFilename={#OutputName}
 PrivilegesRequired=lowest
 ArchitecturesAllowed={#InnoArch}
@@ -48,35 +49,93 @@ AppMutex=Local\ShuttleOriginalNative26-40EF8BB9-694E-4481-B9D3-2C0F983AEDE8
 Source: "{code:OriginalFile|0}"; DestDir: "{app}"; DestName: "shuttle.apk"; ExternalSize: {#ApkSize}; Hash: "{#ApkDigest}"; Check: CopyOriginalFile(0); Flags: external ignoreversion
 Source: "{code:OriginalFile|1}"; DestDir: "{app}\{#ObbFolder}"; DestName: "{#ObbName}"; ExternalSize: {#ObbSize}; Hash: "{#ObbDigest}"; Check: CopyOriginalFile(1); Flags: external ignoreversion
 #endif
-Source: "{#StageDir}\*"; DestDir: "{app}"; Excludes: "*.obb"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#StageDir}\*"; DestDir: "{app}"; Excludes: "*.obb,shuttle-window.exe"; Flags: ignoreversion recursesubdirs createallsubdirs
 #if HostOnly == "0"
 Source: "{#StageDir}\{#ObbFolder}\{#ObbName}"; DestDir: "{app}\{#ObbFolder}"; Flags: ignoreversion nocompression
 #endif
+Source: "{#StageDir}\shuttle-window.exe"; DestDir: "{app}"; Flags: ignoreversion; AfterInstall: GenerateAppIcon
 Source: "{#WebView2Setup}"; DestName: "{#WebView2SetupName}"; Flags: dontcopy nocompression
 
 [Icons]
-Name: "{group}\SHUTTLE Settings"; Filename: "{app}\ShuttleNative.exe"; Parameters: "--settings"; WorkingDir: "{app}"
-Name: "{group}\{#AppName}"; Filename: "{app}\ShuttleNative.exe"; WorkingDir: "{app}"
-Name: "{group}\SHUTTLE Save Management"; Filename: "{app}\ShuttleNative.exe"; Parameters: "--manage-saves"; WorkingDir: "{app}"
-Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
+Name: "{group}\SHUTTLE Settings"; Filename: "{app}\ShuttleNative.exe"; Parameters: "--settings"; WorkingDir: "{app}"; IconFilename: "{code:InstalledIcon}"
+Name: "{group}\{#AppName}"; Filename: "{app}\ShuttleNative.exe"; WorkingDir: "{app}"; IconFilename: "{code:InstalledIcon}"
+Name: "{group}\SHUTTLE Save Management"; Filename: "{app}\ShuttleNative.exe"; Parameters: "--manage-saves"; WorkingDir: "{app}"; IconFilename: "{code:InstalledIcon}"
+Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"; IconFilename: "{code:InstalledIcon}"
 
 [Run]
 Filename: "{app}\ShuttleNative.exe"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent unchecked
 
 [UninstallDelete]
 Type: files; Name: "{app}\shuttle-startup.log"
+Type: files; Name: "{app}\{#IconFile}"
 Type: filesandordirs; Name: "{app}\game-data\translated"
 Type: filesandordirs; Name: "{app}\game-data\cache"
 Type: filesandordirs; Name: "{app}\game-data\sdcard\Android\data\com.ea.game.pvz2_shu\cache"
 
 [Code]
+const
+  ImageIcon = 1;
+  LoadFromFile = $0010;
+  SetIcon = $0080;
+  SmallIcon = 0;
+  LargeIcon = 1;
+  SmallWidth = 49;
+  SmallHeight = 50;
+  LargeWidth = 11;
+  LargeHeight = 12;
+
 #if HostOnly == "1"
 var
   OriginalPage: TInputFileWizardPage;
   InputPath: array[0..1] of String;
   CopyInput: array[0..1] of Boolean;
   MigratedGroup: Boolean;
+#endif
 
+function InstalledIcon(Param: String): String;
+begin
+  Result := ExpandConstant('{app}\{#IconFile}');
+  if not FileExists(Result) then Result := ExpandConstant('{app}\ShuttleNative.exe');
+end;
+
+function LoadImage(Instance: THandle; Filename: String; ImageType: Cardinal;
+  Width, Height: Integer; Flags: Cardinal): THandle;
+  external 'LoadImageW@user32.dll stdcall';
+
+function GetSystemMetrics(Index: Integer): Integer;
+  external 'GetSystemMetrics@user32.dll stdcall';
+
+procedure SetWizardIcon(const Filename: String; IconKind, WidthMetric, HeightMetric: Integer);
+var
+  Icon: THandle;
+begin
+  Icon := LoadImage(0, Filename, ImageIcon, GetSystemMetrics(WidthMetric),
+    GetSystemMetrics(HeightMetric), LoadFromFile);
+  { The icon handles live for the lifetime of the Setup process. }
+  if Icon <> 0 then SendMessage(WizardForm.Handle, SetIcon, IconKind, LongInt(Icon));
+end;
+
+procedure GenerateAppIcon;
+var
+  Status: Integer;
+  Filename: String;
+begin
+  if not Exec(ExpandConstant('{app}\shuttle-window.exe'), '--write-app-icon',
+    ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Status) then
+    Log('Could not start the icon generator. Windows error ' + IntToStr(Status) + '.')
+  else if Status <> 0 then
+    Log('The game icon could not be generated. Exit code ' + IntToStr(Status) + '.')
+  else
+    Log('Generated the game icon from shuttle.apk.');
+
+  Filename := ExpandConstant('{app}\{#IconFile}');
+  if WizardSilent or not FileExists(Filename) then Exit;
+  SetWizardIcon(Filename, LargeIcon, LargeWidth, LargeHeight);
+  SetWizardIcon(Filename, SmallIcon, SmallWidth, SmallHeight);
+  InitializeBitmapImageFromIcon(WizardForm.WizardSmallBitmapImage, Filename, clNone, [48, 64, 96, 128, 192]);
+end;
+
+#if HostOnly == "1"
 function InstalledFile(Index: Integer): String;
 begin
   case Index of
