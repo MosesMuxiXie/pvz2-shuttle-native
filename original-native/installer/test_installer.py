@@ -1,6 +1,7 @@
 import base64
 import os
 from pathlib import Path
+import shutil
 import struct
 import subprocess
 import tempfile
@@ -35,7 +36,7 @@ class RuntimeDependencyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=BUILD) as temp:
             runtime = Path(temp)
             for dll in ("libLLVM-23.dll", "libwinpthread-1.dll"):
-                os.link(CLANG_BIN / dll, runtime / dll)
+                shutil.copyfile(CLANG_BIN / dll, runtime / dll)
             with self.assertRaisesRegex(ValueError, r"libLLVM-23\.dll.*libffi-8\.dll"):
                 runtime_dependencies(CLANG_BIN / "llvm-readobj.exe", [HOST], runtime)
 

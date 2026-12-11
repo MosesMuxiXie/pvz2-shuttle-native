@@ -96,8 +96,12 @@ static int make_test_window(void)
     WNDCLASSW cls = { .hInstance = instance, .lpszClassName = L"ShuttleInputTest",
                       .lpfnWndProc = handle };
     if (!RegisterClassW(&cls) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return 1;
-    window = CreateWindowW(cls.lpszClassName, L"input test", game_window_style(),
-                           0, 0, 100, 100, NULL, NULL, instance, NULL);
+    DWORD style = game_window_style();
+    RECT rect = {0, 0, 1280, 720};
+    if (!AdjustWindowRect(&rect, style, FALSE)) return 2;
+    window = CreateWindowW(cls.lpszClassName, L"input test", style,
+                           0, 0, rect.right - rect.left, rect.bottom - rect.top,
+                           NULL, NULL, instance, NULL);
     if (!window) return 2;
     ready = 1;
     return 0;
@@ -441,6 +445,9 @@ class WindowInputTests(unittest.TestCase):
 
     def test_space_taps_at_pointer_and_ignores_outside_window(self):
         self.run_harness("space")
+
+    def test_maximize_and_stretched_coordinates(self):
+        self.run_harness("maximize")
 
     def test_capture_loss_cancels_touch_and_focus_updates_lifecycle(self):
         self.run_harness("touch")
