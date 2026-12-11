@@ -2,7 +2,6 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-import os
 import platform
 import re
 import shutil
@@ -31,6 +30,10 @@ def main():
     decoder = build / "texture2ddecoder-1.0.6/src/Texture2DDecoder"
     out = build / f"macos-{args.arch}/objects"
     out.mkdir(parents=True, exist_ok=True)
+    if args.arch == "x86_64":
+        scarlet = build / "ScarletNX-f5c2fa84d52f75744739c3ad8edef79217f5a42c"
+        if sys.platform == "darwin" and platform.machine() == "x86_64":
+            subprocess.run(["bash", ROOT / "macos/tests/test_intel_translation.sh", scarlet], check=True)
     subprocess.run([sys.executable, ROOT / "apply-window-overlays.py", source], check=True)
     for name in ("shuttle-locale.inc", "shuttle-platform.inc", "shuttle-form.inc", "consent-host.h"):
         shutil.copyfile(ROOT / name, driver / name)
@@ -46,7 +49,6 @@ def main():
     flags = ["-target", f"{args.arch}-apple-macos14.0", "-isysroot", str(sdk), "-O1", "-fblocks",
              "-I", str(driver), "-I", str(base), "-I", str(decoder), "-I", str(runtime / "tools")]
     if args.arch == "x86_64":
-        scarlet = build / "ScarletNX-f5c2fa84d52f75744739c3ad8edef79217f5a42c"
         x64 = runtime / "win/x64"
         sources.extend([x64 / "husk-tl-x64.c", ROOT / "macos/intel-calls.c", ROOT / "macos/intel-calls.S"])
         flags.extend(["-I", str(scarlet / "src"), "-I", str(x64), "-I", str(ROOT / "macos")])
@@ -97,12 +99,6 @@ def main():
                         out / "save-profile.c.o", "-framework", "AppKit", "-framework", "Foundation",
                         "-framework", "UniformTypeIdentifiers", "-o", test], check=True)
         subprocess.run([test], check=True)
-        if os.environ.get("GITHUB_ACTIONS") == "true":
-            rosetta = subprocess.run(["/usr/bin/arch", "-x86_64", "/usr/bin/true"], capture_output=True)
-            if rosetta.returncode:
-                subprocess.run(["sudo", "/usr/sbin/softwareupdate", "--install-rosetta", "--agree-to-license"],
-                               check=True)
-            subprocess.run(["bash", ROOT / "macos/tests/test_intel_translation.sh"], check=True)
     print(target)
 
 
