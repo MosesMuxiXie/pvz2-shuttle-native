@@ -49,14 +49,13 @@ static DWORD read_save(const wchar_t *path, struct save_file *save)
 
 /* Prepare the complete replacement in the destination directory so the final
    rename stays on one volume. A failed write leaves the destination intact. */
-static DWORD write_save(const wchar_t *path, const struct save_file *save)
+static DWORD stage_save(const wchar_t *path, const struct save_file *save, wchar_t *temporary)
 {
-    wchar_t temporary[MAX_SAVE_PATH];
     HANDLE file = INVALID_HANDLE_VALUE;
     for (unsigned attempt = 0; attempt < 16; ++attempt) {
-        int length = swprintf(temporary, ARRAYSIZE(temporary), L"%ls.shuttle-%lu-%u.tmp", path,
+        int length = swprintf(temporary, MAX_SAVE_PATH, L"%ls.shuttle-%lu-%u.tmp", path,
                               (unsigned long)GetCurrentProcessId(), attempt);
-        if (length < 0 || (size_t)length >= ARRAYSIZE(temporary)) return ERROR_FILENAME_EXCED_RANGE;
+        if (length < 0 || length >= MAX_SAVE_PATH) return ERROR_FILENAME_EXCED_RANGE;
         file = CreateFileW(temporary, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
         if (file != INVALID_HANDLE_VALUE) break;
         DWORD error = GetLastError();
@@ -71,8 +70,22 @@ static DWORD write_save(const wchar_t *path, const struct save_file *save)
     else if (!FlushFileBuffers(file))
         error = GetLastError();
     CloseHandle(file);
-    if (!error && !MoveFileExW(temporary, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-        error = GetLastError();
+    if (error) DeleteFileW(temporary);
+    return error;
+}
+
+static DWORD publish_save(const wchar_t *temporary, const wchar_t *path)
+{
+    return MoveFileExW(temporary, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)
+        ? ERROR_SUCCESS : GetLastError();
+}
+
+static DWORD write_save(const wchar_t *path, const struct save_file *save)
+{
+    wchar_t temporary[MAX_SAVE_PATH];
+    DWORD error = stage_save(path, save, temporary);
+    if (error) return error;
+    error = publish_save(temporary, path);
     if (error) DeleteFileW(temporary);
     return error;
 }
@@ -103,14 +116,30 @@ DWORD import_save(const wchar_t *source)
     DWORD error = read_save(source, &incoming);
     if (!error && !shuttle_player_save(incoming.bytes, incoming.size)) error = ERROR_BAD_FORMAT;
     if (!error) error = prepare_save_directory();
+    wchar_t staged_current[MAX_SAVE_PATH];
+    BOOL have_current = FALSE;
     if (!error) {
         error = read_save(ACTIVE_SAVE, &current);
-        if (!error)
-            error = write_save(PREVIOUS_SAVE, &current);
-        else if (error == ERROR_FILE_NOT_FOUND)
+        if (!error) {
+            error = stage_save(PREVIOUS_SAVE, &current, staged_current);
+            have_current = !error;
+        } else if (error == ERROR_FILE_NOT_FOUND)
             error = ERROR_SUCCESS;
     }
     if (!error) error = write_save(ACTIVE_SAVE, &incoming);
+    if (have_current) {
+        if (error) {
+            DeleteFileW(staged_current);
+        } else {
+            error = publish_save(staged_current, PREVIOUS_SAVE);
+            if (error) {
+                /* Roll back with a rename, even when the disk has filled up.
+                   If rollback also fails, keep the staged save for recovery. */
+                DWORD rollback = publish_save(staged_current, ACTIVE_SAVE);
+                if (rollback) error = rollback;
+            }
+        }
+    }
     free(current.bytes);
     free(incoming.bytes);
     return error;
@@ -146,8 +175,8 @@ static void save_dialog_error(HWND owner, BOOL restoring, DWORD error)
 {
     const wchar_t *message;
     if (restoring && error == ERROR_BAD_FORMAT)
-        message = localized(L"Choose a valid SHUTTLE Android player save (.dat).",
-                            L"请选择有效的 SHUTTLE 安卓存档（.dat）。");
+        message = localized(L"Choose a valid SHUTTLE Android player save or backup.",
+                            L"请选择有效的 SHUTTLE 安卓存档或备份。");
     else if (!restoring && (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND))
         message = localized(L"Could not find a save or backup folder.",
                             L"找不到游戏存档或备份文件夹。");
@@ -172,7 +201,10 @@ static void select_save(HWND owner, BOOL restoring)
     OPENFILENAMEW dialog = {
         .lStructSize = sizeof(dialog),
         .hwndOwner = owner,
-        .lpstrFilter = localized(L"SHUTTLE saves (*.dat)\0*.dat\0", L"SHUTTLE 存档 (*.dat)\0*.dat\0"),
+        .lpstrFilter = restoring
+            ? localized(L"SHUTTLE saves and backups (*.dat, *.bak)\0*.dat;*.bak\0",
+                        L"SHUTTLE 存档与备份 (*.dat, *.bak)\0*.dat;*.bak\0")
+            : localized(L"SHUTTLE saves (*.dat)\0*.dat\0", L"SHUTTLE 存档 (*.dat)\0*.dat\0"),
         .lpstrFile = path,
         .nMaxFile = ARRAYSIZE(path),
         .lpstrDefExt = L"dat",
@@ -246,8 +278,8 @@ BOOL manage_saves(const wchar_t *directory)
     struct save_manager manager = {.directory = directory};
     SetWindowLongPtrW(window, GWLP_USERDATA, (LONG_PTR)&manager);
     HWND directions = CreateWindowW(L"STATIC", localized(
-        L"Back up this game’s progress, or restore a .dat save from Android.",
-        L"备份本机游戏进度，或恢复从安卓版导出的 .dat 存档。"),
+        L"Back up this game’s progress or restore an Android save or backup.",
+        L"备份本机游戏进度，或恢复安卓存档或备份。"),
         WS_CHILD | WS_VISIBLE, 16, 16, 390, 35, window, NULL, instance, NULL);
     const struct {
         int id, x, width;

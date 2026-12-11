@@ -5,6 +5,7 @@
 #include "../save-profile.h"
 #include <errno.h>
 #include <fcntl.h>
+#include <stdio.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -49,14 +50,15 @@ static BOOL restore(NSURL *directory, NSURL *active, NSError **error)
 {
     NSOpenPanel *panel = NSOpenPanel.openPanel;
     panel.title = local(@"Restore an Android save", @"恢复安卓存档");
-    panel.allowedContentTypes = @[[UTType typeWithFilenameExtension:@"dat"]];
+    panel.allowedContentTypes = @[[UTType typeWithFilenameExtension:@"dat"],
+                                  [UTType typeWithFilenameExtension:@"bak"]];
     if ([panel runModal] != NSModalResponseOK) return NO;
 
     NSData *incoming = read_save(panel.URL, error);
     if (!incoming) return NO;
     if (!shuttle_player_save(incoming.bytes, incoming.length)) {
-        *error = save_error(local(@"Choose a valid SHUTTLE Android player save (.dat).",
-                                  @"请选择有效的 SHUTTLE 安卓存档（.dat）。"));
+        *error = save_error(local(@"Choose a valid SHUTTLE Android player save or backup.",
+                                  @"请选择有效的 SHUTTLE 安卓存档或备份。"));
         return NO;
     }
 
@@ -73,7 +75,24 @@ static BOOL restore(NSURL *directory, NSURL *active, NSError **error)
         [confirm addButtonWithTitle:local(@"Restore and Play", @"恢复并启动游戏")];
         if ([confirm runModal] != NSAlertSecondButtonReturn) return NO;
         NSURL *previous = [directory URLByAppendingPathComponent:@"pp.before-import.dat"];
-        if (![current writeToURL:previous options:NSDataWritingAtomic error:error]) return NO;
+        NSURL *staged = [directory URLByAppendingPathComponent:
+            [@"pp.restore-" stringByAppendingString:NSUUID.UUID.UUIDString]];
+        if (![incoming writeToURL:staged options:NSDataWritingWithoutOverwriting error:error]) return NO;
+        const char *temporary = staged.fileSystemRepresentation;
+        const char *destination = active.fileSystemRepresentation;
+        if (renamex_np(temporary, destination, RENAME_SWAP) != 0) {
+            *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:errno userInfo:nil];
+            unlink(temporary);
+            return NO;
+        }
+        if (rename(temporary, previous.fileSystemRepresentation) == 0) return YES;
+        int failure = errno;
+        if (renamex_np(temporary, destination, RENAME_SWAP) == 0)
+            unlink(temporary);
+        else
+            failure = errno;  /* The staged path retains the original save. */
+        *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:failure userInfo:nil];
+        return NO;
     } else if (![currentError.domain isEqualToString:NSPOSIXErrorDomain] || currentError.code != ENOENT) {
         *error = currentError;
         return NO;
@@ -106,8 +125,8 @@ void shuttle_manage_saves(NSURL *data)
     for (;;) {
         NSAlert *alert = [NSAlert new];
         alert.messageText = local(@"SHUTTLE Save Management", @"SHUTTLE 存档管理");
-        alert.informativeText = local(@"Back up your progress or restore a .dat save from Android.",
-                                      @"备份游戏进度或恢复从安卓版导出的 .dat 存档。");
+        alert.informativeText = local(@"Back up your progress or restore an Android save or backup.",
+                                      @"备份游戏进度，或恢复安卓存档或备份。");
         [alert addButtonWithTitle:local(@"Play", @"启动游戏")];
         [alert addButtonWithTitle:local(@"Restore Save", @"恢复存档")];
         [alert addButtonWithTitle:local(@"Back Up Save", @"备份存档")];

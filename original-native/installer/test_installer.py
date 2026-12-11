@@ -189,6 +189,23 @@ int main(int argc, char **argv)
         self.assertFalse(self.previous.exists())
         self.assertFalse(self.log.exists())
 
+    def test_locked_save_preserves_both_generations_on_failed_restore(self):
+        current = self.player_save(b"current")
+        previous = self.player_save(b"previous")
+        self.write_current_save(current)
+        source = self.parent / "pp.dat.bak"
+        source.write_bytes(self.player_save(b"incoming"))
+
+        for locked in (self.save, self.previous):
+            self.previous.write_bytes(previous)
+            with self.subTest(locked=locked.name), locked.open("rb"):
+                result = self.launch("--import-save", source, check=False)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(self.save.read_bytes(), current)
+                self.assertEqual(self.previous.read_bytes(), previous)
+                self.assertFalse(self.log.exists())
+                self.assertCountEqual(self.save.parent.iterdir(), [self.save, self.previous])
+
     def test_backup_exports_android_save_without_starting_the_host(self):
         current = self.player_save(b"backup profile")
         self.write_current_save(current)
