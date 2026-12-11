@@ -1,45 +1,53 @@
-# PvZ 2 SHUTTLE 原版桌面移植
+# PvZ 2 SHUTTLE 26.11.1 原版桌面移植
 
 [English](README.en.md) · **简体中文** · [日本語](README.ja.md)
 
-在桌面窗口中游玩安卓版 **PvZ 2 SHUTTLE 26.11.1**。移植版运行原版游戏代码，使用原版画面、音频和规则。Windows x64 在本机翻译游戏的 ARM64 指令。
+在电脑上玩安卓版 SHUTTLE。安装时需要自备 26.11.1 APK 和 460.9 OBB。
+
+![古埃及第 5 天实战，第一行已种下向日葵](screenshots/egypt-day-5.jpg)
+
+## 下载安装包
+
+| 你的电脑 | 安装包 |
+| --- | --- |
+| Windows 10 / 11 · Intel 或 AMD 64 位处理器 | [Windows-x64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-x64.exe) |
+| Windows 10 / 11 · ARM64 处理器，如骁龙 | [Windows-arm64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-arm64.exe) |
+| Apple M 系列芯片的 Mac · macOS 14 或更高版本 | [macOS-arm64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-arm64.pkg) |
+| Intel 处理器的 Mac · macOS 15 或更高版本 | [macOS-x86_64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg) |
+
+Windows 用户可在「设置 → 系统 → 关于」查看「系统类型」。Mac 用户可在「 → 关于本机」查看芯片或处理器。 [查看全部四个安装包](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1)
 
 ## 安装与启动
 
-1. 从安卓安装中复制 **SHUTTLE 26.11.1 APK** 与 **460.9 OBB**（`main.460.com.ea.game.pvz2_shu.obb`）。APK 已包含 460.11 游戏核心。安卓历次更新沿用同一 OBB 文件名，若安装器拒绝该文件，请确认 OBB 版本。[OBB 更新说明](installer/README.md#如果安装器提示-main460-obb-版本不匹配)
-2. 安装包提供桌面宿主及其依赖。APK 和 OBB 由玩家自行提供，有安卓进度时可另行导入存档。[下载 26.11.1 开发版 11](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-dev.11)
-   - 在 **Windows x64 或 ARM64** 上运行以 `-host-x64.exe` 或 `-host-arm64.exe` 结尾的 Setup，在向导中选择两份游戏文件，再从开始菜单打开 **PvZ 2 SHUTTLE Original Native (Development)**。Windows x64 首次启动会翻译游戏代码，可能需要几分钟。
-   - 在 **Apple Silicon Mac** 上安装以 `-macOS-arm64.pkg` 结尾的安装包，从「应用程序」打开 **PvZ 2 SHUTTLE**，首次启动时选择两份游戏文件。
-3. 出现原版协议时按提示完成选择。随后可开始新游戏或导入安卓进度。
+从安卓安装目录复制 APK 和 `main.460.com.ea.game.pvz2_shu.obb`。
 
-## 存档与画质
+- **Windows** — 运行安装程序，选中这两个文件。安装后从开始菜单启动游戏。
+- **Mac** — 打开 `.pkg` 完成安装，再从「应用程序」打开 **PvZ 2 SHUTTLE**。首次启动时选择这两个文件。
 
-- **导入或导出存档。** Windows 用户先关闭游戏，再从开始菜单打开 **SHUTTLE Save Management**。Mac 用户从应用菜单打开「存档管理…」，确认关闭游戏。选择「恢复存档」，打开 `pp.dat`、`ppshuttle.dat` 或包含有效 SHUTTLE 玩家存档的 `.bak` 文件。确认恢复后，游戏会启动并载入导入的进度，之前的桌面存档保存在 `pp.before-import.dat`。选择「备份存档」可导出当前进度。
-- **切换下次启动的画质。** Windows 用户关闭游戏后打开开始菜单中的 **SHUTTLE Settings**，Mac 用户使用应用菜单。取消勾选「高画质（下次启动）」可用普通画质启动一次，再次启动时自动恢复高画质。
-- **在 Windows 重装。** 升级到同一目录时可复用已有游戏文件。卸载会保留桌面存档和游戏设置。在同一目录重装时重新选择 APK、OBB，即可继续游玩。
+Windows x64 首次启动时会翻译游戏代码，可能需要几分钟。
 
-## 操作键位
+如果安装器拒绝 OBB，请核对版本是否为 460.9。多个安卓版本使用相同的文件名。 [OBB 版本说明](installer/README.md)
 
-| 输入 | 游戏操作 |
-| --- | --- |
-| 鼠标单击或拖动 | 对应安卓的点按与滑动。选卡后点击草坪格即可种植。 |
-| `1`–`8`（含小键盘） | 战斗中选择对应卡槽。 |
-| `S` | 战斗中选择铲子。 |
-| 空格 | 点击指针位置。把指针移到草坪格即可种植。 |
-| `P` | 暂停按钮可见时打开原版暂停菜单，点击「继续」回到战斗。 |
-| `Esc` | 执行安卓返回操作。 |
+Mac 应用采用临时签名。安装包未经开发者签名和 Apple 公证。
 
-松开快捷键完成点击。文本框和协议表单使用各自的键盘操作。
+## 接着玩安卓存档
 
-## 平台与内容验证
+Windows 用户先退出游戏，再从开始菜单打开 **SHUTTLE Save Management**。Mac 用户在游戏菜单选择「存档管理」，确认重启。
 
-| 平台 | 26.11.1 开发版 11 状态 |
-| --- | --- |
-| Windows 10、11 x64 | Windows 11 从开发版 10 升级后，当前存档、上一份备份及协议设置均已保留。恢复测试分别锁住两个存档文件，确认恢复失败时两份文件均保持原样。之前的 26.11.1 安装版已载入安卓进度并进入复兴时代第 2 夜战斗。Windows 10 游玩待验证。 |
-| Windows 10、11 ARM64 | 安装包已提供，宿主、启动器、协议及图形组件通过架构检查。游玩待验证。 |
-| macOS 14 及以上，Apple Silicon | 开发版 11 在 macOS 15 ARM64 的 CI 通过安装、收据、文件、架构和签名检查。游玩待验证。应用使用 ad-hoc 签名，安装包未签名、未公证。 |
-| Intel Mac | 运行游戏仍需接入 Darwin x86_64 的 ARM64 指令翻译与调用后端，安装包待提供。 |
+点击「恢复存档」，选择 `pp.dat`、`ppshuttle.dat` 或 `pp.dat.bak`。游戏会载入这份进度，原有桌面存档会备份为 `pp.before-import.dat`。要导出当前进度，点击「备份存档」。
 
-完整的 `CDN.26.11` 在线关卡归档目前无法取得核验。460.9 OBB 的 1,248 个总地图关卡节点中，1,247 个能匹配到关卡定义，逐关可玩性仍待测试。安卓启动器的通知中心和增量更新界面尚未移植到开发版 11，全部世界和特殊模式覆盖及逐场景音画对照仍待完成。
+## 操作
 
-[开发与实测记录](README.md) · [Windows 安装器构建](installer/README.md) · [macOS 构建与验证](macos/README.md) · [组件许可证](licenses/)
+- 鼠标点击对应点按，拖动对应滑动。
+- 战斗中用 `1`–`8` 选卡，`S` 选铲子，空格点击鼠标所在位置。
+- 暂停按钮出现时，按 `P` 打开暂停菜单。`Esc` 对应安卓返回键。
+
+要用普通画质启动一次，可在 Windows 的 **SHUTTLE Settings** 或 Mac 游戏菜单中取消勾选「高画质（下次启动）」。
+
+## Windows 11 x64 实测
+
+从安卓备份恢复后，我们进入古埃及第 5 天并种下向日葵。重启后仍可进入同一关，金币为 5,690。Windows ARM64 已校验程序架构，两种 Mac 安装包均已测试安装。Windows 10、Windows ARM64 和 Mac 的实际游玩仍待验证。
+
+![古埃及地图，已解锁第 5 天](screenshots/egypt-map.jpg)
+
+[构建与实测记录](README.md) · [组件许可](licenses/)

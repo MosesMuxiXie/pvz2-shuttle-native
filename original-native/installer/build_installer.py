@@ -117,7 +117,8 @@ def stage_payload(args, stage):
     windres = tools / ("aarch64-w64-mingw32-windres.exe" if arm else "windres.exe")
     subprocess.run([windres, "-I", INSTALLER, "-i", INSTALLER / "settings.rc", "-O", "coff",
                     "-o", resource], check=True)
-    subprocess.run([compiler, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
+    edition_flags = [] if args.host_only else ["-DSHUTTLE_DEVELOPMENT_BUILD"]
+    subprocess.run([compiler, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", *edition_flags,
                     "-municode", "-mwindows", INSTALLER / "launch.c", INSTALLER / "settings.c",
                     resource, INSTALLER / "saves.c",
                     INSTALLER.parent / "save-profile.c",
@@ -191,7 +192,7 @@ def argument_parser():
     parser.add_argument("apk", type=Path, nargs="?")
     parser.add_argument("obb", type=Path, nargs="?")
     parser.add_argument("--host-only", action="store_true",
-                        help="build a shareable installer that asks for local original game files")
+                        help="build the Windows release installer that asks for local original game files")
     parser.add_argument("--arch", choices=("x64", "arm64"), default="x64")
     parser.add_argument("--build", type=Path, default=Path(os.getenv("SHUTTLE_BUILD_DIR", ROOT / "build")))
     parser.add_argument("--core", type=Path,
@@ -214,11 +215,11 @@ def parse_args(argv=None):
 
 
 def installer_defines(args):
-    flavor = "host-" if args.host_only else ""
+    edition = "Windows" if args.host_only else "dev"
     defines = {
         "HostOnly": "1" if args.host_only else "0",
         "TargetArch": args.arch,
-        "OutputName": f"PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-dev-{flavor}{args.arch}",
+        "OutputName": f"PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-{edition}-{args.arch}",
         "ObbName": OBB[0],
     }
     for name, (_, size, digest) in (("Apk", APK), ("Obb", OBB)):

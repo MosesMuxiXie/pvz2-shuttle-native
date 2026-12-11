@@ -8,7 +8,11 @@
 #include "saves.h"
 #include "settings.h"
 
+#ifdef SHUTTLE_DEVELOPMENT_BUILD
 #define APP_TITLE L"PvZ 2 SHUTTLE Original Native (Development)"
+#else
+#define APP_TITLE L"PvZ 2 SHUTTLE Original Native"
+#endif
 #ifndef APP_MUTEX
 #define APP_MUTEX L"Local\\ShuttleOriginalNative26-40EF8BB9-694E-4481-B9D3-2C0F983AEDE8"
 #endif

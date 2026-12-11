@@ -1,62 +1,46 @@
-# PvZ 2 SHUTTLE デスクトップ移植版
+# PvZ 2 SHUTTLE 26.11.1 デスクトップ版
 
 [English](../README.md) · [简体中文](README.zh-CN.md) · **日本語**
 
-Android 版 **PvZ 2 SHUTTLE 26.11.1** をデスクトップで遊ぶためのプロジェクトです。オリジナルのゲームコード、画像、音声、ルールを使用します。ウィンドウ、描画、音声出力、入力はデスクトップ側が担当し、Windows x64 ではゲームの ARM64 命令をローカルで変換して実行します。
+Android 版 SHUTTLE をパソコンで遊べます。26.11.1 の APK と 460.9 の OBB をご用意ください。 [4 種類のインストーラー](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1)
 
-## 遊び方
+![古代エジプトの 5 日目。最上段にヒマワリを植えた場面](../original-native/screenshots/egypt-day-5.jpg)
 
-1. Android 版の **26.11.1 APK** と **460.9 OBB**（`main.460.com.ea.game.pvz2_shu.obb`）を用意します。460.11 のライブラリは APK から直接読み込まれます。[OBB の更新手順](../original-native/installer/README.md)
-2. [開発版 11 の配布ページ](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-dev.11)からお使いの機種に合うインストーラーをダウンロードします。Windows では末尾が `-host-x64.exe` または `-host-arm64.exe` の Setup を実行し、画面の指示に従って 2 ファイルを選び、スタートメニューから起動します。Apple Silicon 搭載 Mac では `-macOS-arm64.pkg` をインストールし、「アプリケーション」からゲームを開いて、初回起動時にファイルを選びます。
-3. 初回に利用規約が表示されたら画面に従ってください。Android 版の続きから遊ぶには、次の手順でセーブデータを読み込みます。
+## ダウンロード
 
-Windows ではゲームを閉じ、スタートメニューの **SHUTTLE Settings** から **High resolution (next launch)** を切り替えます。Mac ではアプリケーションメニューの同じ項目を使います。オフにすると次の起動だけ標準画質になり、その次は Android 版と同じく高画質に戻ります。
-
-### Android 版のセーブデータを読み込む
-
-Windows ではゲームを終了し、スタートメニューの **SHUTTLE Save Management** を開きます。Mac ではアプリケーションメニューの「存档管理」を開き、再起動を承認します。「恢复存档」（復元）から Android 版の `pp.dat`、`ppshuttle.dat`、または SHUTTLE のプレイヤーデータを含む `.bak` ファイル を選んで確定すると、ゲームがその進行状況で起動します。読み込み前のデータは `pp.before-import.dat` に保存されます。「备份存档」（バックアップ）で現在のデータを書き出せます。
-
-## 操作方法
-
-| 入力 | 操作 |
+| お使いのパソコン | インストーラー |
 | --- | --- |
-| クリック、ドラッグ | Android のタップ、スワイプに相当します。カードを選んで芝生をクリックすると植えられます。 |
-| `1`–`8`（テンキーも可） | 戦闘中に左側の対応するカードを選びます。 |
-| `S` | 戦闘中にシャベルを選びます。 |
-| スペース | ポインターの位置をタップします。カードを選び、植えたいマスにポインターを合わせて使います。 |
-| `P` | 一時停止ボタンの表示中にポーズメニューを開きます。「继续」をクリックすると再開します。 |
-| `Esc` | Android の「戻る」に相当します。 |
+| Windows 10 / 11 · Intel または AMD の 64 ビット CPU | [Windows-x64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-x64.exe) |
+| Windows 10 / 11 · Snapdragon などの ARM64 CPU | [Windows-arm64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-arm64.exe) |
+| Apple M シリーズ搭載 Mac · macOS 14 以降 | [macOS-arm64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-arm64.pkg) |
+| Intel 搭載 Mac · macOS 15 以降 | [macOS-x86_64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg) |
 
-ショートカットはキーを離すとタップが完了します。テキスト入力欄や同意画面では、それぞれの画面のキー操作が使えます。
+Windows では「設定 → システム → バージョン情報」の「システムの種類」を確認してください。Mac では「 → この Mac について」でチップまたはプロセッサを確認できます。
 
-## 対応プラットフォーム
+## インストールと起動
 
-| プラットフォーム | 配布・検証状況 |
-| --- | --- |
-| Windows 10 / 11 x64 | Windows 11 x64 に 26.11.1 を新規インストールし、元の同意画面を確認しました。Android セーブを読み込み、ルネサンス時代の第 2 夜で戦闘を確認しました。Windows 10 でのプレイは未検証です。 |
-| Windows 10 / 11 ARM64 | 26.11.1 インストーラーをビルド済みです。ホスト、ランチャー、同意画面、描画ライブラリが ARM64 であることを確認済みですが、プレイは未検証です。 |
-| macOS 14 以降の Apple Silicon 搭載 Mac | 26.11.1 版を macOS 15 ARM64 の CI 環境にインストールし、レシート、ファイル、アーキテクチャ、アプリ署名を確認しました。プレイは未検証です。アプリはアドホック署名付き、インストーラーは未署名・未公証です。 |
-| Intel Mac | 開発中です。ウィンドウと同意画面は x86_64 でビルドできます。ARM64 ゲームコードの変換・呼び出し部分は未実装で、インストーラーは未配布です。 |
+Android 端末から APK と `main.460.com.ea.game.pvz2_shu.obb` をコピーします。
 
-## 移植の進捗
+- **Windows** — インストーラーを実行し、両方のファイルを選びます。完了後、スタートメニューからゲームを起動します。
+- **Mac** — `.pkg` をインストールし、「アプリケーション」から **PvZ 2 SHUTTLE** を開きます。初回起動時に両方のファイルを選びます。
 
-| バージョン | 主な変更 |
-| --- | --- |
-| 開発版 4 | 26.10.1 版で Android と同じ `CDN.26.10` キャッシュを参照します。 |
-| 開発版 5 | Windows 11 x64 のルネサンス時代・第 2 夜で、一時停止、再開、カード選択、植え付け、シャベル操作を確認しました。 |
-| 開発版 6 | Windows 用 2 種と Apple Silicon 用のインストーラーを公開しました。Windows 11 x64 で Android セーブの読み込みとスペースキーでの植え付けを確認しました。 |
-| 開発版 7 | Android 版と同じ高解像度設定に修正しました。x64 インストーラーを再ビルドしてインストールし、ゲーム起動とセーブ読込を確認しました。ARM64 と Apple Silicon のインストーラーも再ビルドしました。 |
-| 開発版 8 | 26.11.1 の Windows x64、Windows ARM64、Apple Silicon 用インストーラーを公開しました。Windows 11 x64 で CDN.26.11 の参照を確認しました。オンラインステージ全体は未検証です。 |
-| 開発版 9 | インストールに必要なファイルは APK と OBB の 2 つです。Windows 11 x64 でアンインストールと再インストールを行い、進行状況、インポート前のバックアップ、同意設定が保持され、ゲームがセーブを読み込むことを確認しました。 |
-| 開発版 10 | Windows と Apple Silicon で次回起動時の画質を選択できます。 |
-| 開発版 11 | 復元画面から Android のバックアップを選べます。Windows 11 x64 では、ファイル使用中に復元が中止されても現在のセーブと以前のバックアップが両方保持されることを確認しました。 |
+Mac アプリにはアドホック署名を使用しています。インストーラーは未署名・未公証です。
 
-26.10.1 版の Windows でのプレイ検証はチュートリアル、ルネサンス時代・第 2 夜、図鑑、能力カード、ジュークボックスまで進んでいます。ワールドマップの 1,248 ノードのうち、1,247 件に対応するステージ定義を OBB 内で確認できました。オンラインステージの完全なアーカイブは未入手です。全ワールド、特殊モード、各場面の映像と音声が原版と一致するかは引き続き検証中です。
+## Android のセーブデータを引き継ぐ
 
-## ビルドとプロジェクトの履歴
+Windows ではゲームを終了し、スタートメニューから **SHUTTLE Save Management** を開きます。Mac ではゲームメニューの **Save Management…** を選び、再起動します。
 
-[移植の実装とテスト記録](../original-native/README.md) · [Windows インストーラーのビルド](../original-native/installer/README.md) · [macOS のビルドと検証](../original-native/macos/README.md)
+**Restore Save** で `pp.dat`、`ppshuttle.dat`、または `pp.dat.bak` を選ぶと、その続きから遊べます。復元前のセーブは `pp.before-import.dat` に保存されます。現在の進行状況を書き出すには **Back Up Save** を選びます。
 
-ビルドには各自で用意した原版ファイルを使います。インストーラーの出力先は `original-native/build/installer/` です。Reflourished-Darwin の派生コードには GPL-2.0-or-later、Windows x64 ホストがリンクする ScarletNX には GPL-3.0 が適用されます。[各コンポーネントのライセンス](../original-native/licenses/)
+## Windows 11 x64 でのプレイ記録
 
-原版移植のタグは `original-native-` で始まります。旧タグ `v26.10.1` とその Windows 版および macOS ユニバーサル版は [Reimagined のアーカイブ](https://github.com/MosesMuxiXie/pvz2-shuttle-native/tree/archive/reimagined-2026-12-10)にあります。
+Android のバックアップを復元し、古代エジプトの 5 日目でヒマワリを植えました。再起動後も同じステージに入ることができ、コインは 5,690 枚でした。Windows ARM64 はバイナリのアーキテクチャを、Mac 版 2 種はインストールを確認しました。Windows 10、Windows ARM64、Mac での実プレイは未確認です。
+
+<details>
+<summary>5 日目まで進んだ古代エジプトのマップ</summary>
+
+![5 日目まで進んだ古代エジプトのマップ](../original-native/screenshots/egypt-map.jpg)
+
+</details>
+
+[プレイヤーガイド](../original-native/README.ja.md) · [ビルドと検証記録](../original-native/README.md) · [ライセンス](../original-native/licenses/)

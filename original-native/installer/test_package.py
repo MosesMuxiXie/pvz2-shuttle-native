@@ -15,12 +15,20 @@ class InstallerEditionTests(unittest.TestCase):
         self.assertIsNone(args.core)
         defines = build_installer.installer_defines(args)
         self.assertEqual(defines["HostOnly"], "1")
-        self.assertEqual(defines["TargetArch"], "arm64")
-        self.assertEqual(defines["OutputName"],
-                         "PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-dev-host-arm64")
         for prefix, (_, size, digest) in (("Apk", APK), ("Obb", OBB)):
             self.assertEqual(defines[f"{prefix}Size"], str(size))
             self.assertEqual(defines[f"{prefix}Digest"], digest)
+
+    def test_public_build_uses_release_names_for_both_architectures(self):
+        for arch, name in (
+            ("x64", "PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-x64"),
+            ("arm64", "PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-arm64"),
+        ):
+            with self.subTest(arch=arch):
+                args = build_installer.parse_args(["--host-only", "--arch", arch])
+                defines = build_installer.installer_defines(args)
+                self.assertEqual(defines["TargetArch"], arch)
+                self.assertEqual(defines["OutputName"], name)
 
     def test_local_build_preserves_bundle_interface_and_output_name(self):
         args = build_installer.parse_args(["original.apk", "original.obb", "--core", "update.so"])

@@ -4,8 +4,16 @@
 #ifndef WebView2Setup
   #error Specify WebView2Setup with build_installer.py.
 #endif
-#define AppName "PvZ 2 SHUTTLE Original Native (Development)"
+#define PublicAppName "PvZ 2 SHUTTLE Original Native"
+#define DevelopmentAppName PublicAppName + " (Development)"
 #define GameVersion "26.11.1"
+#if HostOnly == "1"
+  #define AppName PublicAppName
+  #define PackageVersion GameVersion
+#else
+  #define AppName DevelopmentAppName
+  #define PackageVersion GameVersion + "-dev"
+#endif
 #if TargetArch == "arm64"
   #define InnoArch "arm64"
 #else
@@ -17,7 +25,7 @@
 [Setup]
 AppId={{40EF8BB9-694E-4481-B9D3-2C0F983AEDE8}
 AppName={#AppName}
-AppVersion={#GameVersion}-dev
+AppVersion={#PackageVersion}
 VersionInfoVersion={#GameVersion}
 InfoBeforeFile={#StageDir}\README.txt
 DefaultDirName={localappdata}\Programs\PvZ2SHUTTLE-OriginalNative
@@ -53,7 +61,7 @@ Name: "{group}\SHUTTLE Save Management"; Filename: "{app}\ShuttleNative.exe"; Pa
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
 
 [Run]
-Filename: "{app}\ShuttleNative.exe"; WorkingDir: "{app}"; Description: "Launch the development build"; Flags: nowait postinstall skipifsilent unchecked
+Filename: "{app}\ShuttleNative.exe"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent unchecked
 
 [UninstallDelete]
 Type: files; Name: "{app}\shuttle-startup.log"
@@ -67,6 +75,7 @@ var
   OriginalPage: TInputFileWizardPage;
   InputPath: array[0..1] of String;
   CopyInput: array[0..1] of Boolean;
+  MigratedGroup: Boolean;
 
 function InstalledFile(Index: Integer): String;
 begin
@@ -92,6 +101,9 @@ end;
 
 procedure InitializeWizard;
 begin
+  MigratedGroup := CompareText(WizardGroupValue, '{#DevelopmentAppName}') = 0;
+  if MigratedGroup then WizardForm.GroupEdit.Text := '{#AppName}';
+
   OriginalPage := CreateInputFilePage(wpSelectDir, 'Original game files',
     'Select the files from SHUTTLE 26.11.1',
     'Setup checks and copies these files. When upgrading, leave the fields empty to reuse the existing files.');
@@ -99,6 +111,26 @@ begin
   OriginalPage.Add('main.460 OBB', 'Android OBB (*.obb)|*.obb|All files (*.*)|*.*', '.obb');
   OriginalPage.Values[0] := ExpandConstant('{param:SHUTTLEAPK|}');
   OriginalPage.Values[1] := ExpandConstant('{param:SHUTTLEOBB|}');
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Folder: String;
+begin
+  if CurStep <> ssPostInstall then Exit;
+
+  { Remove the obsolete shortcuts once the release shortcuts have been installed. }
+  if MigratedGroup then
+    Folder := ExpandConstant('{autoprograms}\{#DevelopmentAppName}')
+  else
+    Folder := ExpandConstant('{group}');
+  DeleteFile(Folder + '\{#DevelopmentAppName}.lnk');
+  DeleteFile(Folder + '\Uninstall {#DevelopmentAppName}.lnk');
+  if MigratedGroup then begin
+    DeleteFile(Folder + '\SHUTTLE Settings.lnk');
+    DeleteFile(Folder + '\SHUTTLE Save Management.lnk');
+    RemoveDir(Folder);
+  end;
 end;
 
 function SelectedFile(Index: Integer): String;
@@ -203,5 +235,5 @@ begin
   if IsWritableInstallDir then
     Result := EnsureWebView2Runtime
   else
-    Result := 'Choose a folder your Windows account can write to. The development host stores its data there.';
+    Result := 'Choose a folder your Windows account can write to. The game stores its data there.';
 end;

@@ -2,9 +2,11 @@
 
 ## 安装
 
-打开 Apple Silicon 的 `.pkg` 安装程序，完成向导后从「应用程序」启动 `PvZ 2 SHUTTLE.app`。首次启动时依次选择原版 26.11.1 APK 和 `main.460.com.ea.game.pvz2_shu.obb`。应用通过 SHA-256 校验素材，将副本和游戏数据保存在 `~/Library/Application Support/PvZ2SHUTTLE-OriginalNative`。导入过程需要约 2.2 GB 可用空间。
+Apple M 系列芯片选 `macOS-arm64.pkg`（macOS 14 起）。Intel 处理器选 `macOS-x86_64.pkg`（macOS 15 起）。[下载 26.11.1](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1)
 
-Apple Silicon 宿主使用 AppKit、CAMetalLayer、ANGLE 和 WKWebView，从 APK 加载 ARM64 游戏代码。支持 macOS 14 及以上。应用使用 ad-hoc 签名，安装程序未签名、未公证。已在 macOS 15 ARM64 构建机器安装开发版 9，并核对安装收据、应用签名、架构和内容。Intel Mac 仍需接入 Darwin x86_64 游戏代码翻译与调用后端。[安装验证记录](https://github.com/MosesMuxiXie/pvz2-shuttle-native/actions/runs/48701678973)
+安装后从「应用程序」打开 **PvZ 2 SHUTTLE**。首次启动时选择 26.11.1 APK 和 460.9 OBB。应用会核对 SHA-256，并在 `~/Library/Application Support/PvZ2SHUTTLE-OriginalNative` 保存副本和游戏进度。导入素材约需 2.2 GB 空间。
+
+两种架构均在 macOS 15 构建机完成安装、签名和架构检查。Intel 版还验证了合成 ARM64 代码的首次翻译及缓存重载。Mac 实际关卡游玩仍待验证。应用使用临时签名，安装包未经开发者签名和公证。[构建与安装记录](https://github.com/MosesMuxiXie/pvz2-shuttle-native/actions/runs/48743811817)
 
 ## 存档与快捷键
 
@@ -14,7 +16,7 @@ Apple Silicon 宿主使用 AppKit、CAMetalLayer、ANGLE 和 WKWebView，从 APK
 
 ## 构建
 
-在 GitHub Actions 中运行 **Build Apple Silicon application** 可以编译公开版。原生 ARM64 构建会运行存档回归测试。工作流使用 `pkgbuild` 打包，再用系统安装器安装到 `/Applications`。它检查安装收据、应用签名和架构，并逐文件比较安装前后的内容。成功后可从该次运行的 Artifacts 下载包含 `.pkg` 的归档。
+在 GitHub Actions 中运行 **Build macOS installers** 可以编译公开版。原生 ARM64 构建会运行存档回归测试。工作流使用 `pkgbuild` 打包，再用系统安装器安装到 `/Applications`。它检查安装收据、应用签名和架构，并逐文件比较安装前后的内容。成功后可从该次运行的 Artifacts 下载包含 `.pkg` 的归档。
 
 在 `original-native` 目录运行。构建输入使用与 Windows 相同的固定上游源码归档和 texture2ddecoder 1.0.6。需要 Python 3.11 或更高版本、GNU patch、支持 Darwin 的 Clang、ld64.lld 和 macOS SDK。本次交叉编译使用 14.5 SDK。在 Windows 上将 Git for Windows 的 `usr/bin` 加入 PATH，以便找到 patch。
 

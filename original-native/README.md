@@ -1,6 +1,6 @@
-# PvZ 2 SHUTTLE 原版桌面移植开发版
+# PvZ 2 SHUTTLE 原版桌面移植 · 构建与实测记录
 
-**[下载 26.11.1 开发版 11](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-dev.11)** · Windows x64 / ARM64 · Apple Silicon
+**[下载 26.11.1 安装包](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1)** · Windows x64 / ARM64 · Apple Silicon / Intel Mac
 
 [English player guide](README.en.md) · [简体中文玩家指南](README.zh-CN.md) · [日本語プレイヤーガイド](README.ja.md)
 
@@ -27,6 +27,12 @@ Windows ARM64 安装包通过二进制架构检查。Apple Silicon 安装包在 
 macOS 15 ARM64 另运行了临时存档回归测试，覆盖有效及损坏的备份、锁定当前存档、锁定旧备份。测试调用实际恢复函数，文件选择与确认由测试提供；失败后的两份存档逐字节校验。[macOS 存档回归与安装验证](https://github.com/MosesMuxiXie/pvz2-shuttle-native/actions/runs/48723414746)
 
 **标题画面与音乐。** 安卓参考实例为 1600×900，Windows x64 的客户区为 1280×720。将标题画面等比缩至 640×360，以云存档、开始、设置、手柄四个按钮分别匹配，在横纵各 ±8 像素的搜索范围内，最佳偏移均为 (0, 0)，像素相关系数为 0.997–0.999。商店的红点状态有差异。通过 Windows 进程回环分别采集安卓参考实例与桌面游戏的音频，原版播放器均报告双声道 32 kHz。将采集结果混为单声道并降至 8 kHz 后，以连续 60 秒的桌面标题音乐分为 30 个两秒片段，在安卓录音中按归一化互相关对齐。相关系数中位数为 0.980，23 个片段达到 0.95。此测量覆盖标题曲；关卡音效、响度及动画时序仍需逐场景核验。
+
+### 古埃及第 5 天的画面与选卡音乐
+
+用同一版本的安卓和 Windows 11 x64 实测画面对照。两端画面等比缩至 640×360 后，在地图和选卡界面各取五个区域，包括第 5 天入口、金币栏、植物卡和开始按钮。在横纵各 ±4 像素内搜索，十处的最佳偏移均为 (0, 0)，相关系数为 0.905–0.967。
+
+选卡音乐使用两端的本机录音。将 Windows 录音分成 29 个两秒片段，每段分别与安卓录音匹配。归一化相关系数的中位数为 0.969，23 段达到 0.95。两端录音电平不同，响度仍待校准。
 
 ## 26.11.1 在线关卡归档复查
 
