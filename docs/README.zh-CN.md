@@ -45,7 +45,7 @@ Windows 用户先关闭游戏，在开始菜单打开 **SHUTTLE Save Management*
 | 开发版 6 | 发布两个 Windows 安装包和一个 Apple Silicon 安装包。在 Windows 11 x64 实测导入安卓存档和用空格种植。 |
 | 开发版 7 | 修正了与安卓版一致的高画质分辨率。重建并安装 x64 安装包，确认游戏启动并成功读档。重建了 ARM64 安装包和 Apple Silicon 安装包。 |
 | 开发版 8 | 发布 Windows x64、Windows ARM64 和 Apple Silicon 安装器。Windows 11 x64 的游戏已查询 CDN.26.11 缓存。完整在线关卡内容待验证。 |
-| 开发版 9 | Windows 安装和 macOS 首次启动只需选择 APK 和 OBB。 |
+| 开发版 9 | 安装只需 APK 和 OBB。Windows 11 x64 卸载并重装后，原有进度、导入前备份和协议配置均保留，游戏可继续读档。 |
 
 26.10.1 的 Windows 版已实测教程、复兴时代第 2 夜、图鉴、能力卡和点歌机。总地图的 1,248 个节点中，1,247 个可在 OBB 中匹配到关卡定义。完整在线关卡归档尚缺，全部世界、特殊模式和逐场景音画一致性仍待核验。
 

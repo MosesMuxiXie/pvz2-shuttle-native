@@ -45,7 +45,7 @@ Release a shortcut key to finish the tap. Text fields and the consent form use t
 | dev.6 | Published two Windows installers and an Apple Silicon package. Verified Android save import and planting with Space on Windows 11 x64. |
 | dev.7 | Matched Android high-resolution rendering on 26.10.1. Verified that the x64 installer starts the game and loads its save. Rebuilt the ARM64 installer and Apple Silicon package. |
 | dev.8 | Published Windows x64, Windows ARM64 and Apple Silicon installers for the 26.11.1 APK. The Windows 11 x64 game queried the CDN.26.11 cache. Full online level content remains unverified. |
-| dev.9 | Setup and macOS first launch now require only the APK and OBB. |
+| dev.9 | The installers use only the APK and OBB. On Windows 11 x64, uninstalling and reinstalling preserved the imported profile, its previous backup and the consent settings. The reinstalled game loaded the profile. |
 
 Windows playtests for 26.10.1 covered the tutorial, Renaissance Age Night 2, the Almanac, ability cards and the jukebox. Of 1,248 world-map nodes, 1,247 match level definitions in the OBB. The complete online level archive is still missing. All-world coverage, special modes and scene-by-scene graphics and audio parity remain under verification.
 
