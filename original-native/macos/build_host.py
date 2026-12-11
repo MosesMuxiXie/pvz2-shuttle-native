@@ -2,6 +2,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import platform
 import re
 import shutil
 import subprocess
@@ -71,6 +72,13 @@ def main():
                     "-lz", "-lc++", "-lobjc", "-lm", "-lresolv", "-lsqlite3", *framework_flags,
                     "-Wl,-rpath,@executable_path/../Frameworks", "-Wl,-U,_husk_native_loaded_apk",
                     "-o", target], check=True)
+    if sys.platform == "darwin" and platform.machine() == "arm64":
+        test = out / "test_save_manager"
+        subprocess.run([args.clang, *flags, f"--ld-path={args.lld}", "-fobjc-arc",
+                        "-Wall", "-Wextra", "-Werror", ROOT / "macos/test_save_manager.m",
+                        out / "save-profile.c.o", "-framework", "AppKit", "-framework", "Foundation",
+                        "-framework", "UniformTypeIdentifiers", "-o", test], check=True)
+        subprocess.run([test], check=True)
     print(target)
 
 
