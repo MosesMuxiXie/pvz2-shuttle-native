@@ -7,8 +7,10 @@ Android 版 **PvZ 2 SHUTTLE 26.11.1** をデスクトップで遊ぶためのプ
 ## 遊び方
 
 1. Android 版の **26.11.1 APK** と **460.9 OBB**（`main.460.com.ea.game.pvz2_shu.obb`）を用意します。460.11 のライブラリは APK から直接読み込まれます。[OBB の更新手順](../original-native/installer/README.md)
-2. [開発版 9 の配布ページ](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-dev.9)からお使いの機種に合うインストーラーをダウンロードします。Windows では末尾が `-host-x64.exe` または `-host-arm64.exe` の Setup を実行し、画面の指示に従って 2 ファイルを選び、スタートメニューから起動します。Apple Silicon 搭載 Mac では `-macOS-arm64.pkg` をインストールし、「アプリケーション」からゲームを開いて、初回起動時にファイルを選びます。
+2. [開発版 10 の配布ページ](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-dev.10)からお使いの機種に合うインストーラーをダウンロードします。Windows では末尾が `-host-x64.exe` または `-host-arm64.exe` の Setup を実行し、画面の指示に従って 2 ファイルを選び、スタートメニューから起動します。Apple Silicon 搭載 Mac では `-macOS-arm64.pkg` をインストールし、「アプリケーション」からゲームを開いて、初回起動時にファイルを選びます。
 3. 初回に利用規約が表示されたら画面に従ってください。Android 版の続きから遊ぶには、次の手順でセーブデータを読み込みます。
+
+Windows ではゲームを閉じ、スタートメニューの **SHUTTLE Settings** から **High resolution (next launch)** を切り替えます。Mac ではアプリケーションメニューの同じ項目を使います。オフにすると次の起動だけ標準画質になり、その次は Android 版と同じく高画質に戻ります。
 
 ### Android 版のセーブデータを読み込む
 
@@ -46,6 +48,7 @@ Windows ではゲームを終了し、スタートメニューの **SHUTTLE Save
 | 開発版 7 | Android 版と同じ高解像度設定に修正しました。x64 インストーラーを再ビルドしてインストールし、ゲーム起動とセーブ読込を確認しました。ARM64 と Apple Silicon のインストーラーも再ビルドしました。 |
 | 開発版 8 | 26.11.1 の Windows x64、Windows ARM64、Apple Silicon 用インストーラーを公開しました。Windows 11 x64 で CDN.26.11 の参照を確認しました。オンラインステージ全体は未検証です。 |
 | 開発版 9 | インストールに必要なファイルは APK と OBB の 2 つです。Windows 11 x64 でアンインストールと再インストールを行い、進行状況、インポート前のバックアップ、同意設定が保持され、ゲームがセーブを読み込むことを確認しました。 |
+| 開発版 10 | Windows と Apple Silicon で次回起動時の画質を選択できます。 |
 
 26.10.1 版の Windows でのプレイ検証はチュートリアル、ルネサンス時代・第 2 夜、図鑑、能力カード、ジュークボックスまで進んでいます。ワールドマップの 1,248 ノードのうち、1,247 件に対応するステージ定義を OBB 内で確認できました。オンラインステージの完全なアーカイブは未入手です。全ワールド、特殊モード、各場面の映像と音声が原版と一致するかは引き続き検証中です。
 

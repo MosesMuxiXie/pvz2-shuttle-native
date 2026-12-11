@@ -7,8 +7,10 @@
 ## 开始游玩
 
 1. 从安卓安装中准备 **26.11.1 APK** 和 **460.9 OBB**（`main.460.com.ea.game.pvz2_shu.obb`）。宿主会直接读取 APK 内的 460.11 核心。[OBB 更新说明](../original-native/installer/README.md)
-2. 从[开发版 9 下载页](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-dev.9)选择安装包。在 Windows 上运行以 `-host-x64.exe` 或 `-host-arm64.exe` 结尾的 Setup 安装程序，按向导选择两份文件，再从开始菜单启动。在 Apple Silicon Mac 上打开 `-macOS-arm64.pkg` 安装包，从「应用程序」启动游戏，首次打开时选择这两份文件。
+2. 从[开发版 10 下载页](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-dev.10)选择安装包。在 Windows 上运行以 `-host-x64.exe` 或 `-host-arm64.exe` 结尾的 Setup 安装程序，按向导选择两份文件，再从开始菜单启动。在 Apple Silicon Mac 上打开 `-macOS-arm64.pkg` 安装包，从「应用程序」启动游戏，首次打开时选择这两份文件。
 3. 游戏显示原版协议时，按提示完成选择。想接着玩安卓进度，可以导入存档。
+
+Windows 用户关闭游戏后，从开始菜单打开 **SHUTTLE Settings**，切换「高画质（下次启动）」。Mac 用户可在应用菜单切换「高画质（下次启动生效）」。取消勾选即可用普通画质启动一次，随后一次启动会像安卓版一样恢复默认高画质。
 
 ### 导入安卓存档
 
@@ -46,6 +48,7 @@ Windows 用户先关闭游戏，在开始菜单打开 **SHUTTLE Save Management*
 | 开发版 7 | 修正了与安卓版一致的高画质分辨率。重建并安装 x64 安装包，确认游戏启动并成功读档。重建了 ARM64 安装包和 Apple Silicon 安装包。 |
 | 开发版 8 | 发布 Windows x64、Windows ARM64 和 Apple Silicon 安装器。Windows 11 x64 的游戏已查询 CDN.26.11 缓存。完整在线关卡内容待验证。 |
 | 开发版 9 | 安装只需 APK 和 OBB。Windows 11 x64 卸载并重装后，原有进度、导入前备份和协议配置均保留，游戏可继续读档。 |
+| 开发版 10 | Windows 和 Apple Silicon 可为下一次启动选择原版普通或高画质。 |
 
 26.10.1 的 Windows 版已实测教程、复兴时代第 2 夜、图鉴、能力卡和点歌机。总地图的 1,248 个节点中，1,247 个可在 OBB 中匹配到关卡定义。完整在线关卡归档尚缺，全部世界、特殊模式和逐场景音画一致性仍待核验。
 

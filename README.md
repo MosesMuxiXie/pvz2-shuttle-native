@@ -7,8 +7,10 @@ Play the original Android release of **PvZ 2 SHUTTLE 26.11.1** in a desktop wind
 ## Start playing
 
 1. Gather the **26.11.1 APK** and **460.9 OBB** (`main.460.com.ea.game.pvz2_shu.obb`) from your Android installation. The host loads the 460.11 core directly from the APK. [OBB update guide](original-native/installer/README.md)
-2. Download the installer for your computer from the [dev.9 release](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-dev.9). On Windows, run the Setup file ending in `-host-x64.exe` or `-host-arm64.exe`, select both files in the wizard, then launch the game from Start. On Apple Silicon, install the `-macOS-arm64.pkg`, open the game from Applications, and select the files on first launch.
+2. Download the installer for your computer from the [dev.10 release](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-dev.10). On Windows, run the Setup file ending in `-host-x64.exe` or `-host-arm64.exe`, select both files in the wizard, then launch the game from Start. On Apple Silicon, install the `-macOS-arm64.pkg`, open the game from Applications, and select the files on first launch.
 3. Complete the original consent screen when prompted. To continue an Android game, follow the save import steps below.
+
+On Windows, close the game, open **SHUTTLE Settings** from Start and set **High resolution (next launch)**. On Mac, use the same option in the application menu. Turn it off to use standard resolution for one launch. The following launch defaults to high resolution, as on Android.
 
 ### Import an Android save
 
@@ -46,6 +48,7 @@ Release a shortcut key to finish the tap. Text fields and the consent form use t
 | dev.7 | Matched Android high-resolution rendering on 26.10.1. Verified that the x64 installer starts the game and loads its save. Rebuilt the ARM64 installer and Apple Silicon package. |
 | dev.8 | Published Windows x64, Windows ARM64 and Apple Silicon installers for the 26.11.1 APK. The Windows 11 x64 game queried the CDN.26.11 cache. Full online level content remains unverified. |
 | dev.9 | The installers use only the APK and OBB. On Windows 11 x64, uninstalling and reinstalling preserved the imported profile, its previous backup and the consent settings. The reinstalled game loaded the profile. |
+| dev.10 | Select the original standard or high resolution for the next launch on Windows and Apple Silicon. |
 
 Windows playtests for 26.10.1 covered the tutorial, Renaissance Age Night 2, the Almanac, ability cards and the jukebox. Of 1,248 world-map nodes, 1,247 match level definitions in the OBB. The complete online level archive is still missing. All-world coverage, special modes and scene-by-scene graphics and audio parity remain under verification.
 
