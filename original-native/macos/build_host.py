@@ -1,7 +1,8 @@
-"""Build the Apple Silicon SHUTTLE host with a macOS SDK and Clang/LLD."""
+"""Build the SHUTTLE desktop host with a macOS SDK."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import os
 import platform
 import re
 import shutil
@@ -19,6 +20,7 @@ def main():
     parser.add_argument("--sdk", type=Path, required=True)
     parser.add_argument("--clang", required=True)
     parser.add_argument("--lld", required=True)
+    parser.add_argument("--arch", choices=("arm64", "x86_64"), default="arm64")
     args = parser.parse_args()
     build = args.build.resolve()
     sdk = args.sdk.resolve()
@@ -27,7 +29,7 @@ def main():
     driver = runtime / "src/translation-layer-next"
     base = runtime / "src/translation-layer"
     decoder = build / "texture2ddecoder-1.0.6/src/Texture2DDecoder"
-    out = build / "macos-arm64/objects"
+    out = build / f"macos-{args.arch}/objects"
     out.mkdir(parents=True, exist_ok=True)
     subprocess.run([sys.executable, ROOT / "apply-window-overlays.py", source], check=True)
     for name in ("shuttle-locale.inc", "shuttle-platform.inc", "shuttle-form.inc", "consent-host.h"):
@@ -41,8 +43,13 @@ def main():
                     decoder / "astc.cpp", ROOT / "shuttle-astc.cpp", ROOT / "macos/window.m",
                     ROOT / "macos/game-inputs.m", ROOT / "macos/consent.mm",
                     ROOT / "macos/save-manager.m", ROOT / "save-profile.c"])
-    flags = ["-target", "arm64-apple-macos14.0", "-isysroot", str(sdk), "-O1", "-fblocks",
+    flags = ["-target", f"{args.arch}-apple-macos14.0", "-isysroot", str(sdk), "-O1", "-fblocks",
              "-I", str(driver), "-I", str(base), "-I", str(decoder), "-I", str(runtime / "tools")]
+    if args.arch == "x86_64":
+        scarlet = build / "ScarletNX-f5c2fa84d52f75744739c3ad8edef79217f5a42c"
+        x64 = runtime / "win/x64"
+        sources.extend([x64 / "husk-tl-x64.c", ROOT / "macos/intel-calls.c", ROOT / "macos/intel-calls.S"])
+        flags.extend(["-I", str(scarlet / "src"), "-I", str(x64), "-I", str(ROOT / "macos")])
 
     def compile_one(path):
         options = []
@@ -68,6 +75,17 @@ def main():
                   "WebKit", "UniformTypeIdentifiers", "VideoToolbox", "CoreMedia", "CoreVideo", "Accelerate")
     target = out.parent / "ShuttleNative"
     framework_flags = [arg for name in frameworks for arg in ("-framework", name)]
+    if args.arch == "x86_64":
+        cmake = out.parent / "link"
+        subprocess.run(["cmake", "-S", ROOT / "macos/intel", "-B", cmake, "-G", "Ninja",
+                        "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_OSX_ARCHITECTURES=x86_64",
+                        "-DCMAKE_OSX_DEPLOYMENT_TARGET=14.0", f"-DCMAKE_OSX_SYSROOT={sdk}",
+                        f"-DSHUTTLE_SCARLET={scarlet}", f"-DSHUTTLE_OUTPUT={target.parent}",
+                        "-DSHUTTLE_OBJECTS=" + ";".join(str(p) for p, _ in results),
+                        "-DSHUTTLE_FRAMEWORKS=" + ";".join(frameworks)], check=True)
+        subprocess.run(["cmake", "--build", cmake, "--target", "ShuttleNative", "--parallel", "4"], check=True)
+        print(target)
+        return
     subprocess.run([args.clang, *flags, f"--ld-path={args.lld}", *(p for p, _ in results),
                     "-lz", "-lc++", "-lobjc", "-lm", "-lresolv", "-lsqlite3", *framework_flags,
                     "-Wl,-rpath,@executable_path/../Frameworks", "-Wl,-U,_husk_native_loaded_apk",
@@ -79,6 +97,12 @@ def main():
                         out / "save-profile.c.o", "-framework", "AppKit", "-framework", "Foundation",
                         "-framework", "UniformTypeIdentifiers", "-o", test], check=True)
         subprocess.run([test], check=True)
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            rosetta = subprocess.run(["/usr/bin/arch", "-x86_64", "/usr/bin/true"], capture_output=True)
+            if rosetta.returncode:
+                subprocess.run(["sudo", "/usr/sbin/softwareupdate", "--install-rosetta", "--agree-to-license"],
+                               check=True)
+            subprocess.run(["bash", ROOT / "macos/tests/test_intel_translation.sh"], check=True)
     print(target)
 
 

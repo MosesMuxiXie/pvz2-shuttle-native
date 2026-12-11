@@ -293,3 +293,114 @@
      if (t_th) snx_recompiled_bind(g_mod, &t_th->cpu);
      return true;
  }
+--- a/runtime/src/translation-layer-next/husk-tl-va.h
++++ b/runtime/src/translation-layer-next/husk-tl-va.h
+@@ -91,7 +91,13 @@
+ #define TL_ASM_ADDR(reg, s) "  adrp " reg ", _" #s "@PAGE\n  add " reg ", " reg ", _" #s "@PAGEOFF\n"
+ #endif
+ 
+-#if defined(__x86_64__)
++#if defined(__APPLE__) && defined(__x86_64__)
++/* A relative displacement keeps variable-argument entries in read-only text
++   without requiring dyld to rebase a pointer embedded in the code segment. */
++#define TL_VA_STUB(sym, impl) \
++    __asm__(".text\n.p2align 4\n.globl " TL_ASM_NAME(sym) "\n" TL_ASM_NAME(sym) ":\n" \
++            "  ud2\n  .ascii \"TLVAX6\"\n  .long " TL_ASM_NAME(impl) " - " TL_ASM_NAME(sym) "\n")
++#elif defined(__x86_64__)
+ /* x86-64: the guest never runs this; the stub page's SVC handler (husk-tl-x64.c) recognises the mark, builds the
+  * frame from the guest's registers and calls impl. ud2 first, so a host call by mistake stops at once. */
+ #define TL_VA_STUB(sym, impl) \
+--- a/runtime/win/x64/husk-tl-x64.c
++++ b/runtime/win/x64/husk-tl-x64.c
+@@ -334,8 +334,14 @@
+ {
+     static const uint8_t mark[8] = { 0x0F, 0x0B, 'T', 'L', 'V', 'A', 'X', '6' };
+     if (!fn || memcmp(fn, mark, 8)) return NULL;
++#ifdef __APPLE__
++    int32_t offset;
++    memcpy(&offset, (const uint8_t *)fn + 8, sizeof(offset));
++    return (void *)((uintptr_t)fn + offset);
++#else
+     void *impl; memcpy(&impl, (const uint8_t *)fn + 8, 8);
+     return impl;
++#endif
+ }
+ 
+ /* ------------------------------------------------------------- signatures */
+--- a/runtime/src/translation-layer-next/husk-tl-xmem.c
++++ b/runtime/src/translation-layer-next/husk-tl-xmem.c
+@@ -207,6 +207,22 @@
+     }
+     return grant_self(host_bytes, err, errlen);
+ }
++#elif defined(__APPLE__) && defined(__x86_64__)
++/* The guest ARM64 instructions are data to ScarletNX. Only its translated
++   x86-64 module executes. A stable mapping allows reuse of the disk cache. */
++static bool open_platform(size_t host_bytes, char *err, size_t errlen)
++{
++    size_t size = (host_bytes + TL_XMEM_PAGE - 1) & ~(size_t)(TL_XMEM_PAGE - 1);
++    void *base = mmap((void *)(uintptr_t)0x5A0000000000ull, size,
++                      PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
++    if (base == MAP_FAILED) {
++        snprintf(err, errlen, "cannot map guest memory: %s", strerror(errno));
++        return false;
++    }
++    g_x.rx = g_x.rw = base;
++    g_x.size = size;
++    return true;
++}
+ #elif defined(_WIN32)
+ #include <windows.h>
+ /* Windows lets a process run memory it wrote, so there is one view, readable, writable and
+@@ -383,8 +399,8 @@
+ bool tl_xmem_writable_view_executable(void)
+ {
+     if (!g_x.open || !g_x.rw) return false;
+-#if defined(_WIN32)
+-    return true;   /* the one view is executable already */
++#if defined(_WIN32) || (defined(__APPLE__) && defined(__x86_64__))
++    return true;   /* x86-64 executes these guest addresses through the translator. */
+ #endif
+     int r = mprotect(g_x.rw, g_x.size, PROT_READ | PROT_WRITE | PROT_EXEC);
+     if (r != 0) tl_log_line("xmem: mprotect(rw, %zu MiB, RWX) failed: %s", g_x.size >> 20, strerror(errno));
+--- a/runtime/src/translation-layer-next/husk-tl-codewrite.c
++++ b/runtime/src/translation-layer-next/husk-tl-codewrite.c
+@@ -16,6 +16,22 @@
+  * Patching happens a few hundred times while a mod loader starts, so a fault per store costs nothing that shows. Off unless
+  * a driver turns it on (tl_codewrite_enable), so no other game's crash ever passes through here.
+  */
++#if defined(__APPLE__) && defined(__x86_64__)
++#include "husk-tl-codewrite.h"
++
++/* Translated stores target the guest data mapping directly. IC IVAU is
++   handled by the recompiler's code_changed callback. No native ARM fault
++   handler is needed, including for self-modifying game code. */
++static bool translated_writes;
++void tl_codewrite_enable(void) { translated_writes = true; }
++bool tl_codewrite_enabled(void) { return translated_writes; }
++long tl_codewrite_count(void) { return 0; }
++void *tl_codewrite_handler(void) { return NULL; }
++void tl_codewrite_note_protect(void *addr, size_t len, int prot)
++{
++    (void)addr; (void)len; (void)prot;
++}
++#else
+ #define _XOPEN_SOURCE 700
+ #define _DARWIN_C_SOURCE
+ #include "husk-tl-codewrite.h"
+@@ -312,3 +328,5 @@
+     g_on = true;
+     tl_log_line("codewrite: stores into code go through the writable view from now on");
+ }
++
++#endif
+--- a/runtime/src/translation-layer-next/husk-tl-opensles.c
++++ b/runtime/src/translation-layer-next/husk-tl-opensles.c
+@@ -7,6 +7,7 @@
+  * OpenSL's objects and interfaces are pointers to tables of functions, so each object here starts with the table pointer the guest
+  * dereferences, and the interface the guest is given is the address of that pointer. Recording, effects and 3D audio are not offered.
+  */
++#include <stdio.h>
+ #include <pthread.h>
+ #include <stdatomic.h>
+ #include <stdbool.h>

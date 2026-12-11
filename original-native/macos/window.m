@@ -12,6 +12,9 @@
 #include "../consent-host.h"
 #include "husk-tl-pvz2.h"
 #include "husk-tl-xmem.h"
+#if defined(__x86_64__)
+#include "husk-tl-x64.h"
+#endif
 #import "game-inputs.h"
 #import "save-manager.h"
 
@@ -310,6 +313,9 @@ static void fail(NSString *message)
                 .angle_egl=strdup(egl.fileSystemRepresentation), .angle_gles=strdup(gles.fileSystemRepresentation)};
             char reason[320] = "";
             bool ok = tl_xmem_open((size_t)1536 << 20, reason, sizeof reason);
+#if defined(__x86_64__)
+            if (ok) ok = tl_x64_open(reason, sizeof reason);
+#endif
             if (ok) { tl_audio_install(); ok = tl_pvz2_start(&config) && tl_pvz2_run(); }
             NSString *failure = reason[0] ? @(reason) : @"The SHUTTLE game runtime could not start.";
             dispatch_async(dispatch_get_main_queue(), ^{
