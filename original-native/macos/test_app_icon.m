@@ -1,5 +1,16 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 #import "app-icon.m"
+#include <sys/xattr.h>
+
+static BOOL has_custom_icon(NSURL *url)
+{
+    unsigned char finderInfo[32];
+    const char *path = url.fileSystemRepresentation;
+    ssize_t size = getxattr(path, XATTR_FINDERINFO_NAME, finderInfo, sizeof finderInfo, 0, XATTR_NOFOLLOW);
+    // Finder stores kHasCustomIcon (0x0400) in the big-endian flags at offset 8.
+    return size == (ssize_t)sizeof finderInfo && (finderInfo[8] & 0x04) != 0
+        && getxattr(path, XATTR_RESOURCEFORK_NAME, NULL, 0, 0, XATTR_NOFOLLOW) > 0;
+}
 
 static void make_apk(NSURL *directory, NSURL *apk, NSData *icon)
 {
@@ -45,12 +56,8 @@ int main(void)
                 options:NSURLBookmarkResolutionWithoutUI | NSURLBookmarkResolutionWithoutMounting error:NULL];
             NSCAssert([resolved.URLByResolvingSymlinksInPath.path isEqual:game.URLByResolvingSymlinksInPath.path],
                       @"Finder alias should resolve to the original bundle");
-            id customIcon = nil;
-            NSCAssert([alias getResourceValue:&customIcon forKey:NSURLCustomIconKey error:NULL] && customIcon,
-                      @"Finder alias did not retain a custom icon");
-            id bundleIcon = nil;
-            [game getResourceValue:&bundleIcon forKey:NSURLCustomIconKey error:NULL];
-            NSCAssert(!bundleIcon && [files contentsOfDirectoryAtPath:game.path error:NULL].count == 0,
+            NSCAssert(has_custom_icon(alias), @"Finder alias has no custom icon in its resource fork");
+            NSCAssert(!has_custom_icon(game) && [files contentsOfDirectoryAtPath:game.path error:NULL].count == 0,
                       @"Applying the Finder icon modified the app bundle");
             NSCAssert(!create_icon_alias(game, alias, image), @"An existing launcher should be preserved");
         } @finally {
