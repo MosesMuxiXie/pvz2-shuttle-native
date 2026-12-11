@@ -1,0 +1,98 @@
+--- a/src/common/cpu/recompiler/library.c
++++ b/src/common/cpu/recompiler/library.c
+@@ -18,6 +18,14 @@
+ #include "common/cpu/arm/exec.h"
+ #include "common/cpu/arm/simd.h"
+ #include "common/cpu/recompiler/llvm/ir.h"
++#if defined(__APPLE__) && defined(__x86_64__)
++#include "common/cpu/recompiler/llvm/rtlib_object.h"
++/* Cold game modules and lazy JIT units use the same Darwin-ABI ELF objects. */
++#define SNX_INTEL_DARWIN_ARENA 1
++#define new_library_ir snx_ir_new_jit
++#else
++#define new_library_ir snx_ir_new
++#endif
+ #include "common/cpu/recompiler/llvm/jit_service.h"
+ #include "common/cpu/recompiler/llvm/link.h"
+ #include "common/cpu/recompiler/llvm/code_loader.h"
+@@ -629,7 +637,7 @@
+     char name[32];
+     int rc = 0;
+     snprintf(name, sizeof(name), "code_%03lu", (unsigned long)index);
+-    SnxIr* ir = snx_ir_new(name, q->r->opt, error, error_size);
++    SnxIr* ir = new_library_ir(name, q->r->opt, error, error_size);
+     if (!ir) return -1;
+     if (q->codegen->hook_direct_calls) snx_ir_stale_checks(ir);
+     for (size_t i = u->first; i < u->last; ++i) snx_ir_emit(ir, q->codegen, &q->codegen->functions[i]);
+@@ -813,6 +821,8 @@
+              "dll"
+ #elif defined(__powerpc64__) && defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+              "be.objs" /* the module's objects (arena_load), in the byte order they were made for */
++#elif defined(SNX_INTEL_DARWIN_ARENA)
++             "intel-macos.objs"
+ #elif defined(__powerpc64__)
+              "le.objs"
+ #else
+@@ -854,6 +864,12 @@
+ 
+ static int rtlib_object(const char* cache, char opt, const unsigned char** data, size_t* size, char* error,
+                         size_t error_size) {
++#ifdef SNX_INTEL_DARWIN_ARENA
++    (void)cache; (void)opt; (void)error; (void)error_size;
++    *data = snx_rtlib_object;
++    *size = snx_rtlib_object_size;
++    return 0;
++#else
+     static const char levels[] = "0123sz";
+     const char* level = opt ? strchr(levels, opt) : NULL;
+     size_t i = level ? (size_t)(level - levels) : 2;
+@@ -880,9 +896,10 @@
+     pthread_mutex_unlock(&rtlib_lock);
+ #endif
+     return rc;
+-}
+-
+-#if !defined(__powerpc64__) /* (load_cached_objects there) */
++#endif
++}
++
++#if !defined(__powerpc64__) && !defined(SNX_INTEL_DARWIN_ARENA) /* (load_cached_objects there) */
+ /* the cached module at path, loaded; nonzero when there is none or it can't be loaded (then it is made again) */
+ static int load_cached(struct snx_recompiler* r, struct snx_recompiled* m, const char* path) {
+     size_t size = 0;
+@@ -915,7 +932,7 @@
+     free(temporary);
+ }
+ 
+-#if defined(__powerpc64__)
++#if defined(__powerpc64__) || defined(SNX_INTEL_DARWIN_ARENA)
+ /* The module's objects (its descriptor and units, not the runtime library), loaded into the recompiler's arena: made
+    with the runtime library first when there is none. The objects' globals stay the module's (each one's descriptor
+    has the same name) */
+@@ -987,7 +1004,7 @@
+     profile_mark("llvm init", &t);
+     if (r->cache) {
+         cached = cache_path(r, codegen);
+-#if defined(__powerpc64__)
++#if defined(__powerpc64__) || defined(SNX_INTEL_DARWIN_ARENA)
+         if (!load_cached_objects(r, m, cached)) {
+ #else
+         if (!load_cached(r, m, cached)) {
+@@ -1030,7 +1047,7 @@
+         fail(r, "LLVM backend: %s", q.error);
+         goto done;
+     }
+-    ir = snx_ir_new("module", r->opt, error, sizeof(error));
++    ir = new_library_ir("module", r->opt, error, sizeof(error));
+     if (!ir || llvm_descriptor(ir, codegen, error, sizeof(error)) ||
+         (r->keep_ir && snx_save_ir(ir, r->keep_ir, "module")) ||
+         snx_ir_object(ir, r->opt, &descriptor_object, &descriptor_size, error, sizeof(error))) {
+@@ -1064,7 +1081,7 @@
+     }
+     const char* exports[1];
+     exports[0] = DESCRIPTOR_SYMBOL;
+-#if defined(__powerpc64__)
++#if defined(__powerpc64__) || defined(SNX_INTEL_DARWIN_ARENA)
+     /* into the arena instead of a module file of its own (arena_load): the cache keeps the objects */
+     (void)exports;
+     if (arena_load(r, m, inputs + 1, n - 1)) goto done;

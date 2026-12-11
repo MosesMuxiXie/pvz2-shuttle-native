@@ -8,6 +8,10 @@ foreach(option BUILD_TESTING SNX_BUILD_TESTING SNX_BUILD_NX SNX_BUILD_GUI SNX_BU
 endforeach()
 add_subdirectory("${SHUTTLE_SCARLET}" scarlet EXCLUDE_FROM_ALL)
 
+add_executable(test_game_module test_game_module.c)
+target_include_directories(test_game_module PRIVATE "${SHUTTLE_SCARLET}/src")
+target_link_libraries(test_game_module PRIVATE scarletnx-recompiler)
+
 add_executable(ShuttleNative ${SHUTTLE_OBJECTS})
 set_target_properties(ShuttleNative PROPERTIES LINKER_LANGUAGE CXX RUNTIME_OUTPUT_DIRECTORY "${SHUTTLE_OUTPUT}")
 target_link_libraries(ShuttleNative PRIVATE scarletnx-recompiler z objc resolv sqlite3)

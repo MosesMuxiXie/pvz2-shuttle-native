@@ -1,4 +1,4 @@
-name: Build Apple Silicon application
+name: Build macOS installers
 
 on:
   workflow_dispatch:
@@ -45,9 +45,24 @@ jobs:
           fetch https://codeload.github.com/scarletnx/ScarletNX/tar.gz/f5c2fa84d52f75744739c3ad8edef79217f5a42c scarlet.tgz 8665421a3e8cc2c3794e1934d820047c6b62332865e6d95abfa3006d4aa460c9
           fetch https://files.pythonhosted.org/packages/d8/25/603483a6c5f0fcd694732cbb079c83a026aa4ff153278a1f400c2bdf65e7/texture2ddecoder-1.0.6.tar.gz astc-source.tgz 88f04d8951018ac13b8dacd07e57e8adad4a6f1cfe5509646e8a1020346a81ca
           (cd ScarletNX-* && patch --batch --forward -p1 < ../Reflourished-Darwin-*/runtime/win/x64/scarletnx/scarletnx.patch)
+          (cd ScarletNX-* && patch --batch --forward -p1 < ../../macos/scarletnx-intel-jit.patch && patch --batch --forward -p1 < ../../macos/scarletnx-intel-module.patch)
           cd ..
           python3 macos/build_host.py --arch x86_64 --sdk "$(xcrun --sdk macosx --show-sdk-path)" --clang "$CC" --lld "$(xcrun -f ld)"
           test "$(lipo -archs build/macos-x86_64/ShuttleNative)" = x86_64
+          cmake --build build/macos-x86_64/link --target test_game_module
+          build/macos-x86_64/link/test_game_module "$RUNNER_TEMP/module-cache"
+          test -s "$(find "$RUNNER_TEMP/module-cache" -name '*.intel-macos.objs' -print -quit)"
+          build/macos-x86_64/link/test_game_module "$RUNNER_TEMP/module-cache"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Package and install the Intel application
+        run: bash original-native/macos/tests/package_intel.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PvZ2SHUTTLE-macOS-x86_64
+          path: original-native/build/installer/*-macOS-x86_64.pkg
+          if-no-files-found: error
   build:
     runs-on: macos-15
     timeout-minutes: 30
