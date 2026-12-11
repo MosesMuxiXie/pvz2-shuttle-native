@@ -1,0 +1,295 @@
+--- a/runtime/win/x64/husk-tl-x64.c
++++ b/runtime/win/x64/husk-tl-x64.c
+@@ -17,7 +17,13 @@
+  */
+ #include "husk-tl-x64.h"
+ 
++#ifdef __APPLE__
++#include "intel-calls.h"
++#include <pthread.h>
++#include <time.h>
++#else
+ #include <windows.h>
++#endif
+ #include <xmmintrin.h>
+ #include <stdatomic.h>
+ #include <stdio.h>
+@@ -53,7 +59,15 @@
+ #define STUB_ADDR(i) ((uint64_t)(uintptr_t)(g_stubs + (size_t)(i) * 8))
+ static uint32_t g_next = 1;                      /* stub 0 is never handed out */
+ static uint64_t g_stop;                          /* the last stub's address: a run ends when pc gets there */
++#ifdef __APPLE__
++static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
++#define lock_entries() pthread_mutex_lock(&g_lock)
++#define unlock_entries() pthread_mutex_unlock(&g_lock)
++#else
+ static SRWLOCK g_lock = SRWLOCK_INIT;
++#define lock_entries() AcquireSRWLockExclusive(&g_lock)
++#define unlock_entries() ReleaseSRWLockExclusive(&g_lock)
++#endif
+ static struct snx_recompiler *g_rec;
+ static struct snx_recompiled *g_mod;
+ static RtAPI g_rt;
+@@ -67,6 +81,7 @@
+  * rest on the stack past the 32-byte home area) and returns rax, with xmm0 stored at xmm0_out (16 bytes).
+  * `slots` has at least four readable entries.
+  */
++#ifdef _WIN32
+ uint64_t tl_x64_invoke(void *fn, const uint64_t *slots, uint64_t n, void *xmm0_out);
+ __asm__(
+     ".text\n.p2align 4\n.globl tl_x64_invoke\ntl_x64_invoke:\n"
+@@ -84,6 +99,8 @@
+     "  lea rsp, [rbp - 32]\n  pop r12\n  pop rdi\n  pop rsi\n  pop rbx\n  pop rbp\n  ret\n"
+     ".att_syntax prefix\n");
+ 
++#endif
++
+ /* ------------------------------------------------------ arguments, AAPCS64 */
+ 
+ static uint64_t narrow(char t, uint64_t v)
+@@ -111,11 +128,11 @@
+     static struct { char s[24]; } pool[256];
+     static int n;
+     size_t len = (size_t)(close - open - 1);
+-    AcquireSRWLockExclusive(&g_lock);
++    lock_entries();
+     const char *r = NULL;
+     for (int i = 0; i < n; i++) if (strlen(pool[i].s) == len && !memcmp(pool[i].s, open + 1, len)) { r = pool[i].s; break; }
+     if (!r && n < 256 && len < sizeof(pool[0].s)) { memcpy(pool[n].s, open + 1, len); pool[n].s[len] = 0; r = pool[n++].s; }
+-    ReleaseSRWLockExclusive(&g_lock);
++    unlock_entries();
+     return r ? r : "v";
+ }
+ 
+@@ -159,7 +176,11 @@
+     for (int i = 0; i < 8; i++) { f.gp[i] = c->x[i]; memcpy(&f.fp[i], &c->v[i], 16); }
+     f.stack = (void *)(uintptr_t)c->x[31];
+     uint64_t slots[4] = { (uint64_t)(uintptr_t)&f, 0, 0, 0 }, xmm[2];
++#ifdef __APPLE__
++    uint64_t rax = shuttle_intel_call(e->fn, "ll", slots, xmm);
++#else
+     uint64_t rax = tl_x64_invoke(e->fn, slots, 1, xmm);
++#endif
+     /* the implementation returns an integer or a double: both go back, the guest reads the one it expects */
+     c->x[0] = rax;
+     memset(&c->v[0], 0, 16); c->v[0].d[0] = xmm[0];
+@@ -178,6 +199,7 @@
+     if (e->k == K_RAW) { e->raw(c, e->user); return; }
+     if (e->k == K_VA) { call_va(c, e); return; }
+     uint64_t slots[24], xmm[2];
++    if (!e->sig || !e->fn) { c->x[0] = 0; return; }
+     int n = gather(c, e->sig + 1, slots, 24);
+     if (e->trace && g_trace_left > 0 && !strncmp(e->name, "inflate", 7) && slots[0]) {
+         /* z_stream as the guest lays it out: next_in, avail_in, total_in, next_out, avail_out */
+@@ -188,7 +210,12 @@
+                     (unsigned long long)in, ain, b && ain ? b[0] : 0, b && ain > 1 ? b[1] : 0, b && ain > 2 ? b[2] : 0, b && ain > 3 ? b[3] : 0,
+                     b && ain > 4 ? b[4] : 0, b && ain > 5 ? b[5] : 0, b && ain > 6 ? b[6] : 0, b && ain > 7 ? b[7] : 0, (unsigned long long)out, aout);
+     }
++#ifdef __APPLE__
++    (void)n;
++    uint64_t rax = shuttle_intel_call(e->fn, e->sig, slots, xmm);
++#else
+     uint64_t rax = tl_x64_invoke(e->fn, slots, (uint64_t)n, xmm);
++#endif
+     put_result(c, e->sig[0], rax, xmm);
+     if (e->trace && g_trace_left > 0) {
+         g_trace_left--;
+@@ -271,7 +298,7 @@
+ 
+ static uint64_t add_entry(entry e)
+ {
+-    AcquireSRWLockExclusive(&g_lock);
++    lock_entries();
+     uint64_t at = 0;
+     for (uint32_t i = 1; i < g_next; i++) {
+         const entry *o = &g_ent[i];
+@@ -287,7 +314,7 @@
+         }
+         g_ent[g_next] = e; at = STUB_ADDR(g_next); g_next++;
+     }
+-    ReleaseSRWLockExclusive(&g_lock);
++    unlock_entries();
+     if (!at) tl_log_line("x64: the stub page is full (%s)", e.name ? e.name : "?");
+     return at;
+ }
+@@ -319,6 +346,13 @@
+ #include "sigs-gl.inc"
+ };
+ static int sig_cmp(const void *a, const void *b) { return strcmp(((const sigent *)a)->name, ((const sigent *)b)->name); }
++#ifdef __APPLE__
++static pthread_once_t g_sig_once = PTHREAD_ONCE_INIT;
++static void sort_sigs(void)
++{
++    qsort(k_sigs, sizeof(k_sigs) / sizeof(k_sigs[0]), sizeof(k_sigs[0]), sig_cmp);
++}
++#else
+ static INIT_ONCE g_sig_once = INIT_ONCE_STATIC_INIT;
+ static BOOL CALLBACK sort_sigs(PINIT_ONCE o, PVOID p, PVOID *c)
+ {
+@@ -327,9 +361,15 @@
+     return TRUE;
+ }
+ 
++#endif
++
+ const char *tl_x64_sig_of(const char *name)
+ {
++#ifdef __APPLE__
++    pthread_once(&g_sig_once, sort_sigs);
++#else
+     InitOnceExecuteOnce(&g_sig_once, sort_sigs, NULL, NULL);
++#endif
+     sigent key = { name, NULL };
+     const sigent *s = bsearch(&key, k_sigs, sizeof(k_sigs) / sizeof(k_sigs[0]), sizeof(k_sigs[0]), sig_cmp);
+     return s ? s->sig : NULL;
+@@ -362,7 +402,10 @@
+     CPU cpu;
+     uint8_t *stack_lo, *stack_hi;
+     int depth;
++#ifdef _WIN32
+     DWORD tid;           /* the Windows thread, so the sampler can read where it runs */
++#endif
++
+ } tl_thread;
+ static __thread tl_thread *t_th;
+ 
+@@ -372,6 +415,7 @@
+  * last stored it: a function's entry or a call's return, not each instruction). The guest pc says only where the last
+  * call went, so each sample also suspends the thread for a moment and reads the host's RIP: inside translated code
+  * (and which guest function), the JIT's, or a host function the guest called */
++#ifdef _WIN32
+ static tl_thread *g_threads[256];
+ static atomic_int g_nthreads;
+ 
+@@ -709,6 +753,8 @@
+     }
+ }
+ 
++#endif
++
+ /* Log translated call sites while the guest's exception stack still exists. */
+ void shuttle_log_guest_stack(void)
+ {
+@@ -729,7 +775,12 @@
+ {
+     if (t_th) return &t_th->cpu;
+     tl_thread *t = calloc(1, sizeof(*t));
++#ifdef __APPLE__
++    if (!t) abort();
++    t->stack_lo = calloc(1, GUEST_STACK);
++#else
+     t->stack_lo = VirtualAlloc(NULL, GUEST_STACK, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
++#endif
+     if (!t->stack_lo) { tl_log_line("x64: no guest stack for this thread"); abort(); }
+     t->stack_hi = t->stack_lo + GUEST_STACK;
+     t->cpu.x[31] = (uint64_t)(uintptr_t)t->stack_hi - 64;
+@@ -737,10 +788,14 @@
+     t->cpu.rt = &g_rt;
+     t->cpu.tpidr = g_tp;
+     t->cpu.thread = t;
++#ifdef _WIN32
+     t->tid = GetCurrentThreadId();
++#endif
+     if (g_mod && snx_recompiled_bind(g_mod, &t->cpu) != 0) tl_log_line("x64: cannot bind this thread's CPU");
+     t_th = t;
++#ifdef _WIN32
+     register_thread(t);
++#endif
+     return &t->cpu;
+ }
+ 
+@@ -817,6 +872,7 @@
+  * and tl_x64_reverse spills the four register arguments (both kinds) and calls reverse_dispatch with them and the
+  * caller's stack arguments.
+  */
++#ifdef _WIN32
+ typedef struct { uint64_t pc; const char *sig; } rev_ctx;
+ 
+ __attribute__((used)) static uint64_t reverse_dispatch(const rev_ctx *ctx, const uint64_t *gpr, const uint64_t *xmm, const uint64_t *stack, uint64_t *xmm0_out)
+@@ -858,12 +914,12 @@
+     static struct { uint64_t pc; const char *sig; void *fn; } cache[4096];
+     static int n;
+     static uint8_t *page; static size_t used = THUNK_PAGE;
+-    AcquireSRWLockExclusive(&g_lock);
++    lock_entries();
+     for (int i = 0; i < g_thunk_page_count; i++)
+         if ((uint8_t *)(uintptr_t)pc >= g_thunk_pages[i] && (uint8_t *)(uintptr_t)pc < g_thunk_pages[i] + THUNK_PAGE) {
+             tl_log_line("x64: %#llx is already a host thunk, not guest code: not wrapping it again",
+                         (unsigned long long)pc);
+-            ReleaseSRWLockExclusive(&g_lock);
++            unlock_entries();
+             return NULL;
+         }
+     void *fn = NULL;
+@@ -887,9 +943,11 @@
+             cache[n].pc = pc; cache[n].sig = sig; cache[n].fn = fn; n++;
+         }
+     }
+-    ReleaseSRWLockExclusive(&g_lock);
++    unlock_entries();
+     return fn;
+ }
++
++#endif
+ 
+ /* ------------------------------------------------------------ translation */
+ 
+@@ -921,6 +979,7 @@
+  * ScarletNX loads a module through a copy in %TEMP% (".snx-<pid>-..."), removed when the module is freed. A game that
+  * ends (or is ended) without freeing it leaves the copy, 200 MB each time: those of processes no longer running go.
+  */
++#ifdef _WIN32
+ static void remove_tree(const char *dir)
+ {
+     char pat[MAX_PATH + 4]; snprintf(pat, sizeof(pat), "%s\\*", dir);
+@@ -958,6 +1017,8 @@
+     if (removed) tl_log_line("x64: removed %d translation copies earlier runs left in %s", removed, tmp);
+ }
+ 
++#endif
++
+ /* ScarletNX's lines go to the driver's log when asked for: the invalidator's (TL_X64_CODE_TRACE) say which
+  * translated functions a code change retired and which dispatch slots it cleared, the difference between a hook
+  * running and a stale function still being reached; a hooking game changes code many times, so those are off by
+@@ -1011,7 +1072,9 @@
+     atomic_store(&g_progress_functions, 0);
+     atomic_store(&g_progress_functions_total, 0);
+     atomic_store(&g_progress_running, 1);
++#ifdef _WIN32
+     remove_stale_copies();
++#endif
+     ranges R = { 0 };
+     tl_ld_iterate(add_lib, &R);
+     R.r[R.n++] = (struct snx_code_range){ .address = STUB_ADDR(0), .code = g_stubs, .size = STUB_PAGE };
+@@ -1038,11 +1101,14 @@
+         if (cache_dir) snx_recompiler_set_cache(g_rec, cache_dir);
+     }
+     tl_log_line("x64: translating %zu code ranges with %zu function starts", R.n, nh);
++#ifdef _WIN32
+     FILETIME created, exited, kernel, user;
+     GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user);
+     ULONGLONG cpu0 = ((ULONGLONG)kernel.dwHighDateTime << 32 | kernel.dwLowDateTime) +
+                      ((ULONGLONG)user.dwHighDateTime << 32 | user.dwLowDateTime);
+     ULONGLONG t0 = GetTickCount64();
++#endif
++
+     g_mod = snx_recompile_ranges(g_rec, R.r, R.n, hints, nh);
+     free(hints);
+     if (!g_mod) {
+@@ -1056,6 +1122,7 @@
+     total = atomic_load(&g_progress_functions_total);
+     if (total) atomic_store(&g_progress_functions, total);
+     atomic_store(&g_progress_running, 0);
++#ifdef _WIN32
+     ULONGLONG wall = GetTickCount64() - t0;
+     GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user);
+     ULONGLONG cpu = ((ULONGLONG)kernel.dwHighDateTime << 32 | kernel.dwLowDateTime) +
+@@ -1063,6 +1130,8 @@
+     tl_log_line("x64: %zu functions translated in %.1f s", snx_recompiled_functions(g_mod), (double)wall / 1000.0);
+     tl_log_line("x64: translation used %.1f s CPU over %.1f s wall (%.1f cores)", (double)cpu / 10000000.0,
+                 (double)wall / 1000.0, wall ? (double)cpu / 10000.0 / (double)wall : 0.0);
++#endif
++
+     if (t_th) snx_recompiled_bind(g_mod, &t_th->cpu);
+     return true;
+ }

@@ -12,6 +12,18 @@ permissions:
   contents: read
 
 jobs:
+  intel-calls:
+    runs-on: macos-15-intel
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Intel game calling-convention tests
+        working-directory: original-native/macos
+        run: |
+          set -eu
+          test "$(uname -m)" = x86_64
+          clang -arch x86_64 -O2 -Wall -Wextra -Werror test_intel_calls.c intel-calls.c intel-calls.S -o "$RUNNER_TEMP/test-intel-calls"
+          "$RUNNER_TEMP/test-intel-calls"
   build:
     runs-on: macos-15
     timeout-minutes: 30
