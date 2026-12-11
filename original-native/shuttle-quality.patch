@@ -1,0 +1,20 @@
+--- a/runtime/src/translation-layer-next/husk-tl-pvz2.c
++++ b/runtime/src/translation-layer-next/husk-tl-pvz2.c
+@@ -2783,6 +2783,17 @@
+ #if defined(__aarch64__) && defined(_WIN32)
+     tl_xmem_flush(tl_xmem_base(), tl_xmem_used());
+ #endif
++    typedef void (*quality_fn)(void *, jobj *, unsigned char);
++    quality_fn set_quality = (quality_fn)GUEST_FN(tl_ld_sym(shuttle,
++        "Java_com_inject_HookSelectorActivity_setHighResolutionEnabled"), "vllC");
++    if (!set_quality) {
++        tl_log_line("shuttle: missing high-resolution setting in the update core");
++        return false;
++    }
++    const char *quality = getenv("SHUTTLE_HIGH_RESOLUTION");
++    unsigned char high = !quality || strcmp(quality, "0") != 0;
++    set_quality(tl_jni_env(), tl_jni_class_object("com/inject/HookSelectorActivity"), high);
++    tl_log_line("shuttle: high resolution %s", high ? "enabled" : "disabled");
+     tl_log_line("pvz2: libraries loaded, %zu unresolved imports", tl_ld_unresolved_count());
+ 
+     /* ApplicationLifecycle.onActivityCreate (the Java onCreate's first act)

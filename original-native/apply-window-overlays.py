@@ -11,7 +11,7 @@ here = Path(__file__).resolve().parent
 root = Path(sys.argv[1]).resolve()
 archive = root.parent / "upstream.tgz"
 overlays = ["shuttle-bionic.patch", "shuttle-driver.patch",
-            "shuttle-startup.patch", "shuttle-activity.patch", "shuttle-runtime.patch", "shuttle-services.patch", "shuttle-glu.patch", "shuttle-classloader.patch", "shuttle-loading.patch", "shuttle-thread-exit.patch", "shuttle-platform.patch", "shuttle-diagnostic.patch", "shuttle-textures.patch", "shuttle-audio.patch", "shuttle-ctype.patch", "shuttle-core.patch", "shuttle-cdn.patch"]
+            "shuttle-startup.patch", "shuttle-activity.patch", "shuttle-runtime.patch", "shuttle-services.patch", "shuttle-glu.patch", "shuttle-classloader.patch", "shuttle-loading.patch", "shuttle-thread-exit.patch", "shuttle-platform.patch", "shuttle-diagnostic.patch", "shuttle-textures.patch", "shuttle-audio.patch", "shuttle-ctype.patch", "shuttle-core.patch", "shuttle-cdn.patch", "shuttle-quality.patch"]
 with archive.open("rb") as stream:
     digest = hashlib.file_digest(stream, "sha256").hexdigest()
 if digest != "26a6a183585d81cc55f82bba1aabacf855ba4046f165074b7c84c26ee9a17800":
