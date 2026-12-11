@@ -85,3 +85,64 @@
          fetch.token = token; fetch.completion = completion; fetch.data = [NSMutableData new];
          if (!tl_cdn_allowed_url(url)) { completion(token, NULL); return; }
          const char *mode = getenv("TL_PVZ2_CDN");
+--- a/runtime/win/husk-tl-bionic-win-str.c
++++ b/runtime/win/husk-tl-bionic-win-str.c
+@@ -526,4 +526,10 @@
+ /* ------------------------------------------------------------------ tables */
+ 
++static size_t shuttle_strlcpy_chk(char *dst, const char *src, size_t size, size_t capacity)
++{
++    if (size > capacity) abort();
++    return b_strlcpy(dst, src, size);
++}
++
+ static void *shuttle_memcpy_chk(void *dst, const void *src, size_t len, size_t capacity)
+ {
+@@ -535,4 +541,12 @@
+ {
+     return shuttle_memcpy_chk(dst, src, strlen(src) + 1, capacity);
++}
++
++static char *shuttle_strcat_chk(char *dst, const char *src, size_t capacity)
++{
++    size_t used = strnlen(dst, capacity);
++    if (used == capacity) abort();
++    shuttle_strcpy_chk(dst + used, src, capacity - used);
++    return dst;
+ }
+ 
+@@ -595,4 +609,5 @@
+     TL_WRAP("__strncat_chk", shuttle_strncat_chk), TL_WRAP("exp2f", exp2f),
+     TL_WRAP("__android_log_vprint", shuttle_log_vprint),
++    TL_WRAP("__strlcpy_chk", shuttle_strlcpy_chk), TL_WRAP("__strcat_chk", shuttle_strcat_chk),
+     TL_WRAP("__memcpy_chk", shuttle_memcpy_chk), TL_WRAP("__strcpy_chk", shuttle_strcpy_chk),
+     TL_WRAP("__strchr_chk", shuttle_strchr_chk), TL_WRAP("__vsprintf_chk", shuttle_vsprintf_chk),
+--- a/runtime/win/x64/sigs-tables.inc
++++ b/runtime/win/x64/sigs-tables.inc
+@@ -15,4 +15,7 @@
+ { "expf", "ff" },
+ { "sincos", "vdll" },
++{ "__strlcpy_chk", "lllll" },
++{ "__strcat_chk", "llll" },
++{ "__write_chk", "lilll" },
+ { "__strncpy_chk2", "llllll" },
+ { "__strncpy_chk", "lllll" },
+--- a/runtime/win/husk-tl-bionic-win-io.c
++++ b/runtime/win/husk-tl-bionic-win-io.c
+@@ -302,4 +302,10 @@
+     return r;
+ }
++static int64_t shuttle_write_chk(int fd, const void *buf, size_t count, size_t capacity)
++{
++    if (count > capacity) abort();
++    return b_write(fd, buf, count);
++}
++
+ static int64_t b_lseek(int fd, int64_t off, int whence) { int64_t r = _lseeki64(fd, off, whence); if (r < 0) SET_ERRNO(); return r; }
+ static int b_dup2(int a, int b) { int r = _dup2(a, b); return r < 0 ? (SET_ERRNO(), -1) : b; }
+@@ -659,4 +665,5 @@
+     TL_WRAP("fscanf", tl_va_fscanf),
+     TL_WRAP("open", tl_va_open), TL_WRAP("__open_2", b___open_2), TL_WRAP("close", b_close), TL_WRAP("read", b_read),
++    TL_WRAP("__write_chk", shuttle_write_chk),
+     TL_WRAP("__read_chk", b___read_chk), TL_WRAP("write", b_write), TL_WRAP("lseek", b_lseek), TL_WRAP("dup2", b_dup2), TL_WRAP("fsync", b_fsync),
+     TL_WRAP("ftruncate", b_ftruncate), TL_WRAP("truncate", b_truncate), TL_WRAP("fcntl", tl_va_fcntl), TL_WRAP("ioctl", tl_va_ioctl),

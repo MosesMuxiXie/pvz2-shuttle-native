@@ -54,8 +54,27 @@ jobs:
           app="$RUNNER_TEMP/shuttle/PvZ 2 SHUTTLE.app"
           codesign --verify --deep --strict --verbose=2 "$app"
           test "$(lipo -archs "$app/Contents/MacOS/ShuttleNative")" = arm64
+      - name: Build and install the macOS installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/shuttle"
+          components="$RUNNER_TEMP/shuttle-components.plist"
+          receipt=org.pvz2shuttle.originalnative.installer
+          pkg="build/installer/PvZ2SHUTTLE-OriginalNative-Setup-26.10.1-macOS-arm64.pkg"
+          pkgbuild --analyze --root "$root" "$components"
+          /usr/libexec/PlistBuddy -c "Set :0:BundleIsRelocatable false" "$components"
+          pkgbuild --root "$root" --component-plist "$components" --install-location /Applications \
+            --identifier "$receipt" --version "26.10.1.$GITHUB_RUN_NUMBER" "$pkg"
+          installed="/Applications/PvZ 2 SHUTTLE.app"
+          test ! -e "$installed"
+          sudo installer -pkg "$pkg" -target /
+          pkgutil --pkg-info "$receipt"
+          codesign --verify --deep --strict "$installed"
+          test "$(lipo -archs "$installed/Contents/MacOS/ShuttleNative")" = arm64
+          diff -qr "$root/PvZ 2 SHUTTLE.app" "$installed"
       - uses: actions/upload-artifact@v4
         with:
           name: PvZ2SHUTTLE-macOS-arm64
-          path: original-native/build/installer/*-macOS-arm64.zip
+          path: original-native/build/installer/*-macOS-arm64.pkg
           if-no-files-found: error
