@@ -33,8 +33,8 @@ jobs:
           done
           mkdir -p build/tools
           ln -s "$(brew --prefix gpatch)/bin/gpatch" build/tools/patch
-          export PATH="$PWD/build/tools:$(brew --prefix llvm)/bin:$PATH"
-          export CC="$(xcrun -f clang)" CXX="$(xcrun -f clang++)"
+          llvm_bin="$(brew --prefix llvm)/bin"
+          export PATH="$PWD/build/tools:$llvm_bin:$PATH"
           cd build
           fetch() {
             curl --fail --silent --show-error --location --retry 3 "$1" -o "$2"
@@ -47,7 +47,10 @@ jobs:
           (cd ScarletNX-* && patch --batch --forward -p1 < ../Reflourished-Darwin-*/runtime/win/x64/scarletnx/scarletnx.patch)
           (cd ScarletNX-* && patch --batch --forward -p1 < ../../macos/scarletnx-intel-jit.patch && patch --batch --forward -p1 < ../../macos/scarletnx-intel-module.patch)
           cd ..
-          python3 macos/build_host.py --arch x86_64 --sdk "$(xcrun --sdk macosx --show-sdk-path)" --clang "$CC" --lld "$(xcrun -f ld)"
+          # ScarletNX needs upstream Clang to emit ELF objects with the Darwin ABI.
+          CC="$llvm_bin/clang" CXX="$llvm_bin/clang++" \
+            python3 macos/build_host.py --arch x86_64 --sdk "$(xcrun --sdk macosx --show-sdk-path)" \
+              --clang "$(xcrun -f clang)" --lld "$(xcrun -f ld)"
           test "$(lipo -archs build/macos-x86_64/ShuttleNative)" = x86_64
           cmake --build build/macos-x86_64/link --target test_game_module
           build/macos-x86_64/link/test_game_module "$RUNNER_TEMP/module-cache"
