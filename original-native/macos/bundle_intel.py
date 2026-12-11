@@ -51,6 +51,12 @@ def relocate(contents, host):
             new = ("@executable_path/../Frameworks/" if binary == executable else "@loader_path/") + name
             if dep != new:
                 command.extend(["-change", dep, new])
+        # All bundled dependencies now resolve through explicit load paths.
+        load_commands = output("otool", "-l", binary)
+        for rpath in re.findall(r"^\s*cmd LC_RPATH\n\s*cmdsize \d+\n\s*path (.+?) \(offset \d+\)",
+                                load_commands, re.M):
+            if rpath.startswith("/"):
+                command.extend(["-delete_rpath", rpath])
         if len(command) > 1:
             binary.chmod(0o755)
             subprocess.run([*command, binary], check=True)

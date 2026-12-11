@@ -30,9 +30,12 @@ codesign --verify --deep --strict "$app"
 for bin in "$app/Contents/MacOS/ShuttleNative" "$app"/Contents/Frameworks/*.dylib; do
     test "$(lipo -archs "$bin")" = x86_64
     otool -L "$bin"
-    if otool -L "$bin" | tail -n +2 | grep -E '/(usr/local|opt/homebrew|Users|private/tmp)/'; then
-        echo "Non-portable library reference in $bin" >&2
-        exit 1
-    fi
+    otool -l "$bin" | awk -v binary="$bin" '
+        ($1 == "name" || $1 == "path") && $2 ~ /^\// && $2 !~ /^\/(System\/Library|usr\/lib)\// {
+            print "Non-portable load command in " binary ": " $0 > "/dev/stderr"
+            invalid = 1
+        }
+        END { exit invalid }
+    '
 done
 shasum -a 256 "$pkg"
