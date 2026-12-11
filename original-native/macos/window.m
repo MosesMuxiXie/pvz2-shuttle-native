@@ -43,10 +43,30 @@ static NSString *local(NSString *english, NSString *chinese)
 @property NSInteger shortcutKey;
 @property NSPoint lastTouch;
 - (void)cancelInput;
+- (void)updateDrawableSize;
 @end
 @implementation ShuttleSurface
 - (BOOL)isFlipped { return YES; }
 - (BOOL)acceptsFirstResponder { return YES; }
+- (void)updateDrawableSize
+{
+    CAMetalLayer *layer = (CAMetalLayer *)self.layer;
+    if (!layer) return;
+    CGFloat scale = self.window.backingScaleFactor;
+    if (scale <= 0) scale = 1;
+    layer.contentsScale = scale;
+    layer.drawableSize = CGSizeMake(NSWidth(self.bounds) * scale, NSHeight(self.bounds) * scale);
+}
+- (void)setFrameSize:(NSSize)size
+{
+    [super setFrameSize:size];
+    [self updateDrawableSize];
+}
+- (void)viewDidChangeBackingProperties
+{
+    [super viewDidChangeBackingProperties];
+    [self updateDrawableSize];
+}
 - (BOOL)resignFirstResponder
 {
     [self cancelInput];
@@ -187,6 +207,14 @@ static void fail(NSString *message)
     NSMenuItem *saves = [app.submenu addItemWithTitle:local(@"Save Management…", @"存档管理…")
                                               action:@selector(openSaveManager:) keyEquivalent:@""];
     saves.target = self;
+    NSMenuItem *window = [[NSMenuItem alloc] initWithTitle:local(@"Window", @"窗口")
+                                                   action:nil keyEquivalent:@""];
+    window.submenu = [NSMenu new];
+    NSMenuItem *fullScreen = [window.submenu addItemWithTitle:local(@"Enter Full Screen", @"进入全屏")
+                                                       action:@selector(toggleFullScreen:)
+                                                keyEquivalent:@"f"];
+    fullScreen.keyEquivalentModifierMask = NSEventModifierFlagControl | NSEventModifierFlagCommand;
+    [main addItem:window];
     [app.submenu addItem:[NSMenuItem separatorItem]];
     [app.submenu addItemWithTitle:local(@"Quit PvZ 2 SHUTTLE", @"退出 PvZ 2 SHUTTLE")
                           action:@selector(terminate:) keyEquivalent:@"q"];
@@ -279,7 +307,7 @@ static void fail(NSString *message)
         styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable |
                   NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
     self.window.title = @"PvZ 2 SHUTTLE 26.11.1";
-    self.window.contentAspectRatio = NSMakeSize(width, height);
+    self.window.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
     self.window.delegate = self;
     ShuttleSurface *surface = [[ShuttleSurface alloc] initWithFrame:NSMakeRect(0, 0, width, height)];
     CAMetalLayer *layer = [CAMetalLayer layer];
@@ -289,9 +317,9 @@ static void fail(NSString *message)
     layer.framebufferOnly = YES;
     surface.wantsLayer = YES;
     surface.layer = layer;
-    layer.drawableSize = CGSizeMake(width, height);
     self.surface = surface;
     self.window.contentView = surface;
+    [surface updateDrawableSize];
     [self.window center];
     [self.window makeKeyAndOrderFront:nil];
     [self.window makeFirstResponder:surface];

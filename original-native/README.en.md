@@ -54,6 +54,7 @@ Choose **Restore Save** and select `pp.dat`, `ppshuttle.dat` or `pp.dat.bak`. Th
 - Click or drag to tap or swipe.
 - During battle, use `1`–`8` to select a card, `S` for the shovel, and `Space` to tap at the pointer.
 - `P` opens the pause menu when the pause button is visible. `Esc` sends Android Back.
+- **Mac full screen** — Choose **Window → Enter Full Screen** or press `Control-Command-F`. The game fills the display and keeps pointer input mapped to the game.
 
 To use standard resolution once, turn off **High resolution (next launch)** in **SHUTTLE Settings** on Windows or the game menu on Mac.
 

@@ -32,6 +32,18 @@ static float last_touch_y;
 static HANDLE game_worker;
 static int close_pending;
 
+static DWORD game_window_style(void)
+{
+    return WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_THICKFRAME;
+}
+
+static void client_to_game(float *x, float *y, int width, int height)
+{
+    if (width <= 0 || height <= 0) return;
+    *x *= 1280.0f / (float)width;
+    *y *= 720.0f / (float)height;
+}
+
 static DWORD WINAPI start_game(void *unused)
 {
     (void)unused;
@@ -95,6 +107,18 @@ static void send_touch(int phase, LPARAM position)
     if (!ready) return;
     last_touch_x = (float)GET_X_LPARAM(position);
     last_touch_y = (float)GET_Y_LPARAM(position);
+    RECT client;
+    if (GetClientRect(window, &client))
+        client_to_game(&last_touch_x, &last_touch_y,
+                       client.right - client.left, client.bottom - client.top);
+    tl_pvz2_touch(phase, 0, last_touch_x, last_touch_y);
+}
+
+static void send_game_touch(int phase, POINT point)
+{
+    if (!ready) return;
+    last_touch_x = (float)point.x;
+    last_touch_y = (float)point.y;
     tl_pvz2_touch(phase, 0, last_touch_x, last_touch_y);
 }
 
@@ -148,7 +172,8 @@ static int shortcut_tap(HWND hwnd, WPARAM key, LPARAM flags)
     if (!(flags & (1L << 30))) {
         touch_down = 1;
         touch_key = physical_key;
-        send_touch(0, MAKELPARAM(point.x, point.y));
+        if (key == VK_SPACE) send_touch(0, MAKELPARAM(point.x, point.y));
+        else send_game_touch(0, point);
     }
     return 1;
 }
@@ -299,7 +324,7 @@ int main(int argc, char **argv)
     WNDCLASSW cls = {.hInstance = instance, .lpszClassName = L"ShuttleNative26",
                      .lpfnWndProc = handle, .hCursor = LoadCursor(NULL, IDC_ARROW)};
     if (!RegisterClassW(&cls)) return 1;
-    DWORD style = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+    DWORD style = game_window_style();
     RECT rect = {0, 0, 1280, 720};
     if (!AdjustWindowRectExForDpi(&rect, style, FALSE, 0, GetDpiForSystem())) return 1;
     window = CreateWindowW(cls.lpszClassName, L"PvZ 2 SHUTTLE 26.11.1", style,

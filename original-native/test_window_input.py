@@ -96,10 +96,27 @@ static int make_test_window(void)
     WNDCLASSW cls = { .hInstance = instance, .lpszClassName = L"ShuttleInputTest",
                       .lpfnWndProc = handle };
     if (!RegisterClassW(&cls) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return 1;
-    window = CreateWindowW(cls.lpszClassName, L"input test", WS_OVERLAPPED,
+    window = CreateWindowW(cls.lpszClassName, L"input test", game_window_style(),
                            0, 0, 100, 100, NULL, NULL, instance, NULL);
     if (!window) return 2;
     ready = 1;
+    return 0;
+}
+
+static int test_maximize_and_stretched_coordinates(void)
+{
+    LONG_PTR style = GetWindowLongPtrW(window, GWL_STYLE);
+    if (!(style & WS_MAXIMIZEBOX) || !(style & WS_THICKFRAME)) return 80;
+
+    ShowWindow(window, SW_MAXIMIZE);
+    if (!IsZoomed(window)) return 81;
+    ShowWindow(window, SW_RESTORE);
+    if (IsZoomed(window)) return 82;
+
+    float x = 800.0f, y = 450.0f;
+    client_to_game(&x, &y, 1600, 900);
+    if (x != 640.0f || y != 360.0f) return 83;
+
     return 0;
 }
 
@@ -322,6 +339,7 @@ int main(int argc, char **argv)
     else if (strcmp(argv[1], "lifecycle") == 0) status = test_startup_and_close();
     else if (strcmp(argv[1], "close-during-startup") == 0) status = test_close_during_startup();
     else if (strcmp(argv[1], "consent") == 0) status = test_consent();
+    else if (strcmp(argv[1], "maximize") == 0) status = test_maximize_and_stretched_coordinates();
     else return 4;
     if (IsWindow(window)) DestroyWindow(window);
     return status;
