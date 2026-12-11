@@ -6,7 +6,7 @@ Play the original Android release of **PvZ 2 SHUTTLE 26.11.1** in a desktop wind
 
 ## Start playing
 
-1. Gather three files from your Android installation: the **26.11.1 APK**, the **460.9 OBB** (`main.460.com.ea.game.pvz2_shu.obb`), and the **460.11 update core** (`libczProject_official.so` or `shuttle-core-460.11.so`). The public installers require all three. [File and OBB update guide](original-native/installer/README.md)
+1. Gather three files from your Android installation: the **26.11.1 APK**, the **460.9 OBB** (`main.460.com.ea.game.pvz2_shu.obb`), and the **460.11 update core** (`libczProject_official.so` or `shuttle-core-460.11.so`). The core can also be extracted from the APK at `lib/arm64-v8a/libczProject.so`. [File and OBB update guide](original-native/installer/README.md)
 2. Download the installer for your computer from the [dev.8 release](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-dev.8). On Windows, run the Setup file ending in `-host-x64.exe` or `-host-arm64.exe`, select the three files in the wizard, then launch the game from Start. On Apple Silicon, install the `-macOS-arm64.pkg`, open the game from Applications, and select the files on first launch.
 3. Complete the original consent screen when prompted. To continue an Android game, follow the save import steps below.
 
@@ -33,7 +33,7 @@ Release a shortcut key to finish the tap. Text fields and the consent form use t
 | --- | --- |
 | Windows 10 / 11 x64 | 26.11.1 Setup installed successfully on Windows 11 x64. The game launched and began translating the ARM64 code. Gameplay retest is pending. Windows 11 x64 gameplay was tested on 26.10.1. Windows 10 gameplay remains unverified. |
 | Windows 10 / 11 ARM64 | 26.11.1 Setup built. The host, launcher, consent and graphics binaries were checked for ARM64. Gameplay remains unverified. |
-| macOS 14+ on Apple Silicon | 26.10.1 package installed on a macOS 15 ARM64 CI runner. The 26.11.1 package awaits its CI build. Gameplay remains unverified. The app is ad-hoc signed. The installer is unsigned and unnotarized. |
+| macOS 14+ on Apple Silicon | 26.11.1 package installed on a macOS 15 ARM64 CI runner. The installed files, receipt, app signature and architecture passed verification. Gameplay remains unverified. The app is ad-hoc signed. The installer is unsigned and unnotarized. |
 | Intel Mac | In development. The window and consent components build for x86_64. Executing the ARM64 game code still requires a translation and call backend. No installer yet. |
 
 ## Porting progress
@@ -44,9 +44,9 @@ Release a shortcut key to finish the tap. Text fields and the consent form use t
 | dev.5 | Pause, resume, card selection, planting and shoveling verified in Renaissance Age Night 2 on Windows 11 x64. |
 | dev.6 | Published two Windows installers and an Apple Silicon package. Verified Android save import and planting with Space on Windows 11 x64. |
 | dev.7 | Matched Android high-resolution rendering on 26.10.1. Verified that the x64 installer starts the game and loads its save. Rebuilt the ARM64 installer and Apple Silicon package. |
-| dev.8 | Updates the pinned APK and native runtime metadata to 26.11.1. Verification is in progress. |
+| dev.8 | Published Windows x64, Windows ARM64 and Apple Silicon installers for the 26.11.1 APK. The Windows 11 x64 game queried the CDN.26.11 cache. Full online level content remains unverified. |
 
-Windows playtests cover the tutorial, Renaissance Age Night 2, the Almanac, ability cards and the jukebox. Of 1,248 world-map nodes, 1,247 match level definitions in the OBB. The complete online level archive is still missing. All-world coverage, special modes and scene-by-scene graphics and audio parity remain under verification.
+Windows playtests for 26.10.1 covered the tutorial, Renaissance Age Night 2, the Almanac, ability cards and the jukebox. Of 1,248 world-map nodes, 1,247 match level definitions in the OBB. The complete online level archive is still missing. All-world coverage, special modes and scene-by-scene graphics and audio parity remain under verification.
 
 ## Build and project history
 
