@@ -1,0 +1,54 @@
+diff --git a/src/common/cpu/recompiler/llvm/code_loader.c b/src/common/cpu/recompiler/llvm/code_loader.c
+--- a/src/common/cpu/recompiler/llvm/code_loader.c
++++ b/src/common/cpu/recompiler/llvm/code_loader.c
+@@ -66,13 +66,14 @@
+ typedef char snx_code_loader_needs_64_bits[sizeof(size_t) >= 8 ? 1 : -1];
+ 
+ /* the machine whose code this process runs, as an ELF e_machine: x86-64's 62, AArch64's 183; Windows' x86-64 COFF.
+-   macOS on Apple silicon loads ELF objects as well: the IR backend writes them for the loader with Darwin's calling
+-   convention (snx_ir_new_jit), and so does iOS, with a debugger attached (ios_arena), and the iOS simulator on Apple
+-   silicon as macOS does. 0 where the loader cannot run what it loads: Intel Macs, never tried */
++   macOS loads ELF with Darwin's calling convention (snx_ir_new_jit). Intel uses the shared executable and writable
++   views below, while Apple silicon uses MAP_JIT. iOS uses ios_arena on a device and MAP_JIT in the arm64 simulator. */
+ #if defined(_WIN32) && (defined(__x86_64__) || defined(_M_X64))
+ #define HOST_MACHINE SNX_CODE_COFF_X64
+ #elif defined(APPLE_JIT) || defined(IOS_JIT)
+ #define HOST_MACHINE 183u
++#elif defined(__APPLE__) && defined(__x86_64__) && TARGET_OS_OSX
++#define HOST_MACHINE EM_X86_64
+ #elif defined(_WIN32) || defined(__APPLE__)
+ #define HOST_MACHINE 0u
+ #elif defined(__x86_64__) || defined(_M_X64)
+diff --git a/src/common/cpu/recompiler/llvm/CMakeLists.txt b/src/common/cpu/recompiler/llvm/CMakeLists.txt
+--- a/src/common/cpu/recompiler/llvm/CMakeLists.txt
++++ b/src/common/cpu/recompiler/llvm/CMakeLists.txt
+@@ -41,9 +41,13 @@
+     list(APPEND snx_rtlib_flags ${SNX_TRAPV_FLAGS})
+ endif()
+ snx_check_banned_flags("The runtime library's flags (snx_rtlib_flags)" "${snx_rtlib_flags}")
+-if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
++set(snx_rtlib_arch "${CMAKE_SYSTEM_PROCESSOR}")
++if(APPLE AND NOT IOS AND CMAKE_OSX_ARCHITECTURES)
++    set(snx_rtlib_arch "${CMAKE_OSX_ARCHITECTURES}")
++endif()
++if(snx_rtlib_arch MATCHES "^(x86_64|AMD64|amd64)$")
+     list(APPEND snx_rtlib_flags -mcx16)
+-elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
++elseif(snx_rtlib_arch MATCHES "^(aarch64|arm64|ARM64)$")
+     # atomics inline: Clang would call libgcc's or compiler-rt's, and the module links neither
+     list(APPEND snx_rtlib_flags -mno-outline-atomics)
+ endif()
+@@ -58,7 +62,12 @@
+ # says so and the code stays Darwin's (ir.c's host_triple). The bitcode below keeps the Mach-O triple of the AOT modules
+ set(snx_rtlib_object_flags "")
+ set(snx_rtlib_object_base ${snx_rtlib_flags})
+-if(APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$")
++if(APPLE AND NOT IOS AND snx_rtlib_arch MATCHES "^(x86_64|AMD64|amd64)$")
++    # The explicit ELF target includes the architecture and deployment version. Clang rejects -arch with it.
++    list(REMOVE_ITEM snx_rtlib_object_base -arch ${CMAKE_OSX_ARCHITECTURES})
++    list(FILTER snx_rtlib_object_base EXCLUDE REGEX "^-mmacosx-version-min=")
++    set(snx_rtlib_object_flags --target=x86_64-apple-macos${CMAKE_OSX_DEPLOYMENT_TARGET}-elf)
++elseif(APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$")
+     if(IOS)
+         # the triple carries the version: Clang refuses -miphoneos-version-min (SNX_APPLE_FLAGS') beside an -elf one
+         list(FILTER snx_rtlib_object_base EXCLUDE REGEX "^-m(iphoneos|ios-simulator)-version-min=")
