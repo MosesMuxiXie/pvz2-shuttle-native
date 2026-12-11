@@ -177,11 +177,9 @@ static void fail(NSString *message)
     NSMenuItem *quality = [app.submenu addItemWithTitle:local(@"High resolution (next launch)", @"高画质（下次启动生效）")
                                                action:@selector(toggleQuality:) keyEquivalent:@""];
     quality.target = self;
-    NSNumber *saved = [NSUserDefaults.standardUserDefaults objectForKey:@"ShuttleHighResolution"];
     const char *override = getenv("SHUTTLE_HIGH_RESOLUTION");
-    BOOL high = saved ? saved.boolValue : (!override || strcmp(override, "0") != 0);
+    BOOL high = !override || strcmp(override, "0") != 0;
     quality.state = high ? NSControlStateValueOn : NSControlStateValueOff;
-    if (saved) setenv("SHUTTLE_HIGH_RESOLUTION", high ? "1" : "0", 1);
     NSMenuItem *saves = [app.submenu addItemWithTitle:local(@"Save Management…", @"存档管理…")
                                               action:@selector(openSaveManager:) keyEquivalent:@""];
     saves.target = self;
@@ -198,7 +196,7 @@ static void fail(NSString *message)
 }
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
-    if (item.action != @selector(openSaveManager:)) return YES;
+    if (item.action != @selector(openSaveManager:) && item.action != @selector(toggleQuality:)) return YES;
     return ready && !self.restarting && !shuttle_consent_visible() && !tl_pvz2_keyboard_showing();
 }
 - (void)openSaveManager:(id)sender
@@ -297,6 +295,12 @@ static void fail(NSString *message)
     NSString *egl = [frameworks URLByAppendingPathComponent:@"libEGL.dylib"].path;
     NSString *gles = [frameworks URLByAppendingPathComponent:@"libGLESv2.dylib"].path;
     self.launching = YES;
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSNumber *quality = [defaults objectForKey:@"ShuttleHighResolution"];
+    if (quality) {
+        setenv("SHUTTLE_HIGH_RESOLUTION", quality.boolValue ? "1" : "0", 1);
+        [defaults removeObjectForKey:@"ShuttleHighResolution"];
+    }
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         @autoreleasepool {
             static tl_ga_config config;

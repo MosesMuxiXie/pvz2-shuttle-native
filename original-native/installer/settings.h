@@ -6,7 +6,8 @@
 
 #ifndef RC_INVOKED
 #include <windows.h>
-DWORD shuttle_graphics_settings(BOOL edit);
+enum shuttle_settings_action { SETTINGS_APPLY, SETTINGS_EDIT, SETTINGS_CONSUME };
+DWORD shuttle_graphics_settings(enum shuttle_settings_action action);
 #endif
 
 #endif

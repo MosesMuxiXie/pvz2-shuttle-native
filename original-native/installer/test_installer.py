@@ -140,19 +140,9 @@ int main(int argc, char **argv)
         self.assertIn("Install-specific WebView2 profile verified.", log)
 
     def test_restore_android_save_and_load_it_through_the_normal_host(self):
-        self.check_restore_android_save()
-
-    def test_saved_graphics_setting_reaches_host_on_import_and_restart(self):
         config = self.installed / "game-data/config"
         config.mkdir(parents=True)
-        settings = config / "launcher.ini"
-        settings.write_text("[Graphics]\nHighResolution=0\n", encoding="ascii")
-        self.check_restore_android_save(expected_quality=b"High resolution: 0")
-        settings.write_text("[Graphics]\nHighResolution=1\n", encoding="ascii")
-        self.launch()
-        self.assertIn(b"High resolution: 1", self.log.read_bytes())
-
-    def check_restore_android_save(self, expected_quality=None):
+        (config / "launcher.ini").write_text("[Graphics]\nHighResolution=0\n", encoding="ascii")
         old_save = self.player_save(b"desktop profile")
         imported = self.player_save(b"android profile")
         self.write_current_save(old_save)
@@ -160,8 +150,7 @@ int main(int argc, char **argv)
         backup.write_bytes(imported)
 
         self.launch("--import-save", backup.name)
-        if expected_quality:
-            self.assertIn(expected_quality, self.log.read_bytes())
+        self.assertIn(b"High resolution: 0", self.log.read_bytes())
 
         self.assertEqual(self.save.read_bytes(), imported)
         self.assertEqual(self.previous.read_bytes(), old_save)
@@ -171,8 +160,7 @@ int main(int argc, char **argv)
         self.launch()
 
         self.assertIn(b"android profile", self.log.read_bytes())
-        if expected_quality:
-            self.assertIn(expected_quality, self.log.read_bytes())
+        self.assertNotIn(b"High resolution: 0", self.log.read_bytes())
 
     def test_restore_on_first_launch_creates_the_save_directory(self):
         imported = self.player_save(b"first launch profile")

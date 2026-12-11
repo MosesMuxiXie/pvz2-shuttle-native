@@ -23,7 +23,7 @@ static int show_error(const wchar_t *message, DWORD error)
 
 static int start_game(const wchar_t *directory)
 {
-    DWORD settings_error = shuttle_graphics_settings(FALSE);
+    DWORD settings_error = shuttle_graphics_settings(SETTINGS_APPLY);
     if (settings_error) return show_error(L"Could not apply game graphics settings.", settings_error);
     /* The upstream ZIP and file shims receive ASCII paths. Windows resolves
        them against the Unicode working directory inherited by the child. */
@@ -65,6 +65,8 @@ static int start_game(const wchar_t *directory)
     CloseHandle(log);
     if (!started) return show_error(L"Could not start shuttle-window.exe.", start_error);
 
+    /* The Android home screen starts each new launch with high resolution checked. */
+    settings_error = shuttle_graphics_settings(SETTINGS_CONSUME);
     CloseHandle(process.hThread);
     WaitForSingleObject(process.hProcess, INFINITE);
     DWORD exit_code = 1;
@@ -72,6 +74,8 @@ static int start_game(const wchar_t *directory)
     CloseHandle(process.hProcess);
     if (exit_code)
         return show_error(L"The game host stopped. See shuttle-startup.log in the installation directory.", exit_code);
+    if (settings_error)
+        return show_error(L"Could not reset graphics settings for the next launch.", settings_error);
     return 0;
 }
 
@@ -119,7 +123,7 @@ static int run_launcher(int argc, wchar_t **argv)
         return show_error(L"Could not open the installation directory.", GetLastError());
 
     if (action == SETTINGS) {
-        DWORD error = shuttle_graphics_settings(TRUE);
+        DWORD error = shuttle_graphics_settings(SETTINGS_EDIT);
         return error ? show_error(L"Could not save game graphics settings.", error) : 0;
     }
     if (action == MANAGE_SAVES && !manage_saves(directory)) return 0;

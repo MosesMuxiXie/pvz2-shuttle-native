@@ -15,7 +15,7 @@ static INT_PTR CALLBACK graphics_dialog(HWND window, UINT msg, WPARAM wp, LPARAM
         SetWindowLongPtrW(window, DWLP_USER, lp);
         if (PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE) {
             SetWindowTextW(window, L"SHUTTLE 设置");
-            SetDlgItemTextW(window, SHUTTLE_HIGH_QUALITY, L"高画质");
+            SetDlgItemTextW(window, SHUTTLE_HIGH_QUALITY, L"高画质（下次启动）");
             SetDlgItemTextW(window, IDOK, L"确定");
             SetDlgItemTextW(window, IDCANCEL, L"取消");
         }
@@ -36,7 +36,7 @@ static INT_PTR CALLBACK graphics_dialog(HWND window, UINT msg, WPARAM wp, LPARAM
 }
 
 /* Called after the launcher has set its working directory to the installation. */
-DWORD shuttle_graphics_settings(BOOL edit)
+DWORD shuttle_graphics_settings(enum shuttle_settings_action action)
 {
     struct graphics_settings settings;
     DWORD len = GetFullPathNameW(L"game-data\\config\\launcher.ini",
@@ -46,7 +46,12 @@ DWORD shuttle_graphics_settings(BOOL edit)
     wchar_t value[16];
     GetPrivateProfileStringW(L"Graphics", L"HighResolution", L"", value, ARRAYSIZE(value), settings.path);
     BOOL saved = !wcscmp(value, L"0") || !wcscmp(value, L"1");
-    if (!edit) {
+    if (action == SETTINGS_CONSUME) {
+        if (saved && !WritePrivateProfileStringW(L"Graphics", L"HighResolution", NULL, settings.path))
+            return GetLastError();
+        return ERROR_SUCCESS;
+    }
+    if (action == SETTINGS_APPLY) {
         if (saved && !SetEnvironmentVariableW(L"SHUTTLE_HIGH_RESOLUTION", value)) return GetLastError();
         return ERROR_SUCCESS;
     }
