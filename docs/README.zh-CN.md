@@ -7,7 +7,7 @@
 ## 开始游玩
 
 1. 从安卓安装中准备三份文件：**26.10.1 APK**、**460.9 OBB**（`main.460.com.ea.game.pvz2_shu.obb`）和 **460.11 更新核心**（`libczProject_official.so` 或 `shuttle-core-460.11.so`）。公开安装包需要这三份文件。[原版文件与 OBB 更新说明](../original-native/installer/README.md)
-2. 从[开发版 6 下载页](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.10.1-dev.6)选择安装包。在 Windows 上运行以 `-host-x64.exe` 或 `-host-arm64.exe` 结尾的 Setup 安装程序，按向导选择三份文件，再从开始菜单启动。在 Apple Silicon Mac 上打开 `-macOS-arm64.pkg` 安装包，从「应用程序」启动游戏，首次打开时选择这三份文件。
+2. 从[开发版 7 下载页](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.10.1-dev.7)选择安装包。在 Windows 上运行以 `-host-x64.exe` 或 `-host-arm64.exe` 结尾的 Setup 安装程序，按向导选择三份文件，再从开始菜单启动。在 Apple Silicon Mac 上打开 `-macOS-arm64.pkg` 安装包，从「应用程序」启动游戏，首次打开时选择这三份文件。
 3. 游戏显示原版协议时，按提示完成选择。想接着玩安卓进度，可以导入存档。
 
 ### 导入安卓存档
@@ -43,6 +43,7 @@ Windows 用户先关闭游戏，在开始菜单打开 **SHUTTLE Save Management*
 | 开发版 4 | 桌面版与安卓版都能查找同一版本的 `CDN.26.10` 缓存目录。 |
 | 开发版 5 | 在 Windows 11 x64 的复兴时代第 2 夜实测暂停、恢复、选卡、种植和铲除。 |
 | 开发版 6 | 发布两个 Windows 安装包和一个 Apple Silicon 安装包。在 Windows 11 x64 实测导入安卓存档和用空格种植。 |
+| 开发版 7 | 修正了与安卓版一致的高画质分辨率。重建并安装 x64 安装包，确认游戏启动并成功读档。重建了 ARM64 安装包和 Apple Silicon 安装包。 |
 
 Windows 已实测教程、复兴时代第 2 夜、图鉴、能力卡和点歌机。总地图的 1,248 个节点中，1,247 个可在 OBB 中匹配到关卡定义。完整在线关卡归档尚缺，全部世界、特殊模式和逐场景音画一致性仍待核验。
 

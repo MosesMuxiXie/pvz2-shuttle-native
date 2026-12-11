@@ -7,7 +7,7 @@ Android 版 **PvZ 2 SHUTTLE 26.10.1** をデスクトップで遊ぶためのプ
 ## 遊び方
 
 1. Android 版から **26.10.1 の APK**、**460.9 の OBB**（`main.460.com.ea.game.pvz2_shu.obb`）、**460.11 の更新用ライブラリ**（`libczProject_official.so` または `shuttle-core-460.11.so`）を用意してください。公開インストーラーではこの 3 ファイルが必要です。[ファイルの準備と OBB の更新手順](../original-native/installer/README.md)
-2. [開発版 6 の配布ページ](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.10.1-dev.6)からお使いの機種に合うインストーラーをダウンロードします。Windows では末尾が `-host-x64.exe` または `-host-arm64.exe` の Setup を実行し、画面の指示に従って 3 ファイルを選び、スタートメニューから起動します。Apple Silicon 搭載 Mac では `-macOS-arm64.pkg` をインストールし、「アプリケーション」からゲームを開いて、初回起動時にファイルを選びます。
+2. [開発版 7 の配布ページ](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.10.1-dev.7)からお使いの機種に合うインストーラーをダウンロードします。Windows では末尾が `-host-x64.exe` または `-host-arm64.exe` の Setup を実行し、画面の指示に従って 3 ファイルを選び、スタートメニューから起動します。Apple Silicon 搭載 Mac では `-macOS-arm64.pkg` をインストールし、「アプリケーション」からゲームを開いて、初回起動時にファイルを選びます。
 3. 初回に利用規約が表示されたら画面に従ってください。Android 版の続きから遊ぶには、次の手順でセーブデータを読み込みます。
 
 ### Android 版のセーブデータを読み込む
@@ -43,6 +43,7 @@ Windows ではゲームを終了し、スタートメニューの **SHUTTLE Save
 | 開発版 4 | Android 版と同じ `CDN.26.10` キャッシュディレクトリを参照できるようになりました。 |
 | 開発版 5 | Windows 11 x64 のルネサンス時代・第 2 夜で、一時停止、再開、カード選択、植え付け、シャベル操作を確認しました。 |
 | 開発版 6 | Windows 用 2 種と Apple Silicon 用のインストーラーを公開しました。Windows 11 x64 で Android セーブの読み込みとスペースキーでの植え付けを確認しました。 |
+| 開発版 7 | Android 版と同じ高解像度設定に修正しました。x64 インストーラーを再ビルドしてインストールし、ゲーム起動とセーブ読込を確認しました。ARM64 と Apple Silicon のインストーラーも再ビルドしました。 |
 
 Windows でのプレイ検証はチュートリアル、ルネサンス時代・第 2 夜、図鑑、能力カード、ジュークボックスまで進んでいます。ワールドマップの 1,248 ノードのうち、1,247 件に対応するステージ定義を OBB 内で確認できました。オンラインステージの完全なアーカイブは未入手です。全ワールド、特殊モード、各場面の映像と音声が原版と一致するかは引き続き検証中です。
 

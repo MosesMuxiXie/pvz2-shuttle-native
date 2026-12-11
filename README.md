@@ -7,7 +7,7 @@ Play the original Android release of **PvZ 2 SHUTTLE 26.10.1** in a desktop wind
 ## Start playing
 
 1. Gather three files from your Android installation: the **26.10.1 APK**, the **460.9 OBB** (`main.460.com.ea.game.pvz2_shu.obb`), and the **460.11 update core** (`libczProject_official.so` or `shuttle-core-460.11.so`). The public installers require all three. [File and OBB update guide](original-native/installer/README.md)
-2. Download the installer for your computer from the [dev.6 release](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.10.1-dev.6). On Windows, run the Setup file ending in `-host-x64.exe` or `-host-arm64.exe`, select the three files in the wizard, then launch the game from Start. On Apple Silicon, install the `-macOS-arm64.pkg`, open the game from Applications, and select the files on first launch.
+2. Download the installer for your computer from the [dev.7 release](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.10.1-dev.7). On Windows, run the Setup file ending in `-host-x64.exe` or `-host-arm64.exe`, select the three files in the wizard, then launch the game from Start. On Apple Silicon, install the `-macOS-arm64.pkg`, open the game from Applications, and select the files on first launch.
 3. Complete the original consent screen when prompted. To continue an Android game, follow the save import steps below.
 
 ### Import an Android save
@@ -43,6 +43,8 @@ Release a shortcut key to finish the tap. Text fields and the consent form use t
 | dev.4 | The desktop game now looks for the same `CDN.26.10` cache directory as Android. |
 | dev.5 | Pause, resume, card selection, planting and shoveling verified in Renaissance Age Night 2 on Windows 11 x64. |
 | dev.6 | Published two Windows installers and an Apple Silicon package. Verified Android save import and planting with Space on Windows 11 x64. |
+| dev.7 | Matched Android high-resolution rendering. Rebuilt and installed the x64 installer, then verified that the game starts and loads its save. Rebuilt the ARM64 installer and Apple Silicon package. |
+| dev.7 | Matched Android high-resolution rendering. Rebuilt and installed the x64 installer, then verified that the game starts and loads its save. Rebuilt the ARM64 installer and Apple Silicon package. |
 
 Windows playtests cover the tutorial, Renaissance Age Night 2, the Almanac, ability cards and the jukebox. Of 1,248 world-map nodes, 1,247 match level definitions in the OBB. The complete online level archive is still missing. All-world coverage, special modes and scene-by-scene graphics and audio parity remain under verification.
 
