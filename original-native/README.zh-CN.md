@@ -12,12 +12,12 @@
 
 | 你的电脑 | 安装包 |
 | --- | --- |
-| Windows 10 / 11 · Intel 或 AMD 64 位处理器 | [Windows-x64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r2/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-x64.exe) |
-| Windows 10 / 11 · ARM64 处理器，如骁龙 | [Windows-arm64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r2/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-arm64.exe) |
-| Apple M 系列芯片的 Mac · macOS 14 或更高版本 | [macOS-arm64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r2/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-arm64.pkg) |
-| Intel 处理器的 Mac · macOS 15 或更高版本 | [macOS-x86_64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r2/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg) |
+| Windows 10 / 11 · Intel 或 AMD 64 位处理器 | [Windows-x64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r3/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-x64.exe) |
+| Windows 10 / 11 · ARM64 处理器，如骁龙 | [Windows-arm64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r3/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-arm64.exe) |
+| Apple M 系列芯片的 Mac · macOS 14 或更高版本 | [macOS-arm64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r3/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-arm64.pkg) |
+| Intel 处理器的 Mac · macOS 15 或更高版本 | [macOS-x86_64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r3/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg) |
 
-Windows 用户可在「设置 → 系统 → 关于」查看「系统类型」。Mac 用户可在「 → 关于本机」查看芯片或处理器。 [查看全部四个安装包](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r2)
+Windows 用户可在「设置 → 系统 → 关于」查看「系统类型」。Mac 用户可在「 → 关于本机」查看芯片或处理器。 [查看全部四个安装包](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r3)
 
 ## 安装与启动
 
@@ -26,7 +26,7 @@ Windows 用户可在「设置 → 系统 → 关于」查看「系统类型」�
 
 ![观看首次安装教程 · 1 分钟](guides/install.zh-CN.webp)
 
-[下载 MP4](https://github.com/MosesMuxiXie/pvz2-shuttle-native/raw/refs/tags/original-native-26.11.1-r2/original-native/guides/install.zh-CN.mp4) · Windows 安装从 0:15 开始，Mac 从 0:38 开始。
+[下载 MP4](https://github.com/MosesMuxiXie/pvz2-shuttle-native/raw/refs/tags/original-native-26.11.1-r3/original-native/guides/install.zh-CN.mp4) · Windows 安装从 0:15 开始，Mac 从 0:38 开始。
 
 </details>
 

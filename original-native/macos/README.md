@@ -2,7 +2,7 @@
 
 ## 安装
 
-Apple M 系列芯片选 `macOS-arm64.pkg`（macOS 14 起）。Intel 处理器选 `macOS-x86_64.pkg`（macOS 15 起）。[下载 26.11.1](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r2)
+Apple M 系列芯片选 `macOS-arm64.pkg`（macOS 14 起）。Intel 处理器选 `macOS-x86_64.pkg`（macOS 15 起）。[下载 26.11.1](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r3)
 
 安装后从「应用程序」打开 **PvZ 2 SHUTTLE**。首次启动时选择 26.11.1 APK 和 460.9 OBB。应用会核对 SHA-256，并在 `~/Library/Application Support/PvZ2SHUTTLE-OriginalNative` 保存副本和游戏进度。导入素材约需 2.2 GB 空间。
 
