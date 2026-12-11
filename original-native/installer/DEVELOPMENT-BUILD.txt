@@ -1,4 +1,4 @@
-PvZ 2 SHUTTLE Original Native 26.10.1
+PvZ 2 SHUTTLE Original Native 26.11.1
 Windows x64 development build
 
 This package is for local development testing. The Windows development host
@@ -14,7 +14,7 @@ shuttle-startup.log in the installation folder.
 If this PC needs a compatible WebView2 Runtime, Setup uses the bundled offline
 WebView2 Runtime installer.
 
-The install folder holds the program, the 26.10.1 APK, the main.460 OBB,
+The install folder holds the program, the 26.11.1 APK, the main.460 OBB,
 the shuttle-core-460.11.so candidate beside shuttle.apk, and the writable
 game-data folder. The candidate has SHA-256
 0083d72b1fde41f284a5c42ef3a86ac2c5f1f6820d544df5f340729de05b0c19. A Windows

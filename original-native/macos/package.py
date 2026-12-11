@@ -17,7 +17,7 @@ from macos.build_host import REVISION
 
 ROOT = Path(__file__).resolve().parents[1]
 GAME_FILES = (
-    ("SHUTTLE 26.10.1 APK", "shuttle.apk", *APK[1:]),
+    ("SHUTTLE 26.11.1 APK", "shuttle.apk", *APK[1:]),
     ("main.460 expansion file (OBB)", *OBB),
     ("460.11 core (shuttle-core-460.11.so or libczProject_official.so)", *SHUTTLE_CORE),
 )
@@ -131,7 +131,7 @@ def main():
         check_file(core, *SHUTTLE_CORE[1:])
     graphics = build / "macos-toolchain/electron-v38.0.0-darwin-arm64.zip"
     check_file(graphics, 112526264, "602d669ce7e7e390fecaaf71f6c5feeceb406006d6821a7527b8e77c4153d53a")
-    version = "26.10.1" if args.public else "26.10.1-dev"
+    version = "26.11.1" if args.public else "26.11.1-dev"
     output = build / "installer" / f"PvZ2SHUTTLE-OriginalNative-{version}-macOS-arm64.zip"
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
@@ -150,7 +150,7 @@ def main():
             shutil.copyfile(core, resources / core.name)
         (contents / "Info.plist").write_bytes(plistlib.dumps(dict(
             CFBundleExecutable="ShuttleNative", CFBundleIdentifier="org.pvz2shuttle.originalnative",
-            CFBundleName="PvZ 2 SHUTTLE", CFBundleShortVersionString="26.10.1", CFBundleVersion="261001",
+            CFBundleName="PvZ 2 SHUTTLE", CFBundleShortVersionString="26.11.1", CFBundleVersion="261101",
             CFBundlePackageType="APPL", LSMinimumSystemVersion="14.0", NSHighResolutionCapable=True,
             ShuttlePublicBuild=args.public)))
         (resources / "GameInputs.plist").write_bytes(plistlib.dumps(GAME_INPUT_MANIFEST))

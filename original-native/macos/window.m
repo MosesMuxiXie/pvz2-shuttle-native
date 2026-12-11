@@ -259,7 +259,7 @@ static void fail(NSString *message)
     self.window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, width, height)
         styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable |
                   NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
-    self.window.title = @"PvZ 2 SHUTTLE 26.10.1";
+    self.window.title = @"PvZ 2 SHUTTLE 26.11.1";
     self.window.contentAspectRatio = NSMakeSize(width, height);
     self.window.delegate = self;
     ShuttleSurface *surface = [[ShuttleSurface alloc] initWithFrame:NSMakeRect(0, 0, width, height)];

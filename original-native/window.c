@@ -298,7 +298,7 @@ int main(int argc, char **argv)
     DWORD style = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
     RECT rect = {0, 0, 1280, 720};
     if (!AdjustWindowRectExForDpi(&rect, style, FALSE, 0, GetDpiForSystem())) return 1;
-    window = CreateWindowW(cls.lpszClassName, L"PvZ 2 SHUTTLE 26.10.1", style,
+    window = CreateWindowW(cls.lpszClassName, L"PvZ 2 SHUTTLE 26.11.1", style,
                            CW_USEDEFAULT, CW_USEDEFAULT, rect.right - rect.left,
                            rect.bottom - rect.top, NULL, NULL, instance, NULL);
     if (!window) return 1;

@@ -17,7 +17,7 @@ class InstallerEditionTests(unittest.TestCase):
         self.assertEqual(defines["HostOnly"], "1")
         self.assertEqual(defines["TargetArch"], "arm64")
         self.assertEqual(defines["OutputName"],
-                         "PvZ2SHUTTLE-OriginalNative-Setup-26.10.1-dev-host-arm64")
+                         "PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-dev-host-arm64")
         for prefix, (_, size, digest) in (("Apk", APK), ("Obb", OBB), ("Core", SHUTTLE_CORE)):
             self.assertEqual(defines[f"{prefix}Size"], str(size))
             self.assertEqual(defines[f"{prefix}Digest"], digest)
@@ -30,7 +30,7 @@ class InstallerEditionTests(unittest.TestCase):
         defines = build_installer.installer_defines(args)
         self.assertEqual(defines["HostOnly"], "0")
         self.assertEqual(defines["OutputName"],
-                         "PvZ2SHUTTLE-OriginalNative-Setup-26.10.1-dev-x64")
+                         "PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-dev-x64")
 
     def test_public_build_rejects_explicit_original_game_files(self):
         for argv in (["original.apk"], ["original.apk", "original.obb"], ["--core", "update.so"]):

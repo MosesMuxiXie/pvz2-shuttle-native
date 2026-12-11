@@ -165,7 +165,7 @@ void shuttle_game_inputs(NSURL *resources, NSURL *data,
 
     NSAlert *instructions = [NSAlert new];
     instructions.messageText = @"Set up PvZ 2 SHUTTLE";
-    instructions.informativeText = @"Select the original 26.10.1 Android APK, the main.460 OBB "
+    instructions.informativeText = @"Select the original 26.11.1 Android APK, the main.460 OBB "
         "and the 460.11 game core. Verified copies will be stored in Application Support.";
     [instructions addButtonWithTitle:@"Select Game Files"];
     [instructions addButtonWithTitle:@"Cancel"];

@@ -2,12 +2,12 @@
 
 [English](../README.md) · **简体中文** · [日本語](README.ja.md)
 
-这个项目让你在桌面窗口中游玩安卓版 **PvZ 2 SHUTTLE 26.10.1**。移植版运行原版游戏代码，使用原版画面、音频和规则。桌面宿主负责窗口、图形、音频和输入，在 Windows x64 上会在本机翻译游戏的 ARM64 指令。
+这个项目让你在桌面窗口中游玩安卓版 **PvZ 2 SHUTTLE 26.11.1**。移植版运行原版游戏代码，使用原版画面、音频和规则。桌面宿主负责窗口、图形、音频和输入，在 Windows x64 上会在本机翻译游戏的 ARM64 指令。
 
 ## 开始游玩
 
-1. 从安卓安装中准备三份文件：**26.10.1 APK**、**460.9 OBB**（`main.460.com.ea.game.pvz2_shu.obb`）和 **460.11 更新核心**（`libczProject_official.so` 或 `shuttle-core-460.11.so`）。公开安装包需要这三份文件。[原版文件与 OBB 更新说明](../original-native/installer/README.md)
-2. 从[开发版 7 下载页](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.10.1-dev.7)选择安装包。在 Windows 上运行以 `-host-x64.exe` 或 `-host-arm64.exe` 结尾的 Setup 安装程序，按向导选择三份文件，再从开始菜单启动。在 Apple Silicon Mac 上打开 `-macOS-arm64.pkg` 安装包，从「应用程序」启动游戏，首次打开时选择这三份文件。
+1. 从安卓安装中准备三份文件：**26.11.1 APK**、**460.9 OBB**（`main.460.com.ea.game.pvz2_shu.obb`）和 **460.11 更新核心**（`libczProject_official.so` 或 `shuttle-core-460.11.so`）。公开安装包需要这三份文件。[原版文件与 OBB 更新说明](../original-native/installer/README.md)
+2. 从[开发版 8 下载页](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-dev.8)选择安装包。在 Windows 上运行以 `-host-x64.exe` 或 `-host-arm64.exe` 结尾的 Setup 安装程序，按向导选择三份文件，再从开始菜单启动。在 Apple Silicon Mac 上打开 `-macOS-arm64.pkg` 安装包，从「应用程序」启动游戏，首次打开时选择这三份文件。
 3. 游戏显示原版协议时，按提示完成选择。想接着玩安卓进度，可以导入存档。
 
 ### 导入安卓存档
@@ -31,19 +31,20 @@ Windows 用户先关闭游戏，在开始菜单打开 **SHUTTLE Save Management*
 
 | 平台 | 安装与验证情况 |
 | --- | --- |
-| Windows 10、11 x64 | 已发布安装包。在 Windows 11 x64 实测安装、升级、协议、读档和战斗。Windows 10 尚无游玩记录。 |
-| Windows 10、11 ARM64 | 已发布安装包。已校验宿主、启动器、协议和图形组件的 ARM64 架构，尚无游玩记录。 |
-| macOS 14 及以上，Apple Silicon | 在 macOS 15 ARM64 构建机上安装成功，已核对安装收据、应用签名、架构和文件内容，尚无游玩记录。应用使用 ad-hoc 签名，安装包未签名、未公证。 |
+| Windows 10、11 x64 | 26.11.1 安装包已在 Windows 11 x64 安装成功，游戏已启动并开始翻译 ARM64 代码。新版游戏回归待验收。26.10.1 版已在 Windows 11 x64 实测协议、读档和战斗。Windows 10 尚无游玩记录。 |
+| Windows 10、11 ARM64 | 26.11.1 安装包已构建。已校验宿主、启动器、协议和图形组件的 ARM64 架构，尚无游玩记录。 |
+| macOS 14 及以上，Apple Silicon | 26.10.1 版已在 macOS 15 ARM64 构建机安装验证。26.11.1 版等待 CI 构建。尚无游玩记录。应用使用 ad-hoc 签名，安装包未签名、未公证。 |
 | Intel Mac | 开发中。窗口和协议组件可编译为 x86_64，运行 ARM64 游戏代码所需的翻译与调用后端尚待完成，目前没有安装包。 |
 
 ## 移植进度
 
 | 版本 | 进展 |
 | --- | --- |
-| 开发版 4 | 桌面版与安卓版都能查找同一版本的 `CDN.26.10` 缓存目录。 |
+| 开发版 4 | 26.10.1 版本使用与安卓版相同的 `CDN.26.10` 缓存目录。 |
 | 开发版 5 | 在 Windows 11 x64 的复兴时代第 2 夜实测暂停、恢复、选卡、种植和铲除。 |
 | 开发版 6 | 发布两个 Windows 安装包和一个 Apple Silicon 安装包。在 Windows 11 x64 实测导入安卓存档和用空格种植。 |
 | 开发版 7 | 修正了与安卓版一致的高画质分辨率。重建并安装 x64 安装包，确认游戏启动并成功读档。重建了 ARM64 安装包和 Apple Silicon 安装包。 |
+| 开发版 8 | 更新 APK 和运行时版本信息至 26.11.1，验证进行中。 |
 
 Windows 已实测教程、复兴时代第 2 夜、图鉴、能力卡和点歌机。总地图的 1,248 个节点中，1,247 个可在 OBB 中匹配到关卡定义。完整在线关卡归档尚缺，全部世界、特殊模式和逐场景音画一致性仍待核验。
 

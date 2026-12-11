@@ -1,6 +1,8 @@
 # PvZ 2 SHUTTLE 原版桌面移植开发版
 
-Windows x64 宿主在本机把 APK 内的 ARM64 游戏代码及更新核心翻译为 x64，再通过 Win32、ANGLE、WinMM 和 WebView2 提供窗口、图形、音频与协议表单。安装后可从开始菜单启动，无需安装 Android 系统或模拟器。输入为 SHUTTLE 26.10.1 的原版 APK 和 main.460 OBB。本目录构建原生启动诊断、Windows 窗口宿主和独立安装包。开发产物在 `build/bin`，存档和测试数据位于独立数据目录。
+当前版本目标为 SHUTTLE 26.11.1。Windows x64 宿主在本机把 APK 内的 ARM64 游戏代码及更新核心翻译为 x64，再通过 Win32、ANGLE、WinMM 和 WebView2 提供窗口、图形、音频与协议表单。安装后可从开始菜单启动，无需安装 Android 系统或模拟器。下方验收记录主要对应 26.10.1，26.11.1 的关卡内容仍待验证。本目录构建原生启动诊断、Windows 窗口宿主和独立安装包。开发产物在 `build/bin`，存档和测试数据位于独立数据目录。
+
+26.11.1 APK metadata reports versionCode 460 and versionName 26.11.1. Its ARM64 libPVZ2.so and 460.11 update core match the previously verified binaries. The existing 460.9 OBB passed the pinned size and SHA-256 checks. Both Windows Setup installers were built; the x64 Setup installed the verified files and its application launched into ARM64 code translation. New-version consent and gameplay checks remain pending, and no 26.11 CDN archive is available locally.
 
 ## 构建
 

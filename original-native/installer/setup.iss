@@ -5,7 +5,7 @@
   #error Specify WebView2Setup with build_installer.py.
 #endif
 #define AppName "PvZ 2 SHUTTLE Original Native (Development)"
-#define GameVersion "26.10.1"
+#define GameVersion "26.11.1"
 #if TargetArch == "arm64"
   #define InnoArch "arm64"
 #else
@@ -94,9 +94,9 @@ end;
 procedure InitializeWizard;
 begin
   OriginalPage := CreateInputFilePage(wpSelectDir, 'Original game files',
-    'Select the files from SHUTTLE 26.10.1',
+    'Select the files from SHUTTLE 26.11.1',
     'Setup checks and copies these files. When upgrading, leave the fields empty to reuse the existing files.');
-  OriginalPage.Add('SHUTTLE 26.10.1 APK', 'Android APK (*.apk)|*.apk|All files (*.*)|*.*', '.apk');
+  OriginalPage.Add('SHUTTLE 26.11.1 APK', 'Android APK (*.apk)|*.apk|All files (*.*)|*.*', '.apk');
   OriginalPage.Add('main.460 OBB', 'Android OBB (*.obb)|*.obb|All files (*.*)|*.*', '.obb');
   OriginalPage.Add('460.11 update core (libczProject_official.so)',
     'Update core (*.so)|*.so|All files (*.*)|*.*', '.so');
@@ -124,7 +124,7 @@ begin
     CopyInput[Index] := CompareText(InputPath[Index], InstalledFile(Index)) <> 0;
     case Index of
       0: begin
-        Name := 'SHUTTLE 26.10.1 APK';
+        Name := 'SHUTTLE 26.11.1 APK';
         ExpectedSize := {#ApkSize};
         ExpectedDigest := '{#ApkDigest}';
       end;

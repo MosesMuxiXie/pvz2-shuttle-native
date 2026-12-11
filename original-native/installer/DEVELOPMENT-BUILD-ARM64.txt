@@ -1,4 +1,4 @@
-PvZ 2 SHUTTLE 26.10.1 for Windows 10 and 11 on ARM64
+PvZ 2 SHUTTLE 26.11.1 for Windows 10 and 11 on ARM64
 
 This development package contains the Windows ARM64 host, launcher, graphics
 libraries and original consent form renderer. The game uses the original APK,

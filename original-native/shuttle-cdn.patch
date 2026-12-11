@@ -9,7 +9,7 @@
   * without data and 60 s in total, the server's Date required. Every allowed URL
   * is fetched (the content archive, the title screen's news list and its
 - * pictures). Only the content archive, /cdn/1.5.0.main.tar, has a local copy:
-+ * pictures). Only the content archive, /main.tar.26.10, has a local copy:
++ * pictures). Only the content archive, /main.tar.26.11, has a local copy:
   * its body must be a complete gzip archive before it replaces that copy, and
   * when the network fails the saved copy answers, dated now. Any other request
   * that fails is a plain failure. This is what the Mac client does.
@@ -27,7 +27,7 @@
      if (pn <= 0 || pn >= 2048) { snprintf(why, whyn, "path too long"); return NULL; }
  
 -    session = WinHttpOpen(L"PvZ2 Reflourished/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
-+    session = WinHttpOpen(L"PvZ2 SHUTTLE/26.10.1", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
++    session = WinHttpOpen(L"PvZ2 SHUTTLE/26.11.1", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                            WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
      if (!session) { snprintf(why, whyn, "WinHttpOpen: %lu", GetLastError()); goto done; }
      WinHttpSetTimeouts(session, 30000, 30000, 30000, 60000);
@@ -44,13 +44,13 @@
      char why[160] = "";
      /* The content archive alone has a local copy, as on the Mac: the path must
 -     * be exactly /cdn/1.5.0.main.tar. Everything else is fetched and passed on. */
-+     * be exactly /main.tar.26.10. Everything else is fetched and passed on. */
++     * be exactly /main.tar.26.11. Everything else is fetched and passed on. */
      const char *path = strchr(j->url + (strncmp(j->url, "https://", 8) ? 0 : 8), '/');
      size_t path_len = path ? strcspn(path, "?#") : 0;
 -    bool archive = path && path_len == strlen("/cdn/1.5.0.main.tar") &&
 -                   !strncmp(path, "/cdn/1.5.0.main.tar", path_len);
-+    bool archive = path && path_len == strlen("/main.tar.26.10") &&
-+                   !strncmp(path, "/main.tar.26.10", path_len);
++    bool archive = path && path_len == strlen("/main.tar.26.11") &&
++                   !strncmp(path, "/main.tar.26.11", path_len);
      const char *cache = archive ? j->cache : NULL;
      if (tl_cdn_allowed_url(j->url))
          r = http_fetch(j->url, cache, why, sizeof(why));
@@ -61,7 +61,7 @@
      } else {
          const char *path = getenv("TL_PVZ2_MAIN_TAR");
 -        if (!path) { snprintf(local, sizeof local, "%s/No_Backup/1.5.0.main.tar", P.data); path = local; }
-+        if (!path) { snprintf(local, sizeof local, "%s/No_Backup/main.tar.26.10", P.data); path = local; }
++        if (!path) { snprintf(local, sizeof local, "%s/No_Backup/main.tar.26.11", P.data); path = local; }
          tl_cdn_fetch(url, method, body, length, path, token, http_complete);
      }
      free(body);
@@ -81,7 +81,7 @@
          PVCdnFetch *fetch = [PVCdnFetch new];
          fetch.url = @(url);
 -        fetch.cache = cache_path && [[[NSURL URLWithString:fetch.url] path] isEqualToString:@"/cdn/1.5.0.main.tar"] ? @(cache_path) : nil;
-+        fetch.cache = cache_path && [[[NSURL URLWithString:fetch.url] path] isEqualToString:@"/main.tar.26.10"] ? @(cache_path) : nil;
++        fetch.cache = cache_path && [[[NSURL URLWithString:fetch.url] path] isEqualToString:@"/main.tar.26.11"] ? @(cache_path) : nil;
          fetch.token = token; fetch.completion = completion; fetch.data = [NSMutableData new];
          if (!tl_cdn_allowed_url(url)) { completion(token, NULL); return; }
          const char *mode = getenv("TL_PVZ2_CDN");

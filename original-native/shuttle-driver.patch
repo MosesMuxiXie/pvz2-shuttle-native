@@ -18,7 +18,7 @@
 -
 -#define OBB_NAME "main.675." PKG ".obb"
 +#define PVZ2_ANDROID_VERSION_CODE 460
-+#define PVZ2_ANDROID_VERSION_NAME "26.10.1"
++#define PVZ2_ANDROID_VERSION_NAME "26.11.1"
 +
 +#define OBB_NAME "main.460." PKG ".obb"
  

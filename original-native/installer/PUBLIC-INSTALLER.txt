@@ -1,7 +1,7 @@
-PvZ 2 SHUTTLE 26.10.1
+PvZ 2 SHUTTLE 26.11.1
 Original Native for Windows
 
-Select the original SHUTTLE 26.10.1 APK, main.460 OBB and 460.11 update core
+Select the original SHUTTLE 26.11.1 APK, main.460 OBB and 460.11 update core
 (libczProject_official.so) when prompted. Setup verifies and copies all three
 files without changing the originals. An upgrade can reuse the files already
 in the selected installation directory.

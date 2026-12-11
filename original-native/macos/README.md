@@ -2,7 +2,7 @@
 
 ## 安装
 
-打开 Apple Silicon 的 `.pkg` 安装程序，完成向导后从「应用程序」启动 `PvZ 2 SHUTTLE.app`。首次启动时依次选择原版 26.10.1 APK、`main.460.com.ea.game.pvz2_shu.obb` 和 460.11 核心 `libczProject_official.so`。应用通过 SHA-256 校验素材，将副本和游戏数据保存在 `~/Library/Application Support/PvZ2SHUTTLE-OriginalNative`。导入过程需要约 2.2 GB 可用空间。
+打开 Apple Silicon 的 `.pkg` 安装程序，完成向导后从「应用程序」启动 `PvZ 2 SHUTTLE.app`。首次启动时依次选择原版 26.11.1 APK、`main.460.com.ea.game.pvz2_shu.obb` 和 460.11 核心 `libczProject_official.so`。应用通过 SHA-256 校验素材，将副本和游戏数据保存在 `~/Library/Application Support/PvZ2SHUTTLE-OriginalNative`。导入过程需要约 2.2 GB 可用空间。
 
 Apple Silicon 宿主使用 AppKit、CAMetalLayer、ANGLE 和 WKWebView，从 APK 加载 ARM64 游戏代码。支持 macOS 14 及以上。应用使用 ad-hoc 签名，安装程序未签名、未公证。已在 macOS 15 ARM64 构建机器安装开发版 6，并核对安装收据、应用签名、架构和内容。Intel Mac 仍需接入 Darwin x86_64 游戏代码翻译与调用后端。[安装验证记录](https://github.com/MosesMuxiXie/pvz2-shuttle-native/actions/runs/48678888214)
 

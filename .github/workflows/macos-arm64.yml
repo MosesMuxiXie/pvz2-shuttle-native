@@ -61,11 +61,11 @@ jobs:
           root="$RUNNER_TEMP/shuttle"
           components="$RUNNER_TEMP/shuttle-components.plist"
           receipt=org.pvz2shuttle.originalnative.installer
-          pkg="build/installer/PvZ2SHUTTLE-OriginalNative-Setup-26.10.1-macOS-arm64.pkg"
+          pkg="build/installer/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-arm64.pkg"
           pkgbuild --analyze --root "$root" "$components"
           /usr/libexec/PlistBuddy -c "Set :0:BundleIsRelocatable false" "$components"
           pkgbuild --root "$root" --component-plist "$components" --install-location /Applications \
-            --identifier "$receipt" --version "26.10.1.$GITHUB_RUN_NUMBER" "$pkg"
+            --identifier "$receipt" --version "26.11.1.$GITHUB_RUN_NUMBER" "$pkg"
           installed="/Applications/PvZ 2 SHUTTLE.app"
           test ! -e "$installed"
           sudo installer -pkg "$pkg" -target /

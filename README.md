@@ -2,12 +2,12 @@
 
 **English** · [简体中文](docs/README.zh-CN.md) · [日本語](docs/README.ja.md)
 
-Play the original Android release of **PvZ 2 SHUTTLE 26.10.1** in a desktop window. The port runs the original game code and uses its artwork, audio and rules. The desktop host provides the window, graphics, audio and input. On Windows x64 it translates the game's ARM64 instructions locally.
+Play the original Android release of **PvZ 2 SHUTTLE 26.11.1** in a desktop window. The port runs the original game code and uses its artwork, audio and rules. The desktop host provides the window, graphics, audio and input. On Windows x64 it translates the game's ARM64 instructions locally.
 
 ## Start playing
 
-1. Gather three files from your Android installation: the **26.10.1 APK**, the **460.9 OBB** (`main.460.com.ea.game.pvz2_shu.obb`), and the **460.11 update core** (`libczProject_official.so` or `shuttle-core-460.11.so`). The public installers require all three. [File and OBB update guide](original-native/installer/README.md)
-2. Download the installer for your computer from the [dev.7 release](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.10.1-dev.7). On Windows, run the Setup file ending in `-host-x64.exe` or `-host-arm64.exe`, select the three files in the wizard, then launch the game from Start. On Apple Silicon, install the `-macOS-arm64.pkg`, open the game from Applications, and select the files on first launch.
+1. Gather three files from your Android installation: the **26.11.1 APK**, the **460.9 OBB** (`main.460.com.ea.game.pvz2_shu.obb`), and the **460.11 update core** (`libczProject_official.so` or `shuttle-core-460.11.so`). The public installers require all three. [File and OBB update guide](original-native/installer/README.md)
+2. Download the installer for your computer from the [dev.8 release](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-dev.8). On Windows, run the Setup file ending in `-host-x64.exe` or `-host-arm64.exe`, select the three files in the wizard, then launch the game from Start. On Apple Silicon, install the `-macOS-arm64.pkg`, open the game from Applications, and select the files on first launch.
 3. Complete the original consent screen when prompted. To continue an Android game, follow the save import steps below.
 
 ### Import an Android save
@@ -31,20 +31,20 @@ Release a shortcut key to finish the tap. Text fields and the consent form use t
 
 | Platform | Installer and verification |
 | --- | --- |
-| Windows 10 / 11 x64 | Setup available. Installation, upgrade, consent, save loading and battles tested on Windows 11 x64. Windows 10 gameplay remains unverified. |
-| Windows 10 / 11 ARM64 | Setup available. Host, launcher, consent and graphics binaries checked for ARM64. Gameplay remains unverified. |
-| macOS 14+ on Apple Silicon | Package installed on a macOS 15 ARM64 CI runner. Receipt, app signature, architecture and installed files checked. Gameplay remains unverified. The app is ad-hoc signed. The installer is unsigned and unnotarized. |
+| Windows 10 / 11 x64 | 26.11.1 Setup installed successfully on Windows 11 x64. The game launched and began translating the ARM64 code. Gameplay retest is pending. Windows 11 x64 gameplay was tested on 26.10.1. Windows 10 gameplay remains unverified. |
+| Windows 10 / 11 ARM64 | 26.11.1 Setup built. The host, launcher, consent and graphics binaries were checked for ARM64. Gameplay remains unverified. |
+| macOS 14+ on Apple Silicon | 26.10.1 package installed on a macOS 15 ARM64 CI runner. The 26.11.1 package awaits its CI build. Gameplay remains unverified. The app is ad-hoc signed. The installer is unsigned and unnotarized. |
 | Intel Mac | In development. The window and consent components build for x86_64. Executing the ARM64 game code still requires a translation and call backend. No installer yet. |
 
 ## Porting progress
 
 | Release | Milestone |
 | --- | --- |
-| dev.4 | The desktop game now looks for the same `CDN.26.10` cache directory as Android. |
+| dev.4 | The 26.10.1 build uses the same `CDN.26.10` cache directory as Android. |
 | dev.5 | Pause, resume, card selection, planting and shoveling verified in Renaissance Age Night 2 on Windows 11 x64. |
 | dev.6 | Published two Windows installers and an Apple Silicon package. Verified Android save import and planting with Space on Windows 11 x64. |
-| dev.7 | Matched Android high-resolution rendering. Rebuilt and installed the x64 installer, then verified that the game starts and loads its save. Rebuilt the ARM64 installer and Apple Silicon package. |
-| dev.7 | Matched Android high-resolution rendering. Rebuilt and installed the x64 installer, then verified that the game starts and loads its save. Rebuilt the ARM64 installer and Apple Silicon package. |
+| dev.7 | Matched Android high-resolution rendering on 26.10.1. Verified that the x64 installer starts the game and loads its save. Rebuilt the ARM64 installer and Apple Silicon package. |
+| dev.8 | Updates the pinned APK and native runtime metadata to 26.11.1. Verification is in progress. |
 
 Windows playtests cover the tutorial, Renaissance Age Night 2, the Almanac, ability cards and the jukebox. Of 1,248 world-map nodes, 1,247 match level definitions in the OBB. The complete online level archive is still missing. All-world coverage, special modes and scene-by-scene graphics and audio parity remain under verification.
 

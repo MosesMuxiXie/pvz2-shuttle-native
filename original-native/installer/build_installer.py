@@ -1,4 +1,4 @@
-"""Build a Windows x64 or ARM64 installer for SHUTTLE 26.10.1."""
+"""Build a Windows x64 or ARM64 installer for SHUTTLE 26.11.1."""
 import argparse
 import os
 from pathlib import Path
@@ -168,7 +168,7 @@ def stage_payload(args, stage):
     notes = "DEVELOPMENT-BUILD-ARM64.txt" if arm else "DEVELOPMENT-BUILD.txt"
     shutil.copyfile(INSTALLER / notes, stage / "README.txt")
 
-    print("Staging and verifying the SHUTTLE 26.10.1 APK and main.460 OBB.", flush=True)
+    print("Staging and verifying the SHUTTLE 26.11.1 APK and main.460 OBB.", flush=True)
     apk = stage / "shuttle.apk"
     obb = stage / OBB_DIRECTORY / OBB[0]
     obb.parent.mkdir(parents=True)
@@ -222,7 +222,7 @@ def installer_defines(args):
     defines = {
         "HostOnly": "1" if args.host_only else "0",
         "TargetArch": args.arch,
-        "OutputName": f"PvZ2SHUTTLE-OriginalNative-Setup-26.10.1-dev-{flavor}{args.arch}",
+        "OutputName": f"PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-dev-{flavor}{args.arch}",
         "ObbName": OBB[0],
         "CoreName": SHUTTLE_CORE[0],
     }

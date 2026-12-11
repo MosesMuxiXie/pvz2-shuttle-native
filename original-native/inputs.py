@@ -4,8 +4,8 @@ import hashlib
 from pathlib import Path
 from zipfile import ZipFile
 
-APK = ("PvZ 2 SHUTTLE v26.10.1.apk", 48005393,
-       "0b7a281f4a61a1c5b98b8e91a6ec237ca687a0aadd16b7057b1cbb0bf5d20adf")
+APK = ("PvZ 2 SHUTTLE v26.11.1.apk", 48419089,
+       "003f08210bbe737ffa5315dda2d5b8aed836aa59ebd52ada0dfa5c9dcedc716a")
 OBB = ("main.460.com.ea.game.pvz2_shu.obb", 2096463872,
        "93d92e784e9d8e7ff6d006cec1245ca7305a47462efd0ab727b7bf1e3e1496be")
 SHUTTLE_CORE = ("shuttle-core-460.11.so", 5317824,
@@ -45,4 +45,4 @@ if __name__ == "__main__":
         verify(args.apk, args.obb)
     except (ValueError, OSError, KeyError) as exc:
         parser.exit(1, f"{exc}\n")
-    print("Verified SHUTTLE 26.10.1 APK, OBB and ARM64 game library.")
+    print("Verified SHUTTLE 26.11.1 APK, OBB and ARM64 game library.")
