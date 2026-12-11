@@ -3,7 +3,7 @@
 ## 安装和启动
 
 1. 为 Windows 10 或 11 选择 x64 或 ARM64 安装包。
-2. 在安装向导选择原版 26.11.1 APK、`main.460.com.ea.game.pvz2_shu.obb` 和 460.11 更新核心 `libczProject_official.so`。安装器校验每个文件的 SHA-256，再复制到安装目录。升级时选择同一个安装目录，可留空以复用原版文件。
+2. 在安装向导选择原版 26.11.1 APK、`main.460.com.ea.game.pvz2_shu.obb`，460.11 核心已包含在 APK 中。安装器校验每个文件的 SHA-256，再复制到安装目录。升级时选择同一个安装目录，可留空以复用原版文件。
 3. 从开始菜单打开 **PvZ 2 SHUTTLE Original Native (Development)**。首次启动会翻译原版游戏代码，可能需要几分钟。日志位于安装目录的 `shuttle-startup.log`。
 
 默认安装目录是 `%LOCALAPPDATA%\Programs\PvZ2SHUTTLE-OriginalNative`。安装器以当前用户权限运行。缺少兼容的 WebView2 Runtime 时，安装器为原版协议表单安装内置的离线运行时。
@@ -54,12 +54,12 @@ python -m installer.build_installer --host-only --arch arm64
 - `LICENSE-ANGLE.txt`，保存 [对应 ANGLE 提交的原始 LICENSE 文件](https://raw.githubusercontent.com/google/angle/97d96dab705cf5b856885d42d736e2cd1881a63e/LICENSE)。
 - `MicrosoftEdgeWebView2RuntimeInstallerX64.exe` 或 `MicrosoftEdgeWebView2RuntimeInstallerARM64.exe`，版本 158.0.4370.61。文件名、字节数和哈希见 [打包脚本](build_installer.py)。
 
-公开安装包输出到 `build/installer/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-dev-host-<架构>.exe`。自动化部署可传入 `/SHUTTLEAPK="路径"`、`/SHUTTLEOBB="路径"` 和 `/SHUTTLECORE="路径"`。
+公开安装包输出到 `build/installer/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-dev-host-<架构>.exe`。自动化部署可传入 `/SHUTTLEAPK="路径"` 和 `/SHUTTLEOBB="路径"`。
 
-制作供本机联调的素材内置包时，以固定版本 APK、OBB 作为位置参数，并在需要时用 `--core` 指定更新核心。默认核心为构建目录内的 `shuttle-core-460.11.so`。
+制作供本机联调的素材内置包时，以固定版本 APK 和 OBB 作为位置参数。
 
 ```powershell
-python -m installer.build_installer 'D:\path\PvZ 2 SHUTTLE v26.11.1.apk' 'D:\path\main.460.com.ea.game.pvz2_shu.obb' --core 'D:\path\libczProject_official.so'
+python -m installer.build_installer 'D:\path\PvZ 2 SHUTTLE v26.11.1.apk' 'D:\path\main.460.com.ea.game.pvz2_shu.obb'
 python -m unittest -v test_inputs installer.test_installer installer.test_package
 ```
 

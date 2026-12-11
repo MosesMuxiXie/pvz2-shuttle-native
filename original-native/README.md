@@ -1,8 +1,8 @@
 # PvZ 2 SHUTTLE 原版桌面移植开发版
 
-当前版本目标为 SHUTTLE 26.11.1。Windows x64 宿主在本机把 APK 内的 ARM64 游戏代码及更新核心翻译为 x64，再通过 Win32、ANGLE、WinMM 和 WebView2 提供窗口、图形、音频与协议表单。安装后可从开始菜单启动，无需安装 Android 系统或模拟器。下方验收记录主要对应 26.10.1，26.11.1 的关卡内容仍待验证。本目录构建原生启动诊断、Windows 窗口宿主和独立安装包。开发产物在 `build/bin`，存档和测试数据位于独立数据目录。
+当前版本目标为 SHUTTLE 26.11.1。Windows x64 宿主在本机把 APK 内的 ARM64 游戏代码及更新核心翻译为 x64，再通过 Win32、ANGLE、WinMM 和 WebView2 提供窗口、图形、音频与协议表单。安装后可从开始菜单启动，无需安装 Android 系统或模拟器。下方验收记录主要对应 26.10.1，26.11.1 已验证复兴时代第 2 夜，其他关卡的覆盖情况见下文。本目录构建原生启动诊断、Windows 窗口宿主和独立安装包。开发产物在 `build/bin`，存档和测试数据位于独立数据目录。
 
-26.11.1 APK metadata reports versionCode 460 and versionName 26.11.1. Its ARM64 libPVZ2.so and 460.11 update core match the previously verified binaries. The existing 460.9 OBB passed the pinned size and SHA-256 checks. Both Windows Setup installers were built; the x64 Setup installed the verified files and its application launched into ARM64 code translation. New-version consent and gameplay checks remain pending, and no 26.11 CDN archive is available locally.
+26.11.1 的 APK 报告 versionCode 460。开发版 9 的 Windows x64 Setup 在干净目录中仅接收 APK 和 460.9 OBB，安装目录没有独立核心。安装后的宿主从 APK 载入 460.11 核心，首次启动显示原版出生年月和协议表单。使用先前已提交协议的桌面配置，安装版从安卓 `ppshuttle.dat` 恢复进度，并逐字节备份原有桌面存档。在复兴时代第 2 夜用 `2` 选取豌豆射手，在第二行种植后阳光从 100 降到 25，`P` 打开原版暂停菜单。正常退出后，备份工具导出的文件与当前游戏存档逐字节相同。再次正常启动后，游戏读入已导入的进度并返回世界入口。完整的 CDN.26.11 关卡归档仍待取得。
 
 ## 构建
 
@@ -23,7 +23,7 @@ python run-probe.py "/path/to/game.apk" "/path/to/main.460.com.ea.game.pvz2_shu.
 
 ## 窗口联调
 
-使用 CLANG64 运行时 DLL 和支持 D3D11 的 x64 ANGLE DLL，EGL 必须导出 `eglGetProcAddress`。在构建目录建立 `game-data/sdcard/Android/obb/com.ea.game.pvz2_shu/`，放入已校验的原名 OBB。诊断命令将已校验的 APK 复制为 `shuttle.apk`。在 shuttle.apk 同目录放置已校验的 shuttle-core-460.11.so，将 CLANG64 的 bin 目录加入当前 shell 的 PATH。从该目录执行：
+使用 CLANG64 运行时 DLL 和支持 D3D11 的 x64 ANGLE DLL，EGL 必须导出 `eglGetProcAddress`。在构建目录建立 `game-data/sdcard/Android/obb/com.ea.game.pvz2_shu/`，放入已校验的原名 OBB。诊断命令将已校验的 APK 复制为 `shuttle.apk`。宿主直接加载 26.11.1 APK 内的 460.11 核心。将 CLANG64 的 bin 目录加入当前 shell 的 PATH。从该目录执行：
 
 ```sh
 TL_X64_OPT=0 TL_X64_JOBS=5 ./bin/shuttle-window.exe shuttle.apk game-data "/path/to/libEGL.dll" "/path/to/libGLESv2.dll" > window.log 2>&1
@@ -35,7 +35,7 @@ TL_X64_OPT=0 TL_X64_JOBS=5 ./bin/shuttle-window.exe shuttle.apk game-data "/path
 
 Windows 宿主已通过原版加载图。线程退出补丁让由游戏创建的工作线程先返回宿主的线程入口，避免 winpthreads 在重编译的帧中展开 Windows 调用栈。离屏测试日志记录了 9,000 次换帧，并记录了一次按下和一次松开被游戏事件循环取走。
 
-独立 Android 实例安装了同一 APK 和经 SHA-256 校验的同一 OBB。启动器将 OBB 识别为 460.9，并在首次运行时将核心库更新到 Build 460.11。2026-12-10 在 Android 测试实例上对 base.apk、main.460 OBB 和外部应用文件目录内已更新的 libczProject.so 执行 sha256sum，三项均与 Windows 安装输入一致。Windows 宿主按原始库名装载同目录的 shuttle-core-460.11.so，安装后启动日志包含 shuttle: using 460.11 core。
+独立 Android 实例安装了同一 APK 和经 SHA-256 校验的同一 OBB。启动器将 OBB 识别为 460.9，并在首次运行时将核心库更新到 Build 460.11。2026-12-10 在 Android 测试实例上对 base.apk、main.460 OBB 和外部应用文件目录内已更新的 libczProject.so 执行 sha256sum，三项均与 Windows 安装输入一致。在 26.10.1 测试中，Windows 宿主按原始库名装载同目录的 shuttle-core-460.11.so，安装后启动日志包含 shuttle: using 460.11 core。
 
 加入 ASTC 软件解码后，独立 Windows QA 宿主显示了 SHUTTLE 主菜单，截图保存在 `build/qa-board/astc-scene.png`。另一次 Windows 音频会话检查在宿主前台、最小化和恢复后分别采集 200 次峰值，三种状态下均有 200 次非零读数。
 
