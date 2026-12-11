@@ -7,14 +7,14 @@ Android 版 **PvZ 2 SHUTTLE 26.11.1** をデスクトップで遊ぶためのプ
 ## 遊び方
 
 1. Android 版の **26.11.1 APK** と **460.9 OBB**（`main.460.com.ea.game.pvz2_shu.obb`）を用意します。460.11 のライブラリは APK から直接読み込まれます。[OBB の更新手順](../original-native/installer/README.md)
-2. [開発版 10 の配布ページ](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-dev.10)からお使いの機種に合うインストーラーをダウンロードします。Windows では末尾が `-host-x64.exe` または `-host-arm64.exe` の Setup を実行し、画面の指示に従って 2 ファイルを選び、スタートメニューから起動します。Apple Silicon 搭載 Mac では `-macOS-arm64.pkg` をインストールし、「アプリケーション」からゲームを開いて、初回起動時にファイルを選びます。
+2. [開発版 11 の配布ページ](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-dev.11)からお使いの機種に合うインストーラーをダウンロードします。Windows では末尾が `-host-x64.exe` または `-host-arm64.exe` の Setup を実行し、画面の指示に従って 2 ファイルを選び、スタートメニューから起動します。Apple Silicon 搭載 Mac では `-macOS-arm64.pkg` をインストールし、「アプリケーション」からゲームを開いて、初回起動時にファイルを選びます。
 3. 初回に利用規約が表示されたら画面に従ってください。Android 版の続きから遊ぶには、次の手順でセーブデータを読み込みます。
 
 Windows ではゲームを閉じ、スタートメニューの **SHUTTLE Settings** から **High resolution (next launch)** を切り替えます。Mac ではアプリケーションメニューの同じ項目を使います。オフにすると次の起動だけ標準画質になり、その次は Android 版と同じく高画質に戻ります。
 
 ### Android 版のセーブデータを読み込む
 
-Windows ではゲームを終了し、スタートメニューの **SHUTTLE Save Management** を開きます。Mac ではアプリケーションメニューの「存档管理」を開き、再起動を承認します。「恢复存档」（復元）から Android 版の `pp.dat` または `ppshuttle.dat` を選んで確定すると、ゲームがその進行状況で起動します。読み込み前のデータは `pp.before-import.dat` に保存されます。「备份存档」（バックアップ）で現在のデータを書き出せます。
+Windows ではゲームを終了し、スタートメニューの **SHUTTLE Save Management** を開きます。Mac ではアプリケーションメニューの「存档管理」を開き、再起動を承認します。「恢复存档」（復元）から Android 版の `pp.dat`、`ppshuttle.dat`、または SHUTTLE のプレイヤーデータを含む `.bak` ファイル を選んで確定すると、ゲームがその進行状況で起動します。読み込み前のデータは `pp.before-import.dat` に保存されます。「备份存档」（バックアップ）で現在のデータを書き出せます。
 
 ## 操作方法
 
@@ -49,6 +49,7 @@ Windows ではゲームを終了し、スタートメニューの **SHUTTLE Save
 | 開発版 8 | 26.11.1 の Windows x64、Windows ARM64、Apple Silicon 用インストーラーを公開しました。Windows 11 x64 で CDN.26.11 の参照を確認しました。オンラインステージ全体は未検証です。 |
 | 開発版 9 | インストールに必要なファイルは APK と OBB の 2 つです。Windows 11 x64 でアンインストールと再インストールを行い、進行状況、インポート前のバックアップ、同意設定が保持され、ゲームがセーブを読み込むことを確認しました。 |
 | 開発版 10 | Windows と Apple Silicon で次回起動時の画質を選択できます。 |
+| 開発版 11 | 復元画面から Android のバックアップを選べます。Windows 11 x64 では、ファイル使用中に復元が中止されても現在のセーブと以前のバックアップが両方保持されることを確認しました。 |
 
 26.10.1 版の Windows でのプレイ検証はチュートリアル、ルネサンス時代・第 2 夜、図鑑、能力カード、ジュークボックスまで進んでいます。ワールドマップの 1,248 ノードのうち、1,247 件に対応するステージ定義を OBB 内で確認できました。オンラインステージの完全なアーカイブは未入手です。全ワールド、特殊モード、各場面の映像と音声が原版と一致するかは引き続き検証中です。
 
