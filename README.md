@@ -1,34 +1,55 @@
-# PvZ 2 SHUTTLE 原版桌面移植
+# PvZ 2 SHUTTLE desktop port
 
-本项目将 **PvZ 2 SHUTTLE 26.10.1** 的原版游戏代码、main.460 OBB 和 460.11 更新核心接入桌面窗口、图形、音频和输入。
+**English** · [简体中文](docs/README.zh-CN.md) · [日本語](docs/README.ja.md)
 
-**下载安装**　Windows 10、11 用户下载对应架构的 `Setup-…-host-x64.exe` 或 `Setup-…-host-arm64.exe`，按向导选择原版 26.10.1 APK、460.9 OBB 和 460.11 更新核心。安装后从开始菜单启动。Apple Silicon 用户打开 `.pkg` 安装包，从「应用程序」启动游戏，首次打开时选择同一组原版文件。[下载原版 26.10.1 开发版安装程序](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.10.1-dev.6)
+Play the original Android release of **PvZ 2 SHUTTLE 26.10.1** in a desktop window. The port runs the original game code and uses its artwork, audio and rules. The desktop host provides the window, graphics, audio and input. On Windows x64 it translates the game's ARM64 instructions locally.
 
-**Windows 安卓存档**　先关闭游戏，在开始菜单打开 **SHUTTLE Save Management**，选择“恢复存档”，打开安卓备份的 `pp.dat` 或 `ppshuttle.dat`。确认后会启动游戏并载入进度。上一次桌面进度保存在同目录的 `pp.before-import.dat`。选择“备份存档”可将当前进度导出为安卓格式。
+## Start playing
 
-**Mac 安卓存档**　在游戏的应用菜单打开「存档管理」，确认重启后选择「恢复存档」，选中安卓的 `pp.dat` 或 `ppshuttle.dat` 即可载入。也可以在同一菜单导出当前进度。
+1. Gather three files from your Android installation: the **26.10.1 APK**, the **460.9 OBB** (`main.460.com.ea.game.pvz2_shu.obb`), and the **460.11 update core** (`libczProject_official.so` or `shuttle-core-460.11.so`). The public installers require all three. [File and OBB update guide](original-native/installer/README.md)
+2. Download the installer for your computer from the [dev.6 release](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.10.1-dev.6). On Windows, run the Setup file ending in `-host-x64.exe` or `-host-arm64.exe`, select the three files in the wizard, then launch the game from Start. On Apple Silicon, install the `-macOS-arm64.pkg`, open the game from Applications, and select the files on first launch.
+3. Complete the original consent screen when prompted. To continue an Android game, follow the save import steps below.
 
-**桌面操作**　鼠标单击与拖动对应原版触摸。在战斗中，数字键 `1–8`（含小键盘）依次点击左侧固定卡槽，`S` 点击右下角铲子，空格点击鼠标所在位置。战斗画面右上角出现暂停按钮时，按 `P` 打开原版暂停菜单，再点击「继续」回到战斗。松开按键完成点击。用鼠标点击草坪种植，`Esc` 对应原版返回操作。文本框输入和协议表单使用各自的键盘操作。
+### Import an Android save
 
-| 目标 | 当前交付与验证 |
+On Windows, close the game and open **SHUTTLE Save Management** from Start. On Mac, open **存档管理** (Save Management) in the application menu and confirm the restart. Choose **恢复存档** (Restore Save), select your Android `pp.dat` or `ppshuttle.dat`, and confirm. The game starts with the imported progress. Your previous desktop save is backed up as `pp.before-import.dat`. Use **备份存档** (Back Up Save) to export your current progress.
+
+## Controls
+
+| Input | In-game action |
 | --- | --- |
-| Windows 10、11 x64 | 已构建安装包。在 Windows 11 x64 上实测安装、升级、协议、重启读档和战斗。Windows 10 x64 尚无运行记录。 |
-| Windows 10、11 ARM64 | 已交叉构建安装包。宿主、启动器、协议 DLL 和图形 DLL 均已校验为 ARM64。仅做静态验证。 |
-| macOS 14 及以上，Apple Silicon | 已在 macOS 15 ARM64 构建机器安装 `.pkg`。安装收据、应用签名、架构和安装内容均已校验。尚无实机游玩记录。 |
-| macOS，Intel | AppKit 窗口和协议组件已编译为 x86_64。原版游戏库为 ARM64，Intel 版游戏代码翻译及调用接口仍在开发。 |
+| Mouse click / drag | Tap or swipe as on Android. Click the lawn to plant a selected card. |
+| `1`–`8` (number row or keypad) | Select the corresponding card slot on the left during battle. |
+| `S` | Select the shovel during battle. |
+| Space | Tap at the pointer. Place the pointer over a lawn tile to plant. |
+| `P` | Open the original pause menu when the pause button is visible. Click Resume (继续) to return. |
+| `Esc` | Send the Android Back action. |
 
-### 构建与测试
+Release a shortcut key to finish the tap. Text fields and the consent form use their own keyboard controls.
 
-公开分支提供宿主源码、补丁、构建脚本和测试。构建时从本机提供相应版本的 APK、OBB 和更新核心。生成的完整安装包位于 `original-native/build/installer/`。
+## Platforms
 
-- [原版移植实现与实测记录](original-native/README.md)
-- [Windows 安装器构建说明](original-native/installer/README.md)
-- [macOS 构建与验证](original-native/macos/README.md)
+| Platform | Installer and verification |
+| --- | --- |
+| Windows 10 / 11 x64 | Setup available. Installation, upgrade, consent, save loading and battles tested on Windows 11 x64. Windows 10 gameplay remains unverified. |
+| Windows 10 / 11 ARM64 | Setup available. Host, launcher, consent and graphics binaries checked for ARM64. Gameplay remains unverified. |
+| macOS 14+ on Apple Silicon | Package installed on a macOS 15 ARM64 CI runner. Receipt, app signature, architecture and installed files checked. Gameplay remains unverified. The app is ad-hoc signed. The installer is unsigned and unnotarized. |
+| Intel Mac | In development. The window and consent components build for x86_64. Executing the ARM64 game code still requires a translation and call backend. No installer yet. |
 
-Windows 安装版已进入教程和复兴时代第 2 夜，并实测图鉴、能力卡和点歌机。26.10 的在线关卡归档尚缺，全部世界、特殊模式和逐场景音画一致性仍待核验。
+## Porting progress
 
-宿主沿用对应组件的许可证。Reflourished-Darwin 衍生代码使用 GPL-2.0-or-later，Windows x64 宿主链接使用 GPL-3.0 的 ScarletNX。仓库内保留各组件的版权声明和[许可证文本](original-native/licenses/)。原版游戏素材由构建者在本机提供。
+| Release | Milestone |
+| --- | --- |
+| dev.4 | The desktop game now looks for the same `CDN.26.10` cache directory as Android. |
+| dev.5 | Pause, resume, card selection, planting and shoveling verified in Renaissance Age Night 2 on Windows 11 x64. |
+| dev.6 | Published two Windows installers and an Apple Silicon package. Verified Android save import and planting with Space on Windows 11 x64. |
 
-### Reimagined 历史版本
+Windows playtests cover the tutorial, Renaissance Age Night 2, the Almanac, ability cards and the jukebox. Of 1,248 world-map nodes, 1,247 match level definitions in the OBB. The complete online level archive is still missing. All-world coverage, special modes and scene-by-scene graphics and audio parity remain under verification.
 
-旧项目保存在 [Reimagined 归档分支](https://github.com/MosesMuxiXie/pvz2-shuttle-native/tree/archive/reimagined-2026-12-10)。旧标签 `v26.10.1` 和此前发布的 Windows、macOS universal 下载属于 Reimagined。原版移植使用 `original-native-` 前缀的标签。
+## Build and project history
+
+[Implementation and test notes](original-native/README.md) · [Windows installer build](original-native/installer/README.md) · [macOS build and verification](original-native/macos/README.md)
+
+Builders supply their own original game files. Installer output goes to `original-native/build/installer/`. Reflourished-Darwin derivatives use GPL-2.0-or-later. The Windows x64 host links ScarletNX under GPL-3.0. [Component licenses](original-native/licenses/)
+
+Original-port release tags begin with `original-native-`. Tag `v26.10.1` and its Windows and universal macOS builds belong to the earlier [Reimagined project](https://github.com/MosesMuxiXie/pvz2-shuttle-native/tree/archive/reimagined-2026-12-10).

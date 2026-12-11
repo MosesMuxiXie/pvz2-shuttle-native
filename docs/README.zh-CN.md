@@ -1,0 +1,55 @@
+# PvZ 2 SHUTTLE 原版桌面移植
+
+[English](../README.md) · **简体中文** · [日本語](README.ja.md)
+
+这个项目让你在桌面窗口中游玩安卓版 **PvZ 2 SHUTTLE 26.10.1**。移植版运行原版游戏代码，使用原版画面、音频和规则。桌面宿主负责窗口、图形、音频和输入，在 Windows x64 上会在本机翻译游戏的 ARM64 指令。
+
+## 开始游玩
+
+1. 从安卓安装中准备三份文件：**26.10.1 APK**、**460.9 OBB**（`main.460.com.ea.game.pvz2_shu.obb`）和 **460.11 更新核心**（`libczProject_official.so` 或 `shuttle-core-460.11.so`）。公开安装包需要这三份文件。[原版文件与 OBB 更新说明](../original-native/installer/README.md)
+2. 从[开发版 6 下载页](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.10.1-dev.6)选择安装包。在 Windows 上运行以 `-host-x64.exe` 或 `-host-arm64.exe` 结尾的 Setup 安装程序，按向导选择三份文件，再从开始菜单启动。在 Apple Silicon Mac 上打开 `-macOS-arm64.pkg` 安装包，从「应用程序」启动游戏，首次打开时选择这三份文件。
+3. 游戏显示原版协议时，按提示完成选择。想接着玩安卓进度，可以导入存档。
+
+### 导入安卓存档
+
+Windows 用户先关闭游戏，在开始菜单打开 **SHUTTLE Save Management**。Mac 用户在应用菜单打开「存档管理」，确认重启。选择「恢复存档」，打开安卓备份的 `pp.dat` 或 `ppshuttle.dat`。确认后游戏会启动并载入进度。上一次桌面进度保存在 `pp.before-import.dat`。选择「备份存档」可导出当前进度。
+
+## 操作键位
+
+| 输入 | 游戏操作 |
+| --- | --- |
+| 鼠标单击、拖动 | 对应安卓的点按和滑动。选卡后点击草坪即可种植。 |
+| `1`–`8`（含小键盘） | 战斗中选择左侧对应的卡槽。 |
+| `S` | 战斗中选择铲子。 |
+| 空格 | 点击指针位置。选卡后把指针移到草坪格上即可种植。 |
+| `P` | 暂停按钮可见时打开原版暂停菜单，点击「继续」回到战斗。 |
+| `Esc` | 执行安卓返回操作。 |
+
+松开快捷键完成点击。文本框和协议表单使用各自的键盘操作。
+
+## 支持平台
+
+| 平台 | 安装与验证情况 |
+| --- | --- |
+| Windows 10、11 x64 | 已发布安装包。在 Windows 11 x64 实测安装、升级、协议、读档和战斗。Windows 10 尚无游玩记录。 |
+| Windows 10、11 ARM64 | 已发布安装包。已校验宿主、启动器、协议和图形组件的 ARM64 架构，尚无游玩记录。 |
+| macOS 14 及以上，Apple Silicon | 在 macOS 15 ARM64 构建机上安装成功，已核对安装收据、应用签名、架构和文件内容，尚无游玩记录。应用使用 ad-hoc 签名，安装包未签名、未公证。 |
+| Intel Mac | 开发中。窗口和协议组件可编译为 x86_64，运行 ARM64 游戏代码所需的翻译与调用后端尚待完成，目前没有安装包。 |
+
+## 移植进度
+
+| 版本 | 进展 |
+| --- | --- |
+| 开发版 4 | 桌面版与安卓版都能查找同一版本的 `CDN.26.10` 缓存目录。 |
+| 开发版 5 | 在 Windows 11 x64 的复兴时代第 2 夜实测暂停、恢复、选卡、种植和铲除。 |
+| 开发版 6 | 发布两个 Windows 安装包和一个 Apple Silicon 安装包。在 Windows 11 x64 实测导入安卓存档和用空格种植。 |
+
+Windows 已实测教程、复兴时代第 2 夜、图鉴、能力卡和点歌机。总地图的 1,248 个节点中，1,247 个可在 OBB 中匹配到关卡定义。完整在线关卡归档尚缺，全部世界、特殊模式和逐场景音画一致性仍待核验。
+
+## 构建与项目历史
+
+[原版移植实现与实测记录](../original-native/README.md) · [Windows 安装器构建说明](../original-native/installer/README.md) · [macOS 构建与验证](../original-native/macos/README.md)
+
+构建者在本机提供原版游戏文件，安装包生成于 `original-native/build/installer/`。Reflourished-Darwin 衍生代码使用 GPL-2.0-or-later，Windows x64 宿主链接使用 GPL-3.0 的 ScarletNX。[组件许可证](../original-native/licenses/)
+
+原版移植标签以 `original-native-` 开头。旧标签 `v26.10.1` 及其 Windows、macOS universal 下载属于 [Reimagined 历史版本](https://github.com/MosesMuxiXie/pvz2-shuttle-native/tree/archive/reimagined-2026-12-10)。
