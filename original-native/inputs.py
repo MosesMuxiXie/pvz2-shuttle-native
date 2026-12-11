@@ -31,9 +31,10 @@ def verify(apk, obb):
     check_file(apk, *APK[1:])
     check_file(obb, *OBB[1:])
     with ZipFile(apk) as archive:
-        info = archive.getinfo(GAME[0])
-        with archive.open(info) as file:
-            check_stream(file, GAME[0], info.file_size, *GAME[1:])
+        for name, size, digest in (GAME, ("lib/arm64-v8a/libczProject.so", *SHUTTLE_CORE[1:])):
+            info = archive.getinfo(name)
+            with archive.open(info) as file:
+                check_stream(file, name, info.file_size, size, digest)
 
 
 if __name__ == "__main__":

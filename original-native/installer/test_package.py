@@ -3,7 +3,7 @@ from io import StringIO
 from pathlib import Path
 import unittest
 
-from inputs import APK, OBB, SHUTTLE_CORE
+from inputs import APK, OBB
 from installer import build_installer
 
 
@@ -18,7 +18,7 @@ class InstallerEditionTests(unittest.TestCase):
         self.assertEqual(defines["TargetArch"], "arm64")
         self.assertEqual(defines["OutputName"],
                          "PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-dev-host-arm64")
-        for prefix, (_, size, digest) in (("Apk", APK), ("Obb", OBB), ("Core", SHUTTLE_CORE)):
+        for prefix, (_, size, digest) in (("Apk", APK), ("Obb", OBB)):
             self.assertEqual(defines[f"{prefix}Size"], str(size))
             self.assertEqual(defines[f"{prefix}Digest"], digest)
 

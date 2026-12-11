@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
-from inputs import APK, OBB, SHUTTLE_CORE, check_file, verify
+from inputs import APK, OBB, check_file, verify
 from macos.build_host import REVISION
 
 
@@ -19,7 +19,6 @@ ROOT = Path(__file__).resolve().parents[1]
 GAME_FILES = (
     ("SHUTTLE 26.11.1 APK", "shuttle.apk", *APK[1:]),
     ("main.460 expansion file (OBB)", *OBB),
-    ("460.11 core (shuttle-core-460.11.so or libczProject_official.so)", *SHUTTLE_CORE),
 )
 GAME_INPUT_MANIFEST = [
     dict(Description=description, Name=name, Size=size, SHA256=digest)
@@ -125,10 +124,8 @@ def main():
     build = args.build.resolve()
     host = build / "macos-arm64/ShuttleNative"
     verify_arm64(host, 2)
-    core = build / SHUTTLE_CORE[0]
     if not args.public:
         verify(args.apk, args.obb)
-        check_file(core, *SHUTTLE_CORE[1:])
     graphics = build / "macos-toolchain/electron-v38.0.0-darwin-arm64.zip"
     check_file(graphics, 112526264, "602d669ce7e7e390fecaaf71f6c5feeceb406006d6821a7527b8e77c4153d53a")
     version = "26.11.1" if args.public else "26.11.1-dev"
@@ -147,7 +144,6 @@ def main():
         if not args.public:
             shutil.copyfile(args.apk, resources / "shuttle.apk")
             shutil.copyfile(args.obb, resources / OBB[0])
-            shutil.copyfile(core, resources / core.name)
         (contents / "Info.plist").write_bytes(plistlib.dumps(dict(
             CFBundleExecutable="ShuttleNative", CFBundleIdentifier="org.pvz2shuttle.originalnative",
             CFBundleName="PvZ 2 SHUTTLE", CFBundleShortVersionString="26.11.1", CFBundleVersion="261101",

@@ -1,60 +1,14 @@
-import hashlib
 import os
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
 
 
 INSTALLER = Path(__file__).resolve().parent
 BUILD = INSTALLER.parent / "build"
 CLANG_BIN = BUILD / "msys" / "clang64" / "bin"
 HOST = BUILD / "bin" / "shuttle-window.exe"
-
-
-class CoreStagingTests(unittest.TestCase):
-    def test_verified_core_is_staged_beside_the_apk(self):
-        from installer import build_installer
-
-        contents = b"verified SHUTTLE core"
-        expected = (
-            "shuttle-core-460.11.so",
-            len(contents),
-            hashlib.sha256(contents).hexdigest(),
-        )
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            source = root / "libczProject_official.so"
-            stage = root / "payload"
-            stage.mkdir()
-            apk = stage / "shuttle.apk"
-            source.write_bytes(contents)
-            apk.touch()
-
-            with patch.object(build_installer, "SHUTTLE_CORE", expected, create=True):
-                staged = build_installer.stage_shuttle_core(source, stage)
-
-            self.assertEqual(staged, apk.with_name(expected[0]))
-            self.assertEqual(staged.read_bytes(), contents)
-
-    def test_core_with_an_unexpected_digest_is_rejected(self):
-        from installer import build_installer
-
-        contents = b"changed SHUTTLE core"
-        expected = (
-            "shuttle-core-460.11.so",
-            len(contents),
-            hashlib.sha256(b"expected SHUTTLE core").hexdigest(),
-        )
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            source = root / "libczProject_official.so"
-            source.write_bytes(contents)
-
-            with patch.object(build_installer, "SHUTTLE_CORE", expected, create=True):
-                with self.assertRaisesRegex(ValueError, r"libczProject_official\.so.*SHA-256"):
-                    build_installer.stage_shuttle_core(source, root / "payload")
 
 
 class RuntimeDependencyTests(unittest.TestCase):

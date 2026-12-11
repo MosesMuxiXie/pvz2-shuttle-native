@@ -15,8 +15,7 @@ If this PC needs a compatible WebView2 Runtime, Setup uses the bundled offline
 WebView2 Runtime installer.
 
 The install folder holds the program, the 26.11.1 APK, the main.460 OBB,
-the shuttle-core-460.11.so candidate beside shuttle.apk, and the writable
-game-data folder. The candidate has SHA-256
+and the writable game-data folder. The 460.11 core inside the APK has SHA-256
 0083d72b1fde41f284a5c42ef3a86ac2c5f1f6820d544df5f340729de05b0c19. A Windows
 QA host using it entered Night 2 combat. The APK, OBB and updated core each match the SHA-256 of the corresponding
 file on the reference Android test instance. Live game content requests returned

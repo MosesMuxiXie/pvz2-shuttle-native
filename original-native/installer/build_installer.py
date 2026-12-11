@@ -96,14 +96,6 @@ def stage_angle(cache, stage, arch):
     return license_path
 
 
-def stage_shuttle_core(source, stage):
-    """Verify and stage the 460.11 core candidate beside shuttle.apk."""
-    check_file(source, *SHUTTLE_CORE[1:])
-    staged = stage / SHUTTLE_CORE[0]
-    shutil.copyfile(source, staged)
-    return staged
-
-
 def stage_payload(args, stage):
     build = args.build
     tools = args.clang64 / "bin"
@@ -174,7 +166,6 @@ def stage_payload(args, stage):
     obb.parent.mkdir(parents=True)
     shutil.copyfile(args.apk, apk)
     shutil.copyfile(args.obb, obb)
-    stage_shuttle_core(args.core, stage)
     verify(apk, obb)
 
 
@@ -199,7 +190,7 @@ def argument_parser():
     parser.add_argument("--arch", choices=("x64", "arm64"), default="x64")
     parser.add_argument("--build", type=Path, default=Path(os.getenv("SHUTTLE_BUILD_DIR", ROOT / "build")))
     parser.add_argument("--core", type=Path,
-                        help="path to the SHA-256-verified 460.11 core candidate (defaults to BUILD/shuttle-core-460.11.so)")
+                        help="optional compatibility check for an external copy of the core already in the APK")
     parser.add_argument("--clang64", type=Path, help="MSYS2 clang64 directory (defaults to BUILD/msys/clang64)")
     parser.add_argument("--consent-dll", type=Path, help="consent DLL built for the selected architecture")
     parser.add_argument("--iscc", type=Path, help="path to ISCC.exe")
@@ -224,9 +215,8 @@ def installer_defines(args):
         "TargetArch": args.arch,
         "OutputName": f"PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-dev-{flavor}{args.arch}",
         "ObbName": OBB[0],
-        "CoreName": SHUTTLE_CORE[0],
     }
-    for name, (_, size, digest) in (("Apk", APK), ("Obb", OBB), ("Core", SHUTTLE_CORE)):
+    for name, (_, size, digest) in (("Apk", APK), ("Obb", OBB)):
         defines[f"{name}Size"] = str(size)
         defines[f"{name}Digest"] = digest
     return defines
@@ -238,10 +228,10 @@ def main():
     consent_dir = args.build / "win-arm64/consent" if args.arch == "arm64" else CONSENT_BUILD / "dist"
     args.consent_dll = args.consent_dll or consent_dir / "shuttle-consent.dll"
     args.clang64 = (args.clang64 or args.build / "msys" / "clang64").resolve()
-    if not args.host_only:
-        args.core = (args.core or args.build / SHUTTLE_CORE[0]).resolve()
     output = args.build / "installer"
     try:
+        if args.core:
+            check_file(args.core, *SHUTTLE_CORE[1:])
         iscc = args.iscc or find_iscc()
         webview2 = args.build / "installer-deps" / f"MicrosoftEdgeWebView2RuntimeInstaller{args.arch.upper()}.exe"
         check_file(webview2, *WEBVIEW2_INPUT[args.arch])

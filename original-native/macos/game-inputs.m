@@ -143,7 +143,7 @@ void shuttle_game_inputs(NSURL *resources, NSURL *data,
 {
     NSURL *manifest = [resources URLByAppendingPathComponent:@"GameInputs.plist"];
     NSArray<NSDictionary *> *specs = [NSArray arrayWithContentsOfURL:manifest];
-    if (specs.count != 3) {
+    if (specs.count != 2) {
         completion(nil, input_error(@"The application has no game file manifest."));
         return;
     }
@@ -165,8 +165,8 @@ void shuttle_game_inputs(NSURL *resources, NSURL *data,
 
     NSAlert *instructions = [NSAlert new];
     instructions.messageText = @"Set up PvZ 2 SHUTTLE";
-    instructions.informativeText = @"Select the original 26.11.1 Android APK, the main.460 OBB "
-        "and the 460.11 game core. Verified copies will be stored in Application Support.";
+    instructions.informativeText = @"Select the original 26.11.1 Android APK and the main.460 OBB. "
+        "Verified copies will be stored in Application Support.";
     [instructions addButtonWithTitle:@"Select Game Files"];
     [instructions addButtonWithTitle:@"Cancel"];
     if ([instructions runModal] != NSAlertFirstButtonReturn) {

@@ -39,7 +39,6 @@ AppMutex=Local\ShuttleOriginalNative26-40EF8BB9-694E-4481-B9D3-2C0F983AEDE8
 #if HostOnly == "1"
 Source: "{code:OriginalFile|0}"; DestDir: "{app}"; DestName: "shuttle.apk"; ExternalSize: {#ApkSize}; Hash: "{#ApkDigest}"; Check: CopyOriginalFile(0); Flags: external ignoreversion
 Source: "{code:OriginalFile|1}"; DestDir: "{app}\{#ObbFolder}"; DestName: "{#ObbName}"; ExternalSize: {#ObbSize}; Hash: "{#ObbDigest}"; Check: CopyOriginalFile(1); Flags: external ignoreversion
-Source: "{code:OriginalFile|2}"; DestDir: "{app}"; DestName: "{#CoreName}"; ExternalSize: {#CoreSize}; Hash: "{#CoreDigest}"; Check: CopyOriginalFile(2); Flags: external ignoreversion
 #endif
 Source: "{#StageDir}\*"; DestDir: "{app}"; Excludes: "*.obb"; Flags: ignoreversion recursesubdirs createallsubdirs
 #if HostOnly == "0"
@@ -65,15 +64,14 @@ Type: filesandordirs; Name: "{app}\game-data\sdcard\Android\data\com.ea.game.pvz
 #if HostOnly == "1"
 var
   OriginalPage: TInputFileWizardPage;
-  InputPath: array[0..2] of String;
-  CopyInput: array[0..2] of Boolean;
+  InputPath: array[0..1] of String;
+  CopyInput: array[0..1] of Boolean;
 
 function InstalledFile(Index: Integer): String;
 begin
   case Index of
     0: Result := ExpandConstant('{app}\shuttle.apk');
     1: Result := ExpandConstant('{app}\{#ObbFolder}\{#ObbName}');
-    2: Result := ExpandConstant('{app}\{#CoreName}');
   end;
 end;
 
@@ -98,11 +96,8 @@ begin
     'Setup checks and copies these files. When upgrading, leave the fields empty to reuse the existing files.');
   OriginalPage.Add('SHUTTLE 26.11.1 APK', 'Android APK (*.apk)|*.apk|All files (*.*)|*.*', '.apk');
   OriginalPage.Add('main.460 OBB', 'Android OBB (*.obb)|*.obb|All files (*.*)|*.*', '.obb');
-  OriginalPage.Add('460.11 update core (libczProject_official.so)',
-    'Update core (*.so)|*.so|All files (*.*)|*.*', '.so');
   OriginalPage.Values[0] := ExpandConstant('{param:SHUTTLEAPK|}');
   OriginalPage.Values[1] := ExpandConstant('{param:SHUTTLEOBB|}');
-  OriginalPage.Values[2] := ExpandConstant('{param:SHUTTLECORE|}');
 end;
 
 function SelectedFile(Index: Integer): String;
@@ -119,7 +114,7 @@ var
   ExpectedDigest, Name: String;
 begin
   Result := '';
-  for Index := 0 to 2 do begin
+  for Index := 0 to 1 do begin
     InputPath[Index] := SelectedFile(Index);
     CopyInput[Index] := CompareText(InputPath[Index], InstalledFile(Index)) <> 0;
     case Index of
@@ -132,11 +127,6 @@ begin
         Name := 'main.460 OBB';
         ExpectedSize := {#ObbSize};
         ExpectedDigest := '{#ObbDigest}';
-      end;
-      2: begin
-        Name := '460.11 update core';
-        ExpectedSize := {#CoreSize};
-        ExpectedDigest := '{#CoreDigest}';
       end;
     end;
     if not FileSize64(InputPath[Index], ActualSize) then begin

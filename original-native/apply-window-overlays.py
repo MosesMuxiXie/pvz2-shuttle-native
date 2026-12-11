@@ -18,7 +18,9 @@ if digest != "26a6a183585d81cc55f82bba1aabacf855ba4046f165074b7c84c26ee9a17800":
     sys.exit("Unexpected Reflourished-Darwin source archive.")
 with tempfile.TemporaryDirectory(dir=root.parent) as temp:
     stage = Path(temp)
-    paths = set()
+    # Builds from 26.10.1 may still contain the external-core loader.
+    # Restore it from upstream even though current overlays no longer modify it.
+    paths = {"runtime/src/translation-layer-next/husk-tl-ld.c"}
     for overlay in overlays:
         for line in (here / overlay).read_text(encoding="utf-8").splitlines():
             if line.startswith("--- a/"):
