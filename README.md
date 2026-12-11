@@ -1,8 +1,8 @@
 # PvZ 2 SHUTTLE 原版桌面移植
 
-本项目将 **PvZ 2 SHUTTLE 26.10.1** 的原版游戏代码、main.460 OBB 和 460.11 更新核心接入桌面窗口、图形、音频和输入。Windows 版通过安装程序安装，从开始菜单启动。Apple Silicon 开发版以包含 `.app` 的 ZIP 交付。
+本项目将 **PvZ 2 SHUTTLE 26.10.1** 的原版游戏代码、main.460 OBB 和 460.11 更新核心接入桌面窗口、图形、音频和输入。
 
-**下载安装**　Windows 10、11 请选择与处理器匹配的 x64 或 ARM64 安装程序。安装时选择原版 26.10.1 APK、main.460 OBB 和 460.11 更新核心。Apple Silicon 用户解压 ZIP 并将应用拖入“应用程序”，首次启动时选择同一组文件。[原版 26.10.1 桌面开发版下载](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.10.1-dev.5)
+**下载安装**　Windows 10、11 用户下载对应架构的 `Setup-…-host-x64.exe` 或 `Setup-…-host-arm64.exe`，按向导选择原版 26.10.1 APK、460.9 OBB 和 460.11 更新核心。安装后从开始菜单启动。Apple Silicon 用户打开 `.pkg` 安装包，从「应用程序」启动游戏，首次打开时选择同一组原版文件。[下载原版 26.10.1 开发版安装程序](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.10.1-dev.6)
 
 **Windows 安卓存档**　先关闭游戏，在开始菜单打开 **SHUTTLE Save Management**，选择“恢复存档”，打开安卓备份的 `pp.dat` 或 `ppshuttle.dat`。确认后会启动游戏并载入进度。上一次桌面进度保存在同目录的 `pp.before-import.dat`。选择“备份存档”可将当前进度导出为安卓格式。
 
@@ -14,7 +14,7 @@
 | --- | --- |
 | Windows 10、11 x64 | 已构建安装包。在 Windows 11 x64 上实测安装、升级、协议、重启读档和战斗。Windows 10 x64 尚无运行记录。 |
 | Windows 10、11 ARM64 | 已交叉构建安装包。宿主、启动器、协议 DLL 和图形 DLL 均已校验为 ARM64。仅做静态验证。 |
-| macOS 14 及以上，Apple Silicon | 已交叉构建开发版应用包。已校验 Mach-O 架构、签名代码页和归档完整性。仅做静态验证。 |
+| macOS 14 及以上，Apple Silicon | 已在 macOS 15 ARM64 构建机器安装 `.pkg`。安装收据、应用签名、架构和安装内容均已校验。尚无实机游玩记录。 |
 | macOS，Intel | AppKit 窗口和协议组件已编译为 x86_64。原版游戏库为 ARM64，Intel 版游戏代码翻译及调用接口仍在开发。 |
 
 ### 构建与测试
