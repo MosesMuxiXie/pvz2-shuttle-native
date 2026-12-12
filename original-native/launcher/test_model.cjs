@@ -27,3 +27,14 @@ test('only a newer stable release with a verified exact platform asset can be in
   assert.equal(release(candidate, 'original-native-26.11.1-r4', 'macOS-arm64').asset, null);
   assert.equal(installer({...candidate.assets[0], browser_download_url:url.replace('github.com','elsewhere.example')},tag,'macOS-x86_64'),null);
 });
+
+test('Windows chooses its all-in-one installer and rejects oversized or wrong-architecture assets', () => {
+  const windowsAsset = name => ({name, size: 100, state: 'uploaded', digest,
+    browser_download_url: `https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/${tag}/${name}`});
+  const standard = windowsAsset('PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-x64.exe');
+  const offline = windowsAsset('PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-x64.exe');
+  const update = {...candidate, assets:[standard, offline]};
+  assert.equal(release(update, 'original-native-26.11.1-r5', 'Windows-x64').asset.url, offline.browser_download_url);
+  assert.equal(release(update, 'original-native-26.11.1-r5', 'Windows-arm64').asset, null);
+  assert.equal(installer({...offline, size:2 ** 31}, tag, 'Windows-x64'), null);
+});

@@ -3,7 +3,13 @@
 const element = id => document.getElementById(id);
 const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
 const onClick = (id, handler) => element(id).addEventListener('click', handler);
-const native = (action, details = {}) => window.webkit.messageHandlers.launcher.postMessage({action, ...details});
+const windows = window.chrome?.webview;
+const native = (action, details = {}) => {
+  if (!windows) return window.webkit.messageHandlers.launcher.postMessage({action, ...details});
+  const command = action === 'play' ? `play|${Number(details.high)}|${details.fps}` :
+    action === 'download' ? `download|${details.url}|${details.digest}|${details.size}` : action;
+  windows.postMessage(command);
+};
 const language = navigator.language.startsWith('zh') ? 'zh' : 'en';
 let config;
 let available;
@@ -81,6 +87,7 @@ onClick('download', () => {
 window.shuttleReceive = function ({kind, data, cached = false}) {
   if (kind === 'config') {
     config = data;
+    if (data.high === false) document.querySelector('input[name="quality"][value="标准"]').checked = true;
     element('installed-version').textContent = data.tag.replace('original-native-', '桌面版 ');
     check(false);
   } else if (kind === 'inputs') {
@@ -97,6 +104,7 @@ window.shuttleReceive = function ({kind, data, cached = false}) {
     const feed = notices(data, language);
     element('news-status').textContent = feed ? (cached ? '显示上次获取的官方公告' : '') : '暂时无法获取游戏公告。';
     if (!feed) return;
+    if (windows && !cached) native('cache-news');
     element('game-notices').replaceChildren();
     for (const item of feed.live) appendNotice(item.title, item.body);
     if (feed.news) appendNotice('最新通知', feed.news);
@@ -121,4 +129,16 @@ window.shuttleReceive = function ({kind, data, cached = false}) {
     else status(data ? '安装包校验通过，已打开系统安装器。' : '下载或校验失败，请重试。');
   }
 };
+if (windows) windows.addEventListener('message', ({data}) => {
+  if (typeof data !== 'string') return;
+  const split = data.indexOf('\n');
+  const event = split < 0 ? data : data.slice(0, split);
+  try {
+    const payload = split < 0 ? null : JSON.parse(data.slice(split + 1));
+    window.shuttleReceive({kind:event === 'news-cached' ? 'news' : event, data:payload, cached:event === 'news-cached'});
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    if (event === 'release' || event === 'news') window.shuttleReceive({kind:event, data:null});
+  }
+});
 native('ready');

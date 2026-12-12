@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
+from launcher_page import launcher_page
 from inputs import APK, OBB, check_file, verify
 from macos.build_host import REVISION
 from macos.bundle_intel import relocate
@@ -32,17 +33,6 @@ GRAPHICS = {
     "arm64": ("arm64", 112526264, "602d669ce7e7e390fecaaf71f6c5feeceb406006d6821a7527b8e77c4153d53a"),
     "x86_64": ("x64", 117810498, "5e5b03a075285c0000dc0a8b874348594b30603ead61b5581f675303b27879e6"),
 }
-
-
-def launcher_page():
-    source = ROOT / "launcher"
-    page = (source / "index.html").read_text(encoding="utf-8")
-    for marker, name in (("/* MODEL */", "model.js"), ("/* APP */", "app.js")):
-        script = (source / name).read_text(encoding="utf-8")
-        if page.count(marker) != 1 or "</script" in script.lower():
-            raise ValueError(f"Invalid launcher script insertion: {name}")
-        page = page.replace(marker, script)
-    return page
 
 
 def verify_macho(binary, kind, arch):

@@ -1,0 +1,8 @@
+PvZ 2 SHUTTLE Original Native 26.11.1
+
+This installer includes the verified SHUTTLE APK and main.460 OBB (460.9).
+Open PvZ 2 SHUTTLE Original Native from the Start menu after installation.
+When upgrading, use the existing installation folder to keep your saves.
+
+Setup uses the existing Microsoft Edge WebView2 Runtime if available. If it is
+missing or too old, Setup downloads and installs it from Microsoft.

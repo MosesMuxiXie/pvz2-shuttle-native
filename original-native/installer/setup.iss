@@ -7,7 +7,7 @@
 #define PublicAppName "PvZ 2 SHUTTLE Original Native"
 #define DevelopmentAppName PublicAppName + " (Development)"
 #define GameVersion "26.11.1"
-#if HostOnly == "1"
+#if HostOnly == "1" || Offline == "1"
   #define AppName PublicAppName
   #define PackageVersion GameVersion
 #else
@@ -39,7 +39,14 @@ ArchitecturesAllowed={#InnoArch}
 ArchitecturesInstallIn64BitMode={#InnoArch}
 MinVersion=10.0
 WizardStyle=modern
+#if WebView2Bootstrap == "1"
+Compression=lzma2/normal
+LZMANumBlockThreads=8
+LZMABlockSize=65536
+LZMAUseSeparateProcess=yes
+#else
 Compression=lzma2/fast
+#endif
 SolidCompression=no
 CloseApplications=yes
 AppMutex=Local\ShuttleOriginalNative26-40EF8BB9-694E-4481-B9D3-2C0F983AEDE8
@@ -51,7 +58,11 @@ Source: "{code:OriginalFile|1}"; DestDir: "{app}\{#ObbFolder}"; DestName: "{#Obb
 #endif
 Source: "{#StageDir}\*"; DestDir: "{app}"; Excludes: "*.obb,shuttle-window.exe"; Flags: ignoreversion recursesubdirs createallsubdirs
 #if HostOnly == "0"
+  #if WebView2Bootstrap == "1"
+Source: "{#StageDir}\{#ObbFolder}\{#ObbName}"; DestDir: "{app}\{#ObbFolder}"; Flags: ignoreversion
+  #else
 Source: "{#StageDir}\{#ObbFolder}\{#ObbName}"; DestDir: "{app}\{#ObbFolder}"; Flags: ignoreversion nocompression
+  #endif
 #endif
 Source: "{#StageDir}\shuttle-window.exe"; DestDir: "{app}"; Flags: ignoreversion; AfterInstall: GenerateAppIcon
 Source: "{#WebView2Setup}"; DestName: "{#WebView2SetupName}"; Flags: dontcopy nocompression
@@ -89,6 +100,9 @@ var
   OriginalPage: TInputFileWizardPage;
   InputPath: array[0..1] of String;
   CopyInput: array[0..1] of Boolean;
+#endif
+#if HostOnly == "1" || Offline == "1"
+var
   MigratedGroup: Boolean;
 #endif
 
@@ -158,11 +172,15 @@ begin
   Result := CopyInput[Index];
 end;
 
+#endif
+
+#if HostOnly == "1" || Offline == "1"
 procedure InitializeWizard;
 begin
   MigratedGroup := CompareText(WizardGroupValue, '{#DevelopmentAppName}') = 0;
   if MigratedGroup then WizardForm.GroupEdit.Text := '{#AppName}';
 
+#if HostOnly == "1"
   OriginalPage := CreateInputFilePage(wpSelectDir, 'Original game files',
     'Select the files from SHUTTLE 26.11.1',
     'Setup checks and copies these files. When upgrading, leave the fields empty to reuse the existing files.');
@@ -170,6 +188,7 @@ begin
   OriginalPage.Add('main.460 OBB', 'Android OBB (*.obb)|*.obb|All files (*.*)|*.*', '.obb');
   OriginalPage.Values[0] := ExpandConstant('{param:SHUTTLEAPK|}');
   OriginalPage.Values[1] := ExpandConstant('{param:SHUTTLEOBB|}');
+#endif
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -192,6 +211,9 @@ begin
   end;
 end;
 
+#endif
+
+#if HostOnly == "1"
 function SelectedFile(Index: Integer): String;
 begin
   Result := Trim(OriginalPage.Values[Index]);
@@ -273,7 +295,11 @@ begin
     SW_HIDE, ewWaitUntilTerminated, Status) then
     Result := 'Could not start the bundled WebView2 Runtime installer. Windows error ' + IntToStr(Status) + '.'
   else if not (HasWebView2Runtime(HKLM32) or HasWebView2Runtime(HKCU32)) then
+#if WebView2Bootstrap == "1"
+    Result := 'Could not install Microsoft Edge WebView2 Runtime. Connect to the Internet and retry. Installer code ' + IntToStr(Status) + '.';
+#else
     Result := 'Could not install the required WebView2 Runtime. Installer code ' + IntToStr(Status) + '.';
+#endif
 end;
 
 function IsWritableInstallDir: Boolean;

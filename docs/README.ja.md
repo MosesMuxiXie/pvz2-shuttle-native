@@ -2,7 +2,7 @@
 
 [English](../README.md) · [简体中文](README.zh-CN.md) · **日本語**
 
-Android 版 SHUTTLE をパソコンで遊べます。26.11.1 の APK と 460.9 の OBB をご用意ください。 [4 種類のインストーラー](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r4)
+同梱版には 26.11.1 の APK と 460.9 の OBB が含まれます。 [すべてのダウンロード](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r5)
 
 原作 [Plants vs. Zombies 2](https://www.ea.com/games/plants-vs-zombies/plants-vs-zombies-2) は PopCap Games 開発、EA 発売 · [SHUTTLE](https://www.pvz2shuttle.cn/#follow-us-developers) は李子、华人天下游、明非的小樱花（CZ）が制作 · [デスクトップ版と各コンポーネントの作者](../original-native/CREDITS.md)
 
@@ -12,14 +12,18 @@ Android 版 SHUTTLE をパソコンで遊べます。26.11.1 の APK と 460.9 �
 
 | お使いのパソコン | インストーラー |
 | --- | --- |
-| Windows 10 / 11 · Intel または AMD の 64 ビット CPU | [Windows-x64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r4/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-x64.exe) |
-| Windows 10 / 11 · Snapdragon などの ARM64 CPU | [Windows-arm64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r4/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-arm64.exe) |
-| Apple M シリーズ搭載 Mac · macOS 14 以降 | [macOS-arm64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r4/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-arm64.pkg) |
-| Intel 搭載 Mac · macOS 15 以降 | [macOS-x86_64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r4/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg) |
+| Windows 10 / 11 · Intel または AMD の 64 ビット CPU | [Windows-x64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r5/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-x64.exe) |
+| Windows 10 / 11 · Snapdragon などの ARM64 CPU | [Windows-arm64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r5/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-arm64.exe) |
+| Apple M シリーズ搭載 Mac · macOS 14 以降 | [macOS-arm64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r5/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg) |
+| Intel 搭載 Mac · macOS 15 以降 | [macOS-x86_64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r5/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.pkg) |
 
 Windows では「設定 → システム → バージョン情報」の「システムの種類」を確認してください。Mac では「 → この Mac について」でチップまたはプロセッサを確認できます。
 
 ## インストールと起動
+
+Windows のスタートメニューまたは Mac の「アプリケーション」から **PvZ 2 SHUTTLE** を開きます。ランチャーで解像度とフレームレート上限を選び、ゲームを開始します。セーブ管理、公式のお知らせ、GitHub の更新確認も利用できます。
+
+Windows に互換性のある WebView2 Runtime がない場合、インストーラーが Microsoft から自動でダウンロードします。下の動画は標準版の説明です。
 
 <details>
 <summary>初回インストールの手順を見る · 1 分</summary>
@@ -29,11 +33,6 @@ Windows では「設定 → システム → バージョン情報」の「シ�
 [MP4 をダウンロード](https://github.com/MosesMuxiXie/pvz2-shuttle-native/raw/refs/tags/original-native-26.11.1-r4/original-native/guides/install.ja.mp4) · Windows の手順は 0:15、Mac は 0:38 からです。
 
 </details>
-
-Android 端末から APK と `main.460.com.ea.game.pvz2_shu.obb` をコピーします。
-
-- **Windows** — インストーラーを実行し、両方のファイルを選びます。完了後、スタートメニューからゲームを起動します。
-- **Mac** — `.pkg` をインストールし、「アプリケーション」から **PvZ 2 SHUTTLE** を開きます。初回起動時に両方のファイルを選びます。
 
 Android 版のアイコンは選んだ APK から読み込みます。Windows ではスタートメニューとゲームウィンドウに、Mac では起動中の Dock と `~/Applications` 内の起動用エイリアスに表示されます。
 

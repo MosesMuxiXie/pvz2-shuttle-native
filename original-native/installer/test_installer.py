@@ -135,6 +135,24 @@ class LauncherTests(unittest.TestCase):
         self.installed = self.parent / "测试 安装"
         self.installed.mkdir()
         self.exe = self.installed / "ShuttleNative.exe"
+        (self.installed / "game-data/sdcard/Android/obb/com.ea.game.pvz2_shu").mkdir(parents=True)
+        (self.installed / "game-data/sdcard/Android/obb/com.ea.game.pvz2_shu/main.460.com.ea.game.pvz2_shu.obb").touch()
+        self.choice = self.installed / "launcher-choice.txt"
+        launcher_stub = self.parent / "launcher-stub.c"
+        launcher_stub.write_text(r'''#include <stdio.h>
+#include <wchar.h>
+__declspec(dllexport) int __cdecl shuttle_launcher(const wchar_t *tag, int ready, int bundled,
+ int *high, int *fps, wchar_t *path, size_t capacity, void (__cdecl *saves)(void)) {
+    (void)tag; (void)bundled; (void)path; (void)capacity; (void)saves;
+    if (!ready) return 0;
+    FILE *file = fopen("launcher-choice.txt", "r");
+    if (!file) return 1;
+    int play = 0;
+    if (fscanf(file, "%d %d %d", &play, high, fps) != 3) play = 0;
+    fclose(file);
+    return play;
+}
+''', encoding="utf-8")
         self.save = self.installed / "game-data/sdcard/Android/data/com.ea.game.pvz2_shu/files/No_Backup/pp.dat"
         self.previous = self.save.with_name("pp.before-import.dat")
         self.log = self.installed / "shuttle-startup.log"
@@ -160,6 +178,8 @@ int main(int argc, char **argv)
     fprintf(stderr, "Game arguments and working directory verified.\n");
     const char *quality = getenv("SHUTTLE_HIGH_RESOLUTION");
     fprintf(stderr, "High resolution: %s\n", quality ? quality : "default");
+    const char *fps = getenv("SHUTTLE_FPS_LIMIT");
+    fprintf(stderr, "Frame cap: %s\n", fps ? fps : "default");
     const wchar_t *profile = _wgetenv(L"WEBVIEW2_USER_DATA_FOLDER");
     wchar_t expected[32768];
     DWORD length = GetFullPathNameW(L"game-data\\cache\\consent-webview2", ARRAYSIZE(expected), expected, NULL);
@@ -186,6 +206,7 @@ int main(int argc, char **argv)
              str(INSTALLER / "saves.c"), str(INSTALLER.parent / "save-profile.c"),
              "-o", str(self.exe),
              "-lcomdlg32", "-lshell32", "-lgdi32"],
+            ["-shared", str(launcher_stub), "-o", str(self.installed / "shuttle-consent.dll")],
             [str(stub), "-o", str(self.installed / "shuttle-window.exe")],
         ):
             subprocess.run([clang, *args], check=True)
@@ -202,6 +223,16 @@ int main(int argc, char **argv)
         log = self.log.read_text(encoding="ascii")
         self.assertIn("Game arguments and working directory verified.", log)
         self.assertIn("Install-specific WebView2 profile verified.", log)
+
+    def test_default_entry_waits_for_play_and_passes_graphics_choices(self):
+        self.choice.write_text("0 0 30", encoding="ascii")
+        self.launch()
+        self.assertFalse(self.log.exists())
+        self.choice.write_text("1 0 30", encoding="ascii")
+        self.launch()
+        log = self.log.read_text(encoding="ascii")
+        self.assertIn("High resolution: 0", log)
+        self.assertIn("Frame cap: 30", log)
 
     def test_restore_android_save_and_load_it_through_the_normal_host(self):
         config = self.installed / "game-data/config"

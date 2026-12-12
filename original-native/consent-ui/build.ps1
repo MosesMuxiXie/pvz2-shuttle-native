@@ -62,10 +62,10 @@ try {
     $compilerArgs = @(
         '/nologo', '/LD', '/std:c++17', '/EHsc', '/MT', '/O2', '/W4', '/WX', '/utf-8',
         '/DUNICODE', '/D_UNICODE', '/DNOMINMAX', '/DWIN32_LEAN_AND_MEAN', '/DSHUTTLE_CONSENT_BUILD',
-        "/external:I$headers", '/external:W0', "/Fo$OutputDirectory\shuttle-consent.obj",
-        'shuttle-consent.cpp', '/link', "/MACHINE:$Architecture", '/INCREMENTAL:NO',
+        "/external:I$headers", '/external:W0', "/Fo$OutputDirectory\\",
+        'shuttle-consent.cpp', 'shuttle-launcher.cpp', '/link', "/MACHINE:$Architecture", '/INCREMENTAL:NO',
         "/OUT:$OutputDirectory\shuttle-consent.dll", "/IMPLIB:$OutputDirectory\shuttle-consent.lib", $loader,
-        'ole32.lib', 'shell32.lib', 'shlwapi.lib', 'user32.lib', 'gdi32.lib', 'advapi32.lib', 'version.lib'
+        'ole32.lib', 'shell32.lib', 'shlwapi.lib', 'user32.lib', 'gdi32.lib', 'advapi32.lib', 'version.lib', 'winhttp.lib', 'bcrypt.lib'
     )
     & cl.exe @compilerArgs
     if ($LASTEXITCODE) { throw "Consent host compilation failed (exit $LASTEXITCODE)." }

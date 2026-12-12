@@ -1,5 +1,6 @@
 """Build a Windows x64 or ARM64 installer for SHUTTLE 26.11.1."""
 import argparse
+import base64
 import os
 from pathlib import Path
 import re
@@ -8,6 +9,7 @@ import subprocess
 import tempfile
 from zipfile import ZipFile
 
+from launcher_page import launcher_page
 from inputs import APK, OBB, SHUTTLE_CORE, check_file, verify
 
 
@@ -27,6 +29,10 @@ WEBVIEW2_INPUT = {
     "x64": (294666976, "e5b687c6ac28691e4d367f2f697e702f387cac7d41c3eacb28a81af1661ad81b"),
     "arm64": (283170568, "631ed85e0ef396812afb4e3f02bf9513ae50b483c1584a2c7ace0cd4230799ff"),
 }
+# Microsoft Evergreen Bootstrapper, shared by x64 and ARM64.
+WEBVIEW2_BOOTSTRAP = ("MicrosoftEdgeWebview2Setup.exe", 1993952,
+                      "aa0d34bc63ae42c4f6164c2ee6ecfdf573004a2d073234ef23394a8d8ada2577")
+GITHUB_ASSET_LIMIT = 2 ** 31
 OBB_DIRECTORY = Path("game-data/sdcard/Android/obb/com.ea.game.pvz2_shu")
 # These libraries are part of Windows 10 and 11. The ANGLE backend loads
 # d3d11 and d3dcompiler_47 dynamically from Windows on these systems.
@@ -117,7 +123,10 @@ def stage_payload(args, stage):
     windres = tools / ("aarch64-w64-mingw32-windres.exe" if arm else "windres.exe")
     subprocess.run([windres, "-I", INSTALLER, "-i", INSTALLER / "settings.rc", "-O", "coff",
                     "-o", resource], check=True)
-    edition_flags = [] if args.host_only else ["-DSHUTTLE_DEVELOPMENT_BUILD"]
+    edition_flags = [] if args.host_only or args.offline else ["-DSHUTTLE_DEVELOPMENT_BUILD"]
+    edition_flags.append(f'-DSHUTTLE_RELEASE_TAG=L"{args.release_tag}"')
+    if not args.host_only:
+        edition_flags.append("-DSHUTTLE_BUNDLED_GAME_DATA")
     subprocess.run([compiler, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", *edition_flags,
                     "-municode", "-mwindows", INSTALLER / "launch.c", INSTALLER / "settings.c",
                     resource, INSTALLER / "saves.c",
@@ -127,6 +136,8 @@ def stage_payload(args, stage):
     readobj = tools / "llvm-readobj.exe"
     runtime = runtime_dependencies(readobj, [host, launcher, consent, *(stage / name for name in ANGLE_DLLS)],
                                    binaries if arm else tools, args.arch)
+    if "Name: shuttle_launcher" not in coff_info(readobj, consent, "--coff-exports"):
+        raise ValueError("Rebuild shuttle-consent.dll with the Windows launcher export")
     print(f"Windows {args.arch} additional DLLs:", ", ".join(path.name for path in runtime), flush=True)
 
     licenses = stage / "licenses"
@@ -162,10 +173,17 @@ def stage_payload(args, stage):
         ])
     for source, name in notices:
         shutil.copyfile(source, licenses / name)
+    page = launcher_page()
+    launcher_index = stage / "launcher-ui" / "index.html"
+    launcher_index.parent.mkdir()
     if args.host_only:
+        launcher_index.write_text(page, encoding="utf-8")
         shutil.copyfile(INSTALLER / "PUBLIC-INSTALLER.txt", stage / "README.txt")
         return
-    notes = "DEVELOPMENT-BUILD-ARM64.txt" if arm else "DEVELOPMENT-BUILD.txt"
+    if args.offline:
+        notes = "OFFLINE-COMPLETE.txt" if args.bundle_webview2 else "OFFLINE-INSTALLER.txt"
+    else:
+        notes = "DEVELOPMENT-BUILD-ARM64.txt" if arm else "DEVELOPMENT-BUILD.txt"
     shutil.copyfile(INSTALLER / notes, stage / "README.txt")
 
     print("Staging and verifying the SHUTTLE 26.11.1 APK and main.460 OBB.", flush=True)
@@ -175,6 +193,13 @@ def stage_payload(args, stage):
     shutil.copyfile(args.apk, apk)
     shutil.copyfile(args.obb, obb)
     verify(apk, obb)
+    with ZipFile(apk) as archive:
+        member = archive.getinfo("res/drawable-xxhdpi-v4/bg_home.jpg")
+        if member.file_size > 1024 * 1024:
+            raise ValueError("Launcher background exceeds 1 MiB")
+        image = base64.b64encode(archive.read(member)).decode("ascii")
+    background = f"<style>:root{{--game-background:url(data:image/jpeg;base64,{image})}}</style>"
+    launcher_index.write_text(page.replace("</style>", "</style>\n" + background, 1), encoding="utf-8")
 
 
 def find_iscc():
@@ -193,8 +218,14 @@ def argument_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("apk", type=Path, nargs="?")
     parser.add_argument("obb", type=Path, nargs="?")
-    parser.add_argument("--host-only", action="store_true",
-                        help="build the Windows release installer that asks for local original game files")
+    editions = parser.add_mutually_exclusive_group()
+    editions.add_argument("--host-only", action="store_true",
+                          help="build the Windows release installer that asks for local original game files")
+    editions.add_argument("--offline", action="store_true",
+                          help="build the Windows release installer with the verified APK and OBB")
+    parser.add_argument("--bundle-webview2", action="store_true",
+                        help="with --offline, embed the full runtime for air-gapped installation (larger than GitHub's asset limit)")
+    parser.add_argument("--release-tag", default="original-native-26.11.1-r5")
     parser.add_argument("--arch", choices=("x64", "arm64"), default="x64")
     parser.add_argument("--build", type=Path, default=Path(os.getenv("SHUTTLE_BUILD_DIR", ROOT / "build")))
     parser.add_argument("--core", type=Path,
@@ -208,6 +239,10 @@ def argument_parser():
 def parse_args(argv=None):
     parser = argument_parser()
     args = parser.parse_args(argv)
+    if not re.fullmatch(r"original-native-26\.11\.1(?:-r[0-9]{1,5})?", args.release_tag):
+        parser.error("--release-tag must match the packaged game version")
+    if args.bundle_webview2 and not args.offline:
+        parser.error("--bundle-webview2 requires --offline")
     if args.host_only:
         if args.apk or args.obb or args.core:
             parser.error("--host-only does not accept original game files")
@@ -218,10 +253,16 @@ def parse_args(argv=None):
 
 def installer_defines(args):
     edition = "Windows" if args.host_only else "dev"
+    output_name = f"PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-{edition}-{args.arch}"
+    if args.offline:
+        variant = "Offline-Complete" if args.bundle_webview2 else "Offline"
+        output_name = f"PvZ2SHUTTLE-OriginalNative-{variant}-Setup-26.11.1-Windows-{args.arch}"
     defines = {
+        "Offline": "1" if args.offline else "0",
+        "WebView2Bootstrap": "1" if args.offline and not args.bundle_webview2 else "0",
         "HostOnly": "1" if args.host_only else "0",
         "TargetArch": args.arch,
-        "OutputName": f"PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-{edition}-{args.arch}",
+        "OutputName": output_name,
         "ObbName": OBB[0],
     }
     for name, (_, size, digest) in (("Apk", APK), ("Obb", OBB)):
@@ -241,8 +282,13 @@ def main():
         if args.core:
             check_file(args.core, *SHUTTLE_CORE[1:])
         iscc = args.iscc or find_iscc()
-        webview2 = args.build / "installer-deps" / f"MicrosoftEdgeWebView2RuntimeInstaller{args.arch.upper()}.exe"
-        check_file(webview2, *WEBVIEW2_INPUT[args.arch])
+        if args.offline and not args.bundle_webview2:
+            runtime, size, digest = WEBVIEW2_BOOTSTRAP
+        else:
+            runtime = f"MicrosoftEdgeWebView2RuntimeInstaller{args.arch.upper()}.exe"
+            size, digest = WEBVIEW2_INPUT[args.arch]
+        webview2 = args.build / "installer-deps" / runtime
+        check_file(webview2, size, digest)
         defines = installer_defines(args)
         output_name = defines["OutputName"] + ".exe"
         output.mkdir(parents=True, exist_ok=True)
@@ -255,7 +301,10 @@ def main():
             subprocess.run([iscc, "/Qp", *(f"/D{key}={value}" for key, value in defines.items()),
                             f"/O{work}", INSTALLER / "setup.iss"],
                            check=True)
-            (work / output_name).replace(output / output_name)
+            package = work / output_name
+            if args.offline and not args.bundle_webview2 and package.stat().st_size >= GITHUB_ASSET_LIMIT:
+                raise ValueError(f"{output_name} exceeds the GitHub release asset size limit")
+            package.replace(output / output_name)
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
         argument_parser().exit(1, f"Installer build failed: {exc}\n")
     print(output / output_name)

@@ -266,7 +266,7 @@ BOOL manage_saves(const wchar_t *directory)
         .hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1),
         .lpszClassName = L"ShuttleNativeSaveManager",
     };
-    if (!RegisterClassW(&style)) {
+    if (!RegisterClassW(&style) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
         save_dialog_error(NULL, FALSE, GetLastError());
         return FALSE;
     }

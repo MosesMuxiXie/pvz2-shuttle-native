@@ -13,6 +13,14 @@
 #else
 #define APP_TITLE L"PvZ 2 SHUTTLE Original Native"
 #endif
+#ifndef SHUTTLE_RELEASE_TAG
+#define SHUTTLE_RELEASE_TAG L"original-native-26.11.1-r5"
+#endif
+#ifdef SHUTTLE_BUNDLED_GAME_DATA
+#define BUNDLED_GAME_DATA 1
+#else
+#define BUNDLED_GAME_DATA 0
+#endif
 #ifndef APP_MUTEX
 #define APP_MUTEX L"Local\\ShuttleOriginalNative26-40EF8BB9-694E-4481-B9D3-2C0F983AEDE8"
 #endif
@@ -27,8 +35,6 @@ static int show_error(const wchar_t *message, DWORD error)
 
 static int start_game(const wchar_t *directory)
 {
-    DWORD settings_error = shuttle_graphics_settings(SETTINGS_APPLY);
-    if (settings_error) return show_error(L"Could not apply game graphics settings.", settings_error);
     /* The upstream ZIP and file shims receive ASCII paths. Windows resolves
        them against the Unicode working directory inherited by the child. */
     wchar_t host[32768];
@@ -70,7 +76,7 @@ static int start_game(const wchar_t *directory)
     if (!started) return show_error(L"Could not start shuttle-window.exe.", start_error);
 
     /* The Android home screen starts each new launch with high resolution checked. */
-    settings_error = shuttle_graphics_settings(SETTINGS_CONSUME);
+    DWORD settings_error = shuttle_graphics_settings(SETTINGS_CONSUME);
     CloseHandle(process.hThread);
     WaitForSingleObject(process.hProcess, INFINITE);
     DWORD exit_code = 1;
@@ -91,7 +97,23 @@ static int save_command_error(const wchar_t *command, DWORD error)
     return 1;
 }
 
-static int run_launcher(int argc, wchar_t **argv)
+typedef int (__cdecl *show_launcher_fn)(const wchar_t *, int, int, int *, int *,
+                                      wchar_t *, size_t, void (__cdecl *)(void));
+
+static void __cdecl open_save_manager(void)
+{
+    wchar_t directory[32768];
+    DWORD length = GetCurrentDirectoryW(ARRAYSIZE(directory), directory);
+    if (length && length < ARRAYSIZE(directory)) (void)manage_saves(directory);
+}
+
+static BOOL file_exists(const wchar_t *path)
+{
+    const DWORD flags = GetFileAttributesW(path);
+    return flags != INVALID_FILE_ATTRIBUTES && !(flags & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+static int run_launcher(int argc, wchar_t **argv, wchar_t *update_path, size_t path_capacity)
 {
     enum action action = START_GAME;
     if (argc == 2 && !wcscmp(argv[1], L"--manage-saves"))
@@ -139,6 +161,28 @@ static int run_launcher(int argc, wchar_t **argv)
         DWORD error = backup_save(save_path);
         return error ? save_command_error(argv[1], error) : 0;
     }
+    DWORD error = shuttle_graphics_settings(SETTINGS_APPLY);
+    if (error) return show_error(L"Could not apply game graphics settings.", error);
+    if (action == START_GAME) {
+        /* Keep the DLL loaded for any in-flight background operations. */
+        HMODULE dll = LoadLibraryExW(L"shuttle-consent.dll", NULL,
+                                    LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+        FARPROC entry = dll ? GetProcAddress(dll, "shuttle_launcher") : NULL;
+        if (!entry) return show_error(L"Could not open the SHUTTLE launcher. Reinstall the game.", GetLastError());
+        show_launcher_fn show_launcher = (show_launcher_fn)(void *)entry;
+        wchar_t quality[2] = {0};
+        int high = GetEnvironmentVariableW(L"SHUTTLE_HIGH_RESOLUTION", quality, ARRAYSIZE(quality)) != 1 || quality[0] != L'0';
+        int fps = 0;
+        const BOOL ready = file_exists(L"shuttle.apk") && file_exists(
+            L"game-data\\sdcard\\Android\\obb\\com.ea.game.pvz2_shu\\main.460.com.ea.game.pvz2_shu.obb");
+        const int choice = show_launcher(SHUTTLE_RELEASE_TAG, ready, BUNDLED_GAME_DATA, &high, &fps,
+                                         update_path, path_capacity, open_save_manager);
+        if (choice == 0 || choice == 2) return 0;
+        if (choice != 1) return show_error(L"Could not open the SHUTTLE launcher.", ERROR_OPEN_FAILED);
+        if (!SetEnvironmentVariableW(L"SHUTTLE_HIGH_RESOLUTION", high ? L"1" : L"0") ||
+            !SetEnvironmentVariableW(L"SHUTTLE_FPS_LIMIT", fps == 30 ? L"30" : fps == 60 ? L"60" : L"0"))
+            return show_error(L"Could not apply game graphics settings.", GetLastError());
+    }
     return start_game(directory);
 }
 
@@ -156,6 +200,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, 
     HANDLE mutex = CreateMutexW(NULL, FALSE, APP_MUTEX);
     DWORD mutex_status = GetLastError();
     int result;
+    wchar_t update_path[1024] = {0};
     if (!mutex) {
         result = show_error(L"Could not start the launcher.", mutex_status);
     } else if (mutex_status == ERROR_ALREADY_EXISTS) {
@@ -167,9 +212,23 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, 
             result = 0;
         }
     } else {
-        result = run_launcher(argc, argv);
+        result = run_launcher(argc, argv, update_path, ARRAYSIZE(update_path));
     }
     if (mutex) CloseHandle(mutex);
     LocalFree(argv);
+    if (*update_path) {
+        SHELLEXECUTEINFOW setup = {.cbSize = sizeof(setup), .fMask = SEE_MASK_NOCLOSEPROCESS,
+                                   .lpVerb = L"open", .lpFile = update_path, .nShow = SW_SHOWNORMAL};
+        if (!ShellExecuteExW(&setup)) {
+            const DWORD error = GetLastError();
+            DeleteFileW(update_path);
+            return show_error(L"Could not open the verified installer.", error);
+        }
+        if (setup.hProcess) {
+            WaitForSingleObject(setup.hProcess, INFINITE);
+            CloseHandle(setup.hProcess);
+            DeleteFileW(update_path);
+        }
+    }
     return result;
 }

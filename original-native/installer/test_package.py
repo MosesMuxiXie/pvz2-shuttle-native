@@ -40,6 +40,32 @@ class InstallerEditionTests(unittest.TestCase):
         self.assertEqual(defines["OutputName"],
                          "PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-dev-x64")
 
+    def test_offline_release_embeds_data_and_uses_architecture_specific_names(self):
+        for arch in ("x64", "arm64"):
+            for options, variant, bootstrap in (
+                ([], "Offline", "1"),
+                (["--bundle-webview2"], "Offline-Complete", "0"),
+            ):
+                with self.subTest(arch=arch, variant=variant):
+                    args = build_installer.parse_args([
+                        "--offline", "--arch", arch, *options, "original.apk", "original.obb",
+                    ])
+                    defines = build_installer.installer_defines(args)
+                    self.assertEqual(defines["HostOnly"], "0")
+                    self.assertEqual(defines["Offline"], "1")
+                    self.assertEqual(defines["WebView2Bootstrap"], bootstrap)
+                    self.assertEqual(defines["TargetArch"], arch)
+                    self.assertEqual(defines["OutputName"],
+                                     f"PvZ2SHUTTLE-OriginalNative-{variant}-Setup-26.11.1-Windows-{arch}")
+
+    def test_invalid_offline_combinations_are_rejected(self):
+        for argv in (["--offline"], ["--offline", "original.apk"],
+                     ["--offline", "--host-only"], ["--host-only", "--bundle-webview2"],
+                     ["--bundle-webview2", "original.apk", "original.obb"]):
+            with self.subTest(argv=argv), redirect_stderr(StringIO()), self.assertRaises(SystemExit) as exc:
+                build_installer.parse_args(argv)
+            self.assertEqual(exc.exception.code, 2)
+
     def test_public_build_rejects_explicit_original_game_files(self):
         for argv in (["original.apk"], ["original.apk", "original.obb"], ["--core", "update.so"]):
             with self.subTest(argv=argv):

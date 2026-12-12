@@ -3,10 +3,10 @@
 ## 安装和启动
 
 1. 为 Windows 10 或 11 选择 x64 或 ARM64 安装包。
-2. 在安装向导选择原版 26.11.1 APK、`main.460.com.ea.game.pvz2_shu.obb`，460.11 核心已包含在 APK 中。安装器校验每个文件的 SHA-256，再复制到安装目录。升级时选择同一个安装目录，可留空以复用原版文件。
-3. 从开始菜单打开 **PvZ 2 SHUTTLE Original Native**。首次启动会翻译原版游戏代码，可能需要几分钟。日志位于安装目录的 `shuttle-startup.log`。
+2. 内置版会自动安装 APK 和 OBB。使用标准版时，在安装向导选择原版 26.11.1 APK、`main.460.com.ea.game.pvz2_shu.obb`，460.11 核心已包含在 APK 中。安装器校验每个文件的 SHA-256，再复制到安装目录。升级时选择同一个安装目录，可留空以复用原版文件。
+3. 从开始菜单打开 **PvZ 2 SHUTTLE Original Native**，在启动器选择画质和帧率上限，再点「开始游戏」。启动器也提供存档管理、官方公告和 GitHub 更新检查。首次启动会翻译原版游戏代码，可能需要几分钟。日志位于安装目录的 `shuttle-startup.log`。
 
-默认安装目录是 `%LOCALAPPDATA%\Programs\PvZ2SHUTTLE-OriginalNative`。安装器以当前用户权限运行。缺少兼容的 WebView2 Runtime 时，安装器为原版协议表单安装内置的离线运行时。
+默认安装目录是 `%LOCALAPPDATA%\Programs\PvZ2SHUTTLE-OriginalNative`。安装器以当前用户权限运行。缺少兼容的 WebView2 Runtime 时，GitHub 内置版从微软自动下载并安装运行时。完整离线包和标准版自带运行时。
 
 从开始菜单或 Windows「已安装的应用」卸载。卸载会移除程序、安装器复制的原版文件和运行缓存。游戏配置和存档留在安装目录的 `game-data` 下。重装时选择同一目录即可复用。
 
@@ -56,7 +56,13 @@ python -m installer.build_installer --host-only --arch arm64
 
 公开安装包输出到 `build/installer/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-<架构>.exe`。自动化部署可传入 `/SHUTTLEAPK="路径"` 和 `/SHUTTLEOBB="路径"`。
 
-制作供本机联调的素材内置包时，以固定版本 APK 和 OBB 作为位置参数。
+制作正式素材内置版时，添加 `--offline`，并以固定版本 APK 和 OBB 作为位置参数。将 [微软 Evergreen 引导程序](https://go.microsoft.com/fwlink/p/?LinkId=2124703) 保存为 `build/installer-deps/MicrosoftEdgeWebview2Setup.exe`，构建脚本会校验文件哈希。
+
+```powershell
+python -m installer.build_installer --offline --arch x64 shuttle.apk main.460.com.ea.game.pvz2_shu.obb
+```
+
+ARM64 使用 `--arch arm64`。`--release-tag` 可指定对应的 GitHub 正式标签。加上 `--bundle-webview2` 可以编译带完整运行时的离线安装包。该包大于 GitHub 单附件的 2 GiB 上限。不加 `--offline` 时，有素材的位置参数命令仍生成联调包。
 
 ```powershell
 python -m installer.build_installer 'D:\path\PvZ 2 SHUTTLE v26.11.1.apk' 'D:\path\main.460.com.ea.game.pvz2_shu.obb'
