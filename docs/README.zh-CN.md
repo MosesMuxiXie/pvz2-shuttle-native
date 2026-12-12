@@ -2,7 +2,7 @@
 
 [English](../README.md) · **简体中文** · [日本語](README.ja.md)
 
-在电脑上玩安卓版 SHUTTLE。安装时需要自备 26.11.1 APK 和 460.9 OBB。 [查看全部四个安装包](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r2)
+在电脑上玩安卓版 SHUTTLE。安装时需要自备 26.11.1 APK 和 460.9 OBB。 [查看全部四个安装包](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r4)
 
 原作 [《植物大战僵尸 2》](https://www.ea.com/games/plants-vs-zombies/plants-vs-zombies-2) 由 PopCap Games 开发、EA 发行 · [SHUTTLE](https://www.pvz2shuttle.cn/#follow-us-developers) 制作者为李子、华人天下游和明非的小樱花（CZ）· [桌面移植与各组件作者](../original-native/CREDITS.md)
 
@@ -12,10 +12,10 @@
 
 | 你的电脑 | 安装包 |
 | --- | --- |
-| Windows 10 / 11 · Intel 或 AMD 64 位处理器 | [Windows-x64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r2/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-x64.exe) |
-| Windows 10 / 11 · ARM64 处理器，如骁龙 | [Windows-arm64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r2/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-arm64.exe) |
-| Apple M 系列芯片的 Mac · macOS 14 或更高版本 | [macOS-arm64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r2/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-arm64.pkg) |
-| Intel 处理器的 Mac · macOS 15 或更高版本 | [macOS-x86_64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r2/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg) |
+| Windows 10 / 11 · Intel 或 AMD 64 位处理器 | [Windows-x64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r4/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-x64.exe) |
+| Windows 10 / 11 · ARM64 处理器，如骁龙 | [Windows-arm64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r4/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-arm64.exe) |
+| Apple M 系列芯片的 Mac · macOS 14 或更高版本 | [macOS-arm64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r4/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-arm64.pkg) |
+| Intel 处理器的 Mac · macOS 15 或更高版本 | [macOS-x86_64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r4/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg) |
 
 Windows 用户可在「设置 → 系统 → 关于」查看「系统类型」。Mac 用户可在「 → 关于本机」查看芯片或处理器。
 
@@ -26,7 +26,7 @@ Windows 用户可在「设置 → 系统 → 关于」查看「系统类型」�
 
 ![观看首次安装教程 · 1 分钟](../original-native/guides/install.zh-CN.webp)
 
-[下载 MP4](https://github.com/MosesMuxiXie/pvz2-shuttle-native/raw/refs/tags/original-native-26.11.1-r2/original-native/guides/install.zh-CN.mp4) · Windows 安装从 0:15 开始，Mac 从 0:38 开始。
+[下载 MP4](https://github.com/MosesMuxiXie/pvz2-shuttle-native/raw/refs/tags/original-native-26.11.1-r4/original-native/guides/install.zh-CN.mp4) · Windows 安装从 0:15 开始，Mac 从 0:38 开始。
 
 </details>
 

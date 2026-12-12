@@ -19,7 +19,7 @@ from macos.bundle_intel import relocate
 ROOT = Path(__file__).resolve().parents[1]
 GAME_FILES = (
     ("SHUTTLE 26.11.1 APK", "shuttle.apk", *APK[1:]),
-    ("main.460 expansion file (OBB)", *OBB),
+    ("SHUTTLE 460.9 expansion file (OBB)", *OBB),
 )
 GAME_INPUT_MANIFEST = [
     dict(Description=description, Name=name, Size=size, SHA256=digest)
@@ -156,7 +156,7 @@ def main():
             shutil.copyfile(args.obb, resources / OBB[0])
         (contents / "Info.plist").write_bytes(plistlib.dumps(dict(
             CFBundleExecutable="ShuttleNative", CFBundleIdentifier="org.pvz2shuttle.originalnative",
-            CFBundleName="PvZ 2 SHUTTLE", CFBundleShortVersionString="26.11.1", CFBundleVersion="261101",
+            CFBundleName="PvZ 2 SHUTTLE", CFBundleShortVersionString="26.11.1", CFBundleVersion="261104",
             CFBundlePackageType="APPL", LSMinimumSystemVersion="14.0", NSHighResolutionCapable=True,
             ShuttlePublicBuild=args.public)))
         (resources / "GameInputs.plist").write_bytes(plistlib.dumps(GAME_INPUT_MANIFEST))

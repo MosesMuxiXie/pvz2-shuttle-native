@@ -17,6 +17,13 @@ jobs:
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
+      - name: Test game file selection and import
+        working-directory: original-native/macos
+        run: |
+          set -eu
+          xcrun clang -fobjc-arc -Wall -Wextra -Werror -Wno-unused-parameter -Wno-deprecated-declarations \
+            test_game_inputs.m -framework AppKit -framework Foundation -o "$RUNNER_TEMP/test-game-inputs"
+          "$RUNNER_TEMP/test-game-inputs"
       - name: Run Intel game calling-convention tests
         working-directory: original-native/macos
         run: |
@@ -74,6 +81,13 @@ jobs:
         working-directory: original-native
     steps:
       - uses: actions/checkout@v4
+      - name: Test game file selection and import
+        working-directory: original-native/macos
+        run: |
+          set -eu
+          xcrun clang -fobjc-arc -Wall -Wextra -Werror -Wno-unused-parameter -Wno-deprecated-declarations \
+            test_game_inputs.m -framework AppKit -framework Foundation -o "$RUNNER_TEMP/test-game-inputs"
+          "$RUNNER_TEMP/test-game-inputs"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
