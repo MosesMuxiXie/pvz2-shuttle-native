@@ -117,7 +117,8 @@ window.shuttleReceive = function ({kind, data, cached = false}) {
     element('download-progress').hidden = true;
     element('retry').disabled = checking;
     element('download').disabled = false;
-    status(data ? '安装包校验通过，已打开系统安装器。' : '下载或校验失败，请重试。');
+    if (data === 'preserve-failed') status('无法保留内置游戏数据。请检查磁盘空间后重试。');
+    else status(data ? '安装包校验通过，已打开系统安装器。' : '下载或校验失败，请重试。');
   }
 };
 native('ready');

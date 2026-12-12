@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 #import "launcher.h"
+#import "game-inputs.h"
 #import <CommonCrypto/CommonDigest.h>
 #import <WebKit/WebKit.h>
 #include "husk-tl-internal.h"
@@ -196,18 +197,22 @@ static BOOL verify_download(NSURL *file, NSNumber *size, NSString *expected)
     if (!listed) { [self send:@"download" data:@NO cached:NO]; return; }
     self.downloading = YES;
     NSURL *url = [NSURL URLWithString:asset[@"url"]];
-    NSURL *cache = self.cache;
+    NSURL *data = self.cache.URLByDeletingLastPathComponent;
+    NSURL *bundledResources = [NSBundle.mainBundle.infoDictionary[@"ShuttlePublicBuild"] boolValue]
+        ? nil : NSBundle.mainBundle.resourceURL;
     __weak ShuttleLauncher *owner = self;
     [[self.session downloadTaskWithURL:url completionHandler:^(NSURL *temporary, NSURLResponse *response, NSError *error) {
         NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
         NSURL *package = nil;
+        BOOL preserveFailed = NO;
         // GitHub uses this host for signed, short-lived release asset URLs.
         BOOL trustedOrigin = [http.URL.scheme isEqual:@"https"] &&
             ([http.URL.host isEqual:@"release-assets.githubusercontent.com"] || [http.URL isEqual:url]);
         if (!error && http.statusCode == 200 && trustedOrigin && verify_download(temporary, asset[@"size"], asset[@"digest"])) {
-            NSURL *folder = [cache.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"updates" isDirectory:YES];
+            preserveFailed = bundledResources && !shuttle_preserve_bundled_inputs(bundledResources, data);
+            NSURL *folder = [data URLByAppendingPathComponent:@"updates" isDirectory:YES];
             NSFileManager *files = NSFileManager.defaultManager;
-            if ([files createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:nil error:NULL]) {
+            if (!preserveFailed && [files createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:nil error:NULL]) {
                 NSURL *target = [folder URLByAppendingPathComponent:[NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"pkg"]];
                 if ([files moveItemAtURL:temporary toURL:target error:NULL]) package = target;
             }
@@ -217,7 +222,8 @@ static BOOL verify_download(NSURL *file, NSNumber *size, NSString *expected)
             launcher.downloading = NO;
             BOOL opened = package && launcher && !launcher.closing && [NSWorkspace.sharedWorkspace openURL:package];
             if (package && !opened) [NSFileManager.defaultManager removeItemAtURL:package error:NULL];
-            [launcher send:@"download" data:@(opened) cached:NO];
+            id result = preserveFailed ? @"preserve-failed" : @(opened);
+            [launcher send:@"download" data:result cached:NO];
         });
     }] resume];
 }

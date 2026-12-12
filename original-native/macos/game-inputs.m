@@ -240,6 +240,28 @@ static void import_inputs(NSMutableArray<NSURL *> *selected, NSArray<NSDictionar
     });
 }
 
+static NSURL *managed_directory(NSURL *data)
+{
+    // Keep inputs imported by desktop versions since r3.
+    return [data URLByAppendingPathComponent:@"game-inputs-26.10.1" isDirectory:YES];
+}
+
+BOOL shuttle_preserve_bundled_inputs(NSURL *resources, NSURL *data)
+{
+    NSArray<NSDictionary *> *specs = [NSArray arrayWithContentsOfURL:
+        [resources URLByAppendingPathComponent:@"GameInputs.plist"]];
+    if (specs.count != 2) return NO;
+    NSURL *managed = managed_directory(data);
+    if (game_files(managed, specs)) return YES;
+    NSMutableArray<NSURL *> *selected = [NSMutableArray arrayWithCapacity:specs.count];
+    for (NSDictionary *spec in specs) {
+        [selected addObject:[resources URLByAppendingPathComponent:file_name(spec)]];
+    }
+    NSError *error = nil;
+    NSUInteger reselect = NSNotFound;
+    return stage_inputs(selected, specs, managed, &reselect, &error);
+}
+
 void shuttle_game_inputs(NSURL *resources, NSURL *data, BOOL allowPicker,
                          void (^completion)(NSURL *apk, NSError *error))
 {
@@ -250,8 +272,7 @@ void shuttle_game_inputs(NSURL *resources, NSURL *data, BOOL allowPicker,
         return;
     }
 
-    // Preserve the directory used by earlier desktop builds, including r3.
-    NSURL *managed = [data URLByAppendingPathComponent:@"game-inputs-26.10.1" isDirectory:YES];
+    NSURL *managed = managed_directory(data);
     NSURL *directory = [NSBundle.mainBundle.infoDictionary[@"ShuttlePublicBuild"] boolValue] ? managed : resources;
     NSURL *apk = game_files(directory, specs);
     if (apk) {

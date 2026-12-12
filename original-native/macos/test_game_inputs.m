@@ -60,6 +60,18 @@ int main(void)
         assert(link_obb(obb, root, specs[1], &error));
         NSURL *runtime = [[root URLByAppendingPathComponent:obbDirectory] URLByAppendingPathComponent:obb.lastPathComponent];
         assert([[[NSString alloc] initWithContentsOfURL:runtime encoding:NSUTF8StringEncoding error:NULL] isEqual:@"hello"]);
+        // The bundled edition can keep both assets before a host-only update replaces it.
+        NSURL *bundle = [root URLByAppendingPathComponent:@"bundle" isDirectory:YES];
+        assert([files createDirectoryAtURL:bundle withIntermediateDirectories:NO attributes:nil error:NULL]);
+        assert([specs writeToURL:[bundle URLByAppendingPathComponent:@"GameInputs.plist"] error:NULL]);
+        fixture(bundle, file_name(specs[0]), @"abc");
+        fixture(bundle, file_name(specs[1]), @"wrong");
+        assert(!shuttle_preserve_bundled_inputs(bundle, root));
+        assert(!game_files(managed_directory(root), specs));
+        fixture(bundle, file_name(specs[1]), @"hello");
+        assert(shuttle_preserve_bundled_inputs(bundle, root));
+        assert(game_files(managed_directory(root), specs));
+        assert([files removeItemAtURL:bundle error:NULL]);
         assert([files removeItemAtURL:root error:NULL]);
         puts("Mac game input picker and atomic staging tests passed");
     }
