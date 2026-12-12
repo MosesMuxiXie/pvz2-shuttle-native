@@ -1,0 +1,90 @@
+name: Verify Windows release installers
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: GitHub release tag
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            arch: x64
+            machine: 34404
+          - runner: windows-11-arm
+            arch: arm64
+            machine: 43620
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+      TARGET_ARCH: ${{ matrix.arch }}
+      TARGET_MACHINE: ${{ matrix.machine }}
+    steps:
+      - name: Verify download, install, and check the payload
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RELEASE_TAG -notmatch '^original-native-26\.11\.1-r[0-9]{1,5}$') {
+            throw 'Expected an Original Native 26.11.1 release tag.'
+          }
+          $name = "PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-$env:TARGET_ARCH.exe"
+          $tag = $env:RELEASE_TAG
+          $release = Invoke-RestMethod "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/$tag"
+          $asset = $release.assets | Where-Object name -eq $name
+          if (!$asset -or $asset.state -ne 'uploaded') { throw "Missing $name" }
+          $setup = Join-Path $env:RUNNER_TEMP $name
+          $install = Join-Path $env:RUNNER_TEMP 'Shuttle Test Install'
+          $log = Join-Path $env:RUNNER_TEMP 'setup.log'
+          curl.exe --fail --location --retry 3 --silent --show-error --output $setup $asset.browser_download_url
+          if ($LASTEXITCODE -ne 0) { throw 'Installer download failed.' }
+          $digest = (Get-FileHash -LiteralPath $setup).Hash.ToLowerInvariant()
+          if ("sha256:$digest" -ne $asset.digest -or (Get-Item -LiteralPath $setup).Length -ne $asset.size) {
+            throw 'Installer size or SHA-256 mismatch.'
+          }
+          $save = Join-Path $install 'game-data/sdcard/Android/data/com.ea.game.pvz2_shu/files/No_Backup/pp.dat'
+          New-Item -ItemType Directory -Path (Split-Path $save) -Force | Out-Null
+          Set-Content -LiteralPath $save -Value 'existing save sentinel' -NoNewline
+          $args = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR="' + $install + '" /LOG="' + $log + '"'
+          $setupResult = Start-Process -FilePath $setup -ArgumentList $args -Wait -PassThru -WindowStyle Hidden
+          if ($setupResult.ExitCode -ne 0) {
+            Get-Content -LiteralPath $log -Tail 40
+            throw "Setup exited with $($setupResult.ExitCode)."
+          }
+          if ((Get-Content -LiteralPath $save -Raw) -ne 'existing save sentinel') { throw 'Setup overwrote existing data.' }
+          $expected = @{
+            'shuttle.apk' = '003f08210bbe737ffa5315dda2d5b8aed836aa59ebd52ada0dfa5c9dcedc716a'
+            'game-data/sdcard/Android/obb/com.ea.game.pvz2_shu/main.460.com.ea.game.pvz2_shu.obb' = '93d92e784e9d8e7ff6d006cec1245ca7305a47462efd0ab727b7bf1e3e1496be'
+          }
+          foreach ($file in $expected.Keys) {
+            if ((Get-FileHash -LiteralPath (Join-Path $install $file)).Hash -ne $expected[$file]) {
+              throw "SHA-256 mismatch for $file."
+            }
+          }
+          foreach ($binary in 'ShuttleNative.exe', 'shuttle-window.exe', 'shuttle-consent.dll') {
+            $reader = [IO.BinaryReader]::new([IO.File]::OpenRead((Join-Path $install $binary)))
+            try {
+              $reader.BaseStream.Position = 0x3c
+              $reader.BaseStream.Position = $reader.ReadUInt32()
+              if ($reader.ReadUInt32() -ne 0x4550 -or $reader.ReadUInt16() -ne [int]$env:TARGET_MACHINE) {
+                throw "Unexpected PE machine for $binary."
+              }
+            } finally { $reader.Dispose() }
+          }
+          $launcher = Get-Content -LiteralPath (Join-Path $install 'launcher-ui/index.html') -Raw
+          if ($launcher -notmatch 'id="play"' -or $launcher -notmatch 'data:image/jpeg;base64,') {
+            throw 'The all-in-one launcher page is missing.'
+          }
+          if (!(Test-Path -LiteralPath (Join-Path $install 'shuttle.ico'))) {
+            throw 'Setup did not run the native host to generate the game icon.'
+          }
+          'Package, Setup, game data, save preservation, native architecture and launcher verified.'
