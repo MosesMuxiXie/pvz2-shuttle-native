@@ -35,13 +35,27 @@ jobs:
         working-directory: original-native
         run: |
           set -euo pipefail
-          for tool in gpatch llvm ninja cmake; do
-            brew list "$tool" >/dev/null 2>&1 || brew install "$tool"
-          done
+          # Pin the Intel bottles used by the known-good build. Current formulae may build from source on Intel.
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
+          bottle() {
+            local formula="$1" version="$2" digest="$3" token archive
+            token="$(curl -fsS --retry 3 "https://ghcr.io/token?service=ghcr.io&scope=repository:homebrew/core/$formula:pull" | jq -er .token)"
+            archive="$RUNNER_TEMP/$formula--$version.sonoma.bottle.tar.gz"
+            curl -fLsS --retry 3 -H "Authorization: Bearer $token" \
+              "https://ghcr.io/v2/homebrew/core/$formula/blobs/sha256:$digest" -o "$archive"
+            echo "$digest  $archive" | shasum -a 256 --check
+            brew install --ignore-dependencies "$archive"
+          }
+          command -v cmake ninja
+          test -r "$(brew --prefix zstd)/lib/libzstd.1.dylib"
+          bottle gpatch 2.8 5c46ba36e9b3e9fee27bd96ea873caa2a5938119a0e1dbd241fe408eca239a1f
+          bottle z3 5.1.0 c425f32bab80691b5f38e709fbe2c66de6cec21c393128829eab1b80bd0d98c1
+          bottle llvm 22.1.8_2 9201a38c2614edf8243dc5e3b1734f3c48a359059a5f5dadf1e56472dcf384ea
           mkdir -p build/tools
           ln -s "$(brew --prefix gpatch)/bin/gpatch" build/tools/patch
           llvm_bin="$(brew --prefix llvm)/bin"
           export PATH="$PWD/build/tools:$llvm_bin:$PATH"
+          test "$(llvm-config --version)" = 22.1.8
           cd build
           fetch() {
             curl --fail --silent --show-error --location --retry 3 "$1" -o "$2"
