@@ -100,7 +100,7 @@ static BOOL verify_download(NSURL *file, NSNumber *size, NSString *expected)
 @property (copy) void (^play)(BOOL, NSInteger);
 @property (copy) void (^saves)(void);
 @property (copy) void (^selectInputs)(void);
-@property (strong) NSDictionary *release;
+@property (strong) NSDictionary *latestRelease;
 @property NSUInteger pendingChecks;
 @property BOOL ready;
 @property BOOL downloading;
@@ -153,7 +153,7 @@ static BOOL verify_download(NSURL *file, NSNumber *size, NSString *expected)
 {
     if (self.pendingChecks || self.downloading) return;
     self.pendingChecks = 2;
-    self.release = nil;
+    self.latestRelease = nil;
     NSDictionary *previous = dictionary_from_data(bounded_data(self.cache, 512 * 1024));
     if (previous) [self send:@"news" data:previous cached:YES];
     __weak ShuttleLauncher *owner = self;
@@ -172,7 +172,7 @@ static BOOL verify_download(NSURL *file, NSNumber *size, NSString *expected)
         ShuttleLauncher *launcher = owner;
         if (!launcher || launcher.closing) return;
         launcher.pendingChecks--;
-        launcher.release = release;
+        launcher.latestRelease = release;
         [launcher send:@"release" data:release cached:NO];
         if (!launcher.pendingChecks) [launcher send:@"checked" data:nil cached:NO];
     }];
@@ -181,9 +181,9 @@ static BOOL verify_download(NSURL *file, NSNumber *size, NSString *expected)
 - (void)download:(NSDictionary *)asset
 {
     BOOL listed = NO;
-    if (valid_asset(asset) && [self.release[@"draft"] isEqual:@NO] &&
-        [self.release[@"prerelease"] isEqual:@NO] && [self.release[@"assets"] isKindOfClass:NSArray.class]) {
-        for (id item in self.release[@"assets"]) {
+    if (valid_asset(asset) && [self.latestRelease[@"draft"] isEqual:@NO] &&
+        [self.latestRelease[@"prerelease"] isEqual:@NO] && [self.latestRelease[@"assets"] isKindOfClass:NSArray.class]) {
+        for (id item in self.latestRelease[@"assets"]) {
             if ([item isKindOfClass:NSDictionary.class] && [item[@"state"] isEqual:@"uploaded"] &&
                 [item[@"browser_download_url"] isEqual:asset[@"url"]] &&
                 [item[@"digest"] isEqual:asset[@"digest"]] && [item[@"size"] isEqual:asset[@"size"]]) {
