@@ -34,6 +34,17 @@ GRAPHICS = {
 }
 
 
+def launcher_page():
+    source = ROOT / "launcher"
+    page = (source / "index.html").read_text(encoding="utf-8")
+    for marker, name in (("/* MODEL */", "model.js"), ("/* APP */", "app.js")):
+        script = (source / name).read_text(encoding="utf-8")
+        if page.count(marker) != 1 or "</script" in script.lower():
+            raise ValueError(f"Invalid launcher script insertion: {name}")
+        page = page.replace(marker, script)
+    return page
+
+
 def verify_macho(binary, kind, arch):
     with binary.open("rb") as stream:
         magic, cpu, _, filetype = struct.unpack("<IIII", stream.read(16))
@@ -101,6 +112,10 @@ def verify_archive(path, *, public):
         resources = plistlib.loads(archive.read(prefix + "_CodeSignature/CodeResources"))
         if resources.get("files2", {}).get(manifest_path, {}).get("hash2") != hashlib.sha256(manifest_bytes).digest():
             raise ValueError("The game input manifest is missing its signed resource hash")
+        launcher_path = "Resources/Launcher.html"
+        launcher_bytes = archive.read(prefix + launcher_path)
+        if resources.get("files2", {}).get(launcher_path, {}).get("hash2") != hashlib.sha256(launcher_bytes).digest():
+            raise ValueError("The launcher page is missing its signed resource hash")
         for binary in signed_code:
             entry = archive.getinfo(binary)
             if entry.create_system != 3 or stat.S_IMODE(entry.external_attr >> 16) != 0o755:
@@ -156,10 +171,11 @@ def main():
             shutil.copyfile(args.obb, resources / OBB[0])
         (contents / "Info.plist").write_bytes(plistlib.dumps(dict(
             CFBundleExecutable="ShuttleNative", CFBundleIdentifier="org.pvz2shuttle.originalnative",
-            CFBundleName="PvZ 2 SHUTTLE", CFBundleShortVersionString="26.11.1", CFBundleVersion="261104",
+            CFBundleName="PvZ 2 SHUTTLE", CFBundleShortVersionString="26.11.1", CFBundleVersion="261105",
             CFBundlePackageType="APPL", LSMinimumSystemVersion="14.0", NSHighResolutionCapable=True,
-            ShuttlePublicBuild=args.public)))
+            ShuttlePublicBuild=args.public, ShuttleReleaseTag="original-native-26.11.1-r5")))
         (resources / "GameInputs.plist").write_bytes(plistlib.dumps(GAME_INPUT_MANIFEST))
+        (resources / "Launcher.html").write_text(launcher_page(), encoding="utf-8")
         notices = resources / "licenses"
         notices.mkdir()
         with ZipFile(graphics) as source:

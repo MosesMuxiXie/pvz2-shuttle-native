@@ -17,6 +17,7 @@
 #endif
 #import "app-icon.h"
 #import "game-inputs.h"
+#import "launcher.h"
 #import "save-manager.h"
 
 void tl_audio_install(void);
@@ -188,6 +189,7 @@ static void fail(NSString *message)
 @property(strong) NSWindow *window;
 @property(strong) ShuttleSurface *surface;
 @property BOOL launching;
+@property BOOL importing;
 @property BOOL restarting;
 @property BOOL pendingQuit;
 @end
@@ -198,12 +200,6 @@ static void fail(NSString *message)
     NSMenuItem *app = [NSMenuItem new];
     app.submenu = [NSMenu new];
     [main addItem:app];
-    NSMenuItem *quality = [app.submenu addItemWithTitle:local(@"High resolution (next launch)", @"高画质（下次启动生效）")
-                                               action:@selector(toggleQuality:) keyEquivalent:@""];
-    quality.target = self;
-    const char *override = getenv("SHUTTLE_HIGH_RESOLUTION");
-    BOOL high = !override || strcmp(override, "0") != 0;
-    quality.state = high ? NSControlStateValueOn : NSControlStateValueOff;
     NSMenuItem *saves = [app.submenu addItemWithTitle:local(@"Save Management…", @"存档管理…")
                                               action:@selector(openSaveManager:) keyEquivalent:@""];
     saves.target = self;
@@ -220,15 +216,9 @@ static void fail(NSString *message)
                           action:@selector(terminate:) keyEquivalent:@"q"];
     NSApp.mainMenu = main;
 }
-- (void)toggleQuality:(NSMenuItem *)sender
-{
-    BOOL high = sender.state != NSControlStateValueOn;
-    [NSUserDefaults.standardUserDefaults setBool:high forKey:@"ShuttleHighResolution"];
-    sender.state = high ? NSControlStateValueOn : NSControlStateValueOff;
-}
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
-    if (item.action != @selector(openSaveManager:) && item.action != @selector(toggleQuality:)) return YES;
+    if (item.action != @selector(openSaveManager:)) return YES;
     return ready && !self.restarting && !shuttle_consent_visible() && !tl_pvz2_keyboard_showing();
 }
 - (void)openSaveManager:(id)sender
@@ -294,18 +284,47 @@ static void fail(NSString *message)
 }
 - (void)prepareGameInDirectory:(NSURL *)data
 {
-    shuttle_game_inputs(NSBundle.mainBundle.resourceURL, data, ^(NSURL *apk, NSError *inputError) {
+    NSURL *resources = NSBundle.mainBundle.resourceURL;
+    shuttle_game_inputs(resources, data, NO, ^(NSURL *apk, NSError *inputError) {
         if (inputError) { fail(inputError.localizedDescription); return; }
-        if (!apk) { [NSApp terminate:nil]; return; }
-        shuttle_apply_app_icon(apk);
-        [self startGameWithAPK:apk dataDirectory:data];
+        if (apk) shuttle_apply_app_icon(apk);
+        self.window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1160, 650)
+            styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable |
+                      NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
+        self.window.title = @"PvZ 2 SHUTTLE";
+        self.window.delegate = self;
+        self.window.minSize = NSMakeSize(620, 490);
+        __weak ShuttleApplication *owner = self;
+        __block NSURL *gameAPK = apk;
+        NSView *launcher = shuttle_launcher_view(apk, data, ^(BOOL high, NSInteger fps) {
+            setenv("SHUTTLE_HIGH_RESOLUTION", high ? "1" : "0", 1);
+            setenv("SHUTTLE_FPS_LIMIT", fps == 30 ? "30" : fps == 60 ? "60" : "0", 1);
+            [owner startGameWithAPK:gameAPK dataDirectory:data];
+        }, ^{ shuttle_manage_saves(data); }, ^{
+            ShuttleApplication *app = owner;
+            if (!app || app.importing) return;
+            app.importing = YES;
+            NSView *page = app.window.contentView;
+            shuttle_game_inputs(resources, data, YES, ^(NSURL *imported, NSError *error) {
+                app.importing = NO;
+                if (error) [[NSAlert alertWithError:error] runModal];
+                if (imported) {
+                    gameAPK = imported;
+                    shuttle_apply_app_icon(imported);
+                }
+                shuttle_launcher_set_inputs(page, gameAPK);
+            });
+        });
+        if (!launcher) { fail(@"The launcher interface is missing from the installed application."); return; }
+        self.window.contentView = launcher;
+        [self.window center];
+        [self.window makeKeyAndOrderFront:nil];
     });
 }
 - (void)startGameWithAPK:(NSURL *)apk dataDirectory:(NSURL *)data
 {
-    self.window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, width, height)
-        styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable |
-                  NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
+    self.window.minSize = NSMakeSize(0, 0);
+    [self.window setContentSize:NSMakeSize(width, height)];
     self.window.title = @"PvZ 2 SHUTTLE 26.11.1";
     self.window.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
     self.window.delegate = self;
@@ -328,12 +347,6 @@ static void fail(NSString *message)
     NSString *egl = [frameworks URLByAppendingPathComponent:@"libEGL.dylib"].path;
     NSString *gles = [frameworks URLByAppendingPathComponent:@"libGLESv2.dylib"].path;
     self.launching = YES;
-    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    NSNumber *quality = [defaults objectForKey:@"ShuttleHighResolution"];
-    if (quality) {
-        setenv("SHUTTLE_HIGH_RESOLUTION", quality.boolValue ? "1" : "0", 1);
-        [defaults removeObjectForKey:@"ShuttleHighResolution"];
-    }
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         @autoreleasepool {
             static tl_ga_config config;
@@ -368,6 +381,7 @@ static void fail(NSString *message)
     [self.surface cancelInput];
     if (ready) tl_pvz2_lifecycle_background();
 }
+- (BOOL)windowShouldClose:(NSWindow *)window { return !self.importing; }
 - (void)windowDidResignKey:(NSNotification *)note { [self.surface cancelInput]; }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)app { return YES; }
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)app

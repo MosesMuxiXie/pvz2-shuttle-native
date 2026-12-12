@@ -240,7 +240,7 @@ static void import_inputs(NSMutableArray<NSURL *> *selected, NSArray<NSDictionar
     });
 }
 
-void shuttle_game_inputs(NSURL *resources, NSURL *data,
+void shuttle_game_inputs(NSURL *resources, NSURL *data, BOOL allowPicker,
                          void (^completion)(NSURL *apk, NSError *error))
 {
     NSURL *manifest = [resources URLByAppendingPathComponent:@"GameInputs.plist"];
@@ -270,6 +270,8 @@ void shuttle_game_inputs(NSURL *resources, NSURL *data,
         completion(nil, input_error(@"This development application is missing its bundled game files."));
         return;
     }
+
+    if (!allowPicker) { completion(nil, nil); return; }
 
     NSAlert *instructions = [NSAlert new];
     instructions.messageText = @"Set up PvZ 2 SHUTTLE";

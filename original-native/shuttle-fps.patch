@@ -1,0 +1,30 @@
+--- a/runtime/src/translation-layer-next/husk-tl-pvz2.c
++++ b/runtime/src/translation-layer-next/husk-tl-pvz2.c
+@@ -5999,6 +5999,10 @@
+ 
+     atomic_store(&P.running, true);
+     atomic_store(&P.loop_running, true);
++    const char *fps_limit = getenv("SHUTTLE_FPS_LIMIT");
++    const double frame_interval = fps_limit && strcmp(fps_limit, "30") == 0 ? 1.0 / 30.0 :
++                                  fps_limit && strcmp(fps_limit, "60") == 0 ? 1.0 / 60.0 : 0.0;
++    double last_present = 0.0;
+     while (atomic_load(&P.running)) {
+         /* A window resize: the surface is a new size, and the guest is told, the
+          * way Android tells it -- onSurfaceChanged -> Native_onSurfaceChanged(w, h),
+@@ -6210,6 +6214,16 @@
+             }
+         }
+         if (tl_jni_pending()) tl_jni_clear();
++        // Cap only the game surface, leaving the upstream cadence untouched by default.
++        if (frame_interval > 0.0) {
++            const double now = now_s();
++            const double delay = last_present + frame_interval - now;
++            if (last_present > 0.0 && delay > 0.0) {
++                struct timespec wait = {0, (long)(delay * 1000000000.0)};
++                while (nanosleep(&wait, &wait) != 0 && errno == EINTR) {}
++            }
++            last_present = now_s();
++        }
+         swapBuffers(dpy, surf);
+         if (!atomic_load(&g_started)) {
+             static double last, smooth_since;

@@ -44,7 +44,7 @@ def main():
     sources.extend([runtime / "tools/pvz2-standins.c", runtime / "tools/vendor/zstd/zstddeclib.c",
                     base / "husk-tl-elf.c", base / "husk-tl-zip.c", base / "husk-tl-sound.c",
                     decoder / "astc.cpp", ROOT / "shuttle-astc.cpp", ROOT / "macos/window.m",
-                    ROOT / "macos/app-icon.m", ROOT / "macos/game-inputs.m", ROOT / "macos/consent.mm",
+                    ROOT / "macos/app-icon.m", ROOT / "macos/game-inputs.m", ROOT / "macos/launcher.m", ROOT / "macos/consent.mm",
                     ROOT / "macos/save-manager.m", ROOT / "save-profile.c"])
     flags = ["-target", f"{args.arch}-apple-macos14.0", "-isysroot", str(sdk), "-O1", "-fblocks",
              "-I", str(driver), "-I", str(base), "-I", str(decoder), "-I", str(runtime / "tools")]

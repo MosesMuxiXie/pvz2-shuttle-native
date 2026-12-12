@@ -1,0 +1,29 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { notices, release, installer } = require('./model.js');
+const digest = 'sha256:' + 'a'.repeat(64);
+const tag = 'original-native-26.11.1-r12';
+const file = 'PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg';
+const url = `https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/${tag}/${file}`;
+const candidate = {tag_name: tag, body: 'Changes', draft: false, prerelease: false, assets: [
+  {name: file, size: 500, state: 'uploaded', digest, browser_download_url: url},
+]};
+
+test('official game notice fields preserve text and fall back by locale', () => {
+  const result = notices({version:'26.11.1', news_zh:'通知', update_ann_en:'Notes', live_notices:[
+    {title_en:'First', body_en:'<img src=x onerror=alert(1)>\n1. Next'}, {}, null,
+  ]}, 'zh');
+  assert.deepEqual(result.live, [{title:'First',body:'<img src=x onerror=alert(1)>\n1. Next'}]);
+  assert.equal(result.news, '通知');
+  assert.equal(result.notes, 'Notes');
+  assert.equal(notices({live_notices:'unexpected'}, 'en'), null);
+});
+
+test('only a newer stable release with a verified exact platform asset can be installed', () => {
+  assert.deepEqual(release(candidate, 'original-native-26.11.1-r4', 'macOS-x86_64'), {tag, notes:'Changes',asset:{url, digest, size:500}});
+  assert.equal(release(candidate, 'original-native-26.11.1-r12', 'macOS-x86_64'), null);
+  assert.equal(release(candidate, 'original-native-26.11.1-r13', 'macOS-x86_64'), null);
+  assert.equal(release({...candidate, prerelease:true}, 'original-native-26.11.1-r4', 'macOS-x86_64'), null);
+  assert.equal(release(candidate, 'original-native-26.11.1-r4', 'macOS-arm64').asset, null);
+  assert.equal(installer({...candidate.assets[0], browser_download_url:url.replace('github.com','elsewhere.example')},tag,'macOS-x86_64'),null);
+});

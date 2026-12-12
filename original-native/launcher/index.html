@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PvZ 2 SHUTTLE</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<style>
+:root{font:16px/1.5 Roboto,"Microsoft YaHei UI","PingFang SC",sans-serif;color:#313029;background:#222732}
+*{box-sizing:border-box}body{margin:0}h1,h2,h3,p{margin:0}button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #8669bb;outline-offset:4px}[hidden]{display:none!important}
+.launcher{min-height:100svh;display:grid;grid-template-columns:minmax(0,2.05fr) minmax(248px,1fr);gap:clamp(14px,5.1vw,76px);padding:14px 5.5% 14px 14px;background:linear-gradient(0deg,#1119,transparent 49%),var(--game-background,linear-gradient(140deg,#598bb0,#3d7442 70%)) center/cover}
+.board{display:grid;grid-template-rows:auto minmax(0,1fr);border-radius:26px;overflow:hidden;background:#f8f5ef;box-shadow:0 10px 38px #1323312b;min-height:585px}
+.top{min-height:61px;background:#414857;color:#fff4c6;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;padding:0 15px}
+.top h1{font-size:25px;letter-spacing:.04em}.top button{border:0;color:#fff;background:transparent;font-size:24px;border-radius:100%;height:40px}.top button:hover{background:#ffffff24}
+.board-main{display:grid;grid-template-columns:minmax(118px,31%) minmax(0,1fr);min-height:0}
+.nav{display:flex;flex-direction:column;gap:9px;padding:14px;background:#eae5dc;border-right:1px solid #ded6c5}
+.nav button{border:0;min-height:53px;border-radius:12px;color:#655f55;background:#f8f5ef}.nav button[aria-selected="true"]{background:#fff;color:#794624;font-weight:700}
+.stage{padding:20px;display:flex;direction:ltr;flex-direction:column;gap:16px;min-width:0}
+.feed-text{white-space:pre-wrap;overflow-wrap:anywhere}.stage{max-height:calc(100svh - 89px);overflow:auto}.stage section{display:grid;gap:12px;align-content:start}#game-notices{display:grid;gap:12px}.card{border:1px solid #e0d4ba;background:#fff;border-radius:14px;padding:16px}.card h2{font-size:19px;color:#794624;margin-bottom:8px}.card p+p{margin-top:6px}.subtle{font-size:14px;color:#6c6260}.stage footer{margin-top:auto;font-size:13px;color:#6c6260;display:flex;flex-wrap:wrap;gap:2px 12px}
+.actions{display:flex;flex-direction:column;justify-content:end;gap:15px;padding:12px 0 19px;align-items:center}
+.settings{background:#1f201de8;color:#fff;border-radius:26px;width:100%;padding:16px 18px 17px;box-shadow:0 12px 30px #23180d31}.settings h2{font-size:19px;text-align:center;margin-bottom:11px;font-weight:700}.settings fieldset{padding:0;border:0;margin:0 0 12px;min-width:0}.settings fieldset:last-child{margin:0}.settings legend{font-size:14px;color:#f8f4eb;margin-bottom:5px}.segments{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:#0006;border-radius:11px;padding:4px}.segments label{position:relative;min-width:0;text-align:center;font-size:13px}.segments input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}.segments span{padding:5px 1px;display:block;border-radius:7px;white-space:nowrap}.segments input:checked+span{background:#b5a0d7;color:#251931;font-weight:650}.segments input:focus-visible+span{outline:2px solid white;outline-offset:2px}
+.gold{background:#ffdc87;color:#623c1c;border:0;border-radius:999px;min-height:47px;width:90%;padding:7px 14px;box-shadow:0 4px 8px #3020093b}.gold:hover{background:#ffe6a9}.play{font-weight:800;background:#ffe18b;min-height:54px;margin-top:3px;font-size:19px}
+.cta,.quiet{border:0;border-radius:999px;padding:8px 14px}.cta{background:#ffdc87;color:#58381c;font-weight:700}.quiet{background:#eee8df;color:#513924}.cta:hover,.quiet:hover{filter:brightness(.96)}.pill{display:inline-block;margin-top:5px;padding:2px 8px;border-radius:99px;background:#e7f1de;color:#335425;font-size:13px}.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.status{min-height:1.5em}.meter{width:100%;accent-color:#77619c;margin-top:10px}
+.dialog{background:#f7eef9;color:#292434;border:0;border-radius:24px;max-width:min(calc(100% - 24px),470px);width:470px;padding:22px;box-shadow:0 16px 44px #0006}.dialog::backdrop{background:#1816219b}.dialog h2{font-size:21px;margin-bottom:7px}.dialog p{margin:5px 0 7px}.dialog .row{justify-content:flex-end}.dialog .quiet{background:#eae0ee}.dialog .cta{background:#dcc8ef;color:#402b52}
+@media(max-width:750px){.launcher{grid-template-columns:1fr;gap:12px;padding:10px;background-position:68% center}.board{min-height:360px;order:2;border-radius:20px}.actions{padding:0;order:1;gap:8px;display:grid;grid-template-columns:1fr 1fr}.settings{grid-column:1/-1;background:#1f201df2}.gold{width:100%}.play{grid-column:1/-1;margin:0}.top{min-height:45px}.top h1{font-size:19px}.board-main{grid-template-columns:1fr}.nav{flex-direction:row;border-right:0;border-bottom:1px solid #ded6c5;padding:8px;gap:5px}.nav button{min-height:36px;flex:1;font-size:13px}.stage{padding:12px}.card{padding:12px}.card h2{font-size:17px}}
+</style>
+<main class="launcher">
+  <article class="board" aria-label="通知中心">
+    <header class="top"><span aria-hidden="true"></span><h1>通知中心</h1><button id="refresh" title="检查更新" aria-label="检查更新">↻</button></header>
+    <div class="board-main">
+      <nav class="nav" role="tablist" aria-label="启动器页面">
+        <button id="tab-notice" role="tab" aria-selected="true" aria-controls="notice">实时通知</button>
+        <button id="tab-package" role="tab" aria-selected="false" aria-controls="package" tabindex="-1">游戏数据</button>
+        <button id="tab-updates" role="tab" aria-selected="false" aria-controls="updates" tabindex="-1">版本更新</button>
+      </nav>
+      <div class="stage">
+        <section id="notice" role="tabpanel" aria-labelledby="tab-notice">
+          <div id="game-notices" aria-live="polite"></div>
+          <p id="news-status" class="subtle" aria-live="polite">正在加载游戏消息…</p>
+          <div class="card"><h2>桌面版更新</h2><p id="notice-status" class="status" aria-live="polite">正在检查 GitHub 更新…</p><div class="row"><button id="see-update" class="quiet">查看版本更新</button></div></div>
+        </section>
+        <section id="package" role="tabpanel" aria-labelledby="tab-package" hidden>
+          <div class="card"><h2>游戏数据</h2><p>APK 26.11.1 · OBB 460.9</p><span id="data-status" class="pill">正在准备游戏数据…</span><div class="row"><button id="import-inputs" class="cta" hidden>选择 APK 和 OBB</button></div></div>
+        </section>
+        <section id="updates" role="tabpanel" aria-labelledby="tab-updates" hidden>
+          <div class="card"><h2>GitHub 版本更新</h2><p id="update-status" class="status" aria-live="polite">正在检查 GitHub 更新…</p><p id="update-detail" class="subtle feed-text" hidden></p><progress class="meter" id="download-progress" aria-label="下载进度" hidden></progress><div class="row"><button id="download" class="cta" hidden>下载并安装</button><button id="retry" class="quiet">重新检查</button></div></div>
+        </section>
+        <footer><span id="installed-version"></span><span>数据包 460.9</span><span>核心 460.11</span></footer>
+      </div>
+    </div>
+  </article>
+  <aside class="actions" aria-label="游戏选项">
+    <div class="settings">
+      <h2>⚙　设置</h2>
+      <fieldset><legend>分辨率</legend><div class="segments"><label><input type="radio" name="quality" value="标准"><span>标准</span></label><label><input type="radio" name="quality" value="高画质" checked><span>高画质</span></label></div></fieldset>
+      <fieldset><legend>帧率上限</legend><div class="segments"><label><input type="radio" name="fps" value="0" checked><span>默认</span></label><label><input type="radio" name="fps" value="30"><span>30 FPS</span></label><label><input type="radio" name="fps" value="60"><span>60 FPS</span></label></div></fieldset>
+    </div>
+    <button id="saves" class="gold">存档管理</button>
+    <button id="check-update" class="gold">检查更新</button>
+    <button id="play" class="gold play">开始游戏</button>
+  </aside>
+</main>
+<script>/* MODEL */</script>
+<script>/* APP */</script>
+</html>

@@ -72,7 +72,7 @@ static BOOL restore(NSURL *directory, NSURL *active, NSError **error)
         confirm.informativeText = local(@"The current save will be kept as pp.before-import.dat.",
                                         @"当前存档将保留为 pp.before-import.dat。");
         [confirm addButtonWithTitle:local(@"Cancel", @"取消")];
-        [confirm addButtonWithTitle:local(@"Restore and Play", @"恢复并启动游戏")];
+        [confirm addButtonWithTitle:local(@"Restore Save", @"恢复存档")];
         if ([confirm runModal] != NSAlertSecondButtonReturn) return NO;
         NSURL *previous = [directory URLByAppendingPathComponent:@"pp.before-import.dat"];
         NSURL *staged = [directory URLByAppendingPathComponent:
@@ -127,7 +127,7 @@ void shuttle_manage_saves(NSURL *data)
         alert.messageText = local(@"SHUTTLE Save Management", @"SHUTTLE 存档管理");
         alert.informativeText = local(@"Back up your progress or restore an Android save or backup.",
                                       @"备份游戏进度，或恢复安卓存档或备份。");
-        [alert addButtonWithTitle:local(@"Play", @"启动游戏")];
+        [alert addButtonWithTitle:local(@"Done", @"完成")];
         [alert addButtonWithTitle:local(@"Restore Save", @"恢复存档")];
         [alert addButtonWithTitle:local(@"Back Up Save", @"备份存档")];
         NSModalResponse choice = [alert runModal];
