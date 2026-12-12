@@ -31,13 +31,13 @@ int main(void)
         ShuttleInputPickerDelegate *picker = [ShuttleInputPickerDelegate new];
         picker.spec = specs[1];
         NSError *error = nil;
-        assert(![picker panel:nil validateURL:truncated error:&error]);
+        assert(![picker panel:picker validateURL:truncated error:&error]);
         assert([error.localizedDescription containsString:@"460.9"]);
         assert([error.localizedDescription containsString:@"2 bytes"]);
         assert([error.localizedDescription containsString:@"5 bytes"]);
-        assert(![picker panel:nil validateURL:root error:&error]);
+        assert(![picker panel:picker validateURL:root error:&error]);
         error = nil;
-        assert([picker panel:nil validateURL:correct error:&error] && !error);
+        assert([picker panel:picker validateURL:correct error:&error] && !error);
 
         // A same-size OBB must still pass SHA-256. Leave live data untouched on failure.
         assert([files createDirectoryAtURL:managed withIntermediateDirectories:NO attributes:nil error:NULL]);
