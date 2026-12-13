@@ -9,3 +9,15 @@
  {
      if (size && count > bufsize / size) { tl_log_line("bionic: fread overflows its buffer"); abort(); }
      fread_fn f = (fread_fn)tl_bionic_find("fread");
+--- a/runtime/src/translation-layer-next/husk-tl-jni-http.c
++++ b/runtime/src/translation-layer-next/husk-tl-jni-http.c
+@@ -405,6 +405,6 @@
+     tl_jni_declare("com/xbox/httpclient/NetworkObserver", "java/lang/Object");
+     tl_jni_register_hle(k_xbox);
+     tl_jni_declare("java/util/HashMap", "java/lang/Object");
+-    tl_jni_declare(CLS, "java/lang/Object");
+-    tl_jni_register_hle(k_hle);
+-}
++    /* UnityWebRequest also registers its private header map as java.util.HashMap.
++     * Leave Map dispatch to the game driver: Nimble and GLU share nb_map. */
++}
