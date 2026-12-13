@@ -4,6 +4,12 @@
 #include <cstdlib>
 #include <limits>
 
+#ifdef _WIN32
+// EGL is compiled with win-compat.h, which maps free to tl_free. That allocator
+// reads a header before the pixels, which is invalid for a raw CRT allocation.
+extern "C" void *tl_malloc(size_t);
+#endif
+
 // GLES orders its linear and sRGB ASTC formats by the same block footprints.
 extern "C" unsigned char *shuttle_decode_astc(unsigned format, int width, int height,
                                                 int size, const void *blocks)
@@ -18,7 +24,11 @@ extern "C" unsigned char *shuttle_decode_astc(unsigned format, int width, int he
     const size_t w = width, h = height;
     if (((w + bw - 1) / bw) * ((h + bh - 1) / bh) * 16 != static_cast<size_t>(size) ||
         w > std::numeric_limits<size_t>::max() / h / 4) return nullptr;
+#ifdef _WIN32
+    auto *pixels = static_cast<uint32_t *>(tl_malloc(w * h * 4));
+#else
     auto *pixels = static_cast<uint32_t *>(std::malloc(w * h * 4));
+#endif
     if (!pixels) return nullptr;
     decode_astc(static_cast<const uint8_t *>(blocks), width, height, bw, bh, pixels);
     for (size_t i = 0; i < w * h; ++i) {
