@@ -92,3 +92,19 @@
  { "sysconf", "li" },
  { "sysinfo", "il" },
  { "syslog", "V" },
+--- a/runtime/src/translation-layer-next/husk-tl-egl.c
++++ b/runtime/src/translation-layer-next/husk-tl-egl.c
+@@ -148,4 +148,13 @@
+         E.display = a_eglGetPlatformDisplayEXT(EGL_PLATFORM_ANGLE_ANGLE, NULL, attribs);
+         tl_log_line("egl: display %p (ANGLE over Metal)", E.display);
++#if defined(__APPLE__) && defined(__x86_64__)
++        /* Some Intel GPUs expose a Metal device that ANGLE cannot use.
++         * ANGLE's CGL backend can still present into the same CALayer. */
++        if (!E.display) {
++            const EGLint gl[] = { EGL_PLATFORM_ANGLE_TYPE_ANGLE, 0x320D /* OpenGL */, EGL_NONE };
++            E.display = a_eglGetPlatformDisplayEXT(EGL_PLATFORM_ANGLE_ANGLE, NULL, gl);
++            tl_log_line("egl: display %p (ANGLE over OpenGL)", E.display);
++        }
++#endif
+ #endif
+     }
