@@ -32,7 +32,7 @@ jobs:
           curl -fsSL --retry 3 "$base/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg" -o old.pkg
           echo 'e7398d0e86fb891d39393ec7b6c536df6995760a783a8dc68cb44b433a4ccbf7  old.pkg' | shasum -a 256 -c
           pkgutil --expand-full old.pkg old
-          managed="$HOME/Library/Application Support/PvZ2SHUTTLE-OriginalNative/game-inputs-26.10.1"
+          managed="$RUNNER_TEMP/game-inputs"
           mkdir -p "$managed"
           cp old/Payload/*app/Contents/Resources/*.{apk,obb} "$managed/"
           cd "$managed"
@@ -46,17 +46,49 @@ jobs:
           BUILD: ${{ inputs.build }}
         run: |
           set -eu
+          test "$(gh api repos/$GH_REPO/actions/runs/$BUILD --jq .conclusion)" = success
           test "$(gh api repos/$GH_REPO/actions/runs/$BUILD --jq .head_sha)" = "$(gh release view "$TAG" --json targetCommitish --jq .targetCommitish)"
           for i in {1..60}; do
             if gh run download "$BUILD" -n "PvZ2SHUTTLE-macOS-$ARCH" -D candidate; then exit 0; fi
             sleep 12
           done
           exit 1
-      - name: Test standard package, build offline package and verify cached restart
+      - name: Install the startup-tested standard artifact and package offline data
         run: |
           set -euo pipefail
           app='/Applications/PvZ 2 SHUTTLE.app'
-          managed="$HOME/Library/Application Support/PvZ2SHUTTLE-OriginalNative/game-inputs-26.10.1"
+          managed="$RUNNER_TEMP/game-inputs"
+          check_app() {
+            codesign --verify --deep --strict "$app"
+            test "$(lipo -archs "$app/Contents/MacOS/ShuttleNative")" = "$ARCH"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :ShuttlePublicBuild' "$app/Contents/Info.plist")" = "$1"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :ShuttleReleaseTag' "$app/Contents/Info.plist")" = "$TAG"
+          }
+          sudo installer -pkg candidate/*pkg -target /
+          test "$ARCH" = x86_64
+          check_app true
+          shasum -a 256 candidate/*pkg
+
+          mkdir root
+          cp -R "$app" root/
+          dest="root/PvZ 2 SHUTTLE.app"
+          /usr/libexec/PlistBuddy -c 'Set :ShuttlePublicBuild false' "$dest/Contents/Info.plist"
+          cp "$managed"/*.{apk,obb} "$dest/Contents/Resources/"
+          codesign --force --sign - "$dest"
+          pkgbuild --analyze --root root components.plist
+          /usr/libexec/PlistBuddy -c 'Set :0:BundleIsRelocatable false' components.plist
+          pkg="candidate/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-$ARCH.pkg"
+          pkgbuild --min-os-version 15.0 --compression latest --root root --component-plist components.plist --install-location /Applications --identifier org.pvz2shuttle.originalnative.installer --version "26.11.1.$GITHUB_RUN_NUMBER" "$pkg"
+          stat -f %z "$pkg"
+          test "$(stat -f %z "$pkg")" -lt 2147483648
+          shasum -a 256 candidate/*pkg
+      - name: Verify offline installation and visible game pixels without imported inputs
+        run: |
+          set -euo pipefail
+          app='/Applications/PvZ 2 SHUTTLE.app'
+          dest="root/PvZ 2 SHUTTLE.app"
+          pkg="candidate/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-$ARCH.pkg"
+          test ! -e "$HOME/Library/Application Support/PvZ2SHUTTLE-OriginalNative"
           check_app() {
             codesign --verify --deep --strict "$app"
             test "$(lipo -archs "$app/Contents/MacOS/ShuttleNative")" = "$ARCH"
@@ -86,9 +118,10 @@ jobs:
               exit 1
             fi
             id="$(./check-window "$pid")"
-            for n in {1..8}; do
+            for n in {1..30}; do
               screencapture -x -o -l "$id" window.png
               if ./check-window; then break; fi
+              kill -0 "$pid"
               tail -3 "$log"
               sleep 12
             done
@@ -96,26 +129,6 @@ jobs:
             kill "$pid" || true
             wait "$pid" || true
           }
-          sudo installer -pkg candidate/*pkg -target /
-          test "$ARCH" = x86_64
-          check_app true
-          start_game Standard 450 &
-          first=$!
-
-          mkdir root
-          cp -R "$app" root/
-          dest="root/PvZ 2 SHUTTLE.app"
-          /usr/libexec/PlistBuddy -c 'Set :ShuttlePublicBuild false' "$dest/Contents/Info.plist"
-          cp "$managed"/*.{apk,obb} "$dest/Contents/Resources/"
-          codesign --force --sign - "$dest"
-          pkgbuild --analyze --root root components.plist
-          /usr/libexec/PlistBuddy -c 'Set :0:BundleIsRelocatable false' components.plist
-          pkg="candidate/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-$ARCH.pkg"
-          pkgbuild --min-os-version 15.0 --compression latest --root root --component-plist components.plist --install-location /Applications --identifier org.pvz2shuttle.originalnative.installer --version "26.11.1.$GITHUB_RUN_NUMBER" "$pkg"
-          stat -f %z "$pkg"
-          test "$(stat -f %z "$pkg")" -lt 2147483648
-          wait "$first"
-          du -sh "$managed/../translated"
           sudo installer -pkg "$pkg" -target /
           check_app false
           diff -qr "$dest" "$app"
