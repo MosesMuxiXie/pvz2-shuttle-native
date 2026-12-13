@@ -24,7 +24,7 @@ jobs:
             arch: arm64
             machine: 43620
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
       RELEASE_TAG: ${{ inputs.tag }}
       TARGET_ARCH: ${{ matrix.arch }}
@@ -88,3 +88,33 @@ jobs:
             throw 'Setup did not run the native host to generate the game icon.'
           }
           'Package, Setup, game data, save preservation, native architecture and launcher verified.'
+      - name: Test cold startup in the installed game
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $install = Join-Path $env:RUNNER_TEMP 'Shuttle Test Install'
+          $save = Join-Path $install 'game-data/sdcard/Android/data/com.ea.game.pvz2_shu/files/No_Backup/pp.dat'
+          if ((Get-Content -LiteralPath $save -Raw) -eq 'existing save sentinel') { Remove-Item -LiteralPath $save }
+          $env:TL_X64_OPT='0'
+          $env:TL_X64_JOBS='5'
+          $stdout = Join-Path $env:RUNNER_TEMP 'game.log'
+          $stderr = Join-Path $env:RUNNER_TEMP 'errors.log'
+          $p=Start-Process -FilePath (Join-Path $install 'shuttle-window.exe') -WorkingDirectory $install -ArgumentList 'shuttle.apk game-data libEGL.dll libGLESv2.dll' -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          try {
+            for ($i=0; $i -lt 450; $i++) {
+              Start-Sleep -Seconds 3
+              if ($p.HasExited) { break }
+              if (Select-String -Path $stdout,$stderr -Pattern 'egl: swap #3,') { break }
+              if ($i % 10 -eq 0) { $p.Refresh(); $p.MainWindowTitle }
+            }
+            Select-String -Path $stdout,$stderr -Pattern 'shuttle: first frame|egl: swap #|display startup failed|translated in'
+            if (!(Select-String -Path $stdout,$stderr -Pattern 'egl: swap #3,')) {
+              Get-Content $stdout,$stderr -Tail 24
+              throw 'No third frame'
+            }
+            if ([int]($env:RELEASE_TAG -split '-r')[-1] -ge 6 -and !(Select-String -Path $stdout,$stderr -Pattern 'shuttle: first frame presented')) { throw 'Missing first-frame confirmation' }
+            Start-Sleep -Seconds 15
+            if ($p.HasExited) { throw "Game stopped after startup with exit code $($p.ExitCode)." }
+          } finally {
+            if (!$p.HasExited) { Stop-Process -Id $p.Id }
+          }
