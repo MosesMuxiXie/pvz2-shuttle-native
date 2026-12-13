@@ -1,4 +1,4 @@
-name: Package and verify macOS r6
+name: Check installed game window pixels
 on:
   workflow_dispatch:
     inputs:
@@ -9,7 +9,7 @@ on:
         required: true
         type: string
 permissions:
-  contents: write
+  contents: read
   actions: read
 jobs:
   install:
@@ -42,13 +42,12 @@ jobs:
           BUILD: ${{ inputs.build }}
         run: |
           set -eu
-          test "$(gh api repos/$GH_REPO/actions/runs/$BUILD --jq .head_sha)" = "$(gh release view "$TAG" --json targetCommitish --jq .targetCommitish)"
           for i in {1..60}; do
             if gh run download "$BUILD" -n "PvZ2SHUTTLE-macOS-$ARCH" -D candidate; then exit 0; fi
             sleep 12
           done
           exit 1
-      - name: Test standard package, build offline package and verify cached restart
+      - name: Measure the game window on a disposable runner
         run: |
           set -euo pipefail
           app='/Applications/PvZ 2 SHUTTLE.app'
@@ -78,52 +77,50 @@ jobs:
             grep -E 'egl: display|egl: swap|first frame|translating|display startup|translation failed|the game has started|ConfigWriteString.*dataversion' "$log" || true
             if ! kill -0 "$pid" 2>/dev/null || ! grep -q 'first frame presented' "$log" || ! grep -q 'egl: swap #3, actual surface 1280x720' "$log"; then
               tail -60 "$log"
-              if kill -0 "$pid" 2>/dev/null; then sample "$pid" 1 -file sample.txt && head -65 sample.txt; fi
-              for report in "$HOME"/Library/Logs/DiagnosticReports/ShuttleNative*.ips; do if test -f "$report"; then head -c 6000 "$report"; fi; done
-            if grep -q 'display startup failed' "$log"; then exit 1; fi
-            copy="$RUNNER_TEMP/Diagnostic.app"
-            cp -R "$app" "$copy"
-            sed -i '' "s/inputsReady = data.ready;/inputsReady = data.ready; if (inputsReady) setTimeout(() => element('play').click(), 300);/" "$copy/Contents/Resources/Launcher.html"
-            codesign --force --sign - "$copy"
-            lldb -b -o 'settings set platform.plugin.darwin.ignored-exceptions EXC_BAD_ACCESS' -o 'breakpoint set -n main' -o run -o 'breakpoint disable 1' -o 'process handle SIGBUS -s false -n false -p true' -o continue -o bt -o 'register read' -o 'disassemble --pc' -o 'expr -- (void)shuttle_log_guest_stack()' -k bt -k 'register read' "$copy/Contents/MacOS/ShuttleNative" > diag 2>&1 &
-            tester=$!
-            for i in {1..95}; do sleep 1; kill -0 "$tester" 2>/dev/null || break; done
-            head -14 diag
-            grep -E 'stop reason|frame #0:|^\*|^  \*' diag | tail -50 || true
-            tail -135 diag
-            if kill -0 "$tester" 2>/dev/null; then kill "$tester"; fi
               exit 1
             fi
-            kill "$pid" || true
-            wait "$pid" || true
+            tail -8 "$log"
+            cat > window.m <<'EOF'
+          #import <AppKit/AppKit.h>
+          int main(int argc, char **argv) {
+            @autoreleasepool {
+              if (argc == 2) {
+                NSArray *windows = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly,kCGNullWindowID));
+                for (NSDictionary *w in windows) {
+                  if ([w[(id)kCGWindowOwnerPID] intValue] == atoi(argv[1]) && [w[(id)kCGWindowBounds][@"Width"] intValue] >= 600) {
+                    printf("%d\n",[w[(id)kCGWindowNumber] intValue]);return 0;
+                  }
+                }
+                return 2;
+              }
+              NSBitmapImageRep *im=[NSBitmapImageRep imageRepWithData:[NSData dataWithContentsOfFile:@"window.png"]];
+              int w=im.pixelsWide,h=im.pixelsHigh;
+              if (w < 600 || h < 300) return 3;
+              int bins[4096]={0}, count=0, peak=0, colors=0;
+              for (int y=h/6;y<5*h/6;y+=5) for(int x=w/6;x<5*w/6;x+=5) {
+                NSColor *c=[[im colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+                int index=(int)(15*c.redComponent)*256+(int)(15*c.greenComponent)*16+(int)(15*c.blueComponent);
+                if (index<0 || index>=4096) continue;
+                if (!bins[index]) colors++;
+                if (++bins[index]>peak) peak=bins[index];
+                count++;
+              }
+              printf("Game window %dx%d central area %d samples, %d distinct 12-bit colors, largest bin %.2f%%\n",w,h,count,colors,100.*peak/count);
+              return colors<20 || peak>count*0.97;
+            }
+          }
+          EOF
+            clang -fobjc-arc -framework AppKit window.m -o check
+            id="$(./check "$pid")"
+            for n in 1 2 3; do
+              screencapture -x -o -l "$id" window.png
+              if ./check; then break; fi
+              sleep 12
+            done
+            ./check
+            kill -0 "$pid"
+            kill "$pid"
           }
           sudo installer -pkg candidate/*pkg -target /
           check_app true
           start_game Standard 450
-          if test "$ARCH" = x86_64; then du -sh "$managed/../translated"; fi
-          mkdir root
-          cp -R "$app" root/
-          dest="root/PvZ 2 SHUTTLE.app"
-          /usr/libexec/PlistBuddy -c 'Set :ShuttlePublicBuild false' "$dest/Contents/Info.plist"
-          cp "$managed"/*.{apk,obb} "$dest/Contents/Resources/"
-          codesign --force --sign - "$dest"
-          pkgbuild --analyze --root root components.plist
-          /usr/libexec/PlistBuddy -c 'Set :0:BundleIsRelocatable false' components.plist
-          pkg="candidate/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-$ARCH.pkg"
-          pkgbuild --min-os-version 15.0 --compression latest --root root --component-plist components.plist --install-location /Applications --identifier org.pvz2shuttle.originalnative.installer --version "26.11.1.$GITHUB_RUN_NUMBER" "$pkg"
-          stat -f %z "$pkg"
-          test "$(stat -f %z "$pkg")" -lt 2147483648
-          sudo installer -pkg "$pkg" -target /
-          check_app false
-          diff -qr "$dest" "$app"
-          start_game Offline 220
-          shasum -a 256 candidate/*pkg
-      - name: Stage the two tested installers
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
-          if test "$(gh release view "$TAG" --json assets --jq '[.assets[] | select(.name | endswith("x86_64.pkg"))] | length')" = 0; then
-            gh release upload "$TAG" candidate/*pkg
-          fi
