@@ -48,11 +48,6 @@ jobs:
             sleep 12
           done
           exit 1
-      - uses: actions/cache/restore@v4
-        if: inputs.arch == 'x86_64'
-        with:
-          path: ~/Library/Application Support/PvZ2SHUTTLE-OriginalNative/translated
-          key: r6-intel-diagnostic-v1
       - name: Test standard package, build offline package and verify cached restart
         run: |
           set -euo pipefail
@@ -115,13 +110,13 @@ jobs:
           pkgbuild --analyze --root root components.plist
           /usr/libexec/PlistBuddy -c 'Set :0:BundleIsRelocatable false' components.plist
           pkg="candidate/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-$ARCH.pkg"
-          pkgbuild --compression latest --root root --component-plist components.plist --install-location /Applications --identifier org.pvz2shuttle.originalnative.installer --version "26.11.1.$GITHUB_RUN_NUMBER" "$pkg"
+          pkgbuild --min-os-version 15.0 --compression latest --root root --component-plist components.plist --install-location /Applications --identifier org.pvz2shuttle.originalnative.installer --version "26.11.1.$GITHUB_RUN_NUMBER" "$pkg"
           stat -f %z "$pkg"
           test "$(stat -f %z "$pkg")" -lt 2147483648
           sudo installer -pkg "$pkg" -target /
           check_app false
           diff -qr "$dest" "$app"
-          start_game Offline 60
+          start_game Offline 220
           shasum -a 256 candidate/*pkg
       - name: Stage the two tested installers
         env:
