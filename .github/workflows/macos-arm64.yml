@@ -21,7 +21,52 @@ permissions:
   contents: read
 
 jobs:
+  stage:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/stage-r6'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      TAG: original-native-26.11.1-r6
+      RUN: '49093040018'
+      BUILD: 2c4ebb70d255fc3a77f7105c6cf7f426a848a995
+    steps:
+      - name: Verify tested artifacts before touching the draft
+        run: |
+          set -euo pipefail
+          test "$(gh run view "$RUN" --json headSha,conclusion -q '.headSha + ":" + .conclusion')" = "$BUILD:success"
+          test "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true
+          for arch in x86_64 arm64; do
+            for edition in '' Offline-; do
+              gh run download "$RUN" -n "PvZ2SHUTTLE-${edition}macOS-$arch" -D candidate
+              name="PvZ2SHUTTLE-OriginalNative-${edition}Setup-26.11.1-macOS-$arch.pkg"
+              test -s "candidate/$name"
+              test "$(stat -c %s "candidate/$name")" -lt 2147483648
+            done
+          done
+          cd candidate
+          test "$(find . -type f | wc -l)" = 4
+          sha256sum *.pkg
+      - name: Stage only the four tested packages
+        run: |
+          set -euo pipefail
+          cd candidate
+          for file in *.pkg; do
+            digest="sha256:$(sha256sum "$file" | cut -d ' ' -f1)"
+            test "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true
+            current() { gh release view "$TAG" --json assets | jq -r --arg f "$file" '.assets[]|select(.name==$f)|.digest'; }
+            if [[ "$(current)" != "$digest" ]]; then
+              gh release upload "$TAG" "$file" --clobber
+            fi
+            test "$(current)" = "$digest"
+            echo "$file $digest"
+          done
   intel-calls:
+    if: false
     runs-on: macos-15-intel
     timeout-minutes: 55
     steps:
@@ -106,6 +151,7 @@ jobs:
           path: original-native/build/installer/*-macOS-x86_64.pkg
           if-no-files-found: error
   build:
+    if: false
     runs-on: macos-15
     timeout-minutes: 30
     defaults:
