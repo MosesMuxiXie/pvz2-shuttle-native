@@ -116,8 +116,11 @@ jobs:
               throw 'No third frame'
             }
             if ([int]($env:RELEASE_TAG -split '-r')[-1] -ge 6 -and !(Select-String -Path $stdout,$stderr -Pattern 'shuttle: first frame presented')) { throw 'Missing first-frame confirmation' }
-            Start-Sleep -Seconds 15
-            if ($p.HasExited) { throw "Game stopped after startup with exit code $($p.ExitCode)." }
+            Start-Sleep -Seconds 35
+            Get-Content $stdout,$stderr -Tail 90
+            if ($p.HasExited) {
+              Get-WinEvent -FilterHashtable @{LogName='Application'; ID=1000,1001; StartTime=(Get-Date).AddMinutes(-2)} -ErrorAction SilentlyContinue | Select-Object -First 4 -ExpandProperty Message
+              throw "Game stopped after startup with exit code $($p.ExitCode)." }
           } finally {
             if (!$p.HasExited) { Stop-Process -Id $p.Id }
           }
