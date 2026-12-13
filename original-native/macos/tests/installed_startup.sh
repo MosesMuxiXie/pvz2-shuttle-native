@@ -25,8 +25,9 @@ passes=(cold warm)
 if [[ "$(uname -m)" = x86_64 ]]; then passes+=(warm2 warm3); fi
 for pass in "${passes[@]}"; do
     echo "Checking $pass startup on $(uname -m)"
-    log="$pass.log"
-    Test.app/Contents/MacOS/ShuttleNative >"$log" 2>&1 &
+    log="$HOME/Library/Logs/PvZ2SHUTTLE-OriginalNative/shuttle-startup.log"
+    if [[ "$pass" != cold ]]; then cp "$log" prior.log; fi
+    Test.app/Contents/MacOS/ShuttleNative >"$pass-bootstrap.log" 2>&1 &
     pid=$!
     trap 'kill "$pid" 2>/dev/null || true' EXIT
     budget=450
@@ -34,14 +35,21 @@ for pass in "${passes[@]}"; do
     for ((step=0; step<budget; ++step)); do
         sleep 3
         kill -0 "$pid" 2>/dev/null || break
-        if grep -q 'egl: swap #3,' "$log"; then break; fi
-        if grep -Eq 'display startup failed|translation failed' "$log"; then break; fi
+        [[ -s "$log" ]] || continue
+        if [[ "$pass" != cold ]] && cmp -s "$log" prior.log; then continue; fi
+        if grep -Eq 'egl: swap #3,|SHUTTLE fatal|startup failed|translation failed' "$log"; then break; fi
     done
     grep -E 'first frame|egl: display|egl: swap|display startup|translation failed' "$log" || true
     if ! kill -0 "$pid" 2>/dev/null || ! grep -q 'shuttle: first frame presented' "$log" ||
        ! grep -q 'egl: swap #3, actual surface 1280x720' "$log"; then
-        tail -30 "$log"
+        tail -30 "$pass-bootstrap.log" "$log" || true
         exit 1
+    fi
+    grep -m1 "architecture=$(uname -m)" "$log"
+    if [[ "$pass" != cold ]]; then cmp prior.log "${log%.log}.previous.log"; fi
+    if [[ "$(uname -m)" = x86_64 ]]; then
+        grep -m1 'Intel module arena' "$log"
+        if [[ "$pass" != cold ]]; then grep -m1 'loaded cached module' "$log"; fi
     fi
     # A deadlocked resource loader can leave a visible progress bar after valid swaps.
     # This fresh account never submits the first-run form.

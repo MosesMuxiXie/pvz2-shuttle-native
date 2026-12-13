@@ -1,0 +1,134 @@
+--- a/runtime/src/translation-layer-next/husk-tl-pvz2.c
++++ b/runtime/src/translation-layer-next/husk-tl-pvz2.c
+@@ -2620,8 +2620,19 @@
+ }
+ #endif
+ 
++/* Written by the startup worker and consumed after it returns. */
++static char shuttle_start_error[640];
++const char *shuttle_startup_error(void) { return shuttle_start_error; }
++static bool shuttle_start_failed(const char *stage, const char *detail)
++{
++    snprintf(shuttle_start_error, sizeof shuttle_start_error, "%s: %s", stage, detail);
++    tl_log_line("shuttle: startup failed: %s", shuttle_start_error);
++    return false;
++}
++
+ bool tl_pvz2_start(const tl_ga_config *cfg)
+ {
++    shuttle_start_error[0] = 0;
+     P.cfg = *cfg;
+     snprintf(P.apk, sizeof(P.apk), "%s", cfg->apk_path);
+     snprintf(P.data, sizeof(P.data), "%s", cfg->data_dir);
+@@ -2679,7 +2690,7 @@
+     tl_nwindow_configure(P.w, P.h, cfg->metal_layer);
+     int n = tl_dexidx_open(P.apk);
+     tl_log_line("pvz2: %d classes in the APK's DEX", n);
+-    if (!tl_ld_add_apk(P.apk)) return false;
++    if (!tl_ld_add_apk(P.apk)) return shuttle_start_failed("APK loading", P.apk);
+     if (cfg->angle_egl && !tl_egl_init(cfg->angle_egl, cfg->angle_gles, cfg->frame_dir, cfg->frame_every))
+         tl_log_line("pvz2: ANGLE did not load (%s); continuing without GL", cfg->angle_egl);
+ 
+@@ -2757,10 +2768,10 @@
+     tl_lib *cxx = load("libc++_shared.so");
+     tl_lib *nimble = load("libNimble.so");
+     tl_lib *game = load("libPVZ2.so");
+-    if (!cxx || !nimble || !game) return false;
++    if (!cxx || !nimble || !game) return shuttle_start_failed("game libraries", !cxx ? "libc++_shared.so" : !nimble ? "libNimble.so" : "libPVZ2.so");
+     GAME_LIB = game;
+     tl_lib *shuttle = load("libczProject.so");
+-    if (!shuttle || !load("libcrashlytics.so")) return false;
++    if (!shuttle || !load("libcrashlytics.so")) return shuttle_start_failed("update core", !shuttle ? "libczProject.so" : "libcrashlytics.so");
+ #if defined(__x86_64__)
+     /* x86-64: all the code goes into one translation (calls between the libraries stay inside it), made before any of
+      * it runs and kept in the data folder, so only the first start waits for it. That includes the libraries the game
+@@ -2769,7 +2780,7 @@
+-        char cache[1100], err[300];
++        char cache[1100], err[576] = {0};
+         snprintf(cache, sizeof(cache), "%s/translated", P.data);
+         tl_log_line("pvz2: translating the game's code for this computer (the first start takes minutes) into %s", cache);
+-        if (!tl_x64_translate(cache, err, sizeof(err))) { tl_log_line("pvz2: the translation failed: %s", err); return false; }
++        if (!tl_x64_translate(cache, err, sizeof(err))) return shuttle_start_failed("code translation / linking", err);
+     }
+ #endif
+     if (getenv("TL_PVZ2_MONITOR")) {
+@@ -2782,14 +2793,14 @@
+      * order: so_execute_init_array(game) before game_onload). */
+     if (!tl_ld_init(cxx) || !tl_ld_init(nimble) || !tl_ld_init(game)) {
+         tl_log_line("pvz2: constructors failed");
+-        return false;
++        return shuttle_start_failed("library constructors", "see guest fault above");
+     }
+     onload(nimble);
+     if (onload(game) < 0) tl_log_line("pvz2: libPVZ2 has no JNI_OnLoad");
+ 
+     if (!tl_ld_init(shuttle) || onload(shuttle) < 0) {
+         tl_log_line("shuttle: libczProject startup failed");
+-        return false;
++        return shuttle_start_failed("update core initialization", "libczProject.so");
+     }
+ #if defined(__aarch64__) && defined(_WIN32)
+     tl_xmem_flush(tl_xmem_base(), tl_xmem_used());
+@@ -2799,7 +2810,7 @@
+         "Java_com_inject_HookSelectorActivity_setHighResolutionEnabled"), "vllC");
+     if (!set_quality) {
+         tl_log_line("shuttle: missing high-resolution setting in the update core");
+-        return false;
++        return shuttle_start_failed("update core exports", "missing high-resolution setting");
+     }
+     const char *quality = getenv("SHUTTLE_HIGH_RESOLUTION");
+     unsigned char high = !quality || strcmp(quality, "0") != 0;
+@@ -2823,11 +2834,11 @@
+         "(L" VIEW ";L" HTTP ";L" CLOUD ";L" PLAYC ";L" PLAYA ";L" PLAYL ";L" NOTIF ";L" ACT ";)Z");
+     if (!init) {
+         tl_log_line("pvz2: Native_GameAppInitialize is not registered");
+-        return false;
++        return shuttle_start_failed("JNI registration", "Native_GameAppInitialize");
+     }
+     unsigned char ok = init(tl_jni_env(), P.gameapp, P.view, P.http, P.cloud, P.playc, P.playa, P.playl, P.notif, P.activity);
+     tl_log_line("pvz2: Native_GameAppInitialize -> %d", (int)ok);
+-    if (!ok) return false;
++    if (!ok) return shuttle_start_failed("Native_GameAppInitialize", "guest returned false");
+ 
+     typedef void (*v_fn)(void *, void *);
+     typedef void (*s_fn)(void *, void *, void *);
+@@ -2849,7 +2860,7 @@
+     pthread_attr_destroy(&attr);
+     if (thread_error) {
+         display_failure("pthread_create", thread_error);
+-        return false;
++        return shuttle_start_failed("render thread", strerror(thread_error));
+     }
+ 
+     /* SexyAppFrameworkActivity.onCreate: the lifecycle observer. */
+--- a/runtime/win/x64/husk-tl-x64.c
++++ b/runtime/win/x64/husk-tl-x64.c
+@@ -1088,6 +1088,11 @@
+     size_t nh = tl_ld_function_starts(&hints);
+     if (!g_rec) {
+         g_rec = snx_recompiler_new(SNX_RECOMPILER_FLAG_LLVM);
+-        if (!g_rec) { snprintf(err, errlen, "the recompiler cannot target this computer"); return false; }
++        if (!g_rec) {
++            free(hints);
++            atomic_store(&g_progress_running, 0);
++            snprintf(err, errlen, "the recompiler cannot target this computer");
++            return false;
++        }
+         snx_recompiler_set_log(snx_log);
+         snx_error_sink(snx_error_line);
+@@ -1107,3 +1112,4 @@
+-        if (cache_dir) snx_recompiler_set_cache(g_rec, cache_dir);
++        if (cache_dir && snx_recompiler_set_cache(g_rec, cache_dir))
++            tl_log_line("x64: cache unavailable, continuing without it: %s", snx_recompiler_error(g_rec));
+     }
+     tl_log_line("x64: translating %zu code ranges with %zu function starts", R.n, nh);
+@@ -1141,3 +1147,8 @@
+-    if (t_th) snx_recompiled_bind(g_mod, &t_th->cpu);
++    if (t_th && snx_recompiled_bind(g_mod, &t_th->cpu)) {
++        snprintf(err, errlen, "cannot bind the startup CPU to the translated module");
++        return false;
++    }
++    tl_log_line("x64: module ready, %zu functions (%s)", snx_recompiled_functions(g_mod),
++                atomic_load(&g_progress_weight_total) ? "compiled" : "cached");
+     return true;
+ }

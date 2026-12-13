@@ -77,9 +77,19 @@ jobs:
               --clang "$(xcrun -f clang)" --lld "$(xcrun -f ld)"
           test "$(lipo -archs build/macos-x86_64/ShuttleNative)" = x86_64
           cmake --build build/macos-x86_64/link --target test_game_module
-          build/macos-x86_64/link/test_game_module "$RUNNER_TEMP/module-cache" cold
-          test -s "$(find "$RUNNER_TEMP/module-cache" -name '*.intel-macos.objs' -print -quit)"
-          build/macos-x86_64/link/test_game_module "$RUNNER_TEMP/module-cache" warm
+          # Only the tiny fixture is constrained. The old arena needed a 1280 MiB backing file.
+          (
+            ulimit -f 131072
+            probe=build/macos-x86_64/link/test_game_module
+            cache="$RUNNER_TEMP/module-cache"
+            "$probe" "$cache" cold
+            module="$(find "$cache" -name '*.intel-macos.objs' -print -quit)"
+            test -s "$module"
+            "$probe" "$cache" warm
+            printf 'snx-objs' > "$module"
+            "$probe" "$cache" cold
+            "$probe" "$cache" warm
+          )
       - name: Run Intel game calling-convention and import tests
         working-directory: original-native/macos
         run: |
@@ -95,7 +105,7 @@ jobs:
         run: bash original-native/macos/tests/package_intel.sh
       - name: Test Android checked reads
         working-directory: original-native
-        run: python3 -m unittest test_darwin_stdio test_darwin_audio
+        run: python3 -m unittest test_darwin_stdio test_darwin_audio test_startup_report
       - name: Check installed cold and cached game startup
         if: inputs.startup || inputs.offline
         working-directory: original-native
@@ -175,7 +185,7 @@ jobs:
           diff -qr "$root/PvZ 2 SHUTTLE.app" "$installed"
       - name: Test Android checked reads
         working-directory: original-native
-        run: python3 -m unittest test_darwin_stdio test_darwin_audio
+        run: python3 -m unittest test_darwin_stdio test_darwin_audio test_startup_report
       - name: Check installed cold and cached game startup
         if: inputs.startup || inputs.offline
         working-directory: original-native

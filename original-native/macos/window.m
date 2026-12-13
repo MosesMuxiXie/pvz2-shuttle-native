@@ -22,6 +22,48 @@
 #import "save-manager.h"
 
 void tl_audio_install(void);
+const char *shuttle_startup_error(void);
+static NSString *diagnosticPath;
+
+static void start_diagnostics(void)
+{
+    NSString *folder = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Logs/PvZ2SHUTTLE-OriginalNative"];
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSError *error = nil;
+    if (![files createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions:@0700} error:&error]) {
+        NSLog(@"Cannot create SHUTTLE logs: %@", error);
+        return;
+    }
+    NSString *path = [folder stringByAppendingPathComponent:@"shuttle-startup.log"];
+    NSString *previous = [folder stringByAppendingPathComponent:@"shuttle-startup.previous.log"];
+    if ([files fileExistsAtPath:path] && rename(path.fileSystemRepresentation, previous.fileSystemRepresentation) != 0) {
+        NSLog(@"Cannot preserve SHUTTLE log: %s", strerror(errno));
+        return;
+    }
+    int fd = open(path.fileSystemRepresentation, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+    if (fd < 0) { NSLog(@"Cannot open SHUTTLE log: %s", strerror(errno)); return; }
+    fflush(stdout);
+    fflush(stderr);
+    if (dup2(fd, STDERR_FILENO) < 0 || dup2(fd, STDOUT_FILENO) < 0) {
+        close(fd);
+        return;
+    }
+    close(fd);
+    setvbuf(stdout, NULL, _IONBF, 0);
+    setvbuf(stderr, NULL, _IONBF, 0);
+    diagnosticPath = path;
+#if defined(__x86_64__)
+    const char *architecture = "x86_64";
+#else
+    const char *architecture = "arm64";
+#endif
+    fprintf(stderr, "SHUTTLE diagnostics-1 session started %s\nrelease=%s architecture=%s OS=%s memory=%llu MiB\n",
+        NSDate.date.description.UTF8String,
+        [NSBundle.mainBundle.infoDictionary[@"ShuttleReleaseTag"] UTF8String] ?: "development",
+        architecture, NSProcessInfo.processInfo.operatingSystemVersionString.UTF8String,
+        (unsigned long long)(NSProcessInfo.processInfo.physicalMemory >> 20));
+}
+
 void tl_log_line(const char *format, ...)
 {
     va_list args;
@@ -215,8 +257,14 @@ static void fail(NSString *message)
 {
     NSAlert *alert = [NSAlert new];
     alert.messageText = @"PvZ 2 SHUTTLE";
-    alert.informativeText = message;
-    [alert runModal];
+    fprintf(stderr, "SHUTTLE fatal: %s\n", message.UTF8String);
+    alert.informativeText = diagnosticPath
+        ? [message stringByAppendingFormat:@"\n\n%@\n%@",
+            local(@"Diagnostic log:", @"诊断日志："), diagnosticPath] : message;
+    [alert addButtonWithTitle:local(@"OK", @"确定")];
+    if (diagnosticPath) [alert addButtonWithTitle:local(@"Show Log", @"显示日志")];
+    if ([alert runModal] == NSAlertSecondButtonReturn && diagnosticPath)
+        [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[[NSURL fileURLWithPath:diagnosticPath]]];
     [NSApp terminate:nil];
 }
 
@@ -314,6 +362,8 @@ static void fail(NSString *message)
                            @"无法独占使用游戏数据。请关闭另一个游戏窗口后重试。"));
                 return;
             }
+            // Initialize logging only after obtaining the lock: a second instance must not rotate an active log.
+            start_diagnostics();
             // The OS will release the instance lock after this application exits.
             if (managing) shuttle_manage_saves(data);
             [self prepareGameInDirectory:data];
@@ -345,7 +395,10 @@ static void fail(NSString *message)
             NSView *page = app.window.contentView;
             shuttle_game_inputs(resources, data, YES, ^(NSURL *imported, NSError *error) {
                 app.importing = NO;
-                if (error) [[NSAlert alertWithError:error] runModal];
+                if (error) {
+                    fprintf(stderr, "SHUTTLE input import failed: %s\n", error.localizedDescription.UTF8String);
+                    [[NSAlert alertWithError:error] runModal];
+                }
                 if (imported) {
                     gameAPK = imported;
                     shuttle_apply_app_icon(imported);
@@ -385,7 +438,9 @@ static void fail(NSString *message)
     unsigned long long done, total;
     int running;
     tl_x64_progress(&done, &total, NULL, NULL, &running);
-    if (running) {
+    if (running && total && done >= total) {
+        status = local(@"Linking and loading game code…", @"正在链接并加载游戏代码…");
+    } else if (running) {
         NSString *percent = total ? [NSString stringWithFormat:@"  %u%%", (unsigned)(100.0 * done / total)] : @"";
         status = [NSString stringWithFormat:local(@"Preparing game code%@  ·  The first launch can take several minutes",
                                                   @"正在转换游戏代码%@  ·  首次启动可能需要几分钟"), percent];
@@ -450,17 +505,29 @@ static void fail(NSString *message)
                 .data_dir=strdup(data.fileSystemRepresentation), .package_name="com.ea.game.pvz2_shu",
                 .width=width, .height=height, .metal_layer=(__bridge void *)layer,
                 .angle_egl=strdup(egl.fileSystemRepresentation), .angle_gles=strdup(gles.fileSystemRepresentation)};
-            char reason[320] = "";
+            char reason[768] = "";
+            fprintf(stderr, "SHUTTLE opening runtime, high=%s fps=%s\n",
+                    getenv("SHUTTLE_HIGH_RESOLUTION"), getenv("SHUTTLE_FPS_LIMIT"));
             bool ok = tl_xmem_open((size_t)1536 << 20, reason, sizeof reason);
 #if defined(__x86_64__)
             if (ok) ok = tl_x64_open(reason, sizeof reason);
 #endif
-            if (ok) { tl_audio_install(); ok = tl_pvz2_start(&config) && tl_pvz2_run(); }
-            NSString *failure = reason[0] ? @(reason) : @"The SHUTTLE game runtime could not start.";
+            if (ok) {
+                tl_audio_install();
+                ok = tl_pvz2_start(&config);
+                if (!ok) snprintf(reason, sizeof reason, "%s", shuttle_startup_error());
+                if (ok && !tl_pvz2_run()) {
+                    ok = false;
+                    snprintf(reason, sizeof reason, "Game run: startup did not complete");
+                }
+            }
+            NSString *failure = reason[0] ? [NSString stringWithUTF8String:reason] : nil;
+            if (!failure) failure = local(@"Game startup failed.", @"游戏启动失败。");
+            fprintf(stderr, "SHUTTLE startup worker: %s\n", ok ? "ready" : reason);
             dispatch_async(dispatch_get_main_queue(), ^{
                 if (!self.launching) return;
                 self.workerDone = YES;
-                if (!ok && !shuttle_first_frame()) {
+                if (!ok) {
                     [self.startupTimer invalidate];
                     self.launching = NO;
                     if (self.pendingQuit) [NSApp replyToApplicationShouldTerminate:YES];
@@ -483,6 +550,10 @@ static void fail(NSString *message)
 }
 - (BOOL)windowShouldClose:(NSWindow *)window { return !self.importing; }
 - (void)windowDidResignKey:(NSNotification *)note { [self.surface cancelInput]; }
+- (void)applicationWillTerminate:(NSNotification *)note
+{
+    fprintf(stderr, "SHUTTLE session ending; ready=%d launching=%d\n", ready, self.launching);
+}
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)app { return YES; }
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)app
 {

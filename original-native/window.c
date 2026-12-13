@@ -17,6 +17,7 @@
 
 void tl_win_install_crash_handler(void);
 void tl_audio_install(void);
+const char *shuttle_startup_error(void);
 
 static tl_ga_config config;
 static HWND window;
@@ -58,7 +59,9 @@ static void update_startup(HWND hwnd)
     unsigned long long done, total;
     int running;
     tl_x64_progress(&done, &total, NULL, NULL, &running);
-    if (running && total)
+    if (running && total && done >= total)
+        wcscpy(text, L"正在链接并加载游戏代码…");
+    else if (running && total)
         swprintf(text, ARRAYSIZE(text), L"正在转换游戏代码  %u%%  ·  首次启动可能需要几分钟",
                  (unsigned)(100.0 * done / total));
     else if (running)
@@ -87,7 +90,10 @@ static DWORD WINAPI start_game(void *unused)
 {
     (void)unused;
     tl_audio_install();
-    int ok = tl_pvz2_start(&config) && tl_pvz2_run();
+    int ok = tl_pvz2_start(&config);
+    if (!ok) fprintf(stderr, "SHUTTLE startup failure: %s\n", shuttle_startup_error());
+    else if (!(ok = tl_pvz2_run())) fprintf(stderr, "SHUTTLE game run failed after initialization\n");
+    else fprintf(stderr, "SHUTTLE startup worker: ready\n");
     PostMessageW(window, WM_APP, ok, 0);
     return 0;
 }

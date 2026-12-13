@@ -6,6 +6,7 @@
 *.command text eol=lf
 original-native/*.sh text eol=lf
 original-native/*.patch text eol=lf whitespace=-blank-at-eol
+original-native/macos/*.patch text eol=lf whitespace=-blank-at-eol
 
 # 生成产物按字节比对（--check 逐字节比较），禁止任何换行转换：
 # content.pack 是 LF 分隔的 JSON 行，被转成 CRLF 就与编译器输出不一致。

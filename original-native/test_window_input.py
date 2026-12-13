@@ -54,12 +54,14 @@ bool tl_x64_open(char *error, size_t capacity)
 }
 bool tl_pvz2_start(const tl_ga_config *config) { (void)config; return true; }
 bool tl_pvz2_run(void) { return true; }
+const char *shuttle_startup_error(void) { return "fixture"; }
+static unsigned progress = 300;
 static const char *frame = "";
 const char *shuttle_first_frame(void) { return frame; }
 void tl_x64_progress(unsigned long long *done, unsigned long long *total,
                      unsigned long long *functions, unsigned long long *count, int *running)
 {
-    *done = 300;
+    *done = progress;
     *total = 600;
     *running = 1;
 }
@@ -257,6 +259,10 @@ static int test_first_frame(int failed)
     WCHAR title[200];
     GetWindowTextW(window, title, 200);
     if (!wcsstr(title, L"50%")) return 90;
+    progress = 600;
+    SendMessageW(window, WM_TIMER, 1, 0);
+    GetWindowTextW(window, title, 200);
+    if (ready || wcsstr(title, L"100%") || !wcsstr(title, L"加载")) return 93;
     SendMessageW(window, WM_APP, TRUE, 0);
     if (ready) return 91;
     frame = failed ? "eglInitialize" : "";

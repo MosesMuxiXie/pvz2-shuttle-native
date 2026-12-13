@@ -15,7 +15,7 @@
  #include "common/cpu/recompiler/llvm/jit_service.h"
  #include "common/cpu/recompiler/llvm/link.h"
  #include "common/cpu/recompiler/llvm/code_loader.h"
-@@ -629,7 +637,7 @@
+@@ -629,7 +637,7 @@ static int llvm_unit(Queue* q, size_t index, char* error, size_t error_size) {
      char name[32];
      int rc = 0;
      snprintf(name, sizeof(name), "code_%03lu", (unsigned long)index);
@@ -24,7 +24,7 @@
      if (!ir) return -1;
      if (q->codegen->hook_direct_calls) snx_ir_stale_checks(ir);
      for (size_t i = u->first; i < u->last; ++i) snx_ir_emit(ir, q->codegen, &q->codegen->functions[i]);
-@@ -813,6 +821,8 @@
+@@ -813,6 +821,8 @@ static char* cache_path(struct snx_recompiler* r, SnxCodegen* codegen) {
               "dll"
  #elif defined(__powerpc64__) && defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
               "be.objs" /* the module's objects (arena_load), in the byte order they were made for */
@@ -33,7 +33,7 @@
  #elif defined(__powerpc64__)
               "le.objs"
  #else
-@@ -854,6 +864,12 @@
+@@ -854,6 +864,12 @@ static char* rtlib_cache_path(const char* cache, char opt) {
  
  static int rtlib_object(const char* cache, char opt, const unsigned char** data, size_t* size, char* error,
                          size_t error_size) {
@@ -46,21 +46,19 @@
      static const char levels[] = "0123sz";
      const char* level = opt ? strchr(levels, opt) : NULL;
      size_t i = level ? (size_t)(level - levels) : 2;
-@@ -880,9 +896,10 @@
+@@ -880,9 +896,10 @@ static int rtlib_object(const char* cache, char opt, const unsigned char** data,
      pthread_mutex_unlock(&rtlib_lock);
  #endif
      return rc;
--}
--
--#if !defined(__powerpc64__) /* (load_cached_objects there) */
 +#endif
-+}
-+
+ }
+ 
+-#if !defined(__powerpc64__) /* (load_cached_objects there) */
 +#if !defined(__powerpc64__) && !defined(SNX_INTEL_DARWIN_ARENA) /* (load_cached_objects there) */
  /* the cached module at path, loaded; nonzero when there is none or it can't be loaded (then it is made again) */
  static int load_cached(struct snx_recompiler* r, struct snx_recompiled* m, const char* path) {
      size_t size = 0;
-@@ -915,7 +932,7 @@
+@@ -915,7 +932,7 @@ static void save_cached(const char* path, const unsigned char* data, size_t size
      free(temporary);
  }
  
@@ -69,7 +67,77 @@
  /* The module's objects (its descriptor and units, not the runtime library), loaded into the recompiler's arena: made
     with the runtime library first when there is none. The objects' globals stay the module's (each one's descriptor
     has the same name) */
-@@ -987,7 +1004,7 @@
+@@ -924,11 +941,28 @@ static int arena_load(struct snx_recompiler* r, struct snx_recompiled* m, const
+     SnxU64 address = 0;
+     char error[1024];
+     if (!r->arena) {
+-        r->arena = snx_code_loader_new((size_t)1 << 31, error, sizeof(error));
+         SnxLinkInput rtlib = {0};
+         rtlib.name = "rtlib";
+-        if (!r->arena || rtlib_object(r->cache, r->opt, &rtlib.data, &rtlib.size, error, sizeof(error)) ||
+-            snx_code_load(r->arena, &rtlib, 1, NULL, 0, NULL, error, sizeof(error))) {
++        if (rtlib_object(r->cache, r->opt, &rtlib.data, &rtlib.size, error, sizeof(error))) {
++            fail(r, "runtime object: %s", error);
++            return -1;
++        }
++#ifdef SNX_INTEL_DARWIN_ARENA
++        /* One game module. Size both loads, including each load's own alignment and stubs.
++           The default reservation otherwise requires a 1280 MiB temporary file just for code. */
++        size_t need[3], runtime[3];
++        if (snx_code_need(&rtlib, 1, runtime, error, sizeof(error)) ||
++            snx_code_need(inputs, count, need, error, sizeof(error))) {
++            fail(r, "sizing the Intel module: %s", error);
++            return -1;
++        }
++        for (size_t i = 0; i < 3; ++i) need[i] += runtime[i];
++        fprintf(stderr, "Intel module arena (bytes): code=%zu rodata=%zu data=%zu\n", need[0], need[1], need[2]);
++        r->arena = snx_code_loader_new_regions(need, error, sizeof(error));
++#else
++        r->arena = snx_code_loader_new((size_t)1 << 31, error, sizeof(error));
++#endif
++        if (!r->arena || snx_code_load(r->arena, &rtlib, 1, NULL, 0, NULL, error, sizeof(error))) {
+             fail(r, "the code arena: %s", error);
+             snx_code_loader_free(r->arena);
+             r->arena = NULL;
+@@ -939,10 +973,11 @@ static int arena_load(struct snx_recompiler* r, struct snx_recompiled* m, const
+         fail(r, "loading the recompiled module failed: %s", error);
+         return -1;
+     }
++    /* an ELFv1 function's address is its descriptor, as a pointer to it is */
++    if (load_descriptor(r, m, ((DescriptorFn)(uintptr_t)address)())) return -1;
+     m->arena_owner = r;
+     ++r->arena_modules;
+-    /* an ELFv1 function's address is its descriptor, as a pointer to it is */
+-    return load_descriptor(r, m, ((DescriptorFn)(uintptr_t)address)());
++    return 0;
+ }
+ 
+ /* the cached module's objects at path, loaded; nonzero when there are none or they can't be (then made again) */
+@@ -951,11 +986,20 @@ static int load_cached_objects(struct snx_recompiler* r, struct snx_recompiled*
+     unsigned char* data = snx_read_file(path, &size);
+     SnxLinkInput* inputs = data ? snx_objects_unpack(data, size, "cached object", &count) : NULL;
+     int rc = -1;
+-    if (!inputs) goto done;
++    if (!inputs) {
++        if (data) fprintf(stderr, "Invalid module cache, rebuilding\n");
++        goto done;
++    }
+     rc = arena_load(r, m, inputs, count);
+     if (rc) {
+-        free(m->dispatch);
+-        m->dispatch = NULL;
++        fprintf(stderr, "Module cache rejected: %s, rebuilding\n", r->error);
++        /* The fresh module may have a different layout. Drop the rejected mapping first. */
++        if (!r->arena_modules && r->arena) {
++            snx_code_loader_free(r->arena);
++            r->arena = NULL;
++        }
++    } else {
++        fprintf(stderr, "Successfully loaded cached module\n");
+     }
+ done:
+     free(inputs);
+@@ -987,7 +1031,7 @@ static int recompile_llvm(struct snx_recompiler* r, struct snx_recompiled* m, Sn
      profile_mark("llvm init", &t);
      if (r->cache) {
          cached = cache_path(r, codegen);
@@ -78,7 +146,7 @@
          if (!load_cached_objects(r, m, cached)) {
  #else
          if (!load_cached(r, m, cached)) {
-@@ -1030,7 +1047,7 @@
+@@ -1030,7 +1074,7 @@ static int recompile_llvm(struct snx_recompiler* r, struct snx_recompiled* m, Sn
          fail(r, "LLVM backend: %s", q.error);
          goto done;
      }
@@ -87,7 +155,18 @@
      if (!ir || llvm_descriptor(ir, codegen, error, sizeof(error)) ||
          (r->keep_ir && snx_save_ir(ir, r->keep_ir, "module")) ||
          snx_ir_object(ir, r->opt, &descriptor_object, &descriptor_size, error, sizeof(error))) {
-@@ -1064,7 +1081,7 @@
+@@ -1038,6 +1082,10 @@ static int recompile_llvm(struct snx_recompiler* r, struct snx_recompiled* m, Sn
+         goto done;
+     }
+     profile_mark("descriptor", &t);
++#ifdef SNX_INTEL_DARWIN_ARENA
++    snx_ir_free(ir);
++    ir = NULL;
++#endif
+     const unsigned char* rtlib = NULL;
+     size_t rtlib_size = 0;
+     if (rtlib_object(r->cache, r->opt, &rtlib, &rtlib_size, error, sizeof(error))) {
+@@ -1064,15 +1112,29 @@ static int recompile_llvm(struct snx_recompiler* r, struct snx_recompiled* m, Sn
      }
      const char* exports[1];
      exports[0] = DESCRIPTOR_SYMBOL;
@@ -96,3 +175,25 @@
      /* into the arena instead of a module file of its own (arena_load): the cache keeps the objects */
      (void)exports;
      if (arena_load(r, m, inputs + 1, n - 1)) goto done;
+     if (cached) {
+         size_t packed_size;
++#ifdef SNX_INTEL_DARWIN_ARENA
++        /* Stream adjacent to the destination, then replace only after a successful close. */
++        char* tmp = snx_format("%s.%ld.tmp", cached, (long)getpid());
++        if (snx_objects_pack_write(inputs + 1, n - 1, tmp, &packed_size, NULL, NULL, NULL, error, sizeof(error))) {
++            fprintf(stderr, "Module cache write failed: %s\n", error);
++        } else if (plat_replace_file(tmp, cached)) {
++            fprintf(stderr, "Module cache rename failed: %s\n", snx_os_error(error, sizeof(error)));
++        } else {
++            fprintf(stderr, "Saved Intel module cache (%zu bytes)\n", packed_size);
++        }
++        remove(tmp);
++        free(tmp);
++#else
+         unsigned char* packed = snx_objects_pack(inputs + 1, n - 1, &packed_size);
+         if (packed) save_cached(cached, packed, packed_size);
+         free(packed);
++#endif
+     }
+     rc = 0;
+     goto done;
