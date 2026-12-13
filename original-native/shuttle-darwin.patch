@@ -162,3 +162,16 @@
 +#endif
  
      nb_independent_setup();
+--- a/runtime/src/translation-layer-next/husk-tl-bionic.c
++++ b/runtime/src/translation-layer-next/husk-tl-bionic.c
+@@ -922,4 +922,9 @@
+     static const char *const sys[] = {
+         "libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so", "libEGL.so", "libGLESv1_CM.so",
+-        "libGLESv2.so", "libGLESv3.so", "libz.so", "libmediandk.so", "libOpenSLES.so", "libaaudio.so",
++        "libGLESv2.so", "libGLESv3.so", "libz.so", "libmediandk.so", "libOpenSLES.so",
++#if !defined(__APPLE__) || !defined(__x86_64__)
++        /* Intel has callback thunks for OpenSL ES only. A zero-returning
++         * AAudio import would report success without starting an audio pump. */
++        "libaaudio.so",
++#endif
+         "libvulkan.so", "libvulkan.so.1", "libnativewindow.so", "libjnigraphics.so", "libcamera2ndk.so", "libstdc++.so",

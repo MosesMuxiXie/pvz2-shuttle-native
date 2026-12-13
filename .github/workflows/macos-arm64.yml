@@ -95,7 +95,7 @@ jobs:
         run: bash original-native/macos/tests/package_intel.sh
       - name: Test Android checked reads
         working-directory: original-native
-        run: python3 -m unittest test_darwin_stdio
+        run: python3 -m unittest test_darwin_stdio test_darwin_audio
       - name: Check installed cold and cached game startup
         if: inputs.startup || inputs.offline
         working-directory: original-native
@@ -175,7 +175,7 @@ jobs:
           diff -qr "$root/PvZ 2 SHUTTLE.app" "$installed"
       - name: Test Android checked reads
         working-directory: original-native
-        run: python3 -m unittest test_darwin_stdio
+        run: python3 -m unittest test_darwin_stdio test_darwin_audio
       - name: Check installed cold and cached game startup
         if: inputs.startup || inputs.offline
         working-directory: original-native

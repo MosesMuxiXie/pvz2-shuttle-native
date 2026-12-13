@@ -37,7 +37,7 @@ for pass in "${passes[@]}"; do
         if grep -q 'egl: swap #3,' "$log"; then break; fi
         if grep -Eq 'display startup failed|translation failed' "$log"; then break; fi
     done
-    grep -E 'first frame|egl: swap|display startup|translation failed' "$log" || true
+    grep -E 'first frame|egl: display|egl: swap|display startup|translation failed' "$log" || true
     if ! kill -0 "$pid" 2>/dev/null || ! grep -q 'shuttle: first frame presented' "$log" ||
        ! grep -q 'egl: swap #3, actual surface 1280x720' "$log"; then
         tail -30 "$log"
@@ -55,6 +55,11 @@ for pass in "${passes[@]}"; do
         sample "$pid" 1 -file threads.txt || true
         grep -E 'Thread_|b_mutex|b_sem|b_cond|b_nanosleep' threads.txt | head -60 || true
         exit 1
+    fi
+    if [[ "$(uname -m)" = x86_64 ]]; then
+        grep -Em1 'opensl: audio player .* -> playing' "$log"
+    else
+        grep -Em1 'aaudio: stream opened' "$log"
     fi
     # Require visible content in the compositor as well as a guest-side event.
     window_id="$(./check-window "$pid")"
