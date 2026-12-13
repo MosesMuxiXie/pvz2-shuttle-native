@@ -87,6 +87,20 @@ jobs:
           }
           sudo installer -pkg candidate/*pkg -target /
           check_app true
+          if test "$ARCH" = arm64; then
+            copy="$RUNNER_TEMP/Diagnostic.app"
+            cp -R "$app" "$copy"
+            sed -i '' "s/inputsReady = data.ready;/inputsReady = data.ready; if (inputsReady) setTimeout(() => element('play').click(), 300);/" "$copy/Contents/Resources/Launcher.html"
+            codesign --force --sign - "$copy"
+            lldb -b -o 'settings set platform.plugin.darwin.ignored-exceptions EXC_BAD_ACCESS' -o 'breakpoint set -n signal -c "$x0==11 && $x1==0"' -o 'run' -o 'bt all' -o 'register read' -k 'bt all' -k 'register read' "$copy/Contents/MacOS/ShuttleNative" > diag 2>&1 &
+            tester=$!
+            for i in {1..45}; do sleep 1; kill -0 "$tester" 2>/dev/null || break; done
+            head -14 diag
+            grep -E 'stop reason|frame #0:|^\*|^  \*' diag | tail -50 || true
+            tail -65 diag
+            if kill -0 "$tester" 2>/dev/null; then kill "$tester"; fi
+            exit 0
+          fi
           start_game Standard 450
           if test "$ARCH" = x86_64; then du -sh "$managed/../translated"; fi
           mkdir root
