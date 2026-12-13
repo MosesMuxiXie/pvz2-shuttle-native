@@ -9,7 +9,7 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   install:
@@ -24,7 +24,7 @@ jobs:
             arch: arm64
             machine: 43620
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
       RELEASE_TAG: ${{ inputs.tag }}
       TARGET_ARCH: ${{ matrix.arch }}
@@ -32,6 +32,8 @@ jobs:
     steps:
       - name: Verify download, install, and check the payload
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           if ($env:RELEASE_TAG -notmatch '^original-native-26\.11\.1-r[0-9]{1,5}$') {
@@ -39,13 +41,13 @@ jobs:
           }
           $name = "PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-$env:TARGET_ARCH.exe"
           $tag = $env:RELEASE_TAG
-          $release = Invoke-RestMethod "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/$tag"
+          $release = gh release view $tag --repo $env:GITHUB_REPOSITORY --json assets | ConvertFrom-Json
           $asset = $release.assets | Where-Object name -eq $name
           if (!$asset -or $asset.state -ne 'uploaded') { throw "Missing $name" }
           $setup = Join-Path $env:RUNNER_TEMP $name
           $install = Join-Path $env:RUNNER_TEMP 'Shuttle Test Install'
           $log = Join-Path $env:RUNNER_TEMP 'setup.log'
-          curl.exe --fail --location --retry 3 --silent --show-error --output $setup $asset.browser_download_url
+          gh release download $tag --repo $env:GITHUB_REPOSITORY -p $name -O $setup
           if ($LASTEXITCODE -ne 0) { throw 'Installer download failed.' }
           $digest = (Get-FileHash -LiteralPath $setup).Hash.ToLowerInvariant()
           if ("sha256:$digest" -ne $asset.digest -or (Get-Item -LiteralPath $setup).Length -ne $asset.size) {
@@ -88,3 +90,32 @@ jobs:
             throw 'Setup did not run the native host to generate the game icon.'
           }
           'Package, Setup, game data, save preservation, native architecture and launcher verified.'
+
+      - name: Test cold startup in the installed game
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $install = Join-Path $env:RUNNER_TEMP 'Shuttle Test Install'
+          $save = Join-Path $install 'game-data/sdcard/Android/data/com.ea.game.pvz2_shu/files/No_Backup/pp.dat'
+          if ((Get-Content -LiteralPath $save -Raw) -eq 'existing save sentinel') { Remove-Item -LiteralPath $save }
+          $env:TL_X64_OPT='0'
+          $env:TL_X64_JOBS='5'
+          $stdout = Join-Path $env:RUNNER_TEMP 'game.log'
+          $stderr = Join-Path $env:RUNNER_TEMP 'errors.log'
+          $p=Start-Process -FilePath (Join-Path $install 'shuttle-window.exe') -WorkingDirectory $install -ArgumentList 'shuttle.apk game-data libEGL.dll libGLESv2.dll' -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          try {
+            for ($i=0; $i -lt 450; $i++) {
+              Start-Sleep -Seconds 3
+              if ($p.HasExited) { break }
+              if (Select-String -Path $stdout,$stderr -Pattern 'egl: swap #3,') { break }
+              if ($i % 10 -eq 0) { $p.Refresh(); $p.MainWindowTitle; Get-Content $stdout,$stderr -Tail 2 }
+            }
+            Select-String -Path $stdout,$stderr -Pattern 'shuttle: first frame|egl: swap #|display startup failed|translated in'
+            if (!(Select-String -Path $stdout,$stderr -Pattern 'egl: swap #3,')) {
+              Get-Content $stdout,$stderr -Tail 24
+              throw 'No third frame'
+            }
+            if ($env:RELEASE_TAG -eq 'original-native-26.11.1-r6' -and !(Select-String -Path $stdout,$stderr -Pattern 'shuttle: first frame presented')) { throw 'Missing first-frame confirmation' }
+          } finally {
+            if (!$p.HasExited) { Stop-Process -Id $p.Id }
+          }
