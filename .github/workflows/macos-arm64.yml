@@ -21,7 +21,55 @@ permissions:
   contents: read
 
 jobs:
+  stage:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/stage-r7'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      TAG: original-native-26.11.1-r7
+      RUN: '49122738046'
+      BUILD: ca024fad4455bd5c246a60eb012d4f70be24447b
+    steps:
+      - name: Verify tested artifacts before touching the draft
+        run: |
+          set -euo pipefail
+          test "$(gh run view "$RUN" --json headSha,conclusion -q '.headSha + ":" + .conclusion')" = "$BUILD:success"
+          test "$(gh api "repos/$GH_REPO/actions/runs/$RUN" -q .path)" = .github/workflows/macos-arm64.yml
+          test "$(gh release view "$TAG" --json targetCommitish -q .targetCommitish)" = "$BUILD"
+          test "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true
+          for arch in x86_64 arm64; do
+            for edition in '' Offline-; do
+              gh run download "$RUN" -n "PvZ2SHUTTLE-${edition}macOS-$arch" -D candidate
+              name="PvZ2SHUTTLE-OriginalNative-${edition}Setup-26.11.1-macOS-$arch.pkg"
+              test -s "candidate/$name"
+              test "$(stat -c %s "candidate/$name")" -lt 2147483648
+            done
+          done
+          cd candidate
+          test "$(find . -type f | wc -l)" = 4
+          sha256sum *.pkg
+          stat -c "%n %s" *.pkg
+      - name: Stage only the four tested packages
+        run: |
+          set -euo pipefail
+          cd candidate
+          for file in *.pkg; do
+            digest="sha256:$(sha256sum "$file" | cut -d ' ' -f1)"
+            test "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true
+            current() { gh release view "$TAG" --json assets | jq -r --arg f "$file" '.assets[]|select(.name==$f)|.digest'; }
+            if [[ "$(current)" != "$digest" ]]; then
+              gh release upload "$TAG" "$file"
+            fi
+            test "$(current)" = "$digest"
+            echo "$file $digest"
+          done
   intel-calls:
+    if: false
     runs-on: macos-15-intel
     timeout-minutes: 55
     steps:
@@ -119,6 +167,7 @@ jobs:
           path: original-native/build/installer/*-macOS-x86_64.pkg
           if-no-files-found: error
   build:
+    if: false
     runs-on: macos-15
     timeout-minutes: 30
     defaults:
