@@ -35,6 +35,32 @@ void tl_log_line(const char *format, ...)
 static const int width = 1280, height = 720;
 static BOOL ready;
 
+#if defined(__x86_64__)
+// Only the Metal backend can present directly to a CAMetalLayer. Create it on
+// the AppKit thread after EGL chooses Metal, before ANGLE creates the surface.
+void *shuttle_intel_metal_layer(void *native)
+{
+    CALayer *container = (__bridge CALayer *)native;
+    __block CAMetalLayer *metal;
+    void (^attach)(void) = ^{
+        if ([container.sublayers.firstObject isKindOfClass:CAMetalLayer.class]) {
+            metal = (CAMetalLayer *)container.sublayers.firstObject;
+            return;
+        }
+        metal = [CAMetalLayer layer];
+        metal.device = MTLCreateSystemDefaultDevice();
+        metal.pixelFormat = MTLPixelFormatRGBA8Unorm;
+        metal.framebufferOnly = YES;
+        metal.frame = container.bounds;
+        metal.drawableSize = CGSizeMake(width, height);
+        [container addSublayer:metal];
+    };
+    if (NSThread.isMainThread) attach();
+    else dispatch_sync(dispatch_get_main_queue(), attach);
+    return (__bridge void *)metal;
+}
+#endif
+
 static NSString *local(NSString *english, NSString *chinese)
 {
     return [NSLocale.preferredLanguages.firstObject hasPrefix:@"zh"] ? chinese : english;
@@ -376,8 +402,7 @@ static void fail(NSString *message)
     self.window.delegate = self;
     ShuttleSurface *surface = [[ShuttleSurface alloc] initWithFrame:NSMakeRect(0, 0, width, height)];
 #if defined(__x86_64__)
-    // ANGLE attaches the selected backend's own sublayer. A CAMetalLayer
-    // parent can hide the CGL sublayer even when every EGL swap succeeds.
+    // CGL requires a plain parent. Metal gets a dedicated drawable inside it.
     CALayer *layer = [CALayer layer];
 #else
     CAMetalLayer *layer = [CAMetalLayer layer];
