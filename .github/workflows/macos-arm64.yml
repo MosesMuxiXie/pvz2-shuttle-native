@@ -1,132 +1,94 @@
-name: Package and verify macOS r6
+name: Check graphics backends
 on:
   workflow_dispatch:
-    inputs:
-      build:
-        required: true
-        type: string
-      arch:
-        required: true
-        type: string
 permissions:
-  contents: write
   actions: read
+  contents: read
 jobs:
-  install:
-    runs-on: ${{ inputs.arch == 'arm64' && 'macos-15' || 'macos-15-intel' }}
-    timeout-minutes: 45
-    env:
-      ARCH: ${{ inputs.arch }}
-      TAG: original-native-26.11.1-r6
-      GH_REPO: ${{ github.repository }}
+  probe:
+    runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 216513a0df1080506de0802e8bd502a3dda9baf1
-          persist-credentials: false
-      - name: Fetch verified r5 game inputs
+      - name: Test ANGLE without game data
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          set -euo pipefail
-          test "$(uname -m)" = "$ARCH"
-          base="https://github.com/$GH_REPO/releases/download/original-native-26.11.1-r5"
-          curl -fsSL --retry 3 "$base/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg" -o old.pkg
-          echo 'e7398d0e86fb891d39393ec7b6c536df6995760a783a8dc68cb44b433a4ccbf7  old.pkg' | shasum -a 256 -c
-          pkgutil --expand-full old.pkg old
-          managed="$HOME/Library/Application Support/PvZ2SHUTTLE-OriginalNative/game-inputs-26.10.1"
-          mkdir -p "$managed"
-          cp old/Payload/*app/Contents/Resources/*.{apk,obb} "$managed/"
-          cd "$managed"
-          shasum -a 256 -c <<'EOF'
-          003f08210bbe737ffa5315dda2d5b8aed836aa59ebd52ada0dfa5c9dcedc716a  shuttle.apk
-          93d92e784e9d8e7ff6d006cec1245ca7305a47462efd0ab727b7bf1e3e1496be  main.460.com.ea.game.pvz2_shu.obb
+          set -eu
+          gh run download 49082179989 -n PvZ2SHUTTLE-macOS-arm64
+          pkgutil --expand-full *pkg expanded
+          system_profiler SPDisplaysDataType
+          cd expanded/Payload/*.app/Contents/Frameworks
+          ls -l
+          cat > /tmp/test.m <<'EOF'
+          #import <AppKit/AppKit.h>
+          #import <Metal/Metal.h>
+          #import <QuartzCore/QuartzCore.h>
+          #include <dlfcn.h>
+          int main(int argc, char **argv) {
+           @autoreleasepool {
+            [NSApplication sharedApplication];
+            [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+            NSWindow *window=[[NSWindow alloc] initWithContentRect:NSMakeRect(40,40,800,500) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+            NSView *v=window.contentView; v.wantsLayer=YES;
+            CALayer *layer;
+            if(atoi(argv[1])) {
+             CAMetalLayer *l=[CAMetalLayer layer]; l.device=MTLCreateSystemDefaultDevice();
+             l.pixelFormat=MTLPixelFormatRGBA8Unorm; l.framebufferOnly=YES; layer=l;
+            } else layer=[CALayer layer];
+            layer.frame=v.bounds;
+            [v.layer addSublayer:layer];
+            [window makeKeyAndOrderFront:nil];
+            [NSApp activateIgnoringOtherApps:YES];
+            NSLog(@"Window %ld %@",window.windowNumber,layer);
+            fprintf(stdout,"%ld\n",window.windowNumber);fflush(stdout);
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^{
+             void *h=dlopen("./libEGL.dylib",RTLD_NOW|RTLD_LOCAL);
+             void *(*proc)(const char*)=dlsym(h,"eglGetProcAddress");
+             void *(*get)(unsigned,void *,int *)=proc("eglGetPlatformDisplayEXT");
+             int (*err)(void)=proc("eglGetError");
+             int (*init)(void*,int*,int*)=proc("eglInitialize");
+             int (*choose)(void*,int*,void**,int,int*)=proc("eglChooseConfig");
+             void *(*create)(void*,void*,void*,int*)=proc("eglCreateContext");
+             void *(*surface)(void*,void*,void*,int*)=proc("eglCreateWindowSurface");
+             int (*make)(void*,void*,void*,void*)=proc("eglMakeCurrent");
+             int (*swap)(void*,void*)=proc("eglSwapBuffers");
+             void (*color)(float,float,float,float)=proc("glClearColor");
+             void (*clear)(int)=proc("glClear");
+             void (*scissor)(int,int,int,int)=proc("glScissor");
+             void (*enable)(int)=proc("glEnable");
+             void (*disable)(int)=proc("glDisable");
+             int a[]={0x3203,0x3489,0x3038}, ca[]={0x3098,2,0x3038}, want[]={0x3040,4,0x3033,4,0x3024,8,0x3023,8,0x3022,8,0x3021,8,0x3025,16,0x3026,8,0x3038};
+             void *d=get(0x3202,NULL,a);init(d,0,0);
+             int n=0;void *cfg=NULL;choose(d,want,&cfg,1,&n);
+             void *ctx=create(d,cfg,NULL,ca);void *s=surface(d,cfg,(__bridge void*)layer,NULL);
+             NSLog(@"surface %p make %d err %x",s,make(d,s,s,ctx),err());
+             for(int i=0;i<350;i++) @autoreleasepool {
+              disable(0xc11);color(0.1,0.8,0.2,1);clear(0x4000);
+              enable(0xc11);scissor(0,0,400,500);color(0.9,0.1,0.1,1);clear(0x4000);
+              int ok=swap(d,s);
+              if(i==0||i==110)NSLog(@"swap %d err %x layers %@",ok,err(),layer.sublayers);
+              if(i>=100) [CATransaction flush];
+              [NSThread sleepForTimeInterval:.03];
+             }
+            });
+            [NSApp run];
+           }
+          }
           EOF
-      - name: Obtain standard installer from the candidate build
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BUILD: ${{ inputs.build }}
-        run: |
-          set -eu
-          test "$(gh api repos/$GH_REPO/actions/runs/$BUILD --jq .head_sha)" = "$(gh release view "$TAG" --json targetCommitish --jq .targetCommitish)"
-          for i in {1..60}; do
-            if gh run download "$BUILD" -n "PvZ2SHUTTLE-macOS-$ARCH" -D candidate; then exit 0; fi
-            sleep 12
-          done
-          exit 1
-      - name: Test standard package, build offline package and verify cached restart
-        run: |
-          set -euo pipefail
-          app='/Applications/PvZ 2 SHUTTLE.app'
-          managed="$HOME/Library/Application Support/PvZ2SHUTTLE-OriginalNative/game-inputs-26.10.1"
-          check_app() {
-            codesign --verify --deep --strict "$app"
-            test "$(lipo -archs "$app/Contents/MacOS/ShuttleNative")" = "$ARCH"
-            test "$(/usr/libexec/PlistBuddy -c 'Print :ShuttlePublicBuild' "$app/Contents/Info.plist")" = "$1"
-            test "$(/usr/libexec/PlistBuddy -c 'Print :ShuttleReleaseTag' "$app/Contents/Info.plist")" = "$TAG"
-          }
-          clang -fobjc-arc -framework AppKit original-native/macos/tests/window_pixels.m -o check-window
-          start_game() {
-            local copy="$RUNNER_TEMP/$1.app" log="$RUNNER_TEMP/$1.log" pid
-            cp -R "$app" "$copy"
-            chmod u+w "$copy/Contents/Resources/Launcher.html"
-            sed -i '' "s/inputsReady = data.ready;/inputsReady = data.ready; if (inputsReady) setTimeout(() => element('play').click(), 300);/" "$copy/Contents/Resources/Launcher.html"
-            codesign --force --sign - "$copy"
-            ulimit -c 0
-            "$copy/Contents/MacOS/ShuttleNative" > "$log" 2>&1 &
+          clang -fobjc-arc -framework AppKit -framework QuartzCore -framework Metal /tmp/test.m -o test
+          cat > check.m <<'EOF'
+          #import <AppKit/AppKit.h>
+          int main(){NSBitmapImageRep *im=[NSBitmapImageRep imageRepWithData:[NSData dataWithContentsOfFile:@"window.png"]];NSLog(@"colors %@, %@",[im colorAtX:180 y:200],[im colorAtX:620 y:200]);}
+          EOF
+          clang -framework AppKit check.m -o check
+          for metal in 1 0; do
+            ./test "$metal" > id &
             pid=$!
-            for ((i=1;i<=$2;i++)); do
-              sleep 3
-              kill -0 "$pid" 2>/dev/null || break
-              if grep -q 'egl: swap #3,' "$log"; then sleep 25; break; fi
-              if grep -q 'display startup failed\|translation failed' "$log"; then break; fi
-              if (( i % 10 == 0 )); then ps -p "$pid" -o etime,%cpu,rss || true; tail -3 "$log"; fi
-            done
-            grep -E 'egl: display|egl: swap|first frame|translating|display startup|translation failed|the game has started|ConfigWriteString.*dataversion' "$log" || true
-            if ! kill -0 "$pid" 2>/dev/null || ! grep -q 'first frame presented' "$log" || ! grep -q 'egl: swap #3, actual surface 1280x720' "$log"; then
-              tail -60 "$log"
-              exit 1
-            fi
-            id="$(./check-window "$pid")"
-            for n in {1..8}; do
-              screencapture -x -o -l "$id" window.png
-              if ./check-window; then break; fi
-              tail -3 "$log"
-              sleep 12
-            done
-            ./check-window
-            kill "$pid" || true
-            wait "$pid" || true
-          }
-          sudo installer -pkg candidate/*pkg -target /
-          test "$ARCH" = x86_64
-          check_app true
-          start_game Standard 450 &
-          first=$!
-
-          mkdir root
-          cp -R "$app" root/
-          dest="root/PvZ 2 SHUTTLE.app"
-          /usr/libexec/PlistBuddy -c 'Set :ShuttlePublicBuild false' "$dest/Contents/Info.plist"
-          cp "$managed"/*.{apk,obb} "$dest/Contents/Resources/"
-          codesign --force --sign - "$dest"
-          pkgbuild --analyze --root root components.plist
-          /usr/libexec/PlistBuddy -c 'Set :0:BundleIsRelocatable false' components.plist
-          pkg="candidate/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-$ARCH.pkg"
-          pkgbuild --min-os-version 15.0 --compression latest --root root --component-plist components.plist --install-location /Applications --identifier org.pvz2shuttle.originalnative.installer --version "26.11.1.$GITHUB_RUN_NUMBER" "$pkg"
-          stat -f %z "$pkg"
-          test "$(stat -f %z "$pkg")" -lt 2147483648
-          wait "$first"
-          du -sh "$managed/../translated"
-          sudo installer -pkg "$pkg" -target /
-          check_app false
-          diff -qr "$dest" "$app"
-          start_game Offline 450
-          shasum -a 256 candidate/*pkg
-      - name: Stage the two tested installers
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
-          if test "$(gh release view "$TAG" --json assets --jq '[.assets[] | select(.name | endswith("x86_64.pkg"))] | length')" = 0; then
-            gh release upload "$TAG" candidate/*pkg
-          fi
+            sleep 2
+            screencapture -x -o -l "$(cat id)" window.png
+            ./check
+            sleep 5
+            screencapture -x -o -l "$(cat id)" window.png
+            ./check
+            kill "$pid"
+          done
