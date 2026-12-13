@@ -28,21 +28,20 @@ chmod u+w "$page"
 sed -i '' "s/inputsReady = data.ready;/inputsReady = data.ready; if (inputsReady) setTimeout(() => element('play').click(), 300);/" "$page"
 codesign --force --sign - Test.app
 ulimit -c 0
-for pass in cold warm; do
+passes=(cold warm)
+if [[ "$(uname -m)" = x86_64 ]]; then passes+=(warm2 warm3); fi
+for pass in "${passes[@]}"; do
+    echo "Checking $pass startup on $(uname -m)"
     log="$pass.log"
     Test.app/Contents/MacOS/ShuttleNative >"$log" 2>&1 &
     pid=$!
     trap 'kill "$pid" 2>/dev/null || true' EXIT
     budget=450
-    if [[ "$pass" = warm ]]; then budget=60; fi
+    if [[ "$pass" != cold ]]; then budget=60; fi
     for ((step=0; step<budget; ++step)); do
         sleep 3
         kill -0 "$pid" 2>/dev/null || break
-        if grep -q 'egl: swap #3,' "$log"; then
-            # Analytics and file reads happen after the first swaps.
-            sleep 25
-            break
-        fi
+        if grep -q 'egl: swap #3,' "$log"; then break; fi
         if grep -Eq 'display startup failed|translation failed' "$log"; then break; fi
     done
     grep -E 'first frame|egl: swap|display startup|translation failed' "$log" || true
@@ -51,7 +50,20 @@ for pass in cold warm; do
         tail -30 "$log"
         exit 1
     fi
-    # Successful swaps alone do not prove that the window compositor shows a frame.
+    # A deadlocked resource loader can leave a visible progress bar after valid swaps.
+    # This fresh account never submits the first-run form.
+    for ((step=0; step<60; ++step)); do
+        kill -0 "$pid" 2>/dev/null || break
+        if grep -Eq 'AGE_GATE_SHOWN|NOTICE_SHOWN' "$log"; then break; fi
+        sleep 2
+    done
+    if ! grep -Em1 'AGE_GATE_SHOWN|NOTICE_SHOWN' "$log"; then
+        tail -20 "$log"
+        sample "$pid" 1 -file threads.txt || true
+        grep -E 'Thread_|b_mutex|b_sem|b_cond|b_nanosleep' threads.txt | head -60 || true
+        exit 1
+    fi
+    # Require visible content in the compositor as well as a guest-side event.
     window_id="$(./check-window "$pid")"
     for attempt in 1 2 3; do
         screencapture -x -o -l "$window_id" window.png
@@ -59,6 +71,7 @@ for pass in cold warm; do
         if [[ "$attempt" = 3 ]]; then exit 1; fi
         sleep 12
     done
+    echo "$pass reached the first-run form with visible window content"
     kill "$pid"
     wait "$pid" || true
     trap - EXIT

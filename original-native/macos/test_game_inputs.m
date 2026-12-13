@@ -71,6 +71,15 @@ int main(void)
         fixture(bundle, file_name(specs[1]), @"hello");
         assert(shuttle_preserve_bundled_inputs(bundle, root));
         assert(game_files(managed_directory(root), specs));
+        NSURL *cached = managed_directory(root);
+        NSURL *cachedOBB = fixture(cached, file_name(specs[1]), @"wrong");
+        assert(shuttle_preserve_bundled_inputs(bundle, root));
+        assert(verify_input(cachedOBB, specs[1], &error));
+        NSURL *cachedAPK = fixture(cached, file_name(specs[0]), @"bad");
+        fixture(bundle, file_name(specs[0]), @"xyz");
+        assert(!shuttle_preserve_bundled_inputs(bundle, root));
+        assert([[[NSString alloc] initWithContentsOfURL:cachedAPK encoding:NSUTF8StringEncoding error:NULL] isEqual:@"bad"]);
+        assert(verify_input(cachedOBB, specs[1], &error));
         assert([files removeItemAtURL:bundle error:NULL]);
         assert([files removeItemAtURL:root error:NULL]);
         puts("Mac game input picker and atomic staging tests passed");
