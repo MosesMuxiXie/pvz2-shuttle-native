@@ -41,7 +41,7 @@ static NSString *local(NSString *english, NSString *chinese)
 }
 
 @interface ShuttleSurface : NSView
-@property(strong) CAMetalLayer *metal;
+@property(strong) CALayer *presentationLayer;
 @property BOOL mouseHeld;
 @property NSInteger shortcutKey;
 @property NSPoint lastTouch;
@@ -53,7 +53,7 @@ static NSString *local(NSString *english, NSString *chinese)
 - (BOOL)acceptsFirstResponder { return YES; }
 - (void)updateDrawableSize
 {
-    CAMetalLayer *layer = self.metal;
+    CALayer *layer = self.presentationLayer;
     if (!layer) return;
     // The guest and touch coordinates stay at 1280x720. Scale the presented
     // layer, never the EGL back buffer, even when AppKit constrains the window.
@@ -63,7 +63,8 @@ static NSString *local(NSString *english, NSString *chinese)
     layer.bounds = CGRectMake(0, 0, width, height);
     layer.position = CGPointMake(NSMidX(self.bounds), NSMidY(self.bounds));
     layer.affineTransform = CGAffineTransformMakeScale(NSWidth(self.bounds) / width, NSHeight(self.bounds) / height);
-    layer.drawableSize = CGSizeMake(width, height);
+    if ([layer isKindOfClass:CAMetalLayer.class])
+        ((CAMetalLayer *)layer).drawableSize = CGSizeMake(width, height);
     [CATransaction commit];
 }
 - (void)setFrameSize:(NSSize)size
@@ -374,14 +375,20 @@ static void fail(NSString *message)
     self.window.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
     self.window.delegate = self;
     ShuttleSurface *surface = [[ShuttleSurface alloc] initWithFrame:NSMakeRect(0, 0, width, height)];
+#if defined(__x86_64__)
+    // ANGLE attaches the selected backend's own sublayer. A CAMetalLayer
+    // parent can hide the CGL sublayer even when every EGL swap succeeds.
+    CALayer *layer = [CALayer layer];
+#else
     CAMetalLayer *layer = [CAMetalLayer layer];
     layer.device = MTLCreateSystemDefaultDevice();
     if (!layer.device) { fail(@"A Metal graphics device is required."); return; }
     layer.pixelFormat = MTLPixelFormatRGBA8Unorm;
     layer.framebufferOnly = YES;
+#endif
     surface.wantsLayer = YES;
     surface.layer.backgroundColor = [NSColor colorWithSRGBRed:0.13 green:0.15 blue:0.20 alpha:1].CGColor;
-    surface.metal = layer;
+    surface.presentationLayer = layer;
     [surface.layer addSublayer:layer];
     self.surface = surface;
     self.window.contentView = surface;
