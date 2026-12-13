@@ -2,9 +2,11 @@
 
 ## 安装
 
-Apple M 系列芯片选 `macOS-arm64.pkg`（macOS 14 起）。Intel 处理器选 `macOS-x86_64.pkg`（macOS 15 起）。[下载 26.11.1](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r4)
+Apple M 系列芯片选 `macOS-arm64.pkg`（macOS 14 起）。Intel 处理器选 `macOS-x86_64.pkg`（macOS 15 起）。[下载 26.11.1](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r6)
 
-安装后从「应用程序」打开 **PvZ 2 SHUTTLE**。首次启动时选择 26.11.1 APK 和 460.9 OBB。应用会核对 SHA-256，并在 `~/Library/Application Support/PvZ2SHUTTLE-OriginalNative` 保存副本和游戏进度。导入素材约需 2.2 GB 空间。
+安装后从「应用程序」打开 **PvZ 2 SHUTTLE**。内置版可直接启动。标准版首次安装时在「游戏数据」中选择 26.11.1 APK 和 460.9 OBB。应用会核对 SHA-256，并在 `~/Library/Application Support/PvZ2SHUTTLE-OriginalNative` 保存副本和游戏进度。导入素材约需 2.2 GB 空间。
+
+Intel Mac 首次点击「开始游戏」后要转换游戏代码，可能需要几分钟。进度变化时请保持窗口打开，后续启动会复用本地缓存。
 
 若提示 OBB 大小不符，请选择已经下载完整并解压的 460.9 OBB。不同版本可能共用 `main.460.com.ea.game.pvz2_shu.obb` 这个文件名。460.9 文件大小为 **2,096,463,872 字节**。选择时会显示实际大小与所需大小，校验失败后可以重选有问题的文件。首次导入界面与旧版视频略有不同。[OBB 版本说明](../installer/README.md)
 
@@ -20,7 +22,7 @@ Apple M 系列芯片选 `macOS-arm64.pkg`（macOS 14 起）。Intel 处理器选
 
 ## 构建
 
-在 GitHub Actions 中运行 **Build macOS installers** 可以编译公开版。两种架构均运行素材选择与导入回归测试，覆盖截断 OBB、大小相同但哈希错误的 OBB、重选导入与事务回滚。工作流使用 `pkgbuild` 打包，再用系统安装器安装到 `/Applications`。它检查安装收据、应用签名和架构，并逐文件比较安装前后的内容。成功后可从该次运行的 Artifacts 下载包含 `.pkg` 的归档。
+在 GitHub Actions 中运行 **Build macOS installers** 可以编译公开版。勾选启动测试选项后，构建机用校验过的 r5 数据，在应用副本上自动点击「开始游戏」，分别检查冷启动和缓存重启。测试要求成功提交首帧，画面为 1280×720，且进程在第三帧后继续运行至少 25 秒。两种架构均运行素材选择与导入回归测试，覆盖截断 OBB、大小相同但哈希错误的 OBB、重选导入与事务回滚。工作流使用 `pkgbuild` 打包，再用系统安装器安装到 `/Applications`。它检查安装收据、应用签名和架构，并逐文件比较安装前后的内容。成功后可从该次运行的 Artifacts 下载包含 `.pkg` 的归档。
 
 在 `original-native` 目录运行。构建输入使用与 Windows 相同的固定上游源码归档和 texture2ddecoder 1.0.6。需要 Python 3.11 或更高版本、GNU patch、支持 Darwin 的 Clang、ld64.lld 和 macOS SDK。本次交叉编译使用 14.5 SDK。在 Windows 上将 Git for Windows 的 `usr/bin` 加入 PATH，以便找到 patch。
 
