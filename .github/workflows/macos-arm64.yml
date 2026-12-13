@@ -2,6 +2,11 @@ name: Build macOS installers
 
 on:
   workflow_dispatch:
+    inputs:
+      startup:
+        type: boolean
+        description: Test cold and cached game startup using verified release inputs
+        default: false
   push:
     branches: [port/original-native]
     paths:
@@ -82,6 +87,13 @@ jobs:
           python-version: '3.12'
       - name: Package and install the Intel application
         run: bash original-native/macos/tests/package_intel.sh
+      - name: Test Android checked reads
+        working-directory: original-native
+        run: python3 -m unittest test_darwin_stdio
+      - name: Launch the installed game twice
+        if: inputs.startup
+        working-directory: original-native
+        run: bash macos/tests/installed_startup.sh
       - uses: actions/upload-artifact@v4
         with:
           name: PvZ2SHUTTLE-macOS-x86_64
@@ -155,6 +167,13 @@ jobs:
           codesign --verify --deep --strict "$installed"
           test "$(lipo -archs "$installed/Contents/MacOS/ShuttleNative")" = arm64
           diff -qr "$root/PvZ 2 SHUTTLE.app" "$installed"
+      - name: Test Android checked reads
+        working-directory: original-native
+        run: python3 -m unittest test_darwin_stdio
+      - name: Launch the installed game twice
+        if: inputs.startup
+        working-directory: original-native
+        run: bash macos/tests/installed_startup.sh
       - uses: actions/upload-artifact@v4
         with:
           name: PvZ2SHUTTLE-macOS-arm64
