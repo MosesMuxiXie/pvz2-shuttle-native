@@ -48,11 +48,6 @@ jobs:
             sleep 12
           done
           exit 1
-      - uses: actions/cache@v4
-        if: inputs.arch == 'x86_64'
-        with:
-          path: ~/Library/Application Support/PvZ2SHUTTLE-OriginalNative/translated
-          key: r6-intel-diagnostic-v1
       - name: Test standard package, build offline package and verify cached restart
         run: |
           set -euo pipefail
@@ -76,15 +71,26 @@ jobs:
             for ((i=1;i<=$2;i++)); do
               sleep 3
               kill -0 "$pid" 2>/dev/null || break
-              if grep -q 'egl: swap #3,' "$log"; then sleep 5; break; fi
+              if grep -q 'egl: swap #3,' "$log"; then sleep 25; break; fi
               if grep -q 'display startup failed\|translation failed' "$log"; then break; fi
               if (( i % 10 == 0 )); then ps -p "$pid" -o etime,%cpu,rss || true; tail -3 "$log"; fi
             done
-            grep -E 'egl: swap|first frame|translating|display startup|translation failed' "$log" || true
+            grep -E 'egl: swap|first frame|translating|display startup|translation failed|the game has started|ConfigWriteString.*dataversion' "$log" || true
             if ! kill -0 "$pid" 2>/dev/null || ! grep -q 'first frame presented' "$log" || ! grep -q 'egl: swap #3, actual surface 1280x720' "$log"; then
               tail -60 "$log"
               if kill -0 "$pid" 2>/dev/null; then sample "$pid" 1 -file sample.txt && head -65 sample.txt; fi
               for report in "$HOME"/Library/Logs/DiagnosticReports/ShuttleNative*.ips; do if test -f "$report"; then head -c 6000 "$report"; fi; done
+            copy="$RUNNER_TEMP/Diagnostic.app"
+            cp -R "$app" "$copy"
+            sed -i '' "s/inputsReady = data.ready;/inputsReady = data.ready; if (inputsReady) setTimeout(() => element('play').click(), 300);/" "$copy/Contents/Resources/Launcher.html"
+            codesign --force --sign - "$copy"
+            lldb -b -o 'settings set platform.plugin.darwin.ignored-exceptions EXC_BAD_ACCESS' -o 'breakpoint set -n main' -o run -o 'breakpoint disable 1' -o 'process handle SIGBUS -s false -n false -p true' -o continue -o bt -o 'register read' -o 'disassemble --pc' -o 'expr -- (void)shuttle_log_guest_stack()' -k bt -k 'register read' "$copy/Contents/MacOS/ShuttleNative" > diag 2>&1 &
+            tester=$!
+            for i in {1..95}; do sleep 1; kill -0 "$tester" 2>/dev/null || break; done
+            head -14 diag
+            grep -E 'stop reason|frame #0:|^\*|^  \*' diag | tail -50 || true
+            tail -135 diag
+            if kill -0 "$tester" 2>/dev/null; then kill "$tester"; fi
               exit 1
             fi
             kill "$pid" || true
@@ -92,20 +98,6 @@ jobs:
           }
           sudo installer -pkg candidate/*pkg -target /
           check_app true
-          if true; then
-            copy="$RUNNER_TEMP/Diagnostic.app"
-            cp -R "$app" "$copy"
-            sed -i '' "s/inputsReady = data.ready;/inputsReady = data.ready; if (inputsReady) setTimeout(() => element('play').click(), 300);/" "$copy/Contents/Resources/Launcher.html"
-            codesign --force --sign - "$copy"
-            lldb -b -o 'settings set platform.plugin.darwin.ignored-exceptions EXC_BAD_ACCESS' -o 'breakpoint set -n main' -o run -o 'breakpoint disable 1' -o 'process handle SIGBUS -s false -n false -p true' -o continue -o bt -o 'register read' -o 'disassemble --pc' -o 'expr -- (void)shuttle_log_guest_stack()' -k bt -k 'register read' "$copy/Contents/MacOS/ShuttleNative" > diag 2>&1 &
-            tester=$!
-            for i in {1..550}; do sleep 1; kill -0 "$tester" 2>/dev/null || break; done
-            head -14 diag
-            grep -E 'stop reason|frame #0:|^\*|^  \*' diag | tail -50 || true
-            tail -135 diag
-            if kill -0 "$tester" 2>/dev/null; then kill "$tester"; fi
-            exit 0
-          fi
           start_game Standard 450
           if test "$ARCH" = x86_64; then du -sh "$managed/../translated"; fi
           mkdir root
@@ -124,3 +116,10 @@ jobs:
           diff -qr "$dest" "$app"
           start_game Offline 60
           shasum -a 256 candidate/*pkg
+      - name: Stage the two tested installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          gh release upload "$TAG" candidate/*pkg
