@@ -28,7 +28,8 @@ chmod u+w "$page"
 sed -i '' "s/inputsReady = data.ready;/inputsReady = data.ready; if (inputsReady) setTimeout(() => element('play').click(), 300);/" "$page"
 codesign --force --sign - Test.app
 ulimit -c 0
-for pass in cold warm; do
+export TL_MUTEX_TRACE=1
+for pass in cold warm warm2 warm3; do
     log="$pass.log"
     Test.app/Contents/MacOS/ShuttleNative >"$log" 2>&1 &
     pid=$!
@@ -45,7 +46,7 @@ for pass in cold warm; do
         fi
         if grep -Eq 'display startup failed|translation failed' "$log"; then break; fi
     done
-    grep -E 'first frame|egl: swap|display startup|translation failed' "$log" || true
+    grep -E 'mutex:|sem:|guest frame|first frame|egl: swap|display startup|translation failed' "$log" || true
     if ! kill -0 "$pid" 2>/dev/null || ! grep -q 'shuttle: first frame presented' "$log" ||
        ! grep -q 'egl: swap #3, actual surface 1280x720' "$log"; then
         tail -30 "$log"
