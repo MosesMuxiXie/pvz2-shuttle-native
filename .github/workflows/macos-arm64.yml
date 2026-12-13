@@ -96,6 +96,7 @@ jobs:
               NSBitmapImageRep *im=[NSBitmapImageRep imageRepWithData:[NSData dataWithContentsOfFile:@"window.png"]];
               int w=im.pixelsWide,h=im.pixelsHigh;
               if (w < 600 || h < 300) return 3;
+              NSLog(@"Center color %@", [im colorAtX:w/2 y:h/2]);
               int bins[4096]={0}, count=0, peak=0, colors=0;
               for (int y=h/6;y<5*h/6;y+=5) for(int x=w/6;x<5*w/6;x+=5) {
                 NSColor *c=[[im colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
@@ -112,12 +113,18 @@ jobs:
           EOF
             clang -fobjc-arc -framework AppKit window.m -o check
             id="$(./check "$pid")"
-            for n in 1 2 3; do
+            for n in {1..14}; do
+              ps -p "$pid" -o etime,%cpu,rss
+              tail -3 "$log"
               screencapture -x -o -l "$id" window.png
               if ./check; then break; fi
               sleep 12
             done
-            ./check
+            if ! ./check; then
+              sample "$pid" 2 -file callgraph.txt
+              grep -E 'Thread_|gl_main|swap|drawFrame|glDraw|pthread_cond|_dispatch_sync|present|shuttle_intel' callgraph.txt | head -70 || true
+              exit 1
+            fi
             kill -0 "$pid"
             kill "$pid"
           }
