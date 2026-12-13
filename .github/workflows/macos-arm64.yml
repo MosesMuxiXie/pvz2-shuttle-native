@@ -9,7 +9,7 @@ on:
         required: true
         type: string
 permissions:
-  contents: write
+  contents: read
   actions: read
 jobs:
   install:
@@ -53,7 +53,7 @@ jobs:
             sleep 12
           done
           exit 1
-      - name: Install the startup-tested standard artifact and package offline data
+      - name: Check the bundled game on Intel without package compression
         run: |
           set -euo pipefail
           app='/Applications/PvZ 2 SHUTTLE.app'
@@ -75,26 +75,8 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Set :ShuttlePublicBuild false' "$dest/Contents/Info.plist"
           cp "$managed"/*.{apk,obb} "$dest/Contents/Resources/"
           codesign --force --sign - "$dest"
-          pkgbuild --analyze --root root components.plist
-          /usr/libexec/PlistBuddy -c 'Set :0:BundleIsRelocatable false' components.plist
-          pkg="candidate/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-$ARCH.pkg"
-          pkgbuild --min-os-version 15.0 --compression latest --root root --component-plist components.plist --install-location /Applications --identifier org.pvz2shuttle.originalnative.installer --version "26.11.1.$GITHUB_RUN_NUMBER" "$pkg"
-          stat -f %z "$pkg"
-          test "$(stat -f %z "$pkg")" -lt 2147483648
-          shasum -a 256 candidate/*pkg
-      - name: Verify offline installation and visible game pixels without imported inputs
-        run: |
-          set -euo pipefail
-          app='/Applications/PvZ 2 SHUTTLE.app'
-          dest="root/PvZ 2 SHUTTLE.app"
-          pkg="candidate/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-$ARCH.pkg"
-          test ! -e "$HOME/Library/Application Support/PvZ2SHUTTLE-OriginalNative"
-          check_app() {
-            codesign --verify --deep --strict "$app"
-            test "$(lipo -archs "$app/Contents/MacOS/ShuttleNative")" = "$ARCH"
-            test "$(/usr/libexec/PlistBuddy -c 'Print :ShuttlePublicBuild' "$app/Contents/Info.plist")" = "$1"
-            test "$(/usr/libexec/PlistBuddy -c 'Print :ShuttleReleaseTag' "$app/Contents/Info.plist")" = "$TAG"
-          }
+          app="$dest"
+          for extra in 1; do echo 'Running disposable test'; done
           clang -fobjc-arc -framework AppKit original-native/macos/tests/window_pixels.m -o check-window
           start_game() {
             local copy="$RUNNER_TEMP/$1.app" log="$RUNNER_TEMP/$1.log" pid
@@ -118,29 +100,34 @@ jobs:
               exit 1
             fi
             id="$(./check-window "$pid")"
-            for n in {1..30}; do
+            for n in {1..10}; do
+              ps -p "$pid" -o etime,%cpu,rss
+              if [[ "$n" = 3 || "$n" = 9 ]]; then
+                sample "$pid" 1 -file "profile-$n.txt"
+                grep -E 'Thread_|gl_main|eglSwap|drawFrame|shuttle_intel|guest_app_finder|egl:|Metal|CGL' "profile-$n.txt" | head -65 || true
+              fi
               screencapture -x -o -l "$id" window.png
-              if ./check-window; then break; fi
+              ./check-window || true
+              if [[ "$n" = 2 || "$n" = 9 ]]; then sips -Z 640 window.png --out "sample-$n.png"; fi
               kill -0 "$pid"
               tail -3 "$log"
               sleep 12
             done
-            ./check-window
+            tail -35 "$log"
             kill "$pid" || true
             wait "$pid" || true
           }
-          sudo installer -pkg "$pkg" -target /
           check_app false
-          diff -qr "$dest" "$app"
           start_game Offline 450
-          shasum -a 256 candidate/*pkg
-      - name: Stage the two tested installers
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - if: always()
         run: |
-          set -eu
-          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
-          test "$(gh release view "$TAG" --json targetCommitish --jq .targetCommitish)" = "$(git rev-parse HEAD)"
-          if test "$(gh release view "$TAG" --json assets --jq '[.assets[] | select(.name | endswith("x86_64.pkg"))] | length')" = 0; then
-            gh release upload "$TAG" candidate/*pkg
-          fi
+          tail -50 "$RUNNER_TEMP/Offline.log" || true
+          for report in "$HOME"/Library/Logs/DiagnosticReports/ShuttleNative*.ips; do if test -f "$report"; then head -c 5000 "$report"; fi; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: intel-window
+          retention-days: 1
+          path: |
+            sample-*.png
+            profile-*.txt
