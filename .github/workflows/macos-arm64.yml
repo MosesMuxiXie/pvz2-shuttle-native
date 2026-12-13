@@ -46,7 +46,7 @@ jobs:
           BUILD: ${{ inputs.build }}
         run: |
           set -eu
-          test "$(gh api repos/$GH_REPO/actions/runs/$BUILD --jq .head_sha)" = "$(gh release view "$TAG" --json targetCommitish --jq .targetCommitish)"
+          test "$(gh api repos/$GH_REPO/actions/runs/$BUILD --jq .head_sha)" = "$(git rev-parse HEAD)"
           for i in {1..60}; do
             if gh run download "$BUILD" -n "PvZ2SHUTTLE-macOS-$ARCH" -D candidate; then exit 0; fi
             sleep 12
