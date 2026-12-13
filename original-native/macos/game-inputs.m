@@ -252,12 +252,16 @@ BOOL shuttle_preserve_bundled_inputs(NSURL *resources, NSURL *data)
         [resources URLByAppendingPathComponent:@"GameInputs.plist"]];
     if (specs.count != 2) return NO;
     NSURL *managed = managed_directory(data);
-    if (game_files(managed, specs)) return YES;
+    // The update replaces the bundle. Size alone cannot establish that the
+    // copy left behind is usable. Hash it here on the download worker.
+    NSError *error = nil;
+    if (verify_input([managed URLByAppendingPathComponent:file_name(specs[0])], specs[0], &error) &&
+        verify_input([managed URLByAppendingPathComponent:file_name(specs[1])], specs[1], &error)) return YES;
     NSMutableArray<NSURL *> *selected = [NSMutableArray arrayWithCapacity:specs.count];
     for (NSDictionary *spec in specs) {
         [selected addObject:[resources URLByAppendingPathComponent:file_name(spec)]];
     }
-    NSError *error = nil;
+    error = nil;
     NSUInteger reselect = NSNotFound;
     return stage_inputs(selected, specs, managed, &reselect, &error);
 }
