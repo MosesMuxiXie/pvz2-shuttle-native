@@ -172,46 +172,42 @@
  {
 --- a/runtime/src/translation-layer-next/husk-tl-bionic-pthread.c
 +++ b/runtime/src/translation-layer-next/husk-tl-bionic-pthread.c
-@@ -105,9 +105,16 @@
+@@ -105,9 +105,21 @@
      else snprintf(out, n, "%#llx", (unsigned long long)addr);
  }
-+#if defined(__x86_64__)
 +extern uintptr_t shuttle_lr(void);
 +extern void shuttle_log_guest_stack(void);
-+#else
-+static uintptr_t shuttle_lr(void) { return 0; }
-+static void shuttle_log_guest_stack(void) {}
-+#endif
  static int b_mutex_lock(void *g)
  {
      pthread_mutex_t *m = obj_host(g, make_mutex);
      if (!mutex_trace()) return rc(pthread_mutex_lock(m));
 -    void *lr = __builtin_return_address(0);
 +    void *lr = (void*)shuttle_lr();
++    int err = pthread_mutex_trylock(m);
++    if(err == EBUSY){
++        static _Atomic unsigned count;
++        unsigned n=atomic_fetch_add(&count,1);
++        if(n<40000) tl_log_line("wait: g=%p me=%p owner=%p type=%x waiter=%llx ownerlr=%llx",g,pthread_self(),(void*)((uint64_t*)g)[2],((guest_obj*)g)->value,(unsigned long long)(uintptr_t)lr,(unsigned long long)((uint64_t*)g)[3]);
++        err = pthread_mutex_lock(m);
++        if(n<40000) tl_log_line("got: g=%p me=%p",g,pthread_self());
++    }
++    if(!err) note_owner(g, lr);
++    return rc(err);
      for (long i = 0;; i++) {
          int r = pthread_mutex_trylock(m);
-@@ -115,5 +122,7 @@
-         if (r != EBUSY) return rc(r);
-         usleep(200);
--        if (i == 25000) {
-+        if (i == 12000) {
-+            tl_log_line("mutex: g=%p me=%p owner=%p type=%x waiter=%llx ownerlr=%llx",g,pthread_self(),(void*)((uint64_t*)g)[2],((guest_obj*)g)->value,(unsigned long long)(uintptr_t)lr,(unsigned long long)((uint64_t*)g)[3]);
-+            shuttle_log_guest_stack();
-             uint64_t *w = g; char owner[40] = "?", site[200], waiter[200];
-             pthread_t t = (pthread_t)(uintptr_t)w[2];
-@@ -126,5 +135,5 @@
+@@ -126,5 +138,5 @@
      }
  }
 -static int b_mutex_trylock(void *g) { int r = pthread_mutex_trylock(obj_host(g, make_mutex)); if (r == 0 && mutex_trace()) note_owner(g, __builtin_return_address(0)); return rc(r); }
 +static int b_mutex_trylock(void *g) { int r = pthread_mutex_trylock(obj_host(g, make_mutex)); if (r == 0 && mutex_trace()) note_owner(g, (void*)shuttle_lr()); return rc(r); }
  static int b_mutex_unlock(void *g)  { if (mutex_trace()) ((uint64_t *)g)[2] = 0; return rc(pthread_mutex_unlock(obj_host(g, make_mutex))); }
  
-@@ -292,5 +301,11 @@
+@@ -292,5 +304,11 @@
      host_sem *s = hs(g);
      pthread_mutex_lock(&s->m);
 -    while (s->count <= 0) pthread_cond_wait(&s->c, &s->m);
 +    while (s->count <= 0) {
-+        struct timespec ts = {6, 0};
++        struct timespec ts = {10, 0};
 +        if (pthread_cond_timedwait_relative_np(&s->c, &s->m, &ts)==ETIMEDOUT) {
 +            tl_log_line("sem: g=%p me=%p lr=%llx",g,pthread_self(),(unsigned long long)shuttle_lr());
 +            shuttle_log_guest_stack();

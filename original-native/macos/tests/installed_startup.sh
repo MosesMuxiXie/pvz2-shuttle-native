@@ -46,7 +46,7 @@ for pass in cold warm warm2 warm3; do
         fi
         if grep -Eq 'display startup failed|translation failed' "$log"; then break; fi
     done
-    grep -E 'mutex:|sem:|guest frame|first frame|egl: swap|display startup|translation failed' "$log" || true
+    grep -E 'first frame|egl: swap|display startup|translation failed' "$log" || true
     if ! kill -0 "$pid" 2>/dev/null || ! grep -q 'shuttle: first frame presented' "$log" ||
        ! grep -q 'egl: swap #3, actual surface 1280x720' "$log"; then
         tail -30 "$log"
@@ -57,7 +57,13 @@ for pass in cold warm warm2 warm3; do
     for attempt in 1 2 3; do
         screencapture -x -o -l "$window_id" window.png
         if ./check-window; then break; fi
-        if [[ "$attempt" = 3 ]]; then exit 1; fi
+        if [[ "$attempt" = 3 ]]; then
+            grep -E 'wait: g=|got: g=|sem: g=|guest frame [01] ' "$log" | tail -100 || true
+            tail -28 "$log"
+            sample "$pid" 1 -file threads.txt
+            grep -E 'Thread_|b_mutex|b_sem|b_cond|b_nanosleep' threads.txt | head -55 || true
+            exit 1
+        fi
         sleep 12
     done
     kill "$pid"
