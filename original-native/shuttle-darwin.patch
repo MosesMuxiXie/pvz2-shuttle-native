@@ -128,3 +128,22 @@
 +#endif
  #ifdef _WIN32
      /* ANGLE's fixed-size window surface keeps the guest's backbuffer at the
+--- a/runtime/src/translation-layer-next/husk-tl-egl-pool.m
++++ b/runtime/src/translation-layer-next/husk-tl-egl-pool.m
+@@ -2,2 +2,5 @@
+ #import <Foundation/Foundation.h>
++#if defined(__x86_64__)
++#import <QuartzCore/CATransaction.h>
++#endif
+ 
+@@ -9,3 +12,9 @@
+     @autoreleasepool {
+-        return swap(display, surface);
++        unsigned result = swap(display, surface);
++#if defined(__x86_64__)
++        /* The game renders on a pthread without a Cocoa run loop. Commit the
++         * implicit transaction that attaches and updates ANGLE's CGL layer. */
++        [CATransaction flush];
++#endif
++        return result;
+     }
