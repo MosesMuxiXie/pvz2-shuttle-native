@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <stdio.h>
+#include <stdarg.h>
 #include <wchar.h>
 
 #include "saves.h"
@@ -33,6 +34,65 @@ static int show_error(const wchar_t *message, DWORD error)
     return 1;
 }
 
+static void report(HANDLE log, const char *format, ...)
+{
+    char line[512];
+    va_list args;
+    va_start(args, format);
+    int count = vsnprintf(line, sizeof line, format, args);
+    va_end(args);
+    DWORD written;
+    if (count > 0 && (size_t)count < sizeof line)
+        WriteFile(log, line, (DWORD)count, &written, NULL);
+}
+
+static HANDLE open_report(SECURITY_ATTRIBUTES *inherit, const wchar_t **path)
+{
+    *path = L"shuttle-startup.log";
+    BOOL rotated = MoveFileExW(*path, L"shuttle-startup.previous.log", MOVEFILE_REPLACE_EXISTING);
+    HANDLE log = INVALID_HANDLE_VALUE;
+    if (rotated || GetLastError() == ERROR_FILE_NOT_FOUND)
+        log = CreateFileW(*path, GENERIC_WRITE, FILE_SHARE_READ, inherit, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (log == INVALID_HANDLE_VALUE) {
+        *path = L"shuttle-startup.fallback.log";
+        log = CreateFileW(*path, GENERIC_WRITE, FILE_SHARE_READ, inherit, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    }
+    if (log == INVALID_HANDLE_VALUE) {
+        *path = NULL;
+        return CreateFileW(L"NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                           inherit, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    }
+    SYSTEMTIME now;
+    GetSystemTime(&now);
+#if defined(__aarch64__)
+    const char *architecture = "arm64";
+#else
+    const char *architecture = "x64";
+#endif
+#ifdef SHUTTLE_DEVELOPMENT_BUILD
+    const char *edition = "dev";
+#else
+    const char *edition = "release";
+#endif
+    report(log, "SHUTTLE diagnostics-1 Windows %s session started %04u-%02u-%02uT%02u:%02u:%02uZ\r\n"
+           "release=%ls edition=%s\r\n", architecture, now.wYear, now.wMonth, now.wDay,
+           now.wHour, now.wMinute, now.wSecond, SHUTTLE_RELEASE_TAG, edition);
+    return log;
+}
+
+static int host_error(const wchar_t *message, DWORD error, const wchar_t *directory, const wchar_t *path)
+{
+    wchar_t detail[1024];
+    if (path && wcslen(directory) < 768)
+        swprintf(detail, ARRAYSIZE(detail), L"%ls\n\nCode %lu (0x%08lx).\n\nDiagnostic log\n%ls\\%ls",
+                 message, (unsigned long)error, (unsigned long)error, directory, path);
+    else
+        swprintf(detail, ARRAYSIZE(detail), L"%ls\n\nCode %lu.\n\n%ls", message, (unsigned long)error,
+                 path ? path : L"Could not write a diagnostic log in the installation folder.");
+    MessageBoxW(NULL, detail, APP_TITLE, MB_OK | MB_ICONERROR);
+    return 1;
+}
+
 static int start_game(const wchar_t *directory)
 {
     /* The upstream ZIP and file shims receive ASCII paths. Windows resolves
@@ -53,17 +113,17 @@ static int start_game(const wchar_t *directory)
     SetEnvironmentVariableW(L"SHUTTLE_FRAME_DIR", NULL);
 
     SECURITY_ATTRIBUTES inherit = { .nLength = sizeof(inherit), .bInheritHandle = TRUE };
-    HANDLE log = CreateFileW(L"shuttle-startup.log", GENERIC_WRITE, FILE_SHARE_READ,
-                             &inherit, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    const wchar_t *path;
+    HANDLE log = open_report(&inherit, &path);
     if (log == INVALID_HANDLE_VALUE)
-        return show_error(L"Could not write shuttle-startup.log in the installation directory.",
-                          GetLastError());
+        return show_error(L"Could not prepare game output.", GetLastError());
     HANDLE input = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
                                &inherit, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     if (input == INVALID_HANDLE_VALUE) {
         DWORD error = GetLastError();
+        report(log, "Could not prepare input: %lu\r\n", (unsigned long)error);
         CloseHandle(log);
-        return show_error(L"Could not prepare the game process.", error);
+        return host_error(L"Could not prepare the game process.", error, directory, path);
     }
     STARTUPINFOW startup = { .cb = sizeof(startup), .dwFlags = STARTF_USESTDHANDLES,
                              .hStdInput = input, .hStdOutput = log, .hStdError = log };
@@ -72,8 +132,11 @@ static int start_game(const wchar_t *directory)
                                   NULL, NULL, &startup, &process);
     DWORD start_error = GetLastError();
     CloseHandle(input);
-    CloseHandle(log);
-    if (!started) return show_error(L"Could not start shuttle-window.exe.", start_error);
+    if (!started) {
+        report(log, "CreateProcess failed: %lu\r\n", (unsigned long)start_error);
+        CloseHandle(log);
+        return host_error(L"Could not start shuttle-window.exe.", start_error, directory, path);
+    }
 
     /* The Android home screen starts each new launch with high resolution checked. */
     DWORD settings_error = shuttle_graphics_settings(SETTINGS_CONSUME);
@@ -82,8 +145,11 @@ static int start_game(const wchar_t *directory)
     DWORD exit_code = 1;
     GetExitCodeProcess(process.hProcess, &exit_code);
     CloseHandle(process.hProcess);
+    report(log, "host exit code: %lu (0x%08lx)\r\n", (unsigned long)exit_code, (unsigned long)exit_code);
+    FlushFileBuffers(log);
+    CloseHandle(log);
     if (exit_code)
-        return show_error(L"The game host stopped. See shuttle-startup.log in the installation directory.", exit_code);
+        return host_error(L"The game host stopped.", exit_code, directory, path);
     if (settings_error)
         return show_error(L"Could not reset graphics settings for the next launch.", settings_error);
     return 0;

@@ -113,6 +113,18 @@ class AppIconTests(unittest.TestCase):
                                       ["shuttle.apk", "shuttle.ico"])
 
 
+@unittest.skipUnless(HOST.is_file(), "build the native window host first")
+class StartupFailureTests(unittest.TestCase):
+    def test_invalid_apk_reports_stage_and_filename(self):
+        with tempfile.TemporaryDirectory(dir=BUILD) as folder:
+            (Path(folder) / "incomplete.apk").write_bytes(b"not a zip")
+            env = dict(os.environ, PATH=str(CLANG_BIN) + os.pathsep + os.environ.get("PATH", ""))
+            result = subprocess.run([HOST, "incomplete.apk", "game-data", "libEGL.dll", "libGLESv2.dll"],
+                                    cwd=folder, env=env, capture_output=True, timeout=20)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn(b"startup failure: APK loading: incomplete.apk", result.stderr)
+
+
 @unittest.skipUnless((CLANG_BIN / "clang.exe").is_file(), "MSYS2 CLANG64 is required")
 class LauncherTests(unittest.TestCase):
     @staticmethod
@@ -217,6 +229,23 @@ int main(int argc, char **argv)
     def write_current_save(self, contents):
         self.save.parent.mkdir(parents=True, exist_ok=True)
         self.save.write_bytes(contents)
+
+    def test_startup_report_preserves_previous_session(self):
+        self.launch()
+        first = self.log.read_bytes()
+        self.assertIn(b"session started", first)
+        self.assertIn(b"release=original-native-26.11.1", first)
+        self.assertIn(b"host exit code: 0", first)
+        self.launch()
+        self.assertEqual(self.log.with_name("shuttle-startup.previous.log").read_bytes(), first)
+
+    def test_busy_log_does_not_block_play_or_destroy_diagnostics(self):
+        self.log.write_bytes(b"prior failure")
+        with self.log.open("rb"):
+            self.launch()
+        self.assertEqual(self.log.read_bytes(), b"prior failure")
+        fallback = self.log.with_name("shuttle-startup.fallback.log")
+        self.assertIn(b"Game arguments and working directory verified.", fallback.read_bytes())
 
     def test_launcher_uses_relative_game_paths_from_its_unicode_directory(self):
         self.launch()

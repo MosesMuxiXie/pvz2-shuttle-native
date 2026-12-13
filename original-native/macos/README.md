@@ -12,6 +12,10 @@ Intel Mac 在 ANGLE 无法创建 Metal 显示时，会自动尝试 OpenGL。首�
 
 两种架构均在 macOS 15 构建机完成安装、签名和架构检查。Intel 版还验证了合成 ARM64 代码的首次翻译及缓存重载。Mac 实际关卡游玩仍待验证。应用使用临时签名，安装包未经开发者签名和公证。[构建与安装记录](https://github.com/MosesMuxiXie/pvz2-shuttle-native/actions/workflows/macos-arm64.yml)
 
+## 启动诊断
+
+在访达按 `⌘⇧G`，输入 `~/Library/Logs/PvZ2SHUTTLE-OriginalNative/`。`shuttle-startup.log` 记录本次启动，`shuttle-startup.previous.log` 保留上一次。启动失败时可点「显示日志」。日志只写入本机，分享前请检查路径中的用户名。
+
 ## 存档与快捷键
 
 在应用菜单打开 **存档管理**，确认重启后可恢复安卓 `pp.dat`、`ppshuttle.dat` 或 `.bak` 备份，也可以把当前存档导出为 `pp.dat`。恢复成功后保留上一份存档为 `pp.before-import.dat`，随后启动游戏加载导入的进度。

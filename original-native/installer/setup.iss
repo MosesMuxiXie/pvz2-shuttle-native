@@ -78,6 +78,8 @@ Filename: "{app}\ShuttleNative.exe"; WorkingDir: "{app}"; Description: "{cm:Laun
 
 [UninstallDelete]
 Type: files; Name: "{app}\shuttle-startup.log"
+Type: files; Name: "{app}\shuttle-startup.previous.log"
+Type: files; Name: "{app}\shuttle-startup.fallback.log"
 Type: files; Name: "{app}\{#IconFile}"
 Type: filesandordirs; Name: "{app}\game-data\translated"
 Type: filesandordirs; Name: "{app}\game-data\cache"

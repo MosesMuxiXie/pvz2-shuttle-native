@@ -40,6 +40,17 @@ The program reads the Android icon from your APK. Windows shows it in Start and 
 
 The Mac packages are unsigned and unnotarized. The apps carry ad-hoc signatures.
 
+## Startup diagnostics
+
+Builds with diagnostics record startup stages, architecture, errors and runtime output locally. Keep `shuttle-startup.log` after a failure. If you have already retried once, check `shuttle-startup.previous.log` in the same folder.
+
+| Platform | Log folder |
+| --- | --- |
+| Windows x64 and ARM64 | The folder containing `ShuttleNative.exe`, normally `%LOCALAPPDATA%\Programs\PvZ2SHUTTLE-OriginalNative`. |
+| Intel and Apple silicon Macs | Press `⌘⇧G` in Finder and enter `~/Library/Logs/PvZ2SHUTTLE-OriginalNative/`, or choose **Show Log** in the error dialog. |
+
+Windows creates the log when you press **Play**. If the old log is locked, check `shuttle-startup.fallback.log`. Logs are never uploaded automatically. Review usernames, file paths and other personal details before sharing.
+
 ## Continue an Android save
 
 On Windows, close the game and open **SHUTTLE Save Management** from Start. On Mac, choose **Save Management…** in the game menu and confirm the restart.

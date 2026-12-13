@@ -10,6 +10,10 @@
 
 从开始菜单或 Windows「已安装的应用」卸载。卸载会移除程序、安装器复制的原版文件和运行缓存。游戏配置和存档留在安装目录的 `game-data` 下。重装时选择同一目录即可复用。
 
+### 启动诊断
+
+Windows x64 和 ARM64 都把 `shuttle-startup.log` 写在 `ShuttleNative.exe` 旁边。启动下一次游戏时，原日志保留为 `shuttle-startup.previous.log`。文件被占用时查看 `shuttle-startup.fallback.log`。分享前请检查路径和其他个人信息。
+
 ### 如果安装器提示 main.460 OBB 版本不匹配
 
 安卓各次增量更新沿用同一个 OBB 文件名。当前测试使用的 OBB 是 460.9（2,096,463,872 字节）。如果安卓版已下载同版 OBB，可从设备复制 `Android/obb/com.ea.game.pvz2_shu/main.460.com.ea.game.pvz2_shu.obb`，在安装向导中选择它。

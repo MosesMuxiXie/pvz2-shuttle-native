@@ -42,6 +42,26 @@ macOS 15 ARM64 另运行了临时存档回归测试，覆盖有效及损坏的�
 
 Windows 11 x64 从开发版 9 升级后，使用开始菜单 **SHUTTLE Settings** 取消「高画质（下次启动）」并确定。第一次启动的原版游戏报告内容高度 768，正常退出后再启动，自动回到 1536，两次均读入原有存档。独立安卓参考实例使用同一 26.11.1 APK、460.9 OBB 和 460.11 核心，取消高画质后同样报告 768，重开启动页时复选框已恢复勾选，再启动游戏报告 1536。Apple Silicon 版在应用菜单提供相同设置，已通过 macOS 15 ARM64 的构建和安装检查。[CI 验证](https://github.com/MosesMuxiXie/pvz2-shuttle-native/actions/runs/48709927309)
 
+## 启动失败时查看日志
+
+包含诊断功能的构建会把启动阶段、系统架构、错误和运行输出写到本机。遇到问题请先保留 `shuttle-startup.log`。如果已经重试过一次，查看同目录的 `shuttle-startup.previous.log`。
+
+| 平台 | 日志目录 |
+| --- | --- |
+| Windows x64 / ARM64 | 游戏安装目录，默认是 `%LOCALAPPDATA%\Programs\PvZ2SHUTTLE-OriginalNative`。自定义安装时打开 `ShuttleNative.exe` 所在目录。 |
+| Intel Mac / Apple 芯片 Mac | 在访达按 `⌘⇧G`，输入 `~/Library/Logs/PvZ2SHUTTLE-OriginalNative/`。报错时也可点「显示日志」。 |
+
+Windows 点击「开始游戏」后生成日志。如果旧日志被占用，查看 `shuttle-startup.fallback.log`。日志不会自动上传，分享前请检查用户名、文件路径和其他个人信息。
+
+## 2026 年 12 月 13 日开发版升级记录
+
+Windows x64 在原目录升级到基于 26.11.1 r6 的启动诊断开发版。升级前后逐个核对了 24 个文件的 SHA-256，包含 APK、OBB、存档和配置。保留当前安装和存档，旧程序只在下表记录校验值。
+
+| 文件 | 升级前 SHA-256 | 升级后 SHA-256 |
+| --- | --- | --- |
+| `ShuttleNative.exe` | `B97ED85C0868F32A6DCFDD9097947136546D72F9D541963F2AAE0D4898DE8F45` | `CA0975978F8C7CD776EA7E1081EF3CA7F226E5B086148D0D7758E32329BD7435` |
+| `shuttle-window.exe` | `7D2E072D78C17A55051B64D783B0A0CE0336C4FEBDC50692657E09ACDB269106` | `F93C356F1AE7BA239B59528FBD387A02C0D5ABFE4A04314803821FDAAB863E28` |
+
 ## 构建
 
 平台交付状态见[项目首页](../README.md)。Windows ARM64 使用原始 ARM64 游戏指令和原生 PE 宿主；Mac 构建细节见 [macOS 说明](macos/README.md)。

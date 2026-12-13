@@ -43,6 +43,17 @@ Windows x64 首次启动时会翻译游戏代码，可能需要几分钟。
 
 Mac 应用采用临时签名。安装包未经开发者签名和 Apple 公证。
 
+## 启动失败时查看日志
+
+包含诊断功能的构建会把启动阶段、系统架构、错误和运行输出写到本机。遇到问题请先保留 `shuttle-startup.log`。如果已经重试过一次，查看同目录的 `shuttle-startup.previous.log`。
+
+| 平台 | 日志目录 |
+| --- | --- |
+| Windows x64 / ARM64 | 游戏安装目录，默认是 `%LOCALAPPDATA%\Programs\PvZ2SHUTTLE-OriginalNative`。自定义安装时打开 `ShuttleNative.exe` 所在目录。 |
+| Intel Mac / Apple 芯片 Mac | 在访达按 `⌘⇧G`，输入 `~/Library/Logs/PvZ2SHUTTLE-OriginalNative/`。报错时也可点「显示日志」。 |
+
+Windows 点击「开始游戏」后生成日志。如果旧日志被占用，查看 `shuttle-startup.fallback.log`。日志不会自动上传，分享前请检查用户名、文件路径和其他个人信息。
+
 ## 接着玩安卓存档
 
 Windows 用户先退出游戏，再从开始菜单打开 **SHUTTLE Save Management**。Mac 用户在游戏菜单选择「存档管理」，确认重启。

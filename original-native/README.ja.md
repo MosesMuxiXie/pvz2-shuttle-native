@@ -43,6 +43,17 @@ OBB が読み込めない場合は、バージョンが 460.9 か確認してく
 
 Mac アプリにはアドホック署名を使用しています。インストーラーは未署名・未公証です。
 
+## 起動時のログ
+
+診断機能を含むビルドでは、起動の各段階、アーキテクチャ、エラーと実行時の出力を端末に記録します。起動に失敗したら `shuttle-startup.log` を保管してください。一度再起動した場合は、同じフォルダの `shuttle-startup.previous.log` を確認してください。
+
+| 環境 | ログの場所 |
+| --- | --- |
+| Windows x64 / ARM64 | `ShuttleNative.exe` のあるインストール先。既定は `%LOCALAPPDATA%\Programs\PvZ2SHUTTLE-OriginalNative` です。 |
+| Intel Mac / Apple シリコン搭載 Mac | Finder で `⌘⇧G` を押し、`~/Library/Logs/PvZ2SHUTTLE-OriginalNative/` を入力します。エラー画面の **Show Log** からも開けます。 |
+
+Windows ではゲームの開始時にログを作成します。古いログが使用中の場合は `shuttle-startup.fallback.log` を確認してください。ログは自動送信されません。共有する前にユーザー名やパスなどの個人情報を確認してください。
+
 ## Android のセーブデータを引き継ぐ
 
 Windows ではゲームを終了し、スタートメニューから **SHUTTLE Save Management** を開きます。Mac ではゲームメニューの **Save Management…** を選び、再起動します。
