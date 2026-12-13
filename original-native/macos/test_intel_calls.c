@@ -4,6 +4,41 @@
 #include <stdio.h>
 #include <string.h>
 
+#ifdef SHUTTLE_TEST_IMPORTS
+/* Exercise the actual Darwin rows even when running the ABI test on Windows. */
+static const struct { const char *name, *sig; } imports[] = {
+#ifndef __APPLE__
+#define __APPLE__ 1
+#include "sigs-tables.inc"
+#undef __APPLE__
+#else
+#include "sigs-tables.inc"
+#endif
+};
+
+static const char *signature(const char *name)
+{
+    for (size_t i = 0; i < sizeof(imports) / sizeof(imports[0]); ++i)
+        if (!strcmp(imports[i].name, name)) return imports[i].sig;
+    return "";
+}
+
+static const char path[] = "startup";
+static int SHUTTLE_SYSV probe_open(const char *file, int flags, unsigned mode)
+{
+    return file == path && flags == 4 && mode == 0600;
+}
+
+static int check_imports(void)
+{
+    uint64_t args[] = {(uintptr_t)path, 4, 0600}, fp[2];
+    const char *sig = signature("open");
+    return *sig && shuttle_intel_call((void *)probe_open, sig, args, fp) == 1 &&
+           !strcmp(signature("fcntl"), "iiil") && !strcmp(signature("ioctl"), "iill") &&
+           !strcmp(signature("syscall"), "llllllll");
+}
+#endif
+
 static uint64_t bits(double x)
 {
     uint64_t value;
@@ -52,6 +87,12 @@ static vector_pair SHUTTLE_SYSV vector_result(uint64_t *first, uint64_t second)
 
 int main(void)
 {
+#ifdef SHUTTLE_TEST_IMPORTS
+    if (!check_imports()) {
+        fputs("Darwin file or syscall argument forwarding failed.\n", stderr);
+        return 1;
+    }
+#endif
     unsigned n = 0;
     for (unsigned i = 1; i <= 7; ++i) {
         slots[n++] = i;

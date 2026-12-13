@@ -29,17 +29,11 @@ jobs:
           xcrun clang -fobjc-arc -Wall -Wextra -Werror -Wno-unused-parameter -Wno-deprecated-declarations \
             test_game_inputs.m -framework AppKit -framework Foundation -o "$RUNNER_TEMP/test-game-inputs"
           "$RUNNER_TEMP/test-game-inputs"
-      - name: Run Intel game calling-convention tests
-        working-directory: original-native/macos
-        run: |
-          set -eu
-          test "$(uname -m)" = x86_64
-          clang -arch x86_64 -O2 -Wall -Wextra -Werror test_intel_calls.c intel-calls.c intel-calls.S -o "$RUNNER_TEMP/test-intel-calls"
-          "$RUNNER_TEMP/test-intel-calls"
       - name: Build the Intel host with the native translator
         working-directory: original-native
         run: |
           set -euo pipefail
+          test "$(uname -m)" = x86_64
           # Pin the Intel bottles used by the known-good build. Current formulae may build from source on Intel.
           export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
           bottle() {
@@ -82,6 +76,14 @@ jobs:
           build/macos-x86_64/link/test_game_module "$RUNNER_TEMP/module-cache" cold
           test -s "$(find "$RUNNER_TEMP/module-cache" -name '*.intel-macos.objs' -print -quit)"
           build/macos-x86_64/link/test_game_module "$RUNNER_TEMP/module-cache" warm
+      - name: Run Intel game calling-convention and import tests
+        working-directory: original-native/macos
+        run: |
+          set -eu
+          clang -arch x86_64 -O2 -Wall -Wextra -Werror -DSHUTTLE_TEST_IMPORTS \
+            -I ../build/Reflourished-Darwin-*/runtime/win/x64 \
+            test_intel_calls.c intel-calls.c intel-calls.S -o "$RUNNER_TEMP/test-intel-calls"
+          "$RUNNER_TEMP/test-intel-calls"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
