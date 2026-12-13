@@ -1,50 +1,134 @@
-name: Check graphics backends
+name: Package and verify macOS r6
 on:
   workflow_dispatch:
+    inputs:
+      build:
+        required: true
+        type: string
+      arch:
+        required: true
+        type: string
 permissions:
+  contents: write
   actions: read
-  contents: read
 jobs:
-  probe:
-    runs-on: macos-15-intel
+  install:
+    runs-on: ${{ inputs.arch == 'arm64' && 'macos-15' || 'macos-15-intel' }}
+    timeout-minutes: 45
+    env:
+      ARCH: ${{ inputs.arch }}
+      TAG: original-native-26.11.1-r6
+      GH_REPO: ${{ github.repository }}
     steps:
-      - name: Test ANGLE without game data
+      - name: Fetch verified r5 game inputs
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "$ARCH"
+          base="https://github.com/$GH_REPO/releases/download/original-native-26.11.1-r5"
+          curl -fsSL --retry 3 "$base/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg" -o old.pkg
+          echo 'e7398d0e86fb891d39393ec7b6c536df6995760a783a8dc68cb44b433a4ccbf7  old.pkg' | shasum -a 256 -c
+          pkgutil --expand-full old.pkg old
+          managed="$HOME/Library/Application Support/PvZ2SHUTTLE-OriginalNative/game-inputs-26.10.1"
+          mkdir -p "$managed"
+          cp old/Payload/*app/Contents/Resources/*.{apk,obb} "$managed/"
+          cd "$managed"
+          shasum -a 256 -c <<'EOF'
+          003f08210bbe737ffa5315dda2d5b8aed836aa59ebd52ada0dfa5c9dcedc716a  shuttle.apk
+          93d92e784e9d8e7ff6d006cec1245ca7305a47462efd0ab727b7bf1e3e1496be  main.460.com.ea.game.pvz2_shu.obb
+          EOF
+      - name: Obtain standard installer from the candidate build
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          BUILD: ${{ inputs.build }}
         run: |
           set -eu
-          gh run download 49054278392 -n PvZ2SHUTTLE-macOS-x86_64
-          pkgutil --expand-full *pkg expanded
-          system_profiler SPDisplaysDataType
-          cd expanded/Payload/*.app/Contents/Frameworks
-          ls -l
-          cat > /tmp/test.m <<'EOF'
-          #import <AppKit/AppKit.h>
-          #import <Metal/Metal.h>
-          #include <dlfcn.h>
-          int main() {
-            @autoreleasepool {
-              [NSApplication sharedApplication];
-              NSLog(@"Devices %@",MTLCopyAllDevices());
-              void *h=dlopen("./libEGL.dylib",RTLD_NOW|RTLD_LOCAL);
-              if (!h) { puts(dlerror());return 1; }
-              void *(*proc)(const char*) = dlsym(h,"eglGetProcAddress");
-              const char *(*query)(void *,int) = proc("eglQueryString");
-              void *(*get)(unsigned,void *,int *)=proc("eglGetPlatformDisplayEXT");
-              int (*err)(void)=proc("eglGetError");
-              int (*init)(void*,int*,int*)=proc("eglInitialize");
-              printf("ext %s\n",query(0,0x3055));
-              int types[]={0x3489,0x320d,0x3206,0x3450};
-              for(int i=0;i<4;i++){
-                int a[]={0x3203,types[i],0x3038};
-                void *d=get(0x3202,NULL,a);
-                printf("type %x display %p error %x\n",types[i],d,err());
-                if (d) {int ok=init(d,NULL,NULL);printf(" init %d error %x\n",ok,err());}
-              }
-            }
+          test "$(gh api repos/$GH_REPO/actions/runs/$BUILD --jq .head_sha)" = "$(gh release view "$TAG" --json targetCommitish --jq .targetCommitish)"
+          for i in {1..60}; do
+            if gh run download "$BUILD" -n "PvZ2SHUTTLE-macOS-$ARCH" -D candidate; then exit 0; fi
+            sleep 12
+          done
+          exit 1
+      - uses: actions/cache/restore@v4
+        if: inputs.arch == 'x86_64'
+        with:
+          path: ~/Library/Application Support/PvZ2SHUTTLE-OriginalNative/translated
+          key: r6-intel-diagnostic-v1
+      - name: Test standard package, build offline package and verify cached restart
+        run: |
+          set -euo pipefail
+          app='/Applications/PvZ 2 SHUTTLE.app'
+          managed="$HOME/Library/Application Support/PvZ2SHUTTLE-OriginalNative/game-inputs-26.10.1"
+          check_app() {
+            codesign --verify --deep --strict "$app"
+            test "$(lipo -archs "$app/Contents/MacOS/ShuttleNative")" = "$ARCH"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :ShuttlePublicBuild' "$app/Contents/Info.plist")" = "$1"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :ShuttleReleaseTag' "$app/Contents/Info.plist")" = "$TAG"
           }
-          EOF
-          clang -framework AppKit -framework Metal /tmp/test.m -o test
-          ./test
-
+          start_game() {
+            local copy="$RUNNER_TEMP/$1.app" log="$RUNNER_TEMP/$1.log" pid
+            cp -R "$app" "$copy"
+            chmod u+w "$copy/Contents/Resources/Launcher.html"
+            sed -i '' "s/inputsReady = data.ready;/inputsReady = data.ready; if (inputsReady) setTimeout(() => element('play').click(), 300);/" "$copy/Contents/Resources/Launcher.html"
+            codesign --force --sign - "$copy"
+            ulimit -c 0
+            "$copy/Contents/MacOS/ShuttleNative" > "$log" 2>&1 &
+            pid=$!
+            for ((i=1;i<=$2;i++)); do
+              sleep 3
+              kill -0 "$pid" 2>/dev/null || break
+              if grep -q 'egl: swap #3,' "$log"; then sleep 25; break; fi
+              if grep -q 'display startup failed\|translation failed' "$log"; then break; fi
+              if (( i % 10 == 0 )); then ps -p "$pid" -o etime,%cpu,rss || true; tail -3 "$log"; fi
+            done
+            grep -E 'egl: display|egl: swap|first frame|translating|display startup|translation failed|the game has started|ConfigWriteString.*dataversion' "$log" || true
+            if ! kill -0 "$pid" 2>/dev/null || ! grep -q 'first frame presented' "$log" || ! grep -q 'egl: swap #3, actual surface 1280x720' "$log"; then
+              tail -60 "$log"
+              if kill -0 "$pid" 2>/dev/null; then sample "$pid" 1 -file sample.txt && head -65 sample.txt; fi
+              for report in "$HOME"/Library/Logs/DiagnosticReports/ShuttleNative*.ips; do if test -f "$report"; then head -c 6000 "$report"; fi; done
+            if grep -q 'display startup failed' "$log"; then exit 1; fi
+            copy="$RUNNER_TEMP/Diagnostic.app"
+            cp -R "$app" "$copy"
+            sed -i '' "s/inputsReady = data.ready;/inputsReady = data.ready; if (inputsReady) setTimeout(() => element('play').click(), 300);/" "$copy/Contents/Resources/Launcher.html"
+            codesign --force --sign - "$copy"
+            lldb -b -o 'settings set platform.plugin.darwin.ignored-exceptions EXC_BAD_ACCESS' -o 'breakpoint set -n main' -o run -o 'breakpoint disable 1' -o 'process handle SIGBUS -s false -n false -p true' -o continue -o bt -o 'register read' -o 'disassemble --pc' -o 'expr -- (void)shuttle_log_guest_stack()' -k bt -k 'register read' "$copy/Contents/MacOS/ShuttleNative" > diag 2>&1 &
+            tester=$!
+            for i in {1..95}; do sleep 1; kill -0 "$tester" 2>/dev/null || break; done
+            head -14 diag
+            grep -E 'stop reason|frame #0:|^\*|^  \*' diag | tail -50 || true
+            tail -135 diag
+            if kill -0 "$tester" 2>/dev/null; then kill "$tester"; fi
+              exit 1
+            fi
+            kill "$pid" || true
+            wait "$pid" || true
+          }
+          sudo installer -pkg candidate/*pkg -target /
+          check_app true
+          start_game Standard 450
+          if test "$ARCH" = x86_64; then du -sh "$managed/../translated"; fi
+          mkdir root
+          cp -R "$app" root/
+          dest="root/PvZ 2 SHUTTLE.app"
+          /usr/libexec/PlistBuddy -c 'Set :ShuttlePublicBuild false' "$dest/Contents/Info.plist"
+          cp "$managed"/*.{apk,obb} "$dest/Contents/Resources/"
+          codesign --force --sign - "$dest"
+          pkgbuild --analyze --root root components.plist
+          /usr/libexec/PlistBuddy -c 'Set :0:BundleIsRelocatable false' components.plist
+          pkg="candidate/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-$ARCH.pkg"
+          pkgbuild --compression latest --root root --component-plist components.plist --install-location /Applications --identifier org.pvz2shuttle.originalnative.installer --version "26.11.1.$GITHUB_RUN_NUMBER" "$pkg"
+          stat -f %z "$pkg"
+          test "$(stat -f %z "$pkg")" -lt 2147483648
+          sudo installer -pkg "$pkg" -target /
+          check_app false
+          diff -qr "$dest" "$app"
+          start_game Offline 60
+          shasum -a 256 candidate/*pkg
+      - name: Stage the two tested installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          if test "$(gh release view "$TAG" --json assets --jq '[.assets[] | select(.name | endswith("x86_64.pkg"))] | length')" = 0; then
+            gh release upload "$TAG" candidate/*pkg
+          fi
