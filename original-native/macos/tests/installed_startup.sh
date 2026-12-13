@@ -8,6 +8,7 @@ test ! -e "$data"
 codesign --verify --deep --strict "$app"
 test "$(lipo -archs "$app/Contents/MacOS/ShuttleNative")" = "$(uname -m)"
 scratch="$(mktemp -d "$RUNNER_TEMP/shuttle-startup.XXXXXXXX")"
+clang -fobjc-arc -framework AppKit "$(dirname "$0")/window_pixels.m" -o "$scratch/check-window"
 cd "$scratch"
 if [[ "$(/usr/libexec/PlistBuddy -c 'Print :ShuttlePublicBuild' "$app/Contents/Info.plist")" = true ]]; then
     # Both packages use these same pinned inputs. Only the two data files are imported.
@@ -23,6 +24,7 @@ fi
 # Automate the Play click in a disposable copy. The installed host is unchanged.
 cp -R "$app" Test.app
 page=Test.app/Contents/Resources/Launcher.html
+chmod u+w "$page"
 sed -i '' "s/inputsReady = data.ready;/inputsReady = data.ready; if (inputsReady) setTimeout(() => element('play').click(), 300);/" "$page"
 codesign --force --sign - Test.app
 ulimit -c 0
@@ -49,6 +51,14 @@ for pass in cold warm; do
         tail -30 "$log"
         exit 1
     fi
+    # Successful swaps alone do not prove that the window compositor shows a frame.
+    window_id="$(./check-window "$pid")"
+    for attempt in 1 2 3; do
+        screencapture -x -o -l "$window_id" window.png
+        if ./check-window; then break; fi
+        if [[ "$attempt" = 3 ]]; then exit 1; fi
+        sleep 12
+    done
     kill "$pid"
     wait "$pid" || true
     trap - EXIT
