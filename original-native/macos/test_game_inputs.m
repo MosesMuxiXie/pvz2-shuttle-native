@@ -31,10 +31,8 @@ int main(void)
         ShuttleInputPickerDelegate *picker = [ShuttleInputPickerDelegate new];
         picker.spec = specs[1];
         NSError *error = nil;
-        assert(![picker panel:picker validateURL:truncated error:&error]);
-        assert([error.localizedDescription containsString:@"460.9"]);
-        assert([error.localizedDescription containsString:@"2 bytes"]);
-        assert([error.localizedDescription containsString:@"5 bytes"]);
+        // Picking an OBB must not reject older releases before reading the contents.
+        assert([picker panel:picker validateURL:truncated error:&error] && !error);
         assert(![picker panel:picker validateURL:root error:&error]);
         error = nil;
         assert([picker panel:picker validateURL:correct error:&error] && !error);
@@ -45,6 +43,10 @@ int main(void)
         assert([files createDirectoryAtURL:staging withIntermediateDirectories:NO attributes:nil error:NULL]);
         fixture(staging, @"incomplete-copy", @"interrupted import");
         NSUInteger reselect = NSNotFound;
+        assert(!stage_inputs(@[apk, truncated], specs, managed, &reselect, &error));
+        assert(reselect == 1 && [error.localizedDescription containsString:@"SHA-256"]);
+        assert([files fileExistsAtPath:sentinel.path]);
+        error = nil;
         assert(!stage_inputs(@[apk, wrong], specs, managed, &reselect, &error));
         assert(reselect == 1 && [error.localizedDescription containsString:@"SHA-256"]);
         assert([files fileExistsAtPath:sentinel.path]);

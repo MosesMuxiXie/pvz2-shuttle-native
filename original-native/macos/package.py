@@ -12,7 +12,7 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 from launcher_page import launcher_page
-from inputs import APK, OBB, check_file, verify
+from inputs import APK, OBB, LEGACY_OBBS, check_file, verify, write_obb_delta
 from macos.build_host import REVISION
 from macos.bundle_intel import relocate
 
@@ -20,12 +20,13 @@ from macos.bundle_intel import relocate
 ROOT = Path(__file__).resolve().parents[1]
 GAME_FILES = (
     ("SHUTTLE 26.11.1 APK", "shuttle.apk", *APK[1:]),
-    ("SHUTTLE 460.9 expansion file (OBB)", *OBB),
+    ("SHUTTLE main.460 expansion file (OBB)", *OBB),
 )
 GAME_INPUT_MANIFEST = [
     dict(Description=description, Name=name, Size=size, SHA256=digest)
     for description, name, size, digest in GAME_FILES
 ]
+GAME_INPUT_MANIFEST[1]["LegacySHA256"] = {digest: v for v, digest in LEGACY_OBBS.items()}
 ANGLE_LIBRARIES = ("libEGL.dylib", "libGLESv2.dylib")
 
 
@@ -111,6 +112,9 @@ def verify_archive(path, *, public):
             if entry.create_system != 3 or stat.S_IMODE(entry.external_attr >> 16) != 0o755:
                 raise ValueError(f"Missing executable permissions: {binary}")
         if public:
+            delta = "Resources/obb-460.9.delta"
+            if resources["files2"][delta]["hash2"] != hashlib.sha256(archive.read(prefix + delta)).digest():
+                raise ValueError("Invalid OBB upgrade resource")
             extensions = {".apk", ".obb", ".so", ".dat"}
             if any(Path(name).suffix.lower() in extensions for name in archive.namelist()):
                 raise ValueError("The public application archive contains original game files")
@@ -156,14 +160,16 @@ def main():
         for directory in (resources, frameworks, executable.parent):
             directory.mkdir(parents=True, exist_ok=True)
         shutil.copy2(host, executable)
-        if not args.public:
+        if args.public:
+            write_obb_delta(build / "release-inputs" / OBB[0], resources / "obb-460.9.delta")
+        else:
             shutil.copyfile(args.apk, resources / "shuttle.apk")
             shutil.copyfile(args.obb, resources / OBB[0])
         (contents / "Info.plist").write_bytes(plistlib.dumps(dict(
             CFBundleExecutable="ShuttleNative", CFBundleIdentifier="org.pvz2shuttle.originalnative",
-            CFBundleName="PvZ 2 SHUTTLE", CFBundleShortVersionString="26.11.1", CFBundleVersion="261106",
+            CFBundleName="PvZ 2 SHUTTLE", CFBundleShortVersionString="26.11.1", CFBundleVersion="261107",
             CFBundlePackageType="APPL", LSMinimumSystemVersion="14.0", NSHighResolutionCapable=True,
-            ShuttlePublicBuild=args.public, ShuttleReleaseTag="original-native-26.11.1-r6")))
+            ShuttlePublicBuild=args.public, ShuttleReleaseTag="original-native-26.11.1-r7")))
         (resources / "GameInputs.plist").write_bytes(plistlib.dumps(GAME_INPUT_MANIFEST))
         (resources / "Launcher.html").write_text(launcher_page(), encoding="utf-8")
         notices = resources / "licenses"

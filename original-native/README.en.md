@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
-Play the original Android game in a desktop window. Bring your own 26.11.1 APK and 460.9 OBB.
+The all-in-one installers include the 26.11.1 APK and 460.9 OBB. [All downloads](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r7)
 
 [Plants vs. Zombies 2](https://www.ea.com/games/plants-vs-zombies/plants-vs-zombies-2) by PopCap Games, published by EA · [SHUTTLE](https://www.pvz2shuttle.cn/#follow-us-developers) by Plum, Hua Ren Tian Xia You and CZ · [Desktop port and component authors](CREDITS.md)
 
@@ -12,14 +12,22 @@ Play the original Android game in a desktop window. Bring your own 26.11.1 APK a
 
 | Your computer | Installer |
 | --- | --- |
-| Windows 10 or 11 · Intel or AMD 64-bit processor | [Windows-x64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r4/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-x64.exe) |
-| Windows 10 or 11 · ARM64 processor, such as Snapdragon | [Windows-arm64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r4/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-arm64.exe) |
-| Mac with an Apple M-series chip · macOS 14 or later | [macOS-arm64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r4/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-arm64.pkg) |
-| Mac with an Intel processor · macOS 15 or later | [macOS-x86_64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r4/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg) |
+| Windows 10 or 11 · Intel or AMD 64-bit processor | [Windows-x64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r7/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-x64.exe) |
+| Windows 10 or 11 · ARM64 processor, such as Snapdragon | [Windows-arm64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r7/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-arm64.exe) |
+| Mac with an Apple M-series chip · macOS 14 or later | [macOS-arm64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r7/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg) |
+| Mac with an Intel processor · macOS 15 or later | [macOS-x86_64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r7/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.pkg) |
 
-On Windows, open **Settings → System → About** and check **System type**. On a Mac, open ** → About This Mac** and check the chip or processor. [All four installers](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r4)
+On Windows, open **Settings → System → About** and check **System type**. On a Mac, open ** → About This Mac** and check the chip or processor.
 
 ## Install and play
+
+Open **PvZ 2 SHUTTLE** from Start on Windows or Applications on Mac. Choose the resolution and frame-rate limit, then start the game. The launcher also provides save management, official game notices, and GitHub update checks.
+
+On Intel Macs and Windows x64 PCs, the first launch translates the game code and can take several minutes. Keep the window open while the percentage advances. Later launches reuse the local cache.
+
+If Windows lacks a compatible WebView2 Runtime, Setup downloads it from Microsoft automatically. The video covers the standard installation method.
+
+For the standard Mac package, choose your extracted 26.11.1 APK and main.460 OBB. r7 checks SHA-256 and upgrades 460.1 or 460.2 to 460.9 on a local copy. The all-in-one installers above need no file selection.
 
 <details>
 <summary>Watch the first-install guide · 1:00</summary>
@@ -30,16 +38,7 @@ On Windows, open **Settings → System → About** and check **System type**. On
 
 </details>
 
-Copy the APK and `main.460.com.ea.game.pvz2_shu.obb` from your Android installation.
-
-- **Windows** — Run Setup and select both files. Launch the game from Start.
-- **Mac** — Install the `.pkg` and open **PvZ 2 SHUTTLE** from Applications. Select both files on first launch.
-
 The program reads the Android icon from your APK. Windows shows it in Start and the game window. On Mac it appears in the Dock while playing and on the launcher alias in `~/Applications`.
-
-On Windows x64, the first launch can take several minutes while the game code is translated.
-
-If Setup rejects the OBB, check that it is version 460.9. Several Android updates use the same filename. [OBB version guide](installer/README.md)
 
 The Mac packages are unsigned and unnotarized. The apps carry ad-hoc signatures.
 

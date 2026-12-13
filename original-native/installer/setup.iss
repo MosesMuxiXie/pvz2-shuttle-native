@@ -53,6 +53,8 @@ AppMutex=Local\ShuttleOriginalNative26-40EF8BB9-694E-4481-B9D3-2C0F983AEDE8
 
 [Files]
 #if HostOnly == "1"
+Source: "{#StageDir}\..\upgrade-obb.exe"; Flags: dontcopy
+Source: "{#StageDir}\..\obb-460.9.delta"; Flags: dontcopy
 Source: "{code:OriginalFile|0}"; DestDir: "{app}"; DestName: "shuttle.apk"; ExternalSize: {#ApkSize}; Hash: "{#ApkDigest}"; Check: CopyOriginalFile(0); Flags: external ignoreversion
 Source: "{code:OriginalFile|1}"; DestDir: "{app}\{#ObbFolder}"; DestName: "{#ObbName}"; ExternalSize: {#ObbSize}; Hash: "{#ObbDigest}"; Check: CopyOriginalFile(1); Flags: external ignoreversion
 #endif
@@ -187,7 +189,7 @@ begin
     'Select the files from SHUTTLE 26.11.1',
     'Setup checks and copies these files. When upgrading, leave the fields empty to reuse the existing files.');
   OriginalPage.Add('SHUTTLE 26.11.1 APK', 'Android APK (*.apk)|*.apk|All files (*.*)|*.*', '.apk');
-  OriginalPage.Add('main.460 OBB', 'Android OBB (*.obb)|*.obb|All files (*.*)|*.*', '.obb');
+  OriginalPage.Add('main.460 OBB (460.1, 460.2 or 460.9)', 'Android OBB (*.obb)|*.obb|All files (*.*)|*.*', '.obb');
   OriginalPage.Values[0] := ExpandConstant('{param:SHUTTLEAPK|}');
   OriginalPage.Values[1] := ExpandConstant('{param:SHUTTLEOBB|}');
 #endif
@@ -223,11 +225,31 @@ begin
   else Result := ExpandFileName(Result);
 end;
 
+function UpgradeOriginalOBB: Boolean;
+var
+  Output, Delta, Tool: String;
+  Status: Integer;
+begin
+  Result := False;
+  Tool := ExpandConstant('{tmp}\upgrade-obb.exe');
+  Delta := ExpandConstant('{tmp}\obb-460.9.delta');
+  Output := ExpandConstant('{tmp}\updated.obb');
+  if not FileExists(Tool) then ExtractTemporaryFile('upgrade-obb.exe');
+  if not FileExists(Delta) then ExtractTemporaryFile('obb-460.9.delta');
+  if FileExists(Output) and not DeleteFile(Output) then Exit;
+  if not Exec(Tool, '"' + InputPath[1] + '" "' + Delta + '" "' + Output + '"',
+              '', SW_HIDE, ewWaitUntilTerminated, Status) then Exit;
+  if (Status <> 0) or not FileExists(Output) then Exit;
+  if CompareText(GetSHA256OfFile(Output), '{#ObbDigest}') <> 0 then Exit;
+  InputPath[1] := Output;
+  CopyInput[1] := True;
+  Result := True;
+end;
+
 function CheckOriginalFiles: String;
 var
   Index: Integer;
-  ExpectedSize, ActualSize: Int64;
-  ExpectedDigest, Name: String;
+  Digest, ExpectedDigest, Name: String;
 begin
   Result := '';
   for Index := 0 to 1 do begin
@@ -236,22 +258,27 @@ begin
     case Index of
       0: begin
         Name := 'SHUTTLE 26.11.1 APK';
-        ExpectedSize := {#ApkSize};
         ExpectedDigest := '{#ApkDigest}';
       end;
       1: begin
         Name := 'main.460 OBB';
-        ExpectedSize := {#ObbSize};
         ExpectedDigest := '{#ObbDigest}';
       end;
     end;
-    if not FileSize64(InputPath[Index], ActualSize) then begin
+    if not FileExists(InputPath[Index]) then begin
       Result := 'Select the original ' + Name + '.';
       Exit;
     end;
-    if (ActualSize <> ExpectedSize) or
-       (CompareText(GetSHA256OfFile(InputPath[Index]), ExpectedDigest) <> 0) then begin
-      Result := Name + ' does not match the required version.' + #13#10 + InputPath[Index];
+    Digest := GetSHA256OfFile(InputPath[Index]);
+    if (Index = 1) and ((CompareText(Digest, '{#Obb4601}') = 0) or
+                        (CompareText(Digest, '{#Obb4602}') = 0)) then begin
+      Log('Updating the verified OBB copy to 460.9');
+      if not UpgradeOriginalOBB then
+        Result := 'Cannot update the OBB copy. Check free space or use the all-in-one installer.';
+      Exit;
+    end;
+    if CompareText(Digest, ExpectedDigest) <> 0 then begin
+      Result := Name + ' failed SHA-256 verification. Select the extracted file or use the all-in-one installer.';
       Exit;
     end;
   end;

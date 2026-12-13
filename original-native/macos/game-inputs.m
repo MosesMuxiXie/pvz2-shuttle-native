@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "../obb-upgrade.h"
 
 static NSString *const obbDirectory = @"sdcard/Android/obb/com.ea.game.pvz2_shu";
 static NSString *const inputErrorDomain = @"org.pvz2shuttle.originalnative.inputs";
@@ -22,7 +23,7 @@ static NSError *selection_error(NSString *message, NSDictionary *spec)
     return [NSError errorWithDomain:inputErrorDomain code:inputSelectionError userInfo:@{
         NSLocalizedDescriptionKey: message,
         NSLocalizedRecoverySuggestionErrorKey: [NSString stringWithFormat:
-            @"Choose the complete %@ from your Android installation. Extract any download archive first.",
+            @"Select the extracted %@. Your original files will stay unchanged.",
             spec[@"Description"]]
     }];
 }
@@ -35,66 +36,86 @@ static NSString *file_name(NSDictionary *spec)
 static BOOL validate_selection(NSURL *file, NSDictionary *spec, NSError **error)
 {
     struct stat info;
-    if (file.isFileURL && stat(file.fileSystemRepresentation, &info) == 0 && S_ISREG(info.st_mode)) {
-        if (info.st_size == [spec[@"Size"] longLongValue]) return YES;
-        if (error) {
-            NSNumberFormatter *format = [NSNumberFormatter new];
-            format.numberStyle = NSNumberFormatterDecimalStyle;
-            *error = selection_error([NSString stringWithFormat:
-                @"%@ is %@ bytes. The %@ must be %@ bytes.", file.lastPathComponent,
-                [format stringFromNumber:@(info.st_size)], spec[@"Description"],
-                [format stringFromNumber:spec[@"Size"]]], spec);
-        }
-    } else if (error) {
+    if (file.isFileURL && stat(file.fileSystemRepresentation, &info) == 0 && S_ISREG(info.st_mode)) return YES;
+    if (error) {
         *error = selection_error([NSString stringWithFormat:@"Cannot read %@ as a file.",
             file.lastPathComponent ?: @"the selection"], spec);
     }
     return NO;
 }
 
-static BOOL verify_input(NSURL *file, NSDictionary *spec, NSError **error)
+static NSString *input_digest(NSURL *file, NSError **error)
 {
-    if (!validate_selection(file, spec, error)) return NO;
     NSFileHandle *handle = [NSFileHandle fileHandleForReadingFromURL:file error:error];
-    if (!handle) return NO;
+    if (!handle) return nil;
     CC_SHA256_CTX hash;
     CC_SHA256_Init(&hash);
-    unsigned long long size = 0;
-    BOOL ok = YES;
+    NSError *readError = nil;
     for (;;) {
         @autoreleasepool {
-            NSData *chunk = [handle readDataUpToLength:1024 * 1024 error:error];
-            if (!chunk) {
-                ok = *error == nil;
-                break;
-            }
-            if (chunk.length == 0) break;
-            size += chunk.length;
-            if (size > [spec[@"Size"] unsignedLongLongValue]) {
-                ok = NO;
-                break;
-            }
+            NSData *chunk = [handle readDataUpToLength:1024 * 1024 error:&readError];
+            if (!chunk.length) break;
             CC_SHA256_Update(&hash, chunk.bytes, (CC_LONG)chunk.length);
         }
     }
     [handle closeAndReturnError:NULL];
+    if (readError) {
+        if (error) *error = readError;
+        return nil;
+    }
     unsigned char digest[CC_SHA256_DIGEST_LENGTH];
     CC_SHA256_Final(digest, &hash);
     NSMutableString *hex = [NSMutableString stringWithCapacity:2 * sizeof digest];
     for (size_t i = 0; i < sizeof digest; ++i) [hex appendFormat:@"%02x", digest[i]];
-    if (ok && size == [spec[@"Size"] unsignedLongLongValue] && [hex isEqual:spec[@"SHA256"]]) return YES;
-    if (!*error) {
-        *error = selection_error([NSString stringWithFormat:
-            @"%@ does not match the expected SHA-256 for %@.",
-            file.lastPathComponent, spec[@"Description"]], spec);
-    }
+    return hex;
+}
+
+static BOOL verify_input(NSURL *file, NSDictionary *spec, NSError **error)
+{
+    if (!validate_selection(file, spec, error)) return NO;
+    NSString *digest = input_digest(file, error);
+    if (!digest) return NO;
+    if ([digest isEqual:spec[@"SHA256"]]) return YES;
+    if (error) *error = selection_error([NSString stringWithFormat:
+        @"%@ does not match the expected SHA-256 for %@.",
+        file.lastPathComponent, spec[@"Description"]], spec);
     return NO;
+}
+
+static BOOL stage_obb(NSURL *source, NSURL *destination, NSDictionary *spec, NSError **error)
+{
+    NSString *digest = input_digest(source, error);
+    if (!digest) return NO;
+    if ([digest isEqual:spec[@"SHA256"]])
+        return [NSFileManager.defaultManager copyItemAtURL:source toURL:destination error:error];
+
+    NSString *version = spec[@"LegacySHA256"][digest];
+    if (!version) {
+        *error = selection_error(@"Unrecognized OBB (SHA-256). Select an extracted SHUTTLE "
+            "460.1, 460.2 or 460.9 file, or install the all-in-one package.", spec);
+        return NO;
+    }
+    NSURL *deltaURL = [NSBundle.mainBundle URLForResource:@"obb-460.9" withExtension:@"delta"];
+    FILE *base = fopen(source.fileSystemRepresentation, "rb");
+    FILE *delta = deltaURL ? fopen(deltaURL.fileSystemRepresentation, "rb") : NULL;
+    FILE *dest = base && delta ? fopen(destination.fileSystemRepresentation, "wbx") : NULL;
+    BOOL ok = dest && upgrade_obb(base, delta, dest);
+    if (base) fclose(base);
+    if (delta) fclose(delta);
+    if (dest && fclose(dest) != 0) ok = NO;
+    if (!ok) *error = input_error([NSString stringWithFormat:
+        @"Could not update the %@ OBB copy. Check free space or install the all-in-one package.", version]);
+    return ok;
 }
 
 static NSURL *game_files(NSURL *directory, NSArray<NSDictionary *> *specs)
 {
     for (NSDictionary *spec in specs) {
-        if (!validate_selection([directory URLByAppendingPathComponent:file_name(spec)], spec, NULL)) return nil;
+        // Quick presence check on an already verified copy, never a picker restriction.
+        NSURL *file = [directory URLByAppendingPathComponent:file_name(spec)];
+        struct stat info;
+        if (stat(file.fileSystemRepresentation, &info) || !S_ISREG(info.st_mode) ||
+            info.st_size != [spec[@"Size"] longLongValue]) return nil;
     }
     return [directory URLByAppendingPathComponent:file_name(specs[0])];
 }
@@ -135,7 +156,8 @@ static BOOL stage_inputs(NSArray<NSURL *> *selected, NSArray<NSDictionary *> *sp
         NSURL *source = selected[i];
         NSURL *destination = [staging URLByAppendingPathComponent:file_name(spec)];
         if (!validate_selection(source, spec, error)
-            || ![files copyItemAtURL:source toURL:destination error:error]
+            || !(i == 1 ? stage_obb(source, destination, spec, error)
+                        : [files copyItemAtURL:source toURL:destination error:error])
             || !verify_input(destination, spec, error)) {
             if ([(*error).domain isEqual:inputErrorDomain] && (*error).code == inputSelectionError) {
                 *reselect = i;
@@ -194,7 +216,7 @@ static void import_inputs(NSMutableArray<NSURL *> *selected, NSArray<NSDictionar
     NSWindow *progress = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 400, 108)
         styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
     progress.title = @"PvZ 2 SHUTTLE";
-    NSTextField *label = [NSTextField labelWithString:@"Copying and verifying the original game files…"];
+    NSTextField *label = [NSTextField labelWithString:@"Verifying and updating the game files…"];
     label.frame = NSMakeRect(24, 60, 352, 20);
     [progress.contentView addSubview:label];
     NSProgressIndicator *indicator = [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(24, 28, 352, 16)];
@@ -300,8 +322,8 @@ void shuttle_game_inputs(NSURL *resources, NSURL *data, BOOL allowPicker,
 
     NSAlert *instructions = [NSAlert new];
     instructions.messageText = @"Set up PvZ 2 SHUTTLE";
-    instructions.informativeText = @"Select the original 26.11.1 Android APK and the 460.9 OBB. "
-        "Several OBB versions use the same main.460 filename. Choose the extracted files. "
+    instructions.informativeText = @"Select the original 26.11.1 Android APK and an extracted main.460 OBB. "
+        "460.1 and 460.2 are updated to 460.9 on a local copy. "
         "Application Support needs about 2.2 GB of free space for the verified copies.";
     [instructions addButtonWithTitle:@"Select Game Files"];
     [instructions addButtonWithTitle:@"Cancel"];

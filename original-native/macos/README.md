@@ -2,13 +2,13 @@
 
 ## 安装
 
-Apple M 系列芯片选 `macOS-arm64.pkg`（macOS 14 起）。Intel 处理器选 `macOS-x86_64.pkg`（macOS 15 起）。[下载 26.11.1](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r6)
+Apple M 系列芯片选 `macOS-arm64.pkg`（macOS 14 起）。Intel 处理器选 `macOS-x86_64.pkg`（macOS 15 起）。[下载 26.11.1](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r7)
 
-安装后从「应用程序」打开 **PvZ 2 SHUTTLE**。内置版可直接启动。标准版首次安装时在「游戏数据」中选择 26.11.1 APK 和 460.9 OBB。应用会核对 SHA-256，并在 `~/Library/Application Support/PvZ2SHUTTLE-OriginalNative` 保存副本和游戏进度。导入素材约需 2.2 GB 空间。
+安装后从「应用程序」打开 **PvZ 2 SHUTTLE**。内置版可直接启动。标准版首次安装时在「游戏数据」中选择 26.11.1 APK 和解压出的 main.460 OBB。应用会核对 SHA-256，并在 `~/Library/Application Support/PvZ2SHUTTLE-OriginalNative` 保存副本和游戏进度。导入素材约需 2.2 GB 空间。
 
 Intel Mac 在 ANGLE 无法创建 Metal 显示时，会自动尝试 OpenGL。首次点击「开始游戏」后要转换游戏代码，可能需要几分钟。进度变化时请保持窗口打开，后续启动会复用本地缓存。
 
-若提示 OBB 大小不符，请选择已经下载完整并解压的 460.9 OBB。不同版本可能共用 `main.460.com.ea.game.pvz2_shu.obb` 这个文件名。460.9 文件大小为 **2,096,463,872 字节**。选择时会显示实际大小与所需大小，校验失败后可以重选有问题的文件。首次导入界面与旧版视频略有不同。[OBB 版本说明](../installer/README.md)
+使用 Mac 标准包时，直接选择解压后的 26.11.1 APK 和 main.460 OBB。r7 按 SHA-256 识别版本，在本机将 460.1 和 460.2 的副本更新到 460.9。内置包无需选文件。校验未通过时可重选文件。[官方版本对照](../installer/README.md)
 
 两种架构均在 macOS 15 构建机完成安装、签名和架构检查。Intel 版还验证了合成 ARM64 代码的首次翻译及缓存重载。Mac 实际关卡游玩仍待验证。应用使用临时签名，安装包未经开发者签名和公证。[构建与安装记录](https://github.com/MosesMuxiXie/pvz2-shuttle-native/actions/workflows/macos-arm64.yml)
 
@@ -34,7 +34,7 @@ Intel Mac 一次冷启动和三次缓存重启、Apple 芯片 Mac 首次启动�
 
 ## 构建
 
-在 GitHub Actions 中运行 **Build macOS installers** 可编译标准包。勾选 `startup` 后，构建机会校验 r5 安装包和其中两份数据，在已安装应用的副本上自动点击「开始游戏」。两种架构都检查冷启动和缓存重启，Intel 版额外重启两次。每次检查都要求成功提交首帧、第三帧画面为 1280×720、音频后端启动、首次使用提示出现，且窗口中央区域通过像素检查。测试不会提交协议或填写年龄。
+在 GitHub Actions 中运行 **Build macOS installers** 可编译标准包。构建机会校验 r5 包和其中两份数据，只将升级所需的差异数据写入标准包。勾选 `startup` 后，在已安装应用的副本上自动点击「开始游戏」。两种架构都检查冷启动和缓存重启，Intel 版额外重启两次。每次检查都要求成功提交首帧、第三帧画面为 1280×720、音频后端启动、首次使用提示出现，且窗口中央区域通过像素检查。测试不会提交协议或填写年龄。
 
 勾选 `offline` 会同时开启上述检查。两个标准包通过后，独立的构建机从同一次运行取出对应架构的标准包，加入经过校验的 APK 和 OBB，重新签名、打包并安装。系统安装器将应用装到 `/Applications`，随后检查签名、架构和逐文件内容，在未导入素材的账户重复启动测试。成功后可从该次运行的 Artifacts 下载两种架构的标准包和内置包。
 
@@ -45,7 +45,7 @@ python macos/build_host.py --sdk <MacOSX14.5.sdk> --clang <clang> --lld <ld64.ll
 python -m macos.package --public --signer <rcodesign>
 ```
 
-将 Electron 38.0.0 Darwin ARM64 归档 `electron-v38.0.0-darwin-arm64.zip` 放入 `build/macos-toolchain`。打包脚本从该归档取出两份 ANGLE 动态库和许可，使用 rcodesign 0.29.0 生成 ad-hoc 签名，并校验宿主、动态库、签名、素材清单、可执行权限以及 ZIP 完整性。输出在 `build/installer`。
+标准包构建前，将 460.9 文件放在 `build/release-inputs/main.460.com.ea.game.pvz2_shu.obb`。将 Electron 38.0.0 Darwin ARM64 归档 `electron-v38.0.0-darwin-arm64.zip` 放入 `build/macos-toolchain`。打包脚本从该归档取出两份 ANGLE 动态库和许可，使用 rcodesign 0.29.0 生成 ad-hoc 签名，并校验宿主、动态库、签名、素材清单、可执行权限以及 ZIP 完整性。输出在 `build/installer`。
 
 本地开发包可用 `python -m macos.package <apk> <obb> --signer <rcodesign>` 生成。生成的开发归档包含 APK 和 OBB，供本地测试。
 

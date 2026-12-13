@@ -10,7 +10,8 @@ test "$(lipo -archs "$app/Contents/MacOS/ShuttleNative")" = "$(uname -m)"
 scratch="$(mktemp -d "$RUNNER_TEMP/shuttle-startup.XXXXXXXX")"
 clang -fobjc-arc -framework AppKit "$(dirname "$0")/window_pixels.m" -o "$scratch/check-window"
 if [[ "$(/usr/libexec/PlistBuddy -c 'Print :ShuttlePublicBuild' "$app/Contents/Info.plist")" = true ]]; then
-    bash "$(dirname "$0")/release_inputs.sh" "$data/game-inputs-26.10.1"
+    mkdir -p "$data/game-inputs-26.10.1"
+    cp "$GITHUB_WORKSPACE"/original-native/build/release-inputs/{shuttle.apk,*.obb} "$data/game-inputs-26.10.1/"
 fi
 cd "$scratch"
 

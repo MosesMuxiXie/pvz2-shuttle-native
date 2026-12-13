@@ -8,6 +8,13 @@ from installer import build_installer
 
 
 class InstallerEditionTests(unittest.TestCase):
+    def test_desktop_release_identifiers(self):
+        tag = build_installer.parse_args(["--host-only"]).release_tag
+        self.assertEqual(tag, "original-native-26.11.1-r7")
+        for path in ("installer/launch.c", "macos/launcher.m", "macos/package.py",
+                     "macos/tests/package_offline.sh"):
+            self.assertIn(tag, (build_installer.ROOT / path).read_text(encoding="utf-8"))
+
     def test_public_build_accepts_no_original_game_files(self):
         args = build_installer.parse_args(["--host-only", "--arch", "arm64"])
         self.assertIsNone(args.apk)

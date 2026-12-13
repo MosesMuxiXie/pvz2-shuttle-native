@@ -2,7 +2,8 @@ PvZ 2 SHUTTLE 26.11.1
 Original Native for Windows
 
 Select the original SHUTTLE 26.11.1 APK and main.460 OBB
-when prompted. Setup verifies and copies both
+when prompted. Setup updates 460.1 and 460.2 to 460.9 locally on a copy.
+It verifies both
 files without changing the originals. An upgrade can reuse the files already
 in the selected installation directory.
 

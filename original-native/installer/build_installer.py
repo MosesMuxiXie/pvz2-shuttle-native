@@ -10,7 +10,7 @@ import tempfile
 from zipfile import ZipFile
 
 from launcher_page import launcher_page
-from inputs import APK, OBB, SHUTTLE_CORE, check_file, verify
+from inputs import APK, OBB, LEGACY_OBBS, SHUTTLE_CORE, check_file, verify, write_obb_delta
 
 
 INSTALLER = Path(__file__).resolve().parent
@@ -177,6 +177,11 @@ def stage_payload(args, stage):
     launcher_index = stage / "launcher-ui" / "index.html"
     launcher_index.parent.mkdir()
     if args.host_only:
+        write_obb_delta(args.upgrade_obb or build / "release-inputs" / OBB[0],
+                        stage.parent / "obb-460.9.delta")
+        subprocess.run([compiler, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
+                        "-municode", INSTALLER / "upgrade-obb.c",
+                        "-o", stage.parent / "upgrade-obb.exe"], check=True)
         launcher_index.write_text(page, encoding="utf-8")
         shutil.copyfile(INSTALLER / "PUBLIC-INSTALLER.txt", stage / "README.txt")
         return
@@ -225,7 +230,8 @@ def argument_parser():
                           help="build the Windows release installer with the verified APK and OBB")
     parser.add_argument("--bundle-webview2", action="store_true",
                         help="with --offline, embed the full runtime for air-gapped installation (larger than GitHub's asset limit)")
-    parser.add_argument("--release-tag", default="original-native-26.11.1-r6")
+    parser.add_argument("--release-tag", default="original-native-26.11.1-r7")
+    parser.add_argument("--upgrade-obb", type=Path, help="verified 460.9 input for the host-only import delta")
     parser.add_argument("--arch", choices=("x64", "arm64"), default="x64")
     parser.add_argument("--build", type=Path, default=Path(os.getenv("SHUTTLE_BUILD_DIR", ROOT / "build")))
     parser.add_argument("--core", type=Path,
@@ -243,6 +249,8 @@ def parse_args(argv=None):
         parser.error("--release-tag must match the packaged game version")
     if args.bundle_webview2 and not args.offline:
         parser.error("--bundle-webview2 requires --offline")
+    if args.upgrade_obb and not args.host_only:
+        parser.error("--upgrade-obb requires --host-only")
     if args.host_only:
         if args.apk or args.obb or args.core:
             parser.error("--host-only does not accept original game files")
@@ -264,6 +272,8 @@ def installer_defines(args):
         "TargetArch": args.arch,
         "OutputName": output_name,
         "ObbName": OBB[0],
+        "Obb4601": LEGACY_OBBS["460.1"],
+        "Obb4602": LEGACY_OBBS["460.2"],
     }
     for name, (_, size, digest) in (("Apk", APK), ("Obb", OBB)):
         defines[f"{name}Size"] = str(size)

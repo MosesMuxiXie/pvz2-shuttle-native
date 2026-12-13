@@ -16,7 +16,17 @@ Windows x64 和 ARM64 都把 `shuttle-startup.log` 写在 `ShuttleNative.exe` �
 
 ### 如果安装器提示 main.460 OBB 版本不匹配
 
-安卓各次增量更新沿用同一个 OBB 文件名。当前测试使用的 OBB 是 460.9（2,096,463,872 字节）。如果安卓版已下载同版 OBB，可从设备复制 `Android/obb/com.ea.game.pvz2_shu/main.460.com.ea.game.pvz2_shu.obb`，在安装向导中选择它。
+r7 标准版可直接选择解压的 460.1、460.2 或 460.9。前两版长度相同，文件名也可能相同。安装器按 SHA-256 匹配，在临时目录分块更新副本，校验为 460.9 后再安装。内置版已含 460.9。升级前请备份存档。
+
+2026 年 12 月 13 日对照 [SHUTTLE 官方更新清单](https://down.pvz2shuttle.cn/manifest.json) 与三份完整文件。官网列出 MD5，桌面版使用下表实测的 SHA-256。
+
+| 版本 | 字节数 | 官方 MD5 | SHA-256 |
+| --- | ---: | --- | --- |
+| 460.1 | 2,095,579,136 | `be21c6f0fe29ff243aaeaad2ca551833` | `b0173af535fd0b596f2b928ff43f755482cc2b1498136d12c20f5405cf28f371` |
+| 460.2 | 2,095,579,136 | `7a219bb7fbfd54b4176aa33e48704b48` | `9fe5fa4a03b4657e49ffe6f58f7b72c19d9f08c1c2259728b13e02fd16945795` |
+| 460.9 | 2,096,463,872 | `2963d0781e4715522cb12bc2d3bb9f8e` | `93d92e784e9d8e7ff6d006cec1245ca7305a47462efd0ab727b7bf1e3e1496be` |
+
+标准包用已验证的 460.9 生成六段共 14,286,848 字节的更新数据。两个旧版分别在本机转换后，整份文件都匹配 460.9 的 SHA-256。使用其他版本、压缩包或损坏文件时请重新选择。
 
 已有 460.1 备份和两份官方增量补丁时，也可在电脑上准备文件。将备份、两个补丁与脚本放在同一目录，用 Python 执行下列命令。输出路径请选择新文件名，以保留备份。[下载补丁工具的固定版本](https://raw.githubusercontent.com/MosesMuxiXie/pvz2-shuttle-native/443b45043149a0b45ba356319a8216dc181f483c/tools/rsbpatch.py)
 
@@ -33,6 +43,8 @@ Get-FileHash .\shuttle-460.9.obb -Algorithm SHA256
 
 - **备份存档**将桌面存档导出到所选路径。安卓版的默认备份路径是共享存储根目录的 `SHUTTLEBackup/pp.dat`。
 - **恢复存档**读取从 Android 导出的 `pp.dat`、`ppshuttle.dat` 或 `pp.dat.bak`，检查格式后写入游戏使用的 `No_Backup/pp.dat` 并启动游戏。已有桌面进度会先保存在同一目录的 `pp.before-import.dat`。
+
+构建标准版前将已校验的 460.9 放到 `build/release-inputs/main.460.com.ea.game.pvz2_shu.obb`，或用 `--upgrade-obb <路径>` 指定。
 
 ## 构建 Windows x64
 

@@ -15,7 +15,7 @@
 #define APP_TITLE L"PvZ 2 SHUTTLE Original Native"
 #endif
 #ifndef SHUTTLE_RELEASE_TAG
-#define SHUTTLE_RELEASE_TAG L"original-native-26.11.1-r6"
+#define SHUTTLE_RELEASE_TAG L"original-native-26.11.1-r7"
 #endif
 #ifdef SHUTTLE_BUNDLED_GAME_DATA
 #define BUNDLED_GAME_DATA 1

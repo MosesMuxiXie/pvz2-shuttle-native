@@ -1,6 +1,7 @@
 """Verify the SHUTTLE build inputs before invoking the native host."""
 import argparse
 import hashlib
+import struct
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -12,6 +13,38 @@ SHUTTLE_CORE = ("shuttle-core-460.11.so", 5317824,
                 "0083d72b1fde41f284a5c42ef3a86ac2c5f1f6820d544df5f340729de05b0c19")
 GAME = ("lib/arm64-v8a/libPVZ2.so", 42730120,
         "3529dd6cdd3a3b92187cc8584c42903106f20083a43f6d6311713f43a4cff944")
+LEGACY_OBBS = {
+    "460.1": "b0173af535fd0b596f2b928ff43f755482cc2b1498136d12c20f5405cf28f371",
+    "460.2": "9fe5fa4a03b4657e49ffe6f58f7b72c19d9f08c1c2259728b13e02fd16945795",
+}
+
+
+def write_obb_delta(obb, destination):
+    """Extract only the 460.9 ranges not shared with BOTH verified base files.
+
+    Each record specifies a literal range, then the offset and length to
+    copy from the selected OBB. Offsets are in bytes, with 4 KiB alignment.
+    """
+    check_file(obb, *OBB[1:])
+    # Output offset after literal, end of shared range, displacement in base.
+    runs = (
+        (4771840, 239095808, 4096),
+        (239976448, 387637248, 884736),
+        (387751936, 387936256, 884736),
+        (389980160, 1997922304, 884736),
+        (1997930496, 1998016512, 884736),
+        (2004484096, 2096463872, 884736),
+    )
+    with obb.open("rb") as source, destination.open("xb") as out:
+        offset = 0
+        for start, end, displacement in runs:
+            source.seek(offset)
+            data = source.read(start - offset)
+            if len(data) != start - offset:
+                raise ValueError("Incomplete 460.9 upgrade data")
+            out.write(struct.pack("<III", len(data), start - displacement, end - start))
+            out.write(data)
+            offset = end
 
 
 def check_stream(file, name, size, expected_size, expected_digest):

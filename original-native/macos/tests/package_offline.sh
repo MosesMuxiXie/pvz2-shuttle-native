@@ -13,9 +13,10 @@ bundle="$root/PvZ 2 SHUTTLE.app"
 codesign --verify --deep --strict "$bundle"
 plist="$bundle/Contents/Info.plist"
 test "$(/usr/libexec/PlistBuddy -c 'Print :ShuttlePublicBuild' "$plist")" = true
-test "$(/usr/libexec/PlistBuddy -c 'Print :ShuttleReleaseTag' "$plist")" = original-native-26.11.1-r6
+test "$(/usr/libexec/PlistBuddy -c 'Print :ShuttleReleaseTag' "$plist")" = original-native-26.11.1-r7
 minimum="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$plist")"
 /usr/libexec/PlistBuddy -c 'Set :ShuttlePublicBuild false' "$plist"
+rm "$bundle/Contents/Resources/obb-460.9.delta"
 bash original-native/macos/tests/release_inputs.sh "$bundle/Contents/Resources"
 codesign --force --sign - "$bundle"
 codesign --verify --deep --strict "$bundle"
