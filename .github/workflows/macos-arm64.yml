@@ -7,6 +7,10 @@ on:
         type: boolean
         description: Test cold and cached game startup using verified release inputs
         default: false
+      offline:
+        type: boolean
+        description: Also package and test the bundled edition on fresh runners
+        default: false
   push:
     branches: [port/original-native]
     paths:
@@ -92,8 +96,8 @@ jobs:
       - name: Test Android checked reads
         working-directory: original-native
         run: python3 -m unittest test_darwin_stdio
-      - name: Launch the installed game twice
-        if: inputs.startup
+      - name: Check installed cold and cached game startup
+        if: inputs.startup || inputs.offline
         working-directory: original-native
         run: bash macos/tests/installed_startup.sh
       - uses: actions/upload-artifact@v4
@@ -172,8 +176,8 @@ jobs:
       - name: Test Android checked reads
         working-directory: original-native
         run: python3 -m unittest test_darwin_stdio
-      - name: Launch the installed game twice
-        if: inputs.startup
+      - name: Check installed cold and cached game startup
+        if: inputs.startup || inputs.offline
         working-directory: original-native
         run: bash macos/tests/installed_startup.sh
       - uses: actions/upload-artifact@v4
@@ -181,3 +185,35 @@ jobs:
           name: PvZ2SHUTTLE-macOS-arm64
           path: original-native/build/installer/*-macOS-arm64.pkg
           if-no-files-found: error
+  offline:
+    if: inputs.offline
+    needs: [build, intel-calls]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x86_64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: PvZ2SHUTTLE-macOS-${{ matrix.arch }}
+          path: candidate
+      - name: Package and install the bundled application
+        run: bash original-native/macos/tests/package_offline.sh
+      - name: Verify bundled startup without a previous import
+        run: bash original-native/macos/tests/installed_startup.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PvZ2SHUTTLE-Offline-macOS-${{ matrix.arch }}
+          path: candidate/*-Offline-Setup-*.pkg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3

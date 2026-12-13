@@ -9,17 +9,10 @@ codesign --verify --deep --strict "$app"
 test "$(lipo -archs "$app/Contents/MacOS/ShuttleNative")" = "$(uname -m)"
 scratch="$(mktemp -d "$RUNNER_TEMP/shuttle-startup.XXXXXXXX")"
 clang -fobjc-arc -framework AppKit "$(dirname "$0")/window_pixels.m" -o "$scratch/check-window"
-cd "$scratch"
 if [[ "$(/usr/libexec/PlistBuddy -c 'Print :ShuttlePublicBuild' "$app/Contents/Info.plist")" = true ]]; then
-    # Both packages use these same pinned inputs. Only the two data files are imported.
-    url='https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r5'
-    curl -fsSL --retry 3 "$url/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg" -o inputs.pkg
-    echo 'e7398d0e86fb891d39393ec7b6c536df6995760a783a8dc68cb44b433a4ccbf7  inputs.pkg' | shasum -a 256 -c
-    pkgutil --expand-full inputs.pkg unpacked
-    inputs="$data/game-inputs-26.10.1"
-    mkdir -p "$inputs"
-    cp unpacked/Payload/*.app/Contents/Resources/*.{apk,obb} "$inputs/"
+    bash "$(dirname "$0")/release_inputs.sh" "$data/game-inputs-26.10.1"
 fi
+cd "$scratch"
 
 # Automate the Play click in a disposable copy. The installed host is unchanged.
 cp -R "$app" Test.app
