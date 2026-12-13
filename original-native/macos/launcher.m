@@ -236,7 +236,7 @@ static BOOL verify_download(NSURL *file, NSNumber *size, NSString *expected)
     if ([action isEqual:@"ready"] && !self.ready) {
         self.ready = YES;
         NSString *tag = NSBundle.mainBundle.infoDictionary[@"ShuttleReleaseTag"];
-        [self send:@"config" data:@{@"tag":tag ?: @"original-native-26.11.1-r5", @"platform":platform} cached:NO];
+        [self send:@"config" data:@{@"tag":tag ?: @"original-native-26.11.1-r6", @"platform":platform} cached:NO];
         shuttle_launcher_set_inputs(self, self.apk);
     } else if ([action isEqual:@"inputs"] && !self.apk) {
         self.selectInputs();

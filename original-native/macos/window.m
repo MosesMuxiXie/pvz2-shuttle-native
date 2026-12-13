@@ -40,6 +40,7 @@ static NSString *local(NSString *english, NSString *chinese)
 }
 
 @interface ShuttleSurface : NSView
+@property(strong) CAMetalLayer *metal;
 @property BOOL mouseHeld;
 @property NSInteger shortcutKey;
 @property NSPoint lastTouch;
@@ -51,12 +52,18 @@ static NSString *local(NSString *english, NSString *chinese)
 - (BOOL)acceptsFirstResponder { return YES; }
 - (void)updateDrawableSize
 {
-    CAMetalLayer *layer = (CAMetalLayer *)self.layer;
+    CAMetalLayer *layer = self.metal;
     if (!layer) return;
-    CGFloat scale = self.window.backingScaleFactor;
-    if (scale <= 0) scale = 1;
-    layer.contentsScale = scale;
-    layer.drawableSize = CGSizeMake(NSWidth(self.bounds) * scale, NSHeight(self.bounds) * scale);
+    // The guest and touch coordinates stay at 1280x720. Scale the presented
+    // layer, never the EGL back buffer, even when AppKit constrains the window.
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    layer.contentsScale = 1;
+    layer.bounds = CGRectMake(0, 0, width, height);
+    layer.position = CGPointMake(NSMidX(self.bounds), NSMidY(self.bounds));
+    layer.affineTransform = CGAffineTransformMakeScale(NSWidth(self.bounds) / width, NSHeight(self.bounds) / height);
+    layer.drawableSize = CGSizeMake(width, height);
+    [CATransaction commit];
 }
 - (void)setFrameSize:(NSSize)size
 {
@@ -192,6 +199,9 @@ static void fail(NSString *message)
 @property BOOL importing;
 @property BOOL restarting;
 @property BOOL pendingQuit;
+@property BOOL workerDone;
+@property(strong) NSTextField *loading;
+@property(strong) NSTimer *startupTimer;
 @end
 @implementation ShuttleApplication
 - (void)installMenu
@@ -321,6 +331,40 @@ static void fail(NSString *message)
         [self.window makeKeyAndOrderFront:nil];
     });
 }
+- (void)checkStartup
+{
+    if (!self.launching) return;
+    const char *frame = shuttle_first_frame();
+    if (frame && *frame) {
+        [self.startupTimer invalidate];
+        self.launching = NO;
+        if (self.pendingQuit) { [NSApp replyToApplicationShouldTerminate:YES]; return; }
+        fail([NSString stringWithFormat:local(@"Could not display the first frame (%s).", @"无法显示游戏首帧（%s）。"), frame]);
+        return;
+    }
+    if (self.workerDone && (frame || self.pendingQuit)) {
+        [self.startupTimer invalidate];
+        self.launching = NO;
+        if (self.pendingQuit) { [NSApp replyToApplicationShouldTerminate:YES]; return; }
+        [self.loading removeFromSuperview];
+        self.loading = nil;
+        ready = YES;
+        if (!NSApp.active) tl_pvz2_lifecycle_background();
+        return;
+    }
+    NSString *status = local(@"Starting the game…", @"正在启动游戏…");
+#if defined(__x86_64__)
+    unsigned long long done, total;
+    int running;
+    tl_x64_progress(&done, &total, NULL, NULL, &running);
+    if (running) {
+        NSString *percent = total ? [NSString stringWithFormat:@"  %u%%", (unsigned)(100.0 * done / total)] : @"";
+        status = [NSString stringWithFormat:local(@"Preparing game code%@  ·  The first launch can take several minutes",
+                                                  @"正在转换游戏代码%@  ·  首次启动可能需要几分钟"), percent];
+    }
+#endif
+    self.loading.stringValue = status;
+}
 - (void)startGameWithAPK:(NSURL *)apk dataDirectory:(NSURL *)data
 {
     self.window.minSize = NSMakeSize(0, 0);
@@ -335,10 +379,19 @@ static void fail(NSString *message)
     layer.pixelFormat = MTLPixelFormatRGBA8Unorm;
     layer.framebufferOnly = YES;
     surface.wantsLayer = YES;
-    surface.layer = layer;
+    surface.layer.backgroundColor = [NSColor colorWithSRGBRed:0.13 green:0.15 blue:0.20 alpha:1].CGColor;
+    surface.metal = layer;
+    [surface.layer addSublayer:layer];
     self.surface = surface;
     self.window.contentView = surface;
     [surface updateDrawableSize];
+    self.loading = [NSTextField wrappingLabelWithString:@""];
+    self.loading.alignment = NSTextAlignmentCenter;
+    self.loading.textColor = NSColor.whiteColor;
+    self.loading.font = [NSFont systemFontOfSize:18 weight:NSFontWeightMedium];
+    self.loading.frame = NSMakeRect(12, NSMidY(surface.bounds) - 48, NSWidth(surface.bounds) - 24, 64);
+    self.loading.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin | NSViewMaxYMargin;
+    [surface addSubview:self.loading];
     [self.window center];
     [self.window makeKeyAndOrderFront:nil];
     [self.window makeFirstResponder:surface];
@@ -347,7 +400,17 @@ static void fail(NSString *message)
     NSString *egl = [frameworks URLByAppendingPathComponent:@"libEGL.dylib"].path;
     NSString *gles = [frameworks URLByAppendingPathComponent:@"libGLESv2.dylib"].path;
     self.launching = YES;
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+    [self checkStartup];
+    __weak ShuttleApplication *owner = self;
+    self.startupTimer = [NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *timer) {
+        [owner checkStartup];
+    }];
+#if defined(__x86_64__)
+    // Match the Windows cold-start profile instead of LLVM's default -O2.
+    setenv("TL_X64_OPT", "0", 0);
+    setenv("TL_X64_JOBS", "5", 0);
+#endif
+    NSThread *worker = [[NSThread alloc] initWithBlock:^{
         @autoreleasepool {
             static tl_ga_config config;
             config = (tl_ga_config){.apk_path=strdup(apk.fileSystemRepresentation),
@@ -362,18 +425,22 @@ static void fail(NSString *message)
             if (ok) { tl_audio_install(); ok = tl_pvz2_start(&config) && tl_pvz2_run(); }
             NSString *failure = reason[0] ? @(reason) : @"The SHUTTLE game runtime could not start.";
             dispatch_async(dispatch_get_main_queue(), ^{
-                self.launching = NO;
-                ready = ok;
-                if (self.pendingQuit) {
-                    if (ready) tl_pvz2_lifecycle_background();
-                    [NSApp replyToApplicationShouldTerminate:YES];
-                    return;
+                if (!self.launching) return;
+                self.workerDone = YES;
+                if (!ok && !shuttle_first_frame()) {
+                    [self.startupTimer invalidate];
+                    self.launching = NO;
+                    if (self.pendingQuit) [NSApp replyToApplicationShouldTerminate:YES];
+                    else fail(failure);
+                } else {
+                    [self checkStartup];
                 }
-                if (!ok) { fail(failure); return; }
-                if (!NSApp.active) tl_pvz2_lifecycle_background();
             });
         }
-    });
+    }];
+    worker.stackSize = 8u << 20;
+    worker.qualityOfService = NSQualityOfServiceUserInitiated;
+    [worker start];
 }
 - (void)applicationDidBecomeActive:(NSNotification *)note { if (ready) tl_pvz2_lifecycle_foreground(); }
 - (void)applicationWillResignActive:(NSNotification *)note

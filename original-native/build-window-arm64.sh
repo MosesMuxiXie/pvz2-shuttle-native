@@ -69,7 +69,7 @@ for unit in adler32 compress crc32 deflate gzclose gzlib gzread gzwrite infback 
     "$cc" -O2 -DZ_PREFIX -Dz_errmsg=tl_guestz_errmsg -c "$build/zlib/zlib-guest/$unit.c" -o "$obj/guest-z-$unit.o"
     objects+=("$obj/z-$unit.o" "$obj/guest-z-$unit.o")
 done
-"$cxx" -static -o "$out/shuttle-window.exe" "${objects[@]}" "$build/webp-arm64/libwebpdecoder.a" -lcrypt32 -lwinmm -lole32 -luuid -lwinhttp -lshell32 -lcomdlg32 -lpsapi -lws2_32 -lbcrypt -lsynchronization -lpthread
+"$cxx" -static -o "$out/shuttle-window.exe" "${objects[@]}" "$build/webp-arm64/libwebpdecoder.a" -lcrypt32 -lgdi32 -lwinmm -lole32 -luuid -lwinhttp -lshell32 -lcomdlg32 -lpsapi -lws2_32 -lbcrypt -lsynchronization -lpthread
 "$tool/aarch64-w64-mingw32-windres" -I "$here/installer" -i "$here/installer/settings.rc" -O coff -o "$obj/settings-resource.o"
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror -municode -mwindows \
     "$here/installer/launch.c" "$here/installer/settings.c" "$obj/settings-resource.o" \

@@ -31,6 +31,45 @@ static float last_touch_x;
 static float last_touch_y;
 static HANDLE game_worker;
 static int close_pending;
+static int worker_done;
+static WCHAR loading[160] = L"PvZ 2 SHUTTLE  ·  正在启动游戏…";
+
+static void update_lifecycle(void);
+
+static void update_startup(HWND hwnd)
+{
+    const char *frame = shuttle_first_frame();
+    if (frame && *frame) {
+        KillTimer(hwnd, 1);
+        fprintf(stderr, "Display startup failed at %s\n", frame);
+        PostQuitMessage(1);
+        return;
+    }
+    if (worker_done && frame) {
+        KillTimer(hwnd, 1);
+        ready = 1;
+        SetWindowTextW(hwnd, L"PvZ 2 SHUTTLE 26.11.1");
+        if (close_pending) PostMessageW(hwnd, WM_CLOSE, 0, 0);
+        else update_lifecycle();
+        return;
+    }
+    WCHAR text[160] = L"PvZ 2 SHUTTLE  ·  正在启动游戏…";
+#if defined(__x86_64__)
+    unsigned long long done, total;
+    int running;
+    tl_x64_progress(&done, &total, NULL, NULL, &running);
+    if (running && total)
+        swprintf(text, ARRAYSIZE(text), L"正在转换游戏代码  %u%%  ·  首次启动可能需要几分钟",
+                 (unsigned)(100.0 * done / total));
+    else if (running)
+        wcscpy(text, L"正在准备游戏代码  ·  首次启动可能需要几分钟");
+#endif
+    if (wcscmp(text, loading)) {
+        wcscpy(loading, text);
+        SetWindowTextW(hwnd, loading);
+        InvalidateRect(hwnd, NULL, FALSE);
+    }
+}
 
 static DWORD game_window_style(void)
 {
@@ -181,15 +220,33 @@ static int shortcut_tap(HWND hwnd, WPARAM key, LPARAM flags)
 static LRESULT CALLBACK handle(HWND hwnd, UINT msg, WPARAM w, LPARAM l)
 {
     switch (msg) {
+    case WM_TIMER:
+        if (w == 1 && !ready) update_startup(hwnd);
+        return 0;
+    case WM_PAINT:
+        if (!ready && !shuttle_first_frame()) {
+            PAINTSTRUCT ps;
+            HDC dc = BeginPaint(hwnd, &ps);
+            RECT area;
+            GetClientRect(hwnd, &area);
+            SetDCBrushColor(dc, RGB(34, 39, 50));
+            FillRect(dc, &area, (HBRUSH)GetStockObject(DC_BRUSH));
+            SetBkMode(dc, TRANSPARENT);
+            SetTextColor(dc, RGB(255, 225, 139));
+            SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
+            DrawTextW(dc, loading, -1, &area, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            EndPaint(hwnd, &ps);
+            return 0;
+        }
+        break;
     case SHUTTLE_WM_CONSENT_REQUEST:
         cancel_input(hwnd);
         shuttle_consent_dispatch();
         return 0;
     case WM_APP:
         if (!w) { PostQuitMessage(1); return 0; }
-        ready = 1;
-        if (close_pending) PostMessageW(hwnd, WM_CLOSE, 0, 0);
-        else update_lifecycle();
+        worker_done = 1;
+        update_startup(hwnd);
         return 0;
     case WM_KEYDOWN:
         if (shuttle_consent_visible()) break;
@@ -339,7 +396,8 @@ int main(int argc, char **argv)
     config.frame_every = 30;
     HRESULT sta = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     if (SUCCEEDED(sta)) shuttle_consent_attach(window);
-    ShowWindow(window, SW_SHOWNOACTIVATE);
+    if (!SetTimer(window, 1, 250, NULL)) return 1;
+    ShowWindow(window, SW_SHOW);
     game_worker = CreateThread(NULL, 0, start_game, NULL, 0, NULL);
     if (!game_worker) {
         DestroyWindow(window);
@@ -352,6 +410,8 @@ int main(int argc, char **argv)
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
+    /* A failed GL thread may leave the game worker waiting for a surface. */
+    if (!worker_done && status == 0 && message.wParam) ExitProcess(1);
     if (IsWindow(window)) DestroyWindow(window);
     WaitForSingleObject(game_worker, INFINITE);
     CloseHandle(game_worker);

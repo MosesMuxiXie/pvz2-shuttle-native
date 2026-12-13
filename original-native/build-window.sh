@@ -25,5 +25,5 @@ clang -std=gnu11 -O2 -Wall -Wextra -Werror -include "$r/win/compat/win-compat.h"
 sed -e 's|\$X/x64-starttest.c|$X/shuttle-window.c $X/consent-host.c $N/husk-tl-pvz2.c $N/husk-tl-pvz2-picker.c $N/husk-tl-opensles.c $H/husk-tl-audio-win.c $H/husk-tl-cdn-win.c $H/husk-tl-pvz2-level-win.c $T/husk-tl-sound.c $H/../tools/vendor/zstd/zstddeclib.c|' \
     -e 's|rfl-x64-starttest.exe|shuttle-window.exe|' "$r/win/x64/build-x64.sh" > build-window-local.sh
 bash "$here/build-textures.sh"
-LDX="$(pwd)/bin/astc-decode.o $(pwd)/bin/shuttle-astc.o $(pwd)/bin/windows-icon.o $(pwd)/webp-x64/libwebpdecoder.a -lcrypt32 -lwinmm -lole32 -luuid -lwinhttp -lshell32 -lcomdlg32" \
+LDX="$(pwd)/bin/astc-decode.o $(pwd)/bin/shuttle-astc.o $(pwd)/bin/windows-icon.o $(pwd)/webp-x64/libwebpdecoder.a -lcrypt32 -lgdi32 -lwinmm -lole32 -luuid -lwinhttp -lshell32 -lcomdlg32" \
     bash build-window-local.sh "$r" "$s" "$(pwd)/zlib" "$(pwd)/bin" starttest

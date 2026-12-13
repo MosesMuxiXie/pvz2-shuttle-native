@@ -54,6 +54,15 @@ bool tl_x64_open(char *error, size_t capacity)
 }
 bool tl_pvz2_start(const tl_ga_config *config) { (void)config; return true; }
 bool tl_pvz2_run(void) { return true; }
+static const char *frame = "";
+const char *shuttle_first_frame(void) { return frame; }
+void tl_x64_progress(unsigned long long *done, unsigned long long *total,
+                     unsigned long long *functions, unsigned long long *count, int *running)
+{
+    *done = 300;
+    *total = 600;
+    *running = 1;
+}
 
 void tl_pvz2_touch(int phase, int id, float x, float y)
 {
@@ -240,6 +249,27 @@ static int test_space_at_pointer(void)
     return touch_count == 2 ? 0 : 74;
 }
 
+static int test_first_frame(int failed)
+{
+    ready = 0;
+    frame = NULL;
+    SendMessageW(window, WM_TIMER, 1, 0);
+    WCHAR title[200];
+    GetWindowTextW(window, title, 200);
+    if (!wcsstr(title, L"50%")) return 90;
+    SendMessageW(window, WM_APP, TRUE, 0);
+    if (ready) return 91;
+    frame = failed ? "eglInitialize" : "";
+    SendMessageW(window, WM_TIMER, 1, 0);
+    if (!failed) return ready ? 0 : 92;
+    MSG msg;
+    while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) {
+        if (msg.message == WM_QUIT) return !ready && msg.wParam ? 0 : 93;
+        DispatchMessageW(&msg);
+    }
+    return 94;
+}
+
 static int test_startup_and_close(void)
 {
     ready = 0;
@@ -341,6 +371,8 @@ int main(int argc, char **argv)
     else if (strcmp(argv[1], "space") == 0) status = test_space_at_pointer();
     else if (strcmp(argv[1], "touch") == 0) status = test_touch_and_focus();
     else if (strcmp(argv[1], "lifecycle") == 0) status = test_startup_and_close();
+    else if (strcmp(argv[1], "first-frame") == 0) status = test_first_frame(0);
+    else if (strcmp(argv[1], "failed-frame") == 0) status = test_first_frame(1);
     else if (strcmp(argv[1], "close-during-startup") == 0) status = test_close_during_startup();
     else if (strcmp(argv[1], "consent") == 0) status = test_consent();
     else if (strcmp(argv[1], "maximize") == 0) status = test_maximize_and_stretched_coordinates();
@@ -415,7 +447,7 @@ class WindowInputTests(unittest.TestCase):
             "-I", str(compatibility), "-I", str(x64_headers),
             "-I", str(game_headers), "-I", str(tools_headers),
             "-I", str(ROOT), "-Wl,--gc-sections", str(source), str(ROOT / "consent-host.c"),
-            "-luser32", "-lole32", "-lshell32", "-o", str(cls.exe),
+            "-luser32", "-lgdi32", "-lole32", "-lshell32", "-o", str(cls.exe),
         ]
         result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
         if result.returncode:
@@ -454,6 +486,12 @@ class WindowInputTests(unittest.TestCase):
 
     def test_startup_focus_minimize_and_close_notify_guest(self):
         self.run_harness("lifecycle")
+
+    def test_translation_progress_and_input_wait_for_first_swap(self):
+        self.run_harness("first-frame")
+
+    def test_renderer_failure_reaches_launcher(self):
+        self.run_harness("failed-frame")
 
     def test_close_waits_until_startup_has_released_the_window(self):
         self.run_harness("close-during-startup")

@@ -1,0 +1,125 @@
+--- a/runtime/src/translation-layer-next/husk-tl-pvz2.c
++++ b/runtime/src/translation-layer-next/husk-tl-pvz2.c
+@@ -2597,6 +2597,17 @@
+ 
+ static void *gl_main(void *arg);
+ 
++/* Single game per process. Only publish immutable strings to the UI thread. */
++static _Atomic(const char *) first_frame;
++const char *shuttle_first_frame(void) { return atomic_load(&first_frame); }
++
++static void *display_failure(const char *stage, int code)
++{
++    tl_log_line("shuttle: display startup failed at %s (%#x)", stage, code);
++    atomic_store(&first_frame, stage);
++    return NULL;
++}
++
+ #if defined(__x86_64__)
+ static tl_lib *load(const char *name);
+ static void x64_preload(const char *name, uint64_t size, void *user)
+@@ -2834,8 +2845,12 @@
+     { const char *e = getenv("TL_GL_STACK_MB"); if (e && atoi(e) > 0) gl_stack_mb = (size_t)atoi(e); }
+     pthread_attr_t attr; pthread_attr_init(&attr);
+     pthread_attr_setstacksize(&attr, (size_t)gl_stack_mb << 20);
+-    if (pthread_create(&P.gl, &attr, gl_main, NULL) != 0) tl_log_line("pvz2: could not start the GL thread");
++    int thread_error = pthread_create(&P.gl, &attr, gl_main, NULL);
+     pthread_attr_destroy(&attr);
++    if (thread_error) {
++        display_failure("pthread_create", thread_error);
++        return false;
++    }
+ 
+     /* SexyAppFrameworkActivity.onCreate: the lifecycle observer. */
+     v_fn obs = (v_fn)tl_jni_native(ACT, "Native_createNativeApplicationLifecycleObserver", "()V");
+@@ -5911,17 +5926,21 @@
+     /* Let lifecycle setup create the application object before the first
+      * surface call. Keep the wait bounded so startup can also wait on GL. */
+     for (int i = 0; i < 2000 && !atomic_load(&P.ready); i++) usleep(1000);
+-    if (!getDisplay || !createWindowSurface) { tl_log_line("pvz2: no EGL"); return NULL; }
++    if (!getDisplay || !initialize || !bindAPI || !chooseConfig || !createContext ||
++        !createWindowSurface || !makeCurrent || !swapBuffers || !getError)
++        return display_failure("EGL entry points", 0);
+     EGLDisplay dpy = getDisplay(NULL);
+     EGLint maj = 0, min = 0;
+-    initialize(dpy, &maj, &min);
+-    bindAPI(0x30A0);
++    if (!dpy) return display_failure("eglGetDisplay", getError());
++    if (!initialize(dpy, &maj, &min)) return display_failure("eglInitialize", getError());
++    if (!bindAPI(0x30A0)) return display_failure("eglBindAPI", getError());
+     const EGLint want[] = { 0x3040, 0x4, 0x3033, 0x4, 0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, 8,
+                             0x3025, 16, 0x3026, 8, EGL_NONE };
+     EGLConfig ec = NULL; EGLint n = 0;
+-    if (!chooseConfig(dpy, want, &ec, 1, &n) || n < 1) { tl_log_line("pvz2: eglChooseConfig failed (%#x)", getError()); return NULL; }
++    if (!chooseConfig(dpy, want, &ec, 1, &n) || n < 1) return display_failure("eglChooseConfig", getError());
+     const EGLint ca[] = { 0x3098, 2, EGL_NONE };
+     EGLContext ctx = createContext(dpy, ec, NULL, ca);
++    if (!ctx) return display_failure("eglCreateContext", getError());
+ 
+     /* The surface's size, before the guest is told about it.
+      *
+@@ -5949,14 +5968,15 @@
+     if (!surface_size_ok(P.w, P.h)) {
+         tl_log_line("pvz2: BLACK SCREEN RISK: the surface is %dx%d -- the guest is not told about it",
+                     P.w, P.h);
+-        return NULL;
++        return display_failure("surface size", 0);
+     }
+     /* The window knows the size before the surface is made: on Windows the
+      * window surface may keep a fixed size (the host's launch boost), and the
+      * guest's ANativeWindow has to report the same size. */
+     tl_nwindow_resize(P.w, P.h);
+     EGLSurface surf = createWindowSurface(dpy, ec, tl_nwindow_get(), NULL);
+-    if (!ctx || !surf || !makeCurrent(dpy, surf, surf, ctx)) { tl_log_line("pvz2: could not make GL current (%#x)", getError()); return NULL; }
++    if (!surf) return display_failure("eglCreateWindowSurface", getError());
++    if (!makeCurrent(dpy, surf, surf, ctx)) return display_failure("eglMakeCurrent", getError());
+     if (swapInterval) swapInterval(dpy, 1);
+     tl_log_line("pvz2: EGL %d.%d ready", maj, min);
+ 
+@@ -5967,7 +5987,7 @@
+     ii_fn changed = (ii_fn)tl_jni_native(VIEW, "Native_onSurfaceChanged", "(II)V");
+     v_fn draw = (v_fn)tl_jni_native(VIEW, "Native_onDrawFrame", "()V");
+     v_fn pump = (v_fn)tl_jni_native(VIEW, "PumpMessageQueue", "()V");
+-    if (!draw) { tl_log_line("pvz2: Native_onDrawFrame is not registered"); return NULL; }
++    if (!draw) return display_failure("Native_onDrawFrame", 0);
+     if (!pump) tl_log_line("pvz2: PumpMessageQueue is not registered");
+     /* On x86-64 tl_jni_native already answers with a host-callable thunk, and GUEST_FN would wrap
+      * that thunk again: the pump would be entered at a host address with no guest code, which the
+@@ -6003,6 +6023,7 @@
+     const double frame_interval = fps_limit && strcmp(fps_limit, "30") == 0 ? 1.0 / 30.0 :
+                                   fps_limit && strcmp(fps_limit, "60") == 0 ? 1.0 / 60.0 : 0.0;
+     double last_present = 0.0;
++    bool presented = false;
+     while (atomic_load(&P.running)) {
+         /* A window resize: the surface is a new size, and the guest is told, the
+          * way Android tells it -- onSurfaceChanged -> Native_onSurfaceChanged(w, h),
+@@ -6224,7 +6245,16 @@
+             }
+             last_present = now_s();
+         }
+-        swapBuffers(dpy, surf);
++        unsigned swapped = swapBuffers(dpy, surf);
++        if (!presented) {
++            if (!swapped) {
++                atomic_store(&P.loop_running, false);
++                return display_failure("eglSwapBuffers", getError());
++            }
++            presented = true;
++            atomic_store(&first_frame, "");
++            tl_log_line("shuttle: first frame presented");
++        }
+         if (!atomic_load(&g_started)) {
+             static double last, smooth_since;
+ #ifdef _WIN32
+--- a/runtime/src/translation-layer-next/husk-tl-pvz2.h
++++ b/runtime/src/translation-layer-next/husk-tl-pvz2.h
+@@ -30,6 +30,9 @@
+ 
+ /* The GL thread: surface created/changed, then a frame per turn. */
+ bool tl_pvz2_run(void);
++
++/* NULL while pending, empty on first successful swap, failing stage otherwise. */
++const char *shuttle_first_frame(void);
+ 
+ /* A touch in surface pixels, y down.  phase 0 down, 1 move, 3 up, 4 cancel
+  * (the numbering the engine's own dispatch handler switches on). */
