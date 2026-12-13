@@ -3,6 +3,7 @@
 #import <Carbon/Carbon.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
+#import <QuartzCore/CATransaction.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdlib.h>
