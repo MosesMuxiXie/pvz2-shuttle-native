@@ -1,135 +1,107 @@
-name: Check installed game window pixels
+name: Check graphics backends
 on:
   workflow_dispatch:
-    inputs:
-      build:
-        required: true
-        type: string
-      arch:
-        required: true
-        type: string
 permissions:
-  contents: read
   actions: read
+  contents: read
 jobs:
-  install:
-    runs-on: ${{ inputs.arch == 'arm64' && 'macos-15' || 'macos-15-intel' }}
-    timeout-minutes: 45
-    env:
-      ARCH: ${{ inputs.arch }}
-      TAG: original-native-26.11.1-r6
-      GH_REPO: ${{ github.repository }}
+  probe:
+    runs-on: macos-15-intel
     steps:
-      - name: Fetch verified r5 game inputs
-        run: |
-          set -euo pipefail
-          test "$(uname -m)" = "$ARCH"
-          base="https://github.com/$GH_REPO/releases/download/original-native-26.11.1-r5"
-          curl -fsSL --retry 3 "$base/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg" -o old.pkg
-          echo 'e7398d0e86fb891d39393ec7b6c536df6995760a783a8dc68cb44b433a4ccbf7  old.pkg' | shasum -a 256 -c
-          pkgutil --expand-full old.pkg old
-          managed="$HOME/Library/Application Support/PvZ2SHUTTLE-OriginalNative/game-inputs-26.10.1"
-          mkdir -p "$managed"
-          cp old/Payload/*app/Contents/Resources/*.{apk,obb} "$managed/"
-          cd "$managed"
-          shasum -a 256 -c <<'EOF'
-          003f08210bbe737ffa5315dda2d5b8aed836aa59ebd52ada0dfa5c9dcedc716a  shuttle.apk
-          93d92e784e9d8e7ff6d006cec1245ca7305a47462efd0ab727b7bf1e3e1496be  main.460.com.ea.game.pvz2_shu.obb
-          EOF
-      - name: Obtain standard installer from the candidate build
+      - name: Test ANGLE without game data
         env:
           GH_TOKEN: ${{ github.token }}
-          BUILD: ${{ inputs.build }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -eu
-          for i in {1..60}; do
-            if gh run download "$BUILD" -n "PvZ2SHUTTLE-macOS-$ARCH" -D candidate; then exit 0; fi
-            sleep 12
-          done
-          exit 1
-      - name: Measure the game window on a disposable runner
-        run: |
-          set -euo pipefail
-          app='/Applications/PvZ 2 SHUTTLE.app'
-          managed="$HOME/Library/Application Support/PvZ2SHUTTLE-OriginalNative/game-inputs-26.10.1"
-          check_app() {
-            codesign --verify --deep --strict "$app"
-            test "$(lipo -archs "$app/Contents/MacOS/ShuttleNative")" = "$ARCH"
-            test "$(/usr/libexec/PlistBuddy -c 'Print :ShuttlePublicBuild' "$app/Contents/Info.plist")" = "$1"
-            test "$(/usr/libexec/PlistBuddy -c 'Print :ShuttleReleaseTag' "$app/Contents/Info.plist")" = "$TAG"
-          }
-          start_game() {
-            local copy="$RUNNER_TEMP/$1.app" log="$RUNNER_TEMP/$1.log" pid
-            cp -R "$app" "$copy"
-            chmod u+w "$copy/Contents/Resources/Launcher.html"
-            sed -i '' "s/inputsReady = data.ready;/inputsReady = data.ready; if (inputsReady) setTimeout(() => element('play').click(), 300);/" "$copy/Contents/Resources/Launcher.html"
-            codesign --force --sign - "$copy"
-            ulimit -c 0
-            "$copy/Contents/MacOS/ShuttleNative" > "$log" 2>&1 &
-            pid=$!
-            for ((i=1;i<=$2;i++)); do
-              sleep 3
-              kill -0 "$pid" 2>/dev/null || break
-              if grep -q 'egl: swap #3,' "$log"; then sleep 25; break; fi
-              if grep -q 'display startup failed\|translation failed' "$log"; then break; fi
-              if (( i % 10 == 0 )); then ps -p "$pid" -o etime,%cpu,rss || true; tail -3 "$log"; fi
-            done
-            grep -E 'egl: display|egl: swap|first frame|translating|display startup|translation failed|the game has started|ConfigWriteString.*dataversion' "$log" || true
-            if ! kill -0 "$pid" 2>/dev/null || ! grep -q 'first frame presented' "$log" || ! grep -q 'egl: swap #3, actual surface 1280x720' "$log"; then
-              tail -60 "$log"
-              exit 1
-            fi
-            tail -8 "$log"
-            cat > window.m <<'EOF'
+          gh run download 49054278392 -n PvZ2SHUTTLE-macOS-x86_64
+          pkgutil --expand-full *pkg expanded
+          system_profiler SPDisplaysDataType
+          cd expanded/Payload/*.app/Contents/Frameworks
+          ls -l
+          cat > /tmp/test.m <<'EOF'
           #import <AppKit/AppKit.h>
+          #import <Metal/Metal.h>
+          #import <QuartzCore/QuartzCore.h>
+          #include <dlfcn.h>
+          #include <pthread.h>
+          static CALayer *layer;
+          static void *renderer(void *p);
+          @interface TestView : NSView
+          @end
+          @implementation TestView
+          - (BOOL)isFlipped { return YES; }
+          @end
           int main(int argc, char **argv) {
-            @autoreleasepool {
-              if (argc == 2) {
-                NSArray *windows = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly,kCGNullWindowID));
-                for (NSDictionary *w in windows) {
-                  if ([w[(id)kCGWindowOwnerPID] intValue] == atoi(argv[1]) && [w[(id)kCGWindowBounds][@"Width"] intValue] >= 600) {
-                    printf("%d\n",[w[(id)kCGWindowNumber] intValue]);return 0;
-                  }
-                }
-                return 2;
-              }
-              NSBitmapImageRep *im=[NSBitmapImageRep imageRepWithData:[NSData dataWithContentsOfFile:@"window.png"]];
-              int w=im.pixelsWide,h=im.pixelsHigh;
-              if (w < 600 || h < 300) return 3;
-              NSLog(@"Center color %@", [im colorAtX:w/2 y:h/2]);
-              int bins[4096]={0}, count=0, peak=0, colors=0;
-              for (int y=h/6;y<5*h/6;y+=5) for(int x=w/6;x<5*w/6;x+=5) {
-                NSColor *c=[[im colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
-                int index=(int)(15*c.redComponent)*256+(int)(15*c.greenComponent)*16+(int)(15*c.blueComponent);
-                if (index<0 || index>=4096) continue;
-                if (!bins[index]) colors++;
-                if (++bins[index]>peak) peak=bins[index];
-                count++;
-              }
-              printf("Game window %dx%d central area %d samples, %d distinct 12-bit colors, largest bin %.2f%%\n",w,h,count,colors,100.*peak/count);
-              return colors<20 || peak>count*0.97;
+           @autoreleasepool {
+            [NSApplication sharedApplication];
+            [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+            NSWindow *window=[[NSWindow alloc] initWithContentRect:NSMakeRect(40,40,800,500) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+            NSView *v=[[TestView alloc] initWithFrame:NSMakeRect(0,0,800,500)]; window.contentView=v; v.wantsLayer=YES;
+            v.layer.backgroundColor=[NSColor colorWithSRGBRed:0.13 green:0.15 blue:0.20 alpha:1].CGColor;
+            if(atoi(argv[1])) {
+             CAMetalLayer *l=[CAMetalLayer layer]; l.device=MTLCreateSystemDefaultDevice();
+             l.pixelFormat=MTLPixelFormatRGBA8Unorm; l.framebufferOnly=YES; layer=l;
+            } else layer=[CALayer layer];
+            layer.frame=v.bounds;
+            [v.layer addSublayer:layer];
+            [window makeKeyAndOrderFront:nil];
+            [NSApp activateIgnoringOtherApps:YES];
+            NSLog(@"Window %ld %@",window.windowNumber,layer);
+            fprintf(stdout,"%ld\n",window.windowNumber);fflush(stdout);
+            pthread_t thread; pthread_create(&thread,NULL,renderer,NULL);
+            [NSApp run];
+           }
+          }
+          static void *renderer(void *p){
+            [NSThread sleepForTimeInterval:2.0];
+            {
+             void *h=dlopen("./libEGL.dylib",RTLD_NOW|RTLD_LOCAL);
+             void *(*proc)(const char*)=dlsym(h,"eglGetProcAddress");
+             void *(*get)(unsigned,void *,int *)=proc("eglGetPlatformDisplayEXT");
+             int (*err)(void)=proc("eglGetError");
+             int (*init)(void*,int*,int*)=proc("eglInitialize");
+             int (*choose)(void*,int*,void**,int,int*)=proc("eglChooseConfig");
+             void *(*create)(void*,void*,void*,int*)=proc("eglCreateContext");
+             void *(*surface)(void*,void*,void*,int*)=proc("eglCreateWindowSurface");
+             int (*make)(void*,void*,void*,void*)=proc("eglMakeCurrent");
+             int (*swap)(void*,void*)=proc("eglSwapBuffers");
+             void (*color)(float,float,float,float)=proc("glClearColor");
+             void (*clear)(int)=proc("glClear");
+             void (*scissor)(int,int,int,int)=proc("glScissor");
+             void (*enable)(int)=proc("glEnable");
+             void (*disable)(int)=proc("glDisable");
+             int a[]={0x3203,0x320d,0x3038}, ca[]={0x3098,2,0x3038}, want[]={0x3040,4,0x3033,4,0x3024,8,0x3023,8,0x3022,8,0x3021,8,0x3025,16,0x3026,8,0x3038};
+             void *d=get(0x3202,NULL,a);init(d,0,0);
+             int n=0;void *cfg=NULL;choose(d,want,&cfg,1,&n);
+             void *ctx=create(d,cfg,NULL,ca);void *s=surface(d,cfg,(__bridge void*)layer,NULL);
+             NSLog(@"surface %p make %d err %x",s,make(d,s,s,ctx),err());
+             for(int i=0;i<350;i++) @autoreleasepool {
+              disable(0xc11);color(0.1,0.8,0.2,1);clear(0x4000);
+              enable(0xc11);scissor(0,0,400,500);color(0.9,0.1,0.1,1);clear(0x4000);
+              int ok=swap(d,s);
+              if(i==0||i==52)NSLog(@"swap %d err %x layers %@",ok,err(),layer.sublayers);
+              if(i>=50) [CATransaction flush];
+              [NSThread sleepForTimeInterval:.03];
+             }
             }
+            return NULL;
           }
           EOF
-            clang -fobjc-arc -framework AppKit window.m -o check
-            id="$(./check "$pid")"
-            for n in {1..12}; do
-              ps -p "$pid" -o etime,%cpu,rss
-              tail -3 "$log"
-              grep -E "NOTICE_SHOWN|egl: swap|CRASH:|has started" "$log" | tail -3 || true
-              screencapture -x -o -l "$id" window.png
-              if ./check; then break; fi
-              sleep 12
-            done
-            if ! ./check; then
-              tail -60 "$log"
-              sample "$pid" 2 -file callgraph.txt
-              grep -E 'Thread_|gl_main|swap|drawFrame|glDraw|pthread_cond|_dispatch_sync|present|shuttle_intel' callgraph.txt | head -70 || true
-              exit 1
-            fi
-            kill -0 "$pid"
+          clang -fobjc-arc -framework AppKit -framework QuartzCore -framework Metal /tmp/test.m -o test
+          cat > check.m <<'EOF'
+          #import <AppKit/AppKit.h>
+          int main(){NSBitmapImageRep *im=[NSBitmapImageRep imageRepWithData:[NSData dataWithContentsOfFile:@"window.png"]];NSLog(@"colors %@, %@",[im colorAtX:180 y:200],[im colorAtX:620 y:200]);}
+          EOF
+          clang -framework AppKit check.m -o check
+          for metal in 0; do
+            ./test "$metal" > id &
+            pid=$!
+            sleep 4
+            screencapture -x -o -l "$(cat id)" window.png
+            ./check
+            sleep 7
+            screencapture -x -o -l "$(cat id)" window.png
+            ./check
             kill "$pid"
-          }
-          sudo installer -pkg candidate/*pkg -target /
-          check_app true
-          start_game Standard 450
+          done
