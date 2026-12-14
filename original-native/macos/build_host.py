@@ -44,6 +44,7 @@ def main():
     sources.extend([runtime / "tools/pvz2-standins.c", runtime / "tools/vendor/zstd/zstddeclib.c",
                     base / "husk-tl-elf.c", base / "husk-tl-zip.c", base / "husk-tl-sound.c",
                     decoder / "astc.cpp", ROOT / "shuttle-astc.cpp", ROOT / "macos/window.m",
+                    ROOT / "macos/crash-report.c",
                     ROOT / "macos/app-icon.m", ROOT / "macos/game-inputs.m", ROOT / "macos/launcher.m", ROOT / "macos/consent.mm",
                     ROOT / "macos/save-manager.m", ROOT / "save-profile.c"])
     flags = ["-target", f"{args.arch}-apple-macos14.0", "-isysroot", str(sdk), "-O1", "-fblocks",
@@ -67,6 +68,17 @@ def main():
         if process.returncode:
             sys.stderr.buffer.write(process.stdout)
         return obj, process.returncode
+
+    crash_test = out / "test_crash_report"
+    subprocess.run([args.clang, *flags, "-Wall", "-Wextra", "-Werror",
+                    ROOT / "macos/test_crash_report.c", ROOT / "macos/crash-report.c",
+                    "-o", crash_test], check=True)
+    if sys.platform == "darwin" and platform.machine() == args.arch:
+        subprocess.run([crash_test], check=True)
+        core_test = out / "test_core_init"
+        subprocess.run([args.clang, *flags, "-Wall", "-Wextra", "-Werror",
+                        ROOT / "macos/test_core_init.c", "-o", core_test], check=True)
+        subprocess.run([core_test], check=True)
 
     with ThreadPoolExecutor(max_workers=6) as pool:
         results = list(pool.map(compile_one, sources))

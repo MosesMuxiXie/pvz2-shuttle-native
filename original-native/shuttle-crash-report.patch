@@ -1,0 +1,122 @@
+--- a/runtime/win/x64/husk-tl-x64.c
++++ b/runtime/win/x64/husk-tl-x64.c
+@@ -19,6 +19,7 @@
+ 
+ #ifdef __APPLE__
+ #include "intel-calls.h"
++#include <unistd.h>
+ #include <pthread.h>
+ #include <time.h>
+ #else
+@@ -1184,3 +1185,99 @@
+     t_th->cpu = m->cpu;
+     t_th->depth = m->depth;
+ }
++
++#ifdef __APPLE__
++/* The Mac crash handler writes through this path without stdio locks or allocation. */
++static void crash_add(char *line, size_t *length, const char *text)
++{
++    while (*text && *length < 2047) line[(*length)++] = *text++;
++}
++
++static void crash_add_u64(char *line, size_t *length, uint64_t value)
++{
++    char digits[20];
++    size_t count = 0;
++    do { digits[count++] = (char)('0' + value % 10); value /= 10; } while (value && count < sizeof(digits));
++    while (count && *length < 2047) line[(*length)++] = digits[--count];
++}
++
++static void crash_add_hex(char *line, size_t *length, uint64_t value)
++{
++    static const char digits[] = "0123456789abcdef";
++    char reversed[16];
++    size_t count = 0;
++    crash_add(line, length, "0x");
++    do { reversed[count++] = digits[value & 15]; value >>= 4; } while (value && count < sizeof(reversed));
++    while (count && *length < 2047) line[(*length)++] = reversed[--count];
++}
++
++static void crash_write(int fd, const char *line, size_t length)
++{
++    while (length) {
++        ssize_t written = write(fd, line, length);
++        if (written <= 0) return;
++        line += (size_t)written;
++        length -= (size_t)written;
++    }
++}
++
++static void crash_add_field(char *line, size_t *length, const char *name, uint64_t value)
++{
++    crash_add(line, length, name);
++    crash_add_hex(line, length, value);
++    crash_add(line, length, " ");
++}
++
++void tl_x64_crash_note_fd(int fd, uint64_t host_pc)
++{
++    char line[2048];
++    size_t length = 0;
++    uint64_t guest_start = 0, guest_end = 0, host_offset = 0;
++    if (g_mod && snx_recompiled_host_function(g_mod, host_pc, &guest_start, &guest_end, &host_offset)) {
++        crash_add(line, &length, "CRASH: translated host pc=");
++        crash_add_hex(line, &length, host_pc);
++        crash_add(line, &length, " estimated_guest_range=");
++        crash_add_hex(line, &length, guest_start);
++        crash_add(line, &length, "..");
++        crash_add_hex(line, &length, guest_end);
++        crash_add(line, &length, " host_offset=");
++        crash_add_hex(line, &length, host_offset);
++        crash_add(line, &length, "\n");
++        crash_write(fd, line, length);
++    } else {
++        crash_add(line, &length, "CRASH: translated host pc=");
++        crash_add_hex(line, &length, host_pc);
++        crash_add(line, &length, " guest_function=unmapped\n");
++        crash_write(fd, line, length);
++    }
++
++    if (!t_th) {
++        length = 0;
++        crash_add(line, &length, "CRASH: saved guest CPU unavailable on this thread\n");
++        crash_write(fd, line, length);
++        return;
++    }
++    const CPU *cpu = &t_th->cpu;
++    length = 0;
++    crash_add(line, &length, "CRASH: saved guest CPU pc=");
++    crash_add_hex(line, &length, cpu->pc);
++    crash_add_field(line, &length, " lr=", cpu->x[30]);
++    crash_add_field(line, &length, " sp=", cpu->x[31]);
++    crash_add(line, &length, " depth=");
++    crash_add_u64(line, &length, (uint64_t)(unsigned)t_th->depth);
++    crash_add(line, &length, "\n");
++    crash_write(fd, line, length);
++    for (int first = 0; first < 31; first += 4) {
++        length = 0;
++        crash_add(line, &length, "CRASH: saved guest registers");
++        for (int reg = first; reg < first + 4 && reg < 31; ++reg) {
++            crash_add(line, &length, " x");
++            crash_add_u64(line, &length, (uint64_t)(unsigned)reg);
++            crash_add(line, &length, "=");
++            crash_add_hex(line, &length, cpu->x[reg]);
++        }
++        crash_add(line, &length, "\n");
++        crash_write(fd, line, length);
++    }
++}
++#endif
+--- a/runtime/win/x64/husk-tl-x64.h
++++ b/runtime/win/x64/husk-tl-x64.h
+@@ -73,6 +73,9 @@
+ 
+ /* This thread's guest CPU (made on first use, with its own guest stack). */
+ struct CPU *tl_x64_cpu(void);
++#ifdef __APPLE__
++void tl_x64_crash_note_fd(int fd, uint64_t host_pc);
++#endif
+ 
+ /* The guest's thread pointer (TPIDR_EL0) for this thread, as tl_aot_enter sets it on ARM64. */
+ void tl_x64_set_tpidr(uint64_t tp);

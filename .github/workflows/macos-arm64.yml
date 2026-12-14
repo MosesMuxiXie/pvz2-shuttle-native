@@ -91,6 +91,17 @@ jobs:
             module="$(find "$cache" -name '*.intel-macos.objs' -print -quit)"
             test -s "$module"
             "$probe" "$cache" warm
+            # Preserve size and framing while corrupting one byte.
+            python3 - "$module" <<'PY'
+          import sys
+          with open(sys.argv[1], 'r+b') as f:
+              f.seek(48)
+              value = f.read(1)[0]
+              f.seek(48)
+              f.write(bytes([value ^ 1]))
+          PY
+            "$probe" "$cache" cold
+            "$probe" "$cache" warm
             printf 'snx-objs' > "$module"
             "$probe" "$cache" cold
             "$probe" "$cache" warm

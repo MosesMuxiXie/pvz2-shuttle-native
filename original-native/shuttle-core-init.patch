@@ -1,0 +1,212 @@
+--- a/runtime/src/translation-layer-next/husk-tl-ld.c
++++ b/runtime/src/translation-layer-next/husk-tl-ld.c
+@@ -1,5 +1,28 @@
+ /* SPDX-License-Identifier: GPL-2.0-or-later */
+ #include "husk-tl-ld.h"
++#if defined(__APPLE__) && defined(__x86_64__)
++#include "core-init.h"
++#include <stdio.h>
++#include <string.h>
++#include <CommonCrypto/CommonDigest.h>
++#include <sys/resource.h>
++_Thread_local uintptr_t shuttle_traced_guard;
++static char core_error[224];
++const char *shuttle_core_error(void) { return core_error; }
++
++static bool verified_image(const char *name, const uint8_t *file, size_t size)
++{
++    const char *expected = !strcmp(name, "libczProject.so") ? SHUTTLE_CORE_SHA :
++                           !strcmp(name, "libPVZ2.so") ? SHUTTLE_GAME_SHA : NULL;
++    if (!expected) return true;
++    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
++    char hex[65];
++    if (size > UINT32_MAX || !CC_SHA256(file, (CC_LONG)size, digest)) return false;
++    for (size_t i = 0; i < sizeof digest; ++i) snprintf(hex + i * 2, 3, "%02x", digest[i]);
++    fprintf(stderr, "Intel image %s bytes=%zu sha256=%s\n", name, size, hex);
++    return !strcmp(expected, hex);
++}
++#endif
+ #include "husk-tl-aot.h"
+ 
+ #include <errno.h>
+@@ -1880,6 +1903,12 @@
+ 
+ static tl_lib *map_library(const char *name, uint8_t *file, size_t flen)
+ {
++#if defined(__APPLE__) && defined(__x86_64__)
++    if (!verified_image(name, file, flen)) {
++        tl_log_line("ld: %s: unexpected 26.11.1 image digest", name);
++        return NULL;
++    }
++#endif
+     if (G.nlibs >= MAX_LIBS) { tl_log_line("ld: too many libraries"); return NULL; }
+     const elf_ehdr *eh = (const elf_ehdr *)file;
+     if (flen < sizeof(*eh) || memcmp(file, "\x7f""ELF", 4) != 0 || eh->e_ident[4] != 2 || eh->e_ident[5] != 1
+@@ -2243,6 +2272,41 @@
+     return L;
+ }
+ 
++#if defined(__APPLE__) && defined(__x86_64__)
++static bool writable_field(tl_lib *lib, size_t offset, size_t bytes)
++{
++    if (!lib || lib->base_vaddr || lib->rx != lib->rw || offset + bytes > lib->npages * PAGE)
++        return false;
++    for (unsigned i = 0; i < lib->phnum; ++i) {
++        const elf_phdr *p = lib->phdr + i;
++        if (p->p_type == PT_LOAD_ && (p->p_flags & 2) && p->p_memsz >= bytes &&
++            offset >= p->p_vaddr && offset - p->p_vaddr <= p->p_memsz - bytes)
++            return (lib->pflags[offset / PAGE] & TL_PAGE_W) != 0;
++    }
++    return false;
++}
++
++static bool core_failed(tl_lib *lib, size_t index, const char *why)
++{
++    lib->state = -1;
++    snprintf(core_error, sizeof core_error, "libczProject.so constructor %zu: %s", index, why);
++    tl_log_line("Intel core rejected: %s", core_error);
++    return false;
++}
++
++static bool check_core(tl_lib *lib, size_t i, uintptr_t target, const char *phase)
++{
++    uint64_t slot;
++    memcpy(&slot, lib->rw + CORE_SLOT, sizeof slot);
++    uint8_t guard = lib->rw[CORE_GUARD];
++    const char *error = core_check_state(slot, guard, target);
++    if (i == CORE_CTOR || i == 254 || error)
++        tl_log_line("Intel core %s ctor=%zu guard=%u slot=%#llx expected=%#llx status=%s",
++                    phase, i, guard, (unsigned long long)slot, (unsigned long long)target, error ? error : "valid");
++    return !error || core_failed(lib, i, error);
++}
++#endif
++
+ static bool init_locked(tl_lib *L)
+ {
+     if (!L || L->state >= 3) return true;
+@@ -2251,7 +2315,29 @@
+     build_scope(L);
+     /* Needed libraries initialise first, in the order the linker would run them: the
+      * deepest dependency first. The BFS list is shallowest-first, so walk it backwards. */
++#if defined(__APPLE__) && defined(__x86_64__)
++    for (int i = L->ndeps - 1; i >= 0; i--) {
++        if (!init_locked(L->deps[i])) { L->state = -1; return false; }
++    }
++    bool core = !strcmp(L->name, "libczProject.so");
++    uintptr_t target = 0;
++    if (core) {
++        tl_lib *game = find_loaded("libPVZ2.so");
++        bool writable = writable_field(L, CORE_SLOT, 16) && writable_field(game, GAME_LIST, 8);
++        uint64_t entry = 0;
++        if (writable && L->init_array == 0x511080 && L->init_arraysz == 255 * 8)
++            memcpy(&entry, L->rw + L->init_array + CORE_CTOR * 8, 8);
++        const char *error = core_check_layout((uintptr_t)L->rx, L->init_array, L->init_arraysz, entry, writable);
++        if (error) return core_failed(L, CORE_CTOR, error);
++        target = (uintptr_t)game->rw + GAME_LIST;
++        struct rusage usage = {0};
++        getrusage(RUSAGE_SELF, &usage);
++        tl_log_line("Intel core begin base=%p game=%p constructor40=%#llx peak_rss=%lld bytes",
++                    (void *)L->rx, (void *)game->rx, (unsigned long long)entry, (long long)usage.ru_maxrss);
++    }
++#else
+     for (int i = L->ndeps - 1; i >= 0; i--) init_locked(L->deps[i]);
++#endif
+ 
+     char *fallback_argv[] = { (char *)"app_process64", NULL };
+     char *fallback_envp[] = { NULL };
+@@ -2284,6 +2370,19 @@
+         if (trace) tl_log_line("ld: %s: rx %p rw %p (%zu pages)", L->name, (void *)L->rx, (void *)L->rw, L->npages);
+         for (size_t i = 0; i < n; i++) {
+             uint64_t f = fns[i];
++#if defined(__APPLE__) && defined(__x86_64__)
++            if (core) {
++                if (i == CORE_CTOR && f != (uintptr_t)L->rx + CORE_ENTRY)
++                    return core_failed(L, i, "constructor relocation changed");
++                if (i > CORE_CTOR && !check_core(L, i, target, "before")) return false;
++                if (i == CORE_CTOR) {
++                    shuttle_traced_guard = (uintptr_t)L->rw + CORE_GUARD;
++                    tl_log_line("Intel core before ctor=40 guard=%u slot=%#llx", L->rw[CORE_GUARD],
++                                (unsigned long long)*(uint64_t *)(L->rw + CORE_SLOT));
++                }
++                tl_log_line("Intel core enter ctor=%zu offset=%#llx", i, (unsigned long long)(f - (uintptr_t)L->rx));
++            }
++#endif
+             if (!f || f == ~0ull) continue;
+             if (trace) tl_log_line("ld: %s: constructor %zu at +%#llx", L->name, i, (unsigned long long)(f - (uint64_t)(uintptr_t)L->rx + L->base_vaddr));
+             /* TL_INIT_BREAK=<library>: a debugger stops here with the constructor's address in x0 and the image base in x1 */
+@@ -2292,6 +2391,13 @@
+               if (b && !strcmp(b, L->name)) __asm__ volatile("mov x0, %0\n mov x1, %1\n brk #0xf00d" :: "r"(f), "r"((uint64_t)(uintptr_t)L->rx) : "x0", "x1"); }
+ #endif
+             CALL_INIT((uintptr_t)f);
++#if defined(__APPLE__) && defined(__x86_64__)
++            if (core) {
++                shuttle_traced_guard = 0;
++                if (i >= CORE_CTOR && !check_core(L, i, target, "after")) return false;
++                tl_log_line("Intel core returned ctor=%zu", i);
++            }
++#endif
+             if (trace) tl_log_line("ld: %s: constructor %zu returned", L->name, i);
+         }
+     }
+--- a/runtime/win/x64/husk-tl-x64.c
++++ b/runtime/win/x64/husk-tl-x64.c
+@@ -213,7 +213,12 @@
+     }
+ #ifdef __APPLE__
+     (void)n;
++    extern _Thread_local uintptr_t shuttle_traced_guard;
++    bool watch = shuttle_traced_guard && n > 0 && slots[0] == shuttle_traced_guard;
++    if (watch) tl_log_line("Intel core guard call=%s signature=%s", e->name, e->sig);
+     uint64_t rax = shuttle_intel_call(e->fn, e->sig, slots, xmm);
++    if (watch) tl_log_line("Intel core guard returned=%s result=%d flag=%u",
++                           e->name, e->sig[0] == 'v' ? -1 : (int)rax, *(uint8_t *)shuttle_traced_guard);
+ #else
+     uint64_t rax = tl_x64_invoke(e->fn, slots, (uint64_t)n, xmm);
+ #endif
+--- a/runtime/src/translation-layer-next/husk-tl-pvz2.c
++++ b/runtime/src/translation-layer-next/husk-tl-pvz2.c
+@@ -2770,6 +2770,10 @@
+     tl_lib *game = load("libPVZ2.so");
+     if (!cxx || !nimble || !game) return shuttle_start_failed("game libraries", !cxx ? "libc++_shared.so" : !nimble ? "libNimble.so" : "libPVZ2.so");
+     GAME_LIB = game;
++#if defined(__APPLE__) && defined(__x86_64__)
++    char reset[1200];
++    snprintf(reset, sizeof reset, "%s/translated/r9-rebuild", P.data);
++#endif
+     tl_lib *shuttle = load("libczProject.so");
+     if (!shuttle || !load("libcrashlytics.so")) return shuttle_start_failed("update core", !shuttle ? "libczProject.so" : "libcrashlytics.so");
+ #if defined(__x86_64__)
+@@ -2778,7 +2782,17 @@
+      * opens later itself (libcrashlytics.so at the surface's creation): loaded now, its dlopen finds them here. */
+     {
+         char cache[1100], err[576] = {0};
++#if defined(__APPLE__) && defined(__x86_64__)
++        /* The module key also hashes code addresses and CPU features. Namespace the lazy JIT too. */
++        const int retry = access(reset, F_OK) == 0;
++        snprintf(cache, sizeof cache, "%s/translated/r9-460.11-%llx-%llx%s", P.data,
++                 (unsigned long long)(uintptr_t)tl_ld_lib_base(game),
++                 (unsigned long long)(uintptr_t)tl_ld_lib_base(shuttle), retry ? "-recovery" : "");
++        mkdirs(cache);
++        tl_log_line("Intel translation cache revision=r9 core=460.11 recovery=%d", retry);
++#else
+         snprintf(cache, sizeof(cache), "%s/translated", P.data);
++#endif
+         tl_log_line("pvz2: translating the game's code for this computer (the first start takes minutes) into %s", cache);
+         if (!tl_x64_translate(cache, err, sizeof(err))) return shuttle_start_failed("code translation / linking", err);
+     }
+@@ -2799,6 +2813,15 @@
+     if (onload(game) < 0) tl_log_line("pvz2: libPVZ2 has no JNI_OnLoad");
+ 
+     if (!tl_ld_init(shuttle) || onload(shuttle) < 0) {
++#if defined(__APPLE__) && defined(__x86_64__)
++        extern const char *shuttle_core_error(void);
++        if (*shuttle_core_error()) {
++            bool first = mkdir(reset, 0700) == 0;
++            return shuttle_start_failed(shuttle_core_error(), first ?
++                "Restart once to rebuild the Intel translation cache." :
++                "Keep both startup logs for diagnosis.");
++        }
++#endif
+         tl_log_line("shuttle: libczProject startup failed");
+         return shuttle_start_failed("update core initialization", "libczProject.so");
+     }

@@ -2,7 +2,7 @@
 
 ## 安装
 
-Apple M 系列芯片选 `macOS-arm64.pkg`（macOS 14 起）。Intel 处理器选 `macOS-x86_64.pkg`（macOS 15 起）。[下载 26.11.1](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r8)
+Apple M 系列芯片选 `macOS-arm64.pkg`（macOS 14 起）。Intel 处理器选 `macOS-x86_64.pkg`（macOS 15 起）。[下载 26.11.1](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r9)
 
 安装后从「应用程序」打开 **PvZ 2 SHUTTLE**。内置版可直接启动。标准版首次安装时在「游戏数据」中选择 26.11.1 APK 和解压出的 main.460 OBB。应用会核对 SHA-256，并在 `~/Library/Application Support/PvZ2SHUTTLE-OriginalNative` 保存副本和游戏进度。导入素材约需 2.2 GB 空间。
 
@@ -15,6 +15,8 @@ Intel Mac 在 ANGLE 无法创建 Metal 显示时，会自动尝试 OpenGL。首�
 下载内置包前，建议 Apple 芯片 Mac 预留 6 GB 磁盘空间、配备 8 GB 内存，Intel Mac 预留 10 GB 磁盘空间、配备 16 GB 内存。两者均需 64 位处理器和可用的图形驱动，Apple 芯片版使用 Metal。上述容量是建议值，详见[四个平台的硬件与空间说明](../README.zh-CN.md#硬件与磁盘空间)。
 
 ## 启动诊断
+
+r9 在本机记录机型、系统构建号、内存、翻译参数和致命信号现场。Intel 版还记录更新核心各构造函数的进入与返回，以及第 40 号构造函数的初始化标记和指针校验结果。首次校验失败时请按提示重启一次，程序会改用独立缓存。校验再次失败时保留两份日志。无需清空游戏数据。
 
 在访达按 `⌘⇧G`，输入 `~/Library/Logs/PvZ2SHUTTLE-OriginalNative/`。`shuttle-startup.log` 记录本次启动，`shuttle-startup.previous.log` 保留上一次。启动失败时可点「显示日志」。日志只写入本机，分享前请检查路径中的用户名。
 

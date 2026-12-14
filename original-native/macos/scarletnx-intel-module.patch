@@ -1,6 +1,6 @@
 --- a/src/common/cpu/recompiler/library.c
 +++ b/src/common/cpu/recompiler/library.c
-@@ -18,6 +18,14 @@
+@@ -18,6 +18,15 @@
  #include "common/cpu/arm/exec.h"
  #include "common/cpu/arm/simd.h"
  #include "common/cpu/recompiler/llvm/ir.h"
@@ -8,6 +8,7 @@
 +#include "common/cpu/recompiler/llvm/rtlib_object.h"
 +/* Cold game modules and lazy JIT units use the same Darwin-ABI ELF objects. */
 +#define SNX_INTEL_DARWIN_ARENA 1
++#include <CommonCrypto/CommonDigest.h>
 +#define new_library_ir snx_ir_new_jit
 +#else
 +#define new_library_ir snx_ir_new
@@ -15,7 +16,7 @@
  #include "common/cpu/recompiler/llvm/jit_service.h"
  #include "common/cpu/recompiler/llvm/link.h"
  #include "common/cpu/recompiler/llvm/code_loader.h"
-@@ -629,7 +637,7 @@ static int llvm_unit(Queue* q, size_t index, char* error, size_t error_size) {
+@@ -629,7 +638,7 @@
      char name[32];
      int rc = 0;
      snprintf(name, sizeof(name), "code_%03lu", (unsigned long)index);
@@ -24,7 +25,18 @@
      if (!ir) return -1;
      if (q->codegen->hook_direct_calls) snx_ir_stale_checks(ir);
      for (size_t i = u->first; i < u->last; ++i) snx_ir_emit(ir, q->codegen, &q->codegen->functions[i]);
-@@ -813,6 +821,8 @@ static char* cache_path(struct snx_recompiler* r, SnxCodegen* codegen) {
+@@ -784,6 +793,10 @@
+     char name[64];
+     CacheKey k = {0xcbf29ce484222325ull, 0x84222325cbf29ce4ull};
+     key_bytes(&k, "snx-module-cache-3-rfl-fp-entry", 31); /* Reflourished: no per-entry snx_fp_env */
++#ifdef SNX_INTEL_DARWIN_ARENA
++    static const char revision[] = "shuttle-intel-r9-llvm22-460.11-sha256";
++    key_bytes(&k, revision, sizeof revision);
++#endif
+     key_u64(&k, SNX_ABI);
+     key_u64(&k, (uint64_t)(unsigned char)r->opt);
+     key_u64(&k, snx_a64_decoder_hash()); /* what each word decodes to: the decoder and the guest's features */
+@@ -813,6 +826,8 @@
               "dll"
  #elif defined(__powerpc64__) && defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
               "be.objs" /* the module's objects (arena_load), in the byte order they were made for */
@@ -33,7 +45,18 @@
  #elif defined(__powerpc64__)
               "le.objs"
  #else
-@@ -854,6 +864,12 @@ static char* rtlib_cache_path(const char* cache, char opt) {
+@@ -839,6 +854,10 @@
+     char name[80];
+     CacheKey k = {0xcbf29ce484222325ull, 0x84222325cbf29ce4ull};
+     key_bytes(&k, "snx-rtlib-cache-1", 17);
++#ifdef SNX_INTEL_DARWIN_ARENA
++    static const char revision[] = "shuttle-intel-r9-llvm22-460.11-sha256";
++    key_bytes(&k, revision, sizeof revision);
++#endif
+     key_u64(&k, SNX_ABI);
+     key_u64(&k, (uint64_t)(unsigned char)opt);
+     key_bytes(&k, snx_rtlib_bitcode, snx_rtlib_bitcode_size);
+@@ -854,6 +873,12 @@
  
  static int rtlib_object(const char* cache, char opt, const unsigned char** data, size_t* size, char* error,
                          size_t error_size) {
@@ -46,19 +69,21 @@
      static const char levels[] = "0123sz";
      const char* level = opt ? strchr(levels, opt) : NULL;
      size_t i = level ? (size_t)(level - levels) : 2;
-@@ -880,9 +896,10 @@ static int rtlib_object(const char* cache, char opt, const unsigned char** data,
+@@ -880,9 +905,10 @@
      pthread_mutex_unlock(&rtlib_lock);
  #endif
      return rc;
-+#endif
- }
- 
+-}
+-
 -#if !defined(__powerpc64__) /* (load_cached_objects there) */
++#endif
++}
++
 +#if !defined(__powerpc64__) && !defined(SNX_INTEL_DARWIN_ARENA) /* (load_cached_objects there) */
  /* the cached module at path, loaded; nonzero when there is none or it can't be loaded (then it is made again) */
  static int load_cached(struct snx_recompiler* r, struct snx_recompiled* m, const char* path) {
      size_t size = 0;
-@@ -915,7 +932,7 @@ static void save_cached(const char* path, const unsigned char* data, size_t size
+@@ -915,7 +941,7 @@
      free(temporary);
  }
  
@@ -67,7 +92,7 @@
  /* The module's objects (its descriptor and units, not the runtime library), loaded into the recompiler's arena: made
     with the runtime library first when there is none. The objects' globals stay the module's (each one's descriptor
     has the same name) */
-@@ -924,25 +941,64 @@ static int arena_load(struct snx_recompiler* r, struct snx_recompiled* m, const
+@@ -924,38 +950,128 @@
      SnxU64 address = 0;
      char error[1024];
      if (!r->arena) {
@@ -137,8 +162,51 @@
  }
  
  /* the cached module's objects at path, loaded; nonzero when there are none or they can't be (then made again) */
-@@ -951,11 +1007,20 @@ static int load_cached_objects(struct snx_recompiler* r, struct snx_recompiled*
++#ifdef SNX_INTEL_DARWIN_ARENA
++/* Include the expected module key in the digest. A valid object for another
++   layout must not be loaded under this key. Only publish a closed, sealed file. */
++static void digest_begin(CC_SHA256_CTX *hash, const char *path) {
++    const char *name = strrchr(path, '/');
++    name = name ? name + 1 : path;
++    CC_SHA256_Init(hash);
++    CC_SHA256_Update(hash, name, (CC_LONG)strlen(name));
++}
++
++static int seal_cached_file(const char *tmp, const char *path) {
++    FILE *fp = fopen(tmp, "r+b");
++    if (!fp) return -1;
++    unsigned char chunk[32768], digest[CC_SHA256_DIGEST_LENGTH];
++    CC_SHA256_CTX hash;
++    digest_begin(&hash, path);
++    size_t n;
++    while ((n = fread(chunk, 1, sizeof chunk, fp))) CC_SHA256_Update(&hash, chunk, (CC_LONG)n);
++    CC_SHA256_Final(digest, &hash);
++    int failed = ferror(fp) || fseek(fp, 0, SEEK_END) || fwrite(digest, 1, sizeof digest, fp) != sizeof digest;
++    return fclose(fp) || failed;
++}
++
++static int verified_cache(const char *path, const unsigned char *data, size_t *size) {
++    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
++    if (*size <= sizeof digest || *size > UINT32_MAX) return 0;
++    *size -= sizeof digest;
++    CC_SHA256_CTX hash;
++    digest_begin(&hash, path);
++    CC_SHA256_Update(&hash, data, (CC_LONG)*size);
++    CC_SHA256_Final(digest, &hash);
++    return !memcmp(digest, data + *size, sizeof digest);
++}
++#endif
++
+ static int load_cached_objects(struct snx_recompiler* r, struct snx_recompiled* m, const char* path) {
+     size_t size = 0, count = 0;
      unsigned char* data = snx_read_file(path, &size);
++#ifdef SNX_INTEL_DARWIN_ARENA
++    if (data && !verified_cache(path, data, &size)) {
++        fprintf(stderr, "Intel module cache SHA-256 mismatch, rebuilding\n");
++        free(data);
++        return -1;
++    }
++#endif
      SnxLinkInput* inputs = data ? snx_objects_unpack(data, size, "cached object", &count) : NULL;
      int rc = -1;
 -    if (!inputs) goto done;
@@ -161,7 +229,7 @@
      }
  done:
      free(inputs);
-@@ -987,7 +1052,7 @@ static int recompile_llvm(struct snx_recompiler* r, struct snx_recompiled* m, Sn
+@@ -987,7 +1103,7 @@
      profile_mark("llvm init", &t);
      if (r->cache) {
          cached = cache_path(r, codegen);
@@ -170,7 +238,7 @@
          if (!load_cached_objects(r, m, cached)) {
  #else
          if (!load_cached(r, m, cached)) {
-@@ -1030,7 +1095,7 @@ static int recompile_llvm(struct snx_recompiler* r, struct snx_recompiled* m, Sn
+@@ -1030,7 +1146,7 @@
          fail(r, "LLVM backend: %s", q.error);
          goto done;
      }
@@ -179,7 +247,7 @@
      if (!ir || llvm_descriptor(ir, codegen, error, sizeof(error)) ||
          (r->keep_ir && snx_save_ir(ir, r->keep_ir, "module")) ||
          snx_ir_object(ir, r->opt, &descriptor_object, &descriptor_size, error, sizeof(error))) {
-@@ -1038,6 +1103,10 @@ static int recompile_llvm(struct snx_recompiler* r, struct snx_recompiled* m, Sn
+@@ -1038,6 +1154,10 @@
          goto done;
      }
      profile_mark("descriptor", &t);
@@ -190,7 +258,7 @@
      const unsigned char* rtlib = NULL;
      size_t rtlib_size = 0;
      if (rtlib_object(r->cache, r->opt, &rtlib, &rtlib_size, error, sizeof(error))) {
-@@ -1064,15 +1133,29 @@ static int recompile_llvm(struct snx_recompiler* r, struct snx_recompiled* m, Sn
+@@ -1064,15 +1184,31 @@
      }
      const char* exports[1];
      exports[0] = DESCRIPTOR_SYMBOL;
@@ -206,6 +274,8 @@
 +        char* tmp = snx_format("%s.%ld.tmp", cached, (long)getpid());
 +        if (snx_objects_pack_write(inputs + 1, n - 1, tmp, &packed_size, NULL, NULL, NULL, error, sizeof(error))) {
 +            fprintf(stderr, "Module cache write failed: %s\n", error);
++        } else if (seal_cached_file(tmp, cached)) {
++            fprintf(stderr, "Module cache integrity trailer write failed\n");
 +        } else if (plat_replace_file(tmp, cached)) {
 +            fprintf(stderr, "Module cache rename failed: %s\n", snx_os_error(error, sizeof(error)));
 +        } else {

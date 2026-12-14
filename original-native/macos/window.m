@@ -9,9 +9,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
+#include <sys/sysctl.h>
 #include <unistd.h>
 #include "../consent-host.h"
 #include "../battle-keys.h"
+#include "crash-report.h"
 #include "husk-tl-pvz2.h"
 #include "husk-tl-xmem.h"
 #if defined(__x86_64__)
@@ -25,6 +27,18 @@
 void tl_audio_install(void);
 const char *shuttle_startup_error(void);
 static NSString *diagnosticPath;
+
+static NSString *system_string(const char *name)
+{
+    size_t length = 0;
+    if (sysctlbyname(name, NULL, &length, NULL, 0) != 0 || !length) return @"unknown";
+    char *value = malloc(length);
+    if (!value) return @"unknown";
+    NSString *result = sysctlbyname(name, value, &length, NULL, 0) == 0
+        ? [NSString stringWithUTF8String:value] : nil;
+    free(value);
+    return result ?: @"unknown";
+}
 
 static void start_diagnostics(void)
 {
@@ -53,16 +67,28 @@ static void start_diagnostics(void)
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);
     diagnosticPath = path;
+    int crashHandlers = shuttle_crash_install();
 #if defined(__x86_64__)
     const char *architecture = "x86_64";
 #else
     const char *architecture = "arm64";
 #endif
-    fprintf(stderr, "SHUTTLE diagnostics-1 session started %s\nrelease=%s architecture=%s OS=%s memory=%llu MiB\n",
-        NSDate.date.description.UTF8String,
-        [NSBundle.mainBundle.infoDictionary[@"ShuttleReleaseTag"] UTF8String] ?: "development",
-        architecture, NSProcessInfo.processInfo.operatingSystemVersionString.UTF8String,
-        (unsigned long long)(NSProcessInfo.processInfo.physicalMemory >> 20));
+    NSDictionary *info = NSBundle.mainBundle.infoDictionary;
+    const char *release = [info[@"ShuttleReleaseTag"] UTF8String] ?: "development";
+    const char *shortVersion = [info[@"CFBundleShortVersionString"] UTF8String] ?: "unknown";
+    const char *buildVersion = [info[@"CFBundleVersion"] UTF8String] ?: "unknown";
+    const char *buildType = [info[@"ShuttlePublicBuild"] boolValue] ? "standard" : (strstr(shortVersion, "dev") ? "development" : "offline");
+    NSString *osBuild = system_string("kern.osversion");
+    NSString *model = system_string("hw.model");
+    NSString *cpu = system_string("machdep.cpu.brand_string");
+    fprintf(stderr, "SHUTTLE diagnostics-2 session started %s\n"
+        "release=%s build_type=%s version=%s build=%s bundle=%s architecture=%s OS=%s OS_build=%s "
+        "model=%s CPU=%s physical_memory=%llu MiB pid=%d crash_handlers=%d/4\n",
+        NSDate.date.description.UTF8String, release, buildType, shortVersion, buildVersion,
+        NSBundle.mainBundle.bundleIdentifier.UTF8String ?: "unknown", architecture,
+        NSProcessInfo.processInfo.operatingSystemVersionString.UTF8String,
+        osBuild.UTF8String, model.UTF8String, cpu.UTF8String,
+        (unsigned long long)(NSProcessInfo.processInfo.physicalMemory >> 20), getpid(), crashHandlers);
 }
 
 void tl_log_line(const char *format, ...)
@@ -457,7 +483,12 @@ static void fail(NSString *message)
 #if defined(__x86_64__)
     // Match the Windows cold-start profile instead of LLVM's default -O2.
     setenv("TL_X64_OPT", "0", 0);
-    setenv("TL_X64_JOBS", "5", 0);
+    setenv("TL_X64_JOBS", NSProcessInfo.processInfo.physicalMemory <= (8ULL << 30) ? "2" : "5", 0);
+#endif
+    fprintf(stderr, "SHUTTLE game session: display=%dx%d\n", width, height);
+#if defined(__x86_64__)
+    fprintf(stderr, "SHUTTLE translation settings: optimization=%s jobs=%s\n",
+            getenv("TL_X64_OPT") ?: "default", getenv("TL_X64_JOBS") ?: "default");
 #endif
     NSThread *worker = [[NSThread alloc] initWithBlock:^{
         @autoreleasepool {

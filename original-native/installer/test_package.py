@@ -10,7 +10,7 @@ from installer import build_installer
 class InstallerEditionTests(unittest.TestCase):
     def test_desktop_release_identifiers(self):
         tag = build_installer.parse_args(["--host-only"]).release_tag
-        self.assertEqual(tag, "original-native-26.11.1-r8")
+        self.assertEqual(tag, "original-native-26.11.1-r9")
         for path in ("installer/launch.c", "macos/launcher.m", "macos/package.py",
                      "macos/tests/package_offline.sh"):
             self.assertIn(tag, (build_installer.ROOT / path).read_text(encoding="utf-8"))
