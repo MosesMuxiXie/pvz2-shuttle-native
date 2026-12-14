@@ -12,6 +12,9 @@ clang -fobjc-arc -framework AppKit "$(dirname "$0")/window_pixels.m" -o "$scratc
 if [[ "$(/usr/libexec/PlistBuddy -c 'Print :ShuttlePublicBuild' "$app/Contents/Info.plist")" = true ]]; then
     mkdir -p "$data/game-inputs-26.10.1"
     cp "$GITHUB_WORKSPACE"/original-native/build/release-inputs/{shuttle.apk,*.obb} "$data/game-inputs-26.10.1/"
+elif [[ "$(uname -m)" = x86_64 ]]; then
+    # Exercise the <=8 GiB translation profile even on a larger hosted machine.
+    export TL_X64_JOBS=2
 fi
 cd "$scratch"
 
@@ -50,6 +53,8 @@ for pass in "${passes[@]}"; do
     grep -m1 "architecture=$(uname -m)" "$log"
     if [[ "$pass" != cold ]]; then cmp prior.log "${log%.log}.previous.log"; fi
     if [[ "$(uname -m)" = x86_64 ]]; then
+        grep -m1 'SHUTTLE translation settings:' "$log"
+        if [[ "${TL_X64_JOBS:-}" = 2 ]]; then grep -m1 'optimization=0 jobs=2' "$log"; fi
         grep -m1 'Intel core after ctor=40 .*status=valid' "$log"
         grep -m1 'Intel core after ctor=254 .*status=valid' "$log"
         grep -m1 'libczProject.so JNI_OnLoad -> 65542' "$log"

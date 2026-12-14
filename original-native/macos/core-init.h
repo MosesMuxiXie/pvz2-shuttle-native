@@ -14,8 +14,8 @@ static inline const char *core_check_layout(uintptr_t base, uint64_t array, size
                                             uint64_t entry, int writable)
 {
     if (!base || array != 0x511080 || bytes != 255 * 8) return "unexpected .init_array";
-    if (entry != base + CORE_ENTRY) return "constructor 40 relocation mismatch";
     if (!writable) return "global or list head outside writable segment";
+    if (entry != base + CORE_ENTRY) return "constructor 40 relocation mismatch";
     return NULL;
 }
 
