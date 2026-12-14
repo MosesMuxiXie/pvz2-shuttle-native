@@ -11,247 +11,54 @@ on:
         type: boolean
         description: Also package and test the bundled edition on fresh runners
         default: false
-  push:
-    branches: [port/original-native]
-    paths:
-      - 'original-native/**'
-      - '.github/workflows/macos-arm64.yml'
-
 permissions:
   contents: read
 
 jobs:
-  intel-calls:
-    runs-on: macos-15-intel
-    timeout-minutes: 55
-    steps:
-      - uses: actions/checkout@v4
-      - name: Exercise AppKit battle shortcuts
-        working-directory: original-native/macos
-        run: |
-          xcrun clang -fobjc-arc -Wall -Wextra -Werror tests/test_battle_keys.m -framework AppKit -o "$RUNNER_TEMP/test-keys"
-          "$RUNNER_TEMP/test-keys"
-      - name: Test game file selection and import
-        working-directory: original-native/macos
-        run: |
-          set -eu
-          xcrun clang -fobjc-arc -Wall -Wextra -Werror -Wno-unused-parameter -Wno-deprecated-declarations \
-            test_game_inputs.m -framework AppKit -framework Foundation -o "$RUNNER_TEMP/test-game-inputs"
-          "$RUNNER_TEMP/test-game-inputs"
-      - name: Build the Intel host with the native translator
-        working-directory: original-native
-        run: |
-          set -euo pipefail
-          test "$(uname -m)" = x86_64
-          # Pin the Intel bottles used by the known-good build. Current formulae may build from source on Intel.
-          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
-          bottle() {
-            local formula="$1" version="$2" digest="$3" token archive
-            token="$(curl -fsS --retry 3 "https://ghcr.io/token?service=ghcr.io&scope=repository:homebrew/core/$formula:pull" | jq -er .token)"
-            archive="$RUNNER_TEMP/$formula--$version.sonoma.bottle.tar.gz"
-            curl -fLsS --retry 3 -H "Authorization: Bearer $token" \
-              "https://ghcr.io/v2/homebrew/core/$formula/blobs/sha256:$digest" -o "$archive"
-            echo "$digest  $archive" | shasum -a 256 --check
-            brew install --ignore-dependencies "$archive"
-          }
-          command -v cmake ninja
-          test -r "$(brew --prefix zstd)/lib/libzstd.1.dylib"
-          bottle gpatch 2.8 5c46ba36e9b3e9fee27bd96ea873caa2a5938119a0e1dbd241fe408eca239a1f
-          bottle z3 5.1.0 c425f32bab80691b5f38e709fbe2c66de6cec21c393128829eab1b80bd0d98c1
-          bottle llvm 22.1.8_2 9201a38c2614edf8243dc5e3b1734f3c48a359059a5f5dadf1e56472dcf384ea
-          mkdir -p build/tools
-          ln -s "$(brew --prefix gpatch)/bin/gpatch" build/tools/patch
-          llvm_bin="$(brew --prefix llvm)/bin"
-          export PATH="$PWD/build/tools:$llvm_bin:$PATH"
-          test "$(llvm-config --version)" = 22.1.8
-          cd build
-          fetch() {
-            curl --fail --silent --show-error --location --retry 3 "$1" -o "$2"
-            echo "$3  $2" | shasum -a 256 --check
-            tar xzf "$2"
-          }
-          fetch https://codeload.github.com/oenderg/Reflourished-Darwin/tar.gz/9e78183476ededd1f14e5ae83b96f906c4d1052f upstream.tgz 26a6a183585d81cc55f82bba1aabacf855ba4046f165074b7c84c26ee9a17800
-          fetch https://codeload.github.com/scarletnx/ScarletNX/tar.gz/f5c2fa84d52f75744739c3ad8edef79217f5a42c scarlet.tgz 8665421a3e8cc2c3794e1934d820047c6b62332865e6d95abfa3006d4aa460c9
-          fetch https://files.pythonhosted.org/packages/d8/25/603483a6c5f0fcd694732cbb079c83a026aa4ff153278a1f400c2bdf65e7/texture2ddecoder-1.0.6.tar.gz astc-source.tgz 88f04d8951018ac13b8dacd07e57e8adad4a6f1cfe5509646e8a1020346a81ca
-          (cd ScarletNX-* && patch --batch --forward -p1 < ../Reflourished-Darwin-*/runtime/win/x64/scarletnx/scarletnx.patch)
-          (cd ScarletNX-* && patch --batch --forward -p1 < ../../macos/scarletnx-intel-jit.patch && patch --batch --forward -p1 < ../../macos/scarletnx-intel-module.patch)
-          cd ..
-          # ScarletNX needs upstream Clang to emit ELF objects with the Darwin ABI.
-          CC="$llvm_bin/clang" CXX="$llvm_bin/clang++" \
-            python3 macos/build_host.py --arch x86_64 --sdk "$(xcrun --sdk macosx --show-sdk-path)" \
-              --clang "$(xcrun -f clang)" --lld "$(xcrun -f ld)"
-          test "$(lipo -archs build/macos-x86_64/ShuttleNative)" = x86_64
-          cmake --build build/macos-x86_64/link --target test_game_module
-          # Only the tiny fixture is constrained. The old arena needed a 1280 MiB backing file.
-          (
-            ulimit -f 131072
-            probe=build/macos-x86_64/link/test_game_module
-            cache="$RUNNER_TEMP/module-cache"
-            "$probe" "$cache" cold
-            module="$(find "$cache" -name '*.intel-macos.objs' -print -quit)"
-            test -s "$module"
-            "$probe" "$cache" warm
-            printf 'snx-objs' > "$module"
-            "$probe" "$cache" cold
-            "$probe" "$cache" warm
-            # Force the module's first ftruncate to fail. Keep stderr on a pipe so
-            # the file limit doesn't truncate the diagnostics under test.
-            for mode in warm cold; do
-              dir="$cache"
-              if [[ "$mode" == cold ]]; then dir="$RUNNER_TEMP/anonymous-cache"; fi
-              output="$( (trap '' XFSZ; ulimit -f 1; "$probe" "$dir" "$mode") 2>&1 )" || {
-                printf '%s\n' "$output"
-                exit 1
-              }
-              printf '%s\n' "$output"
-              grep -Eq 'ftruncate.*errno=[0-9]+.*tmp_available=.*rss=' <<< "$output"
-              grep -Fq 'Intel module: anonymous code RX, rodata R' <<< "$output"
-            done
-          )
-      - name: Run Intel game calling-convention and import tests
-        working-directory: original-native/macos
-        run: |
-          set -eu
-          clang -arch x86_64 -O2 -Wall -Wextra -Werror -DSHUTTLE_TEST_IMPORTS \
-            -I ../build/Reflourished-Darwin-*/runtime/win/x64 \
-            test_intel_calls.c intel-calls.c intel-calls.S -o "$RUNNER_TEMP/test-intel-calls"
-          "$RUNNER_TEMP/test-intel-calls"
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Prepare verified data for offline OBB upgrades
-        working-directory: original-native
-        run: bash macos/tests/release_inputs.sh "$PWD/build/release-inputs"
-      - name: Package and install the Intel application
-        run: bash original-native/macos/tests/package_intel.sh
-      - name: Test Android checked reads
-        working-directory: original-native
-        run: python3 -m unittest test_darwin_stdio test_darwin_audio test_startup_report
-      - name: Check installed cold and cached game startup
-        if: inputs.startup || inputs.offline
-        working-directory: original-native
-        run: bash macos/tests/installed_startup.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PvZ2SHUTTLE-macOS-x86_64
-          path: original-native/build/installer/*-macOS-x86_64.pkg
-          if-no-files-found: error
-  build:
-    runs-on: macos-15
+  stage:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/stage-r8'
+    runs-on: ubuntu-latest
     timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: original-native
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      TAG: original-native-26.11.1-r8
+      RUN: '49187120951'
+      BUILD: 9e0a52492eeaf46d3bc1a5288cda160515f01e9c
     steps:
-      - uses: actions/checkout@v4
-      - name: Exercise AppKit battle shortcuts
-        working-directory: original-native/macos
-        run: |
-          xcrun clang -fobjc-arc -Wall -Wextra -Werror tests/test_battle_keys.m -framework AppKit -o "$RUNNER_TEMP/test-keys"
-          "$RUNNER_TEMP/test-keys"
-      - name: Test game file selection and import
-        working-directory: original-native/macos
-        run: |
-          set -eu
-          xcrun clang -fobjc-arc -Wall -Wextra -Werror -Wno-unused-parameter -Wno-deprecated-declarations \
-            test_game_inputs.m -framework AppKit -framework Foundation -o "$RUNNER_TEMP/test-game-inputs"
-          "$RUNNER_TEMP/test-game-inputs"
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Prepare pinned source and packaging tools
-        shell: bash
+      - name: Verify tested artifacts before touching the draft
         run: |
           set -euo pipefail
-          test "$(uname -m)" = arm64
-          brew list gpatch >/dev/null 2>&1 || brew install gpatch
-          mkdir -p build/tools build/macos-toolchain
-          ln -s "$(brew --prefix gpatch)/bin/gpatch" build/tools/patch
-          echo "$PWD/build/tools" >> "$GITHUB_PATH"
-          cd build
-          fetch() {
-            curl --fail --silent --show-error --location --retry 3 "$1" -o "$2"
-            echo "$3  $2" | shasum -a 256 --check
-          }
-          fetch https://codeload.github.com/oenderg/Reflourished-Darwin/tar.gz/9e78183476ededd1f14e5ae83b96f906c4d1052f upstream.tgz 26a6a183585d81cc55f82bba1aabacf855ba4046f165074b7c84c26ee9a17800
-          fetch https://files.pythonhosted.org/packages/d8/25/603483a6c5f0fcd694732cbb079c83a026aa4ff153278a1f400c2bdf65e7/texture2ddecoder-1.0.6.tar.gz astc-source.tgz 88f04d8951018ac13b8dacd07e57e8adad4a6f1cfe5509646e8a1020346a81ca
-          fetch https://github.com/electron/electron/releases/download/v38.0.0/electron-v38.0.0-darwin-arm64.zip macos-toolchain/electron-v38.0.0-darwin-arm64.zip 602d669ce7e7e390fecaaf71f6c5feeceb406006d6821a7527b8e77c4153d53a
-          fetch https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-aarch64-apple-darwin.tar.gz signer.tgz d1a532150adaf90048260d76359261aa716abafc45c53c5dc18845029184334a
-          tar xzf upstream.tgz
-          tar xzf astc-source.tgz
-          tar xzf signer.tgz -C tools --strip-components 1
-      - name: Prepare verified data for offline OBB upgrades
-        run: bash macos/tests/release_inputs.sh "$PWD/build/release-inputs"
-      - name: Compile, package and verify the public application
-        shell: bash
+          test "$(gh run view "$RUN" --json headSha,conclusion -q '.headSha + ":" + .conclusion')" = "$BUILD:success"
+          test "$(gh api "repos/$GH_REPO/actions/runs/$RUN" -q .path)" = .github/workflows/macos-arm64.yml
+          test "$(gh release view "$TAG" --json targetCommitish -q .targetCommitish)" = "$BUILD"
+          test "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true
+          for arch in x86_64 arm64; do
+            for edition in '' Offline-; do
+              gh run download "$RUN" -n "PvZ2SHUTTLE-${edition}macOS-$arch" -D candidate
+              name="PvZ2SHUTTLE-OriginalNative-${edition}Setup-26.11.1-macOS-$arch.pkg"
+              test -s "candidate/$name"
+              test "$(stat -c %s "candidate/$name")" -lt 2147483648
+            done
+          done
+          cd candidate
+          test "$(find . -type f | wc -l)" = 4
+          sha256sum *.pkg
+          stat -c "%n %s" *.pkg
+      - name: Stage only the four tested packages
         run: |
           set -euo pipefail
-          python macos/build_host.py --sdk "$(xcrun --sdk macosx --show-sdk-path)" --clang "$(xcrun -f clang)" --lld "$(xcrun -f ld)"
-          python -m macos.package --public --signer "$PWD/build/tools/rcodesign"
-          ditto -x -k build/installer/*-macOS-arm64.zip "$RUNNER_TEMP/shuttle"
-          app="$RUNNER_TEMP/shuttle/PvZ 2 SHUTTLE.app"
-          codesign --verify --deep --strict --verbose=2 "$app"
-          test "$(lipo -archs "$app/Contents/MacOS/ShuttleNative")" = arm64
-      - name: Build and install the macOS installer
-        shell: bash
-        run: |
-          set -euo pipefail
-          root="$RUNNER_TEMP/shuttle"
-          components="$RUNNER_TEMP/shuttle-components.plist"
-          receipt=org.pvz2shuttle.originalnative.installer
-          pkg="build/installer/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-arm64.pkg"
-          pkgbuild --analyze --root "$root" "$components"
-          /usr/libexec/PlistBuddy -c "Set :0:BundleIsRelocatable false" "$components"
-          pkgbuild --root "$root" --component-plist "$components" --install-location /Applications \
-            --identifier "$receipt" --version "26.11.1.$GITHUB_RUN_NUMBER" "$pkg"
-          installed="/Applications/PvZ 2 SHUTTLE.app"
-          test ! -e "$installed"
-          sudo installer -pkg "$pkg" -target /
-          pkgutil --pkg-info "$receipt"
-          codesign --verify --deep --strict "$installed"
-          test "$(lipo -archs "$installed/Contents/MacOS/ShuttleNative")" = arm64
-          diff -qr "$root/PvZ 2 SHUTTLE.app" "$installed"
-      - name: Test Android checked reads
-        working-directory: original-native
-        run: python3 -m unittest test_darwin_stdio test_darwin_audio test_startup_report
-      - name: Check installed cold and cached game startup
-        if: inputs.startup || inputs.offline
-        working-directory: original-native
-        run: bash macos/tests/installed_startup.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PvZ2SHUTTLE-macOS-arm64
-          path: original-native/build/installer/*-macOS-arm64.pkg
-          if-no-files-found: error
-  offline:
-    if: inputs.offline
-    needs: [build, intel-calls]
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: arm64
-            runner: macos-15
-          - arch: x86_64
-            runner: macos-15-intel
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: PvZ2SHUTTLE-macOS-${{ matrix.arch }}
-          path: candidate
-      - name: Package and install the bundled application
-        run: bash original-native/macos/tests/package_offline.sh
-      - name: Verify bundled startup without a previous import
-        run: bash original-native/macos/tests/installed_startup.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PvZ2SHUTTLE-Offline-macOS-${{ matrix.arch }}
-          path: candidate/*-Offline-Setup-*.pkg
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 3
+          cd candidate
+          for file in *.pkg; do
+            digest="sha256:$(sha256sum "$file" | cut -d ' ' -f1)"
+            test "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true
+            current() { gh release view "$TAG" --json assets | jq -r --arg f "$file" '.assets[]|select(.name==$f)|.digest'; }
+            if [[ "$(current)" != "$digest" ]]; then
+              gh release upload "$TAG" "$file"
+            fi
+            test "$(current)" = "$digest"
+            echo "$file $digest"
+          done

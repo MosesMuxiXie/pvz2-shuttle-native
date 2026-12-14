@@ -13,6 +13,10 @@ permissions:
 
 jobs:
   install:
+    if: github.ref == 'refs/heads/codex/stage-r8' && inputs.tag == 'original-native-26.11.1-r8'
+    # GitHub hides drafts from tokens without write permission.
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -32,6 +36,8 @@ jobs:
     steps:
       - name: Verify download, install, and check the payload
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           if ($env:RELEASE_TAG -notmatch '^original-native-26\.11\.1-r[0-9]{1,5}$') {
@@ -39,18 +45,23 @@ jobs:
           }
           $name = "PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-$env:TARGET_ARCH.exe"
           $tag = $env:RELEASE_TAG
-          $release = Invoke-RestMethod "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/$tag"
+          $release = gh release view $tag --repo $env:GITHUB_REPOSITORY --json assets,targetCommitish,isDraft | ConvertFrom-Json
+          if (!$release.isDraft -or $release.targetCommitish -ne '9e0a52492eeaf46d3bc1a5288cda160515f01e9c') { throw 'Wrong draft.' }
           $asset = $release.assets | Where-Object name -eq $name
           if (!$asset -or $asset.state -ne 'uploaded') { throw "Missing $name" }
           $setup = Join-Path $env:RUNNER_TEMP $name
           $install = Join-Path $env:RUNNER_TEMP 'Shuttle Test Install'
           $log = Join-Path $env:RUNNER_TEMP 'setup.log'
-          curl.exe --fail --location --retry 3 --silent --show-error --output $setup $asset.browser_download_url
+          gh release download $tag --repo $env:GITHUB_REPOSITORY -p $name -O $setup
           if ($LASTEXITCODE -ne 0) { throw 'Installer download failed.' }
+          Remove-Item Env:GH_TOKEN
           $digest = (Get-FileHash -LiteralPath $setup).Hash.ToLowerInvariant()
           if ("sha256:$digest" -ne $asset.digest -or (Get-Item -LiteralPath $setup).Length -ne $asset.size) {
             throw 'Installer size or SHA-256 mismatch.'
           }
+          $expectedHash = if ($env:TARGET_ARCH -eq 'x64') { '78df0588f9836e6d59f4dfc7acf2dbf83640c846b5354f03c5a0896d83d041c1' } else { '46e0aa616364bb52965a1a705e510b88308be61f11f4dac436e60df6dcaae62c' }
+          if ($digest -ne $expectedHash) { throw 'Unexpected installer hash.' }
+          Write-Host "$name $digest"
           $save = Join-Path $install 'game-data/sdcard/Android/data/com.ea.game.pvz2_shu/files/No_Backup/pp.dat'
           New-Item -ItemType Directory -Path (Split-Path $save) -Force | Out-Null
           Set-Content -LiteralPath $save -Value 'existing save sentinel' -NoNewline
@@ -80,6 +91,8 @@ jobs:
               }
             } finally { $reader.Dispose() }
           }
+          $exe = [Text.Encoding]::Unicode.GetString([IO.File]::ReadAllBytes((Join-Path $install 'ShuttleNative.exe')))
+          if (!$exe.Contains($tag) -or !$exe.Contains('shuttle-startup.previous.log')) { throw 'Wrong release or missing diagnostic path' }
           $launcher = Get-Content -LiteralPath (Join-Path $install 'launcher-ui/index.html') -Raw
           if ($launcher -notmatch 'id="play"' -or $launcher -notmatch 'data:image/jpeg;base64,') {
             throw 'The all-in-one launcher page is missing.'
