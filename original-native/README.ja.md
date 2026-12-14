@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [简体中文](README.zh-CN.md) · **日本語**
 
-同梱版には 26.11.1 の APK と 460.9 の OBB が含まれます。 [すべてのダウンロード](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r9)
+同梱版には 26.11.1 の APK と 460.9 の OBB が含まれます。 [すべてのダウンロード](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r10)
 
 原作 [Plants vs. Zombies 2](https://www.ea.com/games/plants-vs-zombies/plants-vs-zombies-2) は PopCap Games 開発、EA 発売 · [SHUTTLE](https://www.pvz2shuttle.cn/#follow-us-developers) は李子、华人天下游、明非的小樱花（CZ）が制作 · [デスクトップ版と各コンポーネントの作者](CREDITS.md)
 
@@ -15,7 +15,7 @@
 | Windows 10 / 11 · Intel または AMD の 64 ビット CPU | [Windows-x64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r9/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-x64.exe) |
 | Windows 10 / 11 · Snapdragon などの ARM64 CPU | [Windows-arm64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r9/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-arm64.exe) |
 | Apple M シリーズ搭載 Mac · macOS 14 以降 | [macOS-arm64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r9/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg) |
-| Intel 搭載 Mac · macOS 15 以降 | [macOS-x86_64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r9/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.pkg) |
+| Intel 搭載 Mac · macOS 15 以降 | [macOS-x86_64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r10/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.pkg) |
 
 Windows では「設定 → システム → バージョン情報」の「システムの種類」を確認してください。Mac では「 → この Mac について」でチップまたはプロセッサを確認できます。
 
@@ -60,7 +60,7 @@ Mac アプリにはアドホック署名を使用しています。インスト�
 
 診断機能を含むビルドでは、起動の各段階、アーキテクチャ、エラーと実行時の出力を端末に記録します。起動に失敗したら `shuttle-startup.log` を保管してください。一度再起動した場合は、同じフォルダの `shuttle-startup.previous.log` を確認してください。
 
-Intel Mac の r9 は更新コアの初期化を検証します。キャッシュ再構築の案内が出たら一度だけ再起動し、再度失敗した場合は両方のログを保存してください。
+Intel Mac 向け r10 では guest stub ページ書き込み後に命令キャッシュをフラッシュします。Intel の初回起動、キャッシュ起動、オフラインインストール後の起動テストに合格しました。今回は Intel の起動修正リリースです。初回起動時のゲームコード翻訳は引き続き行われ、最低要件は引き下げていません。
 
 | 環境 | ログの場所 |
 | --- | --- |

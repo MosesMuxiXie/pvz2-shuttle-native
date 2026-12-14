@@ -167,9 +167,9 @@ def main():
             shutil.copyfile(args.obb, resources / OBB[0])
         (contents / "Info.plist").write_bytes(plistlib.dumps(dict(
             CFBundleExecutable="ShuttleNative", CFBundleIdentifier="org.pvz2shuttle.originalnative",
-            CFBundleName="PvZ 2 SHUTTLE", CFBundleShortVersionString="26.11.1", CFBundleVersion="261109",
+            CFBundleName="PvZ 2 SHUTTLE", CFBundleShortVersionString="26.11.1", CFBundleVersion="261214",
             CFBundlePackageType="APPL", LSMinimumSystemVersion="14.0", NSHighResolutionCapable=True,
-            ShuttlePublicBuild=args.public, ShuttleReleaseTag="original-native-26.11.1-r9")))
+            ShuttlePublicBuild=args.public, ShuttleReleaseTag="original-native-26.11.1-r10")))
         (resources / "GameInputs.plist").write_bytes(plistlib.dumps(GAME_INPUT_MANIFEST))
         (resources / "Launcher.html").write_text(launcher_page(), encoding="utf-8")
         notices = resources / "licenses"

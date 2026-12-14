@@ -183,7 +183,7 @@
 +#if defined(__APPLE__) && defined(__x86_64__)
 +        /* The module key also hashes code addresses and CPU features. Namespace the lazy JIT too. */
 +        const int retry = access(reset, F_OK) == 0;
-+        snprintf(cache, sizeof cache, "%s/translated/r9-460.11-%llx-%llx%s", P.data,
++        snprintf(cache, sizeof cache, "%s/translated/r10-460.11-%llx-%llx%s", P.data,
 +                 (unsigned long long)(uintptr_t)tl_ld_lib_base(game),
 +                 (unsigned long long)(uintptr_t)tl_ld_lib_base(shuttle), retry ? "-recovery" : "");
 +        mkdirs(cache);
