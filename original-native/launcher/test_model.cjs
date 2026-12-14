@@ -23,6 +23,15 @@ test('only a newer stable release with a verified exact platform asset can be in
   assert.deepEqual(release(candidate, 'original-native-26.11.1-r4', 'macOS-x86_64'), {tag, notes:'Changes',asset:{url, digest, size:500}});
   assert.equal(release(candidate, 'original-native-26.11.1-r12', 'macOS-x86_64'), null);
   assert.equal(release(candidate, 'original-native-26.11.1-r13', 'macOS-x86_64'), null);
+  const decimalTag = 'original-native-26.11.1-r9.2';
+  const decimalName = 'PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg';
+  const decimalUrl = `https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/${decimalTag}/${decimalName}`;
+  const decimalRelease = {...candidate, tag_name:decimalTag, assets:[{
+    name:decimalName, size:500, state:'uploaded', digest, browser_download_url:decimalUrl,
+  }]};
+  assert.equal(release(decimalRelease, 'original-native-26.11.1-r9', 'macOS-x86_64').tag, decimalTag);
+  assert.equal(release(decimalRelease, 'original-native-26.11.1-r9.1', 'macOS-x86_64').tag, decimalTag);
+  assert.equal(release(decimalRelease, decimalTag, 'macOS-x86_64'), null);
   assert.equal(release({...candidate, prerelease:true}, 'original-native-26.11.1-r4', 'macOS-x86_64'), null);
   assert.equal(release(candidate, 'original-native-26.11.1-r4', 'macOS-arm64').asset, null);
   assert.equal(installer({...candidate.assets[0], browser_download_url:url.replace('github.com','elsewhere.example')},tag,'macOS-x86_64'),null);

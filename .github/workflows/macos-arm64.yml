@@ -11,6 +11,10 @@ on:
         type: boolean
         description: Also package and test the bundled edition on fresh runners
         default: false
+      intel_only:
+        type: boolean
+        description: Build and test only the Intel Mac packages
+        default: false
   push:
     branches: [port/original-native]
     paths:
@@ -148,6 +152,7 @@ jobs:
           path: original-native/build/installer/*-macOS-x86_64.pkg
           if-no-files-found: error
   build:
+    if: ${{ !inputs.intel_only }}
     runs-on: macos-15
     timeout-minutes: 30
     defaults:
@@ -235,7 +240,7 @@ jobs:
           path: original-native/build/installer/*-macOS-arm64.pkg
           if-no-files-found: error
   offline:
-    if: inputs.offline
+    if: ${{ always() && inputs.offline && needs.intel-calls.result == 'success' && (inputs.intel_only || needs.build.result == 'success') }}
     needs: [build, intel-calls]
     strategy:
       fail-fast: false
@@ -246,6 +251,7 @@ jobs:
           - arch: x86_64
             runner: macos-15-intel
     runs-on: ${{ matrix.runner }}
+    if: ${{ !inputs.intel_only || matrix.arch == 'x86_64' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4

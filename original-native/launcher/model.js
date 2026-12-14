@@ -17,8 +17,8 @@ function notices(manifest, language) {
 }
 
 function version(tag) {
-  const match = typeof tag === 'string' && /^original-native-(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?:-r(\d{1,5}))?$/.exec(tag);
-  return match ? [Number(match[1]), Number(match[2]), Number(match[3]), Number(match[4] || 0)] : null;
+  const match = typeof tag === 'string' && /^original-native-(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?:-r(\d{1,5})(?:\.(\d{1,3}))?)?$/.exec(tag);
+  return match ? [Number(match[1]), Number(match[2]), Number(match[3]), Number(match[4] || 0), Number(match[5] || 0)] : null;
 }
 
 function installer(asset, tag, platform) {
