@@ -1,0 +1,66 @@
+name: Publish Intel r9.2 release
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful Intel build and offline startup run
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the source run
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+        run: |
+          set -euo pipefail
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${BUILD_RUN_ID}" > "$RUNNER_TEMP/build-run.json"
+          test "$(jq -r .conclusion "$RUNNER_TEMP/build-run.json")" = success
+          test "$(jq -r .head_branch "$RUNNER_TEMP/build-run.json")" = codex/r10-intel-stub-flush
+          sha=$(jq -er .head_sha "$RUNNER_TEMP/build-run.json")
+          git merge-base --is-ancestor "$sha" HEAD
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Download validated Intel installers
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.build_run_id }}
+          pattern: PvZ2SHUTTLE-*-macOS-x86_64
+          path: release-assets
+          merge-multiple: true
+      - name: Verify assets and publish r9.2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ steps.verify.outputs.sha }}
+        run: |
+          set -euo pipefail
+          standard='release-assets/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg'
+          offline='release-assets/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.pkg'
+          test -s "$standard" && test -s "$offline"
+          for file in "$standard" "$offline"; do
+            size=$(stat -c %s "$file")
+            test "$size" -lt 2147483648
+            sha256sum "$file"
+          done
+          test "$(gh release view original-native-26.11.1-r9.2 --json tagName --jq .tagName 2>/dev/null || true)" = ''
+          gh release create original-native-26.11.1-r9.2 \
+            --target "$RELEASE_SHA" \
+            --title 'PvZ 2 SHUTTLE 26.11.1 r9.2' \
+            --notes-file original-native/RELEASE-r9.2.zh-CN.md \
+            "$standard" "$offline"
+          {
+            echo '## Published Intel Mac r9.2 assets'
+            sha256sum "$standard" "$offline"
+            stat -c '%n — %s bytes' "$standard" "$offline"
+          } >> "$GITHUB_STEP_SUMMARY"
