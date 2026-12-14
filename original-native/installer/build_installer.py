@@ -230,7 +230,7 @@ def argument_parser():
                           help="build the Windows release installer with the verified APK and OBB")
     parser.add_argument("--bundle-webview2", action="store_true",
                         help="with --offline, embed the full runtime for air-gapped installation (larger than GitHub's asset limit)")
-    parser.add_argument("--release-tag", default="original-native-26.11.1-r9.2")
+    parser.add_argument("--release-tag", default="original-native-26.11.1-r9")
     parser.add_argument("--upgrade-obb", type=Path, help="verified 460.9 input for the host-only import delta")
     parser.add_argument("--arch", choices=("x64", "arm64"), default="x64")
     parser.add_argument("--build", type=Path, default=Path(os.getenv("SHUTTLE_BUILD_DIR", ROOT / "build")))

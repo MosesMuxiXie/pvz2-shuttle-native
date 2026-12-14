@@ -60,7 +60,7 @@ The Mac packages are unsigned and unnotarized. The apps carry ad-hoc signatures.
 
 Builds with diagnostics record startup stages, architecture, errors and runtime output locally. Keep `shuttle-startup.log` after a failure. If you have already retried once, check `shuttle-startup.previous.log` in the same folder.
 
-On Intel Macs, r9.2 flushes the instruction cache after writing the guest stub page. Intel cold, cached, and offline-installed startup checks passed. This is an Intel startup fix. The first launch still translates game code locally, and minimum requirements have not been lowered.
+On Intel Macs, r9.2 flushes the instruction cache after writing the guest stub page. Intel cold, cached, and offline-installed startup checks passed. This is an Intel startup fix. The first launch still translates game code locally, and minimum requirements have not been lowered. The r9 launcher may not recognize the dotted r9.2 revision, so download the Intel installer above directly when upgrading.
 
 | Platform | Log folder |
 | --- | --- |
