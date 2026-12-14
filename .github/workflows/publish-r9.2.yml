@@ -19,6 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: codex/r10-intel-stub-flush
+          fetch-depth: 0
       - name: Verify the source run
         id: verify
         env:
