@@ -240,16 +240,12 @@ jobs:
           path: original-native/build/installer/*-macOS-arm64.pkg
           if-no-files-found: error
   offline:
-    if: ${{ always() && inputs.offline && needs.intel-calls.result == 'success' && (inputs.intel_only || needs.build.result == 'success') && (!inputs.intel_only || matrix.arch == 'x86_64') }}
+    if: ${{ always() && inputs.offline && needs.intel-calls.result == 'success' && (inputs.intel_only || needs.build.result == 'success') }}
     needs: [build, intel-calls]
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: arm64
-            runner: macos-15
-          - arch: x86_64
-            runner: macos-15-intel
+        include: ${{ fromJSON(inputs.intel_only && '[{"arch":"x86_64","runner":"macos-15-intel"}]' || '[{"arch":"arm64","runner":"macos-15"},{"arch":"x86_64","runner":"macos-15-intel"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
