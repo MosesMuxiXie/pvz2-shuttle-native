@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "consent-host.h"
+#include "battle-keys.h"
 #include "windows-icon.h"
 #include "husk-tl-pvz2.h"
 #include "husk-tl-jni.h"
@@ -191,8 +192,6 @@ static void update_lifecycle(void)
     else tl_pvz2_lifecycle_foreground();
 }
 
-/* The game renders a fixed 1280 x 720 surface. These are ordinary taps
- * on its seed bank and shovel, including on boards with locked slots. */
 static int shortcut_tap(HWND hwnd, WPARAM key, LPARAM flags)
 {
     if (!ready || touch_down || !app_active || window_minimized ||
@@ -200,24 +199,19 @@ static int shortcut_tap(HWND hwnd, WPARAM key, LPARAM flags)
         GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_SHIFT) < 0 ||
         GetKeyState(VK_MENU) < 0) return 0;
     POINT point;
-    WPARAM physical_key = key;
-    if (key >= VK_NUMPAD1 && key <= VK_NUMPAD8) key = '1' + key - VK_NUMPAD1;
-    if (key >= '1' && key <= '8') {
-        point.x = 72;
-        point.y = 113 + (int)(key - '1') * 71;
-    } else if (key == 'S') {
-        point = (POINT){1202, 681};
-    } else if (key == 'P') {
-        point = (POINT){1236, 40};
-    } else if (key == VK_SPACE) {
+    if (key == VK_RETURN) {
         RECT client;
         if (!GetCursorPos(&point) || !ScreenToClient(hwnd, &point) ||
             !GetClientRect(hwnd, &client) || !PtInRect(&client, point)) return 0;
-    } else return 0;
+    } else {
+        BattlePoint tap;
+        if (!battle_tap((unsigned)key, &tap)) return 0;
+        point = (POINT){tap.x, tap.y};
+    }
     if (!(flags & (1L << 30))) {
         touch_down = 1;
-        touch_key = physical_key;
-        if (key == VK_SPACE) send_touch(0, MAKELPARAM(point.x, point.y));
+        touch_key = key;
+        if (key == VK_RETURN) send_touch(0, MAKELPARAM(point.x, point.y));
         else send_game_touch(0, point);
     }
     return 1;

@@ -203,51 +203,54 @@ static int test_battle_keys(void)
 {
     ShowWindow(window, SW_SHOW);
     SetFocus(window);
-    SendMessageW(window, WM_KEYDOWN, '1', 1);
+    static const struct { WPARAM key; int x, y; } taps[] = {
+        {'1',72,113}, {'2',72,184}, {'3',72,255}, {'4',72,326},
+        {'Q',72,397}, {'W',72,468}, {'E',72,539}, {'R',72,610},
+        {VK_NUMPAD1,72,113}, {VK_NUMPAD8,72,610},
+        {'F',220,680}, {'D',1202,681}, {'V',1164,41}, {VK_SPACE,1236,40},
+    };
+    for (size_t i = 0; i < sizeof taps / sizeof taps[0]; ++i) {
+        touch_count = 0;
+        SendMessageW(window, WM_KEYDOWN, taps[i].key, 1);
+        SendMessageW(window, WM_KEYDOWN, taps[i].key, 1L << 30);
+        SendMessageW(window, WM_KEYUP, taps[i].key, 1);
+        if (touch_count != 2 || touch_phases[0] != 0 || touch_phases[1] != 3 ||
+            touch_x[0] != taps[i].x || touch_y[0] != taps[i].y ||
+            touch_x[1] != taps[i].x || touch_y[1] != taps[i].y) return 100 + (int)i;
+    }
+    touch_count = 0;
     SendMessageW(window, WM_KEYDOWN, '1', 1L << 30);
-    if (touch_count != 1) return 62;
-    SendMessageW(window, WM_KEYUP, '1', 1);
-    SendMessageW(window, WM_KEYDOWN, VK_NUMPAD8, 1);
-    SendMessageW(window, WM_KEYUP, VK_NUMPAD8, 1);
+    SendMessageW(window, WM_KEYDOWN, '5', 1);
     SendMessageW(window, WM_KEYDOWN, 'S', 1);
-    SendMessageW(window, WM_KEYUP, 'S', 1);
-    if (touch_count != 6 || touch_phases[0] != 0 || touch_phases[1] != 3 ||
-        touch_x[0] != 72 || touch_y[0] != 113 || touch_y[3] != 610 ||
-        touch_x[5] != 1202 || touch_y[5] != 681) return 60;
     SendMessageW(window, WM_KEYDOWN, 'P', 1);
-    SendMessageW(window, WM_KEYDOWN, 'P', 1L << 30);
-    SendMessageW(window, WM_KEYUP, 'P', 1);
-    if (touch_count != 8 || touch_phases[6] != 0 || touch_phases[7] != 3 ||
-        touch_x[6] != 1236 || touch_y[6] != 40 ||
-        touch_x[7] != 1236 || touch_y[7] != 40) return 62;
-    SendMessageW(window, WM_KEYDOWN, '1', 1L << 30);
     keyboard_up = 1;
-    SendMessageW(window, WM_KEYDOWN, '2', 1);
+    SendMessageW(window, WM_KEYDOWN, 'Q', 1);
+    SendMessageW(window, WM_KEYDOWN, VK_SPACE, 1);
     keyboard_up = 0;
     SendMessageW(window, WM_ACTIVATEAPP, FALSE, 0);
-    SendMessageW(window, WM_KEYDOWN, 'S', 1);
-    return touch_count == 8 ? 0 : 61;
+    SendMessageW(window, WM_KEYDOWN, 'D', 1);
+    return touch_count == 0 ? 0 : 61;
 }
 
-static int test_space_at_pointer(void)
+static int test_enter_at_pointer(void)
 {
     ShowWindow(window, SW_SHOW);
     SetFocus(window);
     cursor_screen = (POINT){17, 31};
     if (!ClientToScreen(window, &cursor_screen)) return 70;
-    SendMessageW(window, WM_KEYDOWN, VK_SPACE, 1);
-    SendMessageW(window, WM_KEYDOWN, VK_SPACE, 1L << 30);
+    SendMessageW(window, WM_KEYDOWN, VK_RETURN, 1);
+    SendMessageW(window, WM_KEYDOWN, VK_RETURN, 1L << 30);
     SendMessageW(window, WM_KEYUP, 'S', 1);
     if (touch_count != 1 || touch_phases[0] != 0 ||
         touch_x[0] != 17 || touch_y[0] != 31) return 71;
 
     cursor_screen = (POINT){-1, 31};
     if (!ClientToScreen(window, &cursor_screen)) return 72;
-    SendMessageW(window, WM_KEYUP, VK_SPACE, 1);
+    SendMessageW(window, WM_KEYUP, VK_RETURN, 1);
     if (touch_count != 2 || touch_phases[1] != 3 ||
         touch_x[1] != 17 || touch_y[1] != 31) return 73;
-    SendMessageW(window, WM_KEYDOWN, VK_SPACE, 1);
-    SendMessageW(window, WM_KEYUP, VK_SPACE, 1);
+    SendMessageW(window, WM_KEYDOWN, VK_RETURN, 1);
+    SendMessageW(window, WM_KEYUP, VK_RETURN, 1);
     return touch_count == 2 ? 0 : 74;
 }
 
@@ -374,7 +377,7 @@ int main(int argc, char **argv)
     if (strcmp(argv[1], "text") == 0) status = test_text();
     else if (strcmp(argv[1], "keys") == 0) status = test_keys();
     else if (strcmp(argv[1], "battle") == 0) status = test_battle_keys();
-    else if (strcmp(argv[1], "space") == 0) status = test_space_at_pointer();
+    else if (strcmp(argv[1], "enter") == 0) status = test_enter_at_pointer();
     else if (strcmp(argv[1], "touch") == 0) status = test_touch_and_focus();
     else if (strcmp(argv[1], "lifecycle") == 0) status = test_startup_and_close();
     else if (strcmp(argv[1], "first-frame") == 0) status = test_first_frame(0);
@@ -478,11 +481,11 @@ class WindowInputTests(unittest.TestCase):
     def test_text_keys_and_escape_follow_guest_input_actions(self):
         self.run_harness("keys")
 
-    def test_battle_keys_tap_slots_and_shovel_once(self):
+    def test_battle_keys_tap_slots_and_controls_once(self):
         self.run_harness("battle")
 
-    def test_space_taps_at_pointer_and_ignores_outside_window(self):
-        self.run_harness("space")
+    def test_enter_taps_at_pointer_and_ignores_outside_window(self):
+        self.run_harness("enter")
 
     def test_maximize_and_stretched_coordinates(self):
         self.run_harness("maximize")

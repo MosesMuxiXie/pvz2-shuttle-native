@@ -26,6 +26,11 @@ jobs:
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
+      - name: Exercise AppKit battle shortcuts
+        working-directory: original-native/macos
+        run: |
+          xcrun clang -fobjc-arc -Wall -Wextra -Werror tests/test_battle_keys.m -framework AppKit -o "$RUNNER_TEMP/test-keys"
+          "$RUNNER_TEMP/test-keys"
       - name: Test game file selection and import
         working-directory: original-native/macos
         run: |
@@ -89,6 +94,19 @@ jobs:
             printf 'snx-objs' > "$module"
             "$probe" "$cache" cold
             "$probe" "$cache" warm
+            # Force the module's first ftruncate to fail. Keep stderr on a pipe so
+            # the file limit doesn't truncate the diagnostics under test.
+            for mode in warm cold; do
+              dir="$cache"
+              if [[ "$mode" == cold ]]; then dir="$RUNNER_TEMP/anonymous-cache"; fi
+              output="$( (trap '' XFSZ; ulimit -f 1; "$probe" "$dir" "$mode") 2>&1 )" || {
+                printf '%s\n' "$output"
+                exit 1
+              }
+              printf '%s\n' "$output"
+              grep -Eq 'ftruncate.*errno=[0-9]+.*tmp_available=.*rss=' <<< "$output"
+              grep -Fq 'Intel module: anonymous code RX, rodata R' <<< "$output"
+            done
           )
       - name: Run Intel game calling-convention and import tests
         working-directory: original-native/macos
@@ -126,6 +144,11 @@ jobs:
         working-directory: original-native
     steps:
       - uses: actions/checkout@v4
+      - name: Exercise AppKit battle shortcuts
+        working-directory: original-native/macos
+        run: |
+          xcrun clang -fobjc-arc -Wall -Wextra -Werror tests/test_battle_keys.m -framework AppKit -o "$RUNNER_TEMP/test-keys"
+          "$RUNNER_TEMP/test-keys"
       - name: Test game file selection and import
         working-directory: original-native/macos
         run: |

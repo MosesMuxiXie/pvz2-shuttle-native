@@ -2,7 +2,7 @@
 
 [English](../README.md) · **简体中文** · [日本語](README.ja.md)
 
-内置版安装包已包含 26.11.1 APK 和 460.9 OBB。 [查看所有安装包](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r7)
+内置版安装包已包含 26.11.1 APK 和 460.9 OBB。 [查看所有安装包](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r8)
 
 原作 [《植物大战僵尸 2》](https://www.ea.com/games/plants-vs-zombies/plants-vs-zombies-2) 由 PopCap Games 开发、EA 发行 · [SHUTTLE](https://www.pvz2shuttle.cn/#follow-us-developers) 制作者为李子、华人天下游和明非的小樱花（CZ）· [桌面移植与各组件作者](../original-native/CREDITS.md)
 
@@ -12,12 +12,26 @@
 
 | 你的电脑 | 安装包 |
 | --- | --- |
-| Windows 10 / 11 · Intel 或 AMD 64 位处理器 | [Windows-x64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r7/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-x64.exe) |
-| Windows 10 / 11 · ARM64 处理器，如骁龙 | [Windows-arm64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r7/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-arm64.exe) |
-| Apple M 系列芯片的 Mac · macOS 14 或更高版本 | [macOS-arm64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r7/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg) |
-| Intel 处理器的 Mac · macOS 15 或更高版本 | [macOS-x86_64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r7/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.pkg) |
+| Windows 10 / 11 · Intel 或 AMD 64 位处理器 | [Windows-x64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r8/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-x64.exe) |
+| Windows 10 / 11 · ARM64 处理器，如骁龙 | [Windows-arm64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r8/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-arm64.exe) |
+| Apple M 系列芯片的 Mac · macOS 14 或更高版本 | [macOS-arm64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r8/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg) |
+| Intel 处理器的 Mac · macOS 15 或更高版本 | [macOS-x86_64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r8/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.pkg) |
 
 Windows 用户可在「设置 → 系统 → 关于」查看「系统类型」。Mac 用户可在「 → 关于本机」查看芯片或处理器。
+
+## 硬件与磁盘空间
+
+| 系统与 64 位处理器 | 图形接口 | 建议内存 | 下载前建议预留磁盘空间 |
+| --- | --- | ---: | ---: |
+| Windows 10 / 11 · Intel 或 AMD x64 | Direct3D 11 | 16 GB | 8 GB |
+| Windows 10 / 11 · ARM64 | Direct3D 11 | 8 GB | 6 GB |
+| macOS 14 及以上 · Apple M 系列 | Metal | 8 GB | 6 GB |
+| macOS 15 及以上 · Intel x86_64 | Metal，无法创建显示时尝试 OpenGL | 16 GB | 10 GB |
+
+请选择与处理器架构匹配的安装包，显卡和驱动需支持表中的图形接口。没有 32 位版本。内存和磁盘空间按首次安装估算，最低内存和显存尚未实测确定。
+
+- 内置安装包约 2.2 GB，安装后的 APK 和 OBB 合计约 2.15 GB。表中已计入这两部分、程序、临时文件和缓存。标准版会保留所选原文件，并另存一份游戏数据。
+- Windows x64 和 Intel Mac 首次启动要翻译代码。Windows x64 一次实测安装目录占 2.85 GB，其中翻译缓存约 0.50 GB。Intel Mac 还需在系统盘为临时文件和交换空间留出余量。两个 ARM64 版本直接运行游戏代码。
 
 ## 安装与启动
 
@@ -27,7 +41,7 @@ Intel Mac 和 Windows x64 电脑首次启动需要转换游戏代码，可能耗
 
 如果 Windows 缺少兼容的 WebView2 Runtime，安装程序会自动从微软下载并安装。下方视频演示标准安装流程。
 
-使用 Mac 标准包时，直接选择解压后的 26.11.1 APK 和 main.460 OBB。r7 按 SHA-256 识别版本，在本机将 460.1 和 460.2 的副本更新到 460.9。上表的内置包无需选文件。
+使用 Mac 标准包时，直接选择解压后的 26.11.1 APK 和 main.460 OBB。r8 按 SHA-256 识别版本，在本机将 460.1 和 460.2 的副本更新到 460.9。上表的内置包无需选文件。
 
 <details>
 <summary>观看首次安装教程 · 1 分钟</summary>
@@ -42,9 +56,24 @@ Intel Mac 和 Windows x64 电脑首次启动需要转换游戏代码，可能耗
 
 Mac 应用采用临时签名。安装包未经开发者签名和 Apple 公证。
 
+## 战斗快捷键
+
+| 按键 | 操作 |
+| --- | --- |
+| `1` `2` `3` `4` | 从上到下选择第 1–4 个卡槽 |
+| `Q` `W` `E` `R` | 从上到下选择第 5–8 个卡槽 |
+| `F` | 选择叶绿素 |
+| `D` | 选择铲子 |
+| `V` | 切换加速 |
+| `Space` | 打开暂停菜单 |
+| `Enter` | 点击鼠标所在位置 |
+| `Esc` | 安卓返回键 |
+
+以上键位从 r8 起生效。小键盘 `1–8` 也可以选卡。快捷键点击固定位置，请在对应按钮可见时使用。暂停后点菜单里的「继续」恢复战斗。
+
 ## 启动失败时查看日志
 
-r7 会把启动阶段、系统架构、错误和运行输出写到本机。遇到问题请先保留 `shuttle-startup.log`。如果已经重试过一次，查看同目录的 `shuttle-startup.previous.log`。
+r8 会把启动阶段、系统架构、错误和运行输出写到本机。遇到问题请先保留 `shuttle-startup.log`。如果已经重试过一次，查看同目录的 `shuttle-startup.previous.log`。
 
 | 平台 | 日志目录 |
 | --- | --- |

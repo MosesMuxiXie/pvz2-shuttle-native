@@ -1,8 +1,10 @@
 # PvZ 2 SHUTTLE 原版桌面移植 · 构建与实测记录
 
-**[下载 26.11.1 安装包](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r7)** · Windows x64 / ARM64 · Apple Silicon / Intel Mac
+**[下载 26.11.1 安装包](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r8)** · Windows x64 / ARM64 · Apple Silicon / Intel Mac
 
 [English player guide](README.en.md) · [简体中文玩家指南](README.zh-CN.md) · [日本語プレイヤーガイド](README.ja.md)
+
+[四个平台的硬件与磁盘空间](README.zh-CN.md#硬件与磁盘空间) · [当前源码的战斗快捷键](README.zh-CN.md#操作)。下文实测记录中的按键对应当时的版本。
 
 当前版本目标为 SHUTTLE 26.11.1。Windows x64 宿主在本机把 APK 内的 ARM64 游戏代码及更新核心翻译为 x64，再通过 Win32、ANGLE、WinMM 和 WebView2 提供窗口、图形、音频与协议表单。安装后可从开始菜单启动，无需安装 Android 系统或模拟器。下方验收记录主要对应 26.10.1，26.11.1 已验证复兴时代第 2 夜，其他关卡的覆盖情况见下文。本目录构建原生启动诊断、Windows 窗口宿主和独立安装包。开发产物在 `build/bin`，存档和测试数据位于独立数据目录。
 

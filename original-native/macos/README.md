@@ -2,19 +2,23 @@
 
 ## 安装
 
-Apple M 系列芯片选 `macOS-arm64.pkg`（macOS 14 起）。Intel 处理器选 `macOS-x86_64.pkg`（macOS 15 起）。[下载 26.11.1](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r7)
+Apple M 系列芯片选 `macOS-arm64.pkg`（macOS 14 起）。Intel 处理器选 `macOS-x86_64.pkg`（macOS 15 起）。[下载 26.11.1](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r8)
 
 安装后从「应用程序」打开 **PvZ 2 SHUTTLE**。内置版可直接启动。标准版首次安装时在「游戏数据」中选择 26.11.1 APK 和解压出的 main.460 OBB。应用会核对 SHA-256，并在 `~/Library/Application Support/PvZ2SHUTTLE-OriginalNative` 保存副本和游戏进度。导入素材约需 2.2 GB 空间。
 
 Intel Mac 在 ANGLE 无法创建 Metal 显示时，会自动尝试 OpenGL。首次点击「开始游戏」后要转换游戏代码，可能需要几分钟。进度变化时请保持窗口打开，后续启动会复用本地缓存。
 
-使用 Mac 标准包时，直接选择解压后的 26.11.1 APK 和 main.460 OBB。r7 按 SHA-256 识别版本，在本机将 460.1 和 460.2 的副本更新到 460.9。内置包无需选文件。校验未通过时可重选文件。[官方版本对照](../installer/README.md)
+使用 Mac 标准包时，直接选择解压后的 26.11.1 APK 和 main.460 OBB。r8 按 SHA-256 识别版本，在本机将 460.1 和 460.2 的副本更新到 460.9。内置包无需选文件。校验未通过时可重选文件。[官方版本对照](../installer/README.md)
 
 两种架构均在 macOS 15 构建机完成安装、签名和架构检查。Intel 版还验证了合成 ARM64 代码的首次翻译及缓存重载。Mac 实际关卡游玩仍待验证。应用使用临时签名，安装包未经开发者签名和公证。[构建与安装记录](https://github.com/MosesMuxiXie/pvz2-shuttle-native/actions/workflows/macos-arm64.yml)
+
+下载内置包前，建议 Apple 芯片 Mac 预留 6 GB 磁盘空间、配备 8 GB 内存，Intel Mac 预留 10 GB 磁盘空间、配备 16 GB 内存。两者均需 64 位处理器和可用的图形驱动，Apple 芯片版使用 Metal。上述容量是建议值，详见[四个平台的硬件与空间说明](../README.zh-CN.md#硬件与磁盘空间)。
 
 ## 启动诊断
 
 在访达按 `⌘⇧G`，输入 `~/Library/Logs/PvZ2SHUTTLE-OriginalNative/`。`shuttle-startup.log` 记录本次启动，`shuttle-startup.previous.log` 保留上一次。启动失败时可点「显示日志」。日志只写入本机，分享前请检查路径中的用户名。
+
+当前源码构建的 Intel 版会在共享映射失败时记录 `Intel arena`，包括失败步骤、`errno`、代码区地址和字节数，以及 `/tmp` 可用字节数（`tmp_available`）和进程驻留内存字节数（`rss`）。`-1` 表示查询失败。主模块会尝试匿名内存，写完运行库和游戏代码后再切换页权限。看到 `Intel module: anonymous code RX, rodata R` 表示权限切换成功。运行中追加代码的 JIT 仍使用双重映射。
 
 ## 2026 年 12 月 13 日启动验证
 
@@ -28,7 +32,7 @@ Intel Mac 一次冷启动和三次缓存重启、Apple 芯片 Mac 首次启动�
 
 在应用菜单打开 **存档管理**，确认重启后可恢复安卓 `pp.dat`、`ppshuttle.dat` 或 `.bak` 备份，也可以把当前存档导出为 `pp.dat`。恢复成功后保留上一份存档为 `pp.before-import.dat`，随后启动游戏加载导入的进度。
 
-游戏中可用 `1–8`（含小键盘）点击左侧卡槽，`S` 点击铲子，空格点击光标所在的位置。战斗画面出现暂停按钮时，`P` 点击右上角的暂停按钮。使用菜单里的「继续」回到战斗。`Esc` 对应安卓返回。协议和输入框仍可照常使用键盘。
+战斗中，`1` `2` `3` `4` 选前四个卡槽，`Q` `W` `E` `R` 选第 5–8 个卡槽。小键盘 `1–8` 也可选卡。`F` 选叶绿素，`D` 选铲子，`V` 切换加速，空格打开暂停菜单，回车点击光标位置，`Esc` 对应安卓返回。按钮可见时使用，暂停后点「继续」。这些键位从 r8 起生效。
 
 按 `Control-Command-F`，或从菜单栏选择「窗口 → 进入全屏」，即可让游戏铺满整个屏幕。再次按快捷键或移动到屏幕顶部打开菜单栏可退出全屏。
 

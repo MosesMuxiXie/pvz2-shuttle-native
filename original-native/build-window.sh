@@ -16,6 +16,7 @@ done
 cp "$here/consent-host.c" "$r/win/x64/consent-host.c"
 cp "$here/consent-host.h" "$r/win/x64/consent-host.h"
 cp "$here/window.c" "$r/win/x64/shuttle-window.c"
+cp "$here/battle-keys.h" "$r/win/x64/battle-keys.h"
 cp "$here/windows-icon.h" "$r/win/x64/windows-icon.h"
 bash "$here/build-webp.sh" "$(pwd)" x64 clang
 clang -std=gnu11 -O2 -Wall -Wextra -Werror -include "$r/win/compat/win-compat.h" \

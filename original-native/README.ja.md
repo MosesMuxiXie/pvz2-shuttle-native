@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [简体中文](README.zh-CN.md) · **日本語**
 
-同梱版には 26.11.1 の APK と 460.9 の OBB が含まれます。 [すべてのダウンロード](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r7)
+同梱版には 26.11.1 の APK と 460.9 の OBB が含まれます。 [すべてのダウンロード](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r8)
 
 原作 [Plants vs. Zombies 2](https://www.ea.com/games/plants-vs-zombies/plants-vs-zombies-2) は PopCap Games 開発、EA 発売 · [SHUTTLE](https://www.pvz2shuttle.cn/#follow-us-developers) は李子、华人天下游、明非的小樱花（CZ）が制作 · [デスクトップ版と各コンポーネントの作者](CREDITS.md)
 
@@ -12,12 +12,26 @@
 
 | お使いのパソコン | インストーラー |
 | --- | --- |
-| Windows 10 / 11 · Intel または AMD の 64 ビット CPU | [Windows-x64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r7/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-x64.exe) |
-| Windows 10 / 11 · Snapdragon などの ARM64 CPU | [Windows-arm64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r7/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-arm64.exe) |
-| Apple M シリーズ搭載 Mac · macOS 14 以降 | [macOS-arm64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r7/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg) |
-| Intel 搭載 Mac · macOS 15 以降 | [macOS-x86_64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r7/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.pkg) |
+| Windows 10 / 11 · Intel または AMD の 64 ビット CPU | [Windows-x64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r8/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-x64.exe) |
+| Windows 10 / 11 · Snapdragon などの ARM64 CPU | [Windows-arm64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r8/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-arm64.exe) |
+| Apple M シリーズ搭載 Mac · macOS 14 以降 | [macOS-arm64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r8/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg) |
+| Intel 搭載 Mac · macOS 15 以降 | [macOS-x86_64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r8/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.pkg) |
 
 Windows では「設定 → システム → バージョン情報」の「システムの種類」を確認してください。Mac では「 → この Mac について」でチップまたはプロセッサを確認できます。
+
+## ハードウェアと空き容量
+
+| OS と 64 ビット CPU | グラフィックス API | 推奨メモリ | ダウンロード前の推奨空き容量 |
+| --- | --- | ---: | ---: |
+| Windows 10 / 11 · Intel または AMD x64 | Direct3D 11 | 16 GB | 8 GB |
+| Windows 10 / 11 · ARM64 | Direct3D 11 | 8 GB | 6 GB |
+| macOS 14 以降 · Apple M シリーズ | Metal | 8 GB | 6 GB |
+| macOS 15 以降 · Intel x86_64 | Metal で画面を作成できない場合は OpenGL を試行 | 16 GB | 10 GB |
+
+CPU に合うインストーラーと、表の API に対応した GPU とドライバーが必要です。32 ビット版はありません。メモリと空き容量は新規インストール時の目安です。メモリとビデオメモリの最低容量は未確認です。
+
+- 同梱版のダウンロードに約 2.2 GB、インストール後の APK と OBB に合計約 2.15 GB を使います。表の空き容量には両方のほか、本体、一時ファイル、キャッシュも含みます。標準版は選択した元ファイルを残してコピーを作成します。
+- Windows x64 と Intel Mac は初回起動時にコードを変換します。Windows x64 での実測例では変換キャッシュ約 0.50 GB を含めて 2.85 GB でした。Intel Mac はシステムディスクに一時ファイルとスワップ用の空きも必要です。ARM64 版はどちらもゲームコードを直接実行します。
 
 ## インストールと起動
 
@@ -27,7 +41,7 @@ Intel Mac と Windows x64 では、初回起動時にゲームコードを変換
 
 Windows に互換性のある WebView2 Runtime がない場合、インストーラーが Microsoft から自動でダウンロードします。下の動画は標準版の説明です。
 
-Mac 標準版では、展開した 26.11.1 APK と main.460 OBB を選択します。r7 は SHA-256 で識別し、460.1 と 460.2 のコピーをこの端末で 460.9 に更新します。上の同梱版ではファイルの選択は不要です。
+Mac 標準版では、展開した 26.11.1 APK と main.460 OBB を選択します。r8 は SHA-256 で識別し、460.1 と 460.2 のコピーをこの端末で 460.9 に更新します。上の同梱版ではファイルの選択は不要です。
 
 <details>
 <summary>初回インストールの手順を見る · 1 分</summary>
@@ -62,9 +76,20 @@ Windows ではゲームを終了し、スタートメニューから **SHUTTLE S
 ## 操作
 
 - クリックでタップ、ドラッグでスワイプします。
-- 戦闘中は `1`～`8` でカード、`S` でシャベルを選びます。スペースキーでポインターの位置をタップします。
-- 一時停止ボタンが見えているときは `P` で一時停止できます。`Esc` は Android の「戻る」に相当します。
 - **Mac のフルスクリーン** — メニューバーの **Window → Enter Full Screen** を選ぶか、`Control-Command-F` を押します。ゲーム画面がディスプレイ全体に広がり、ポインター操作も連動します。
+
+| キー | 操作 |
+| --- | --- |
+| `1` `2` `3` `4` | 上から 1～4 番目のカードを選択 |
+| `Q` `W` `E` `R` | 上から 5～8 番目のカードを選択 |
+| `F` | プラントフードを選択 |
+| `D` | シャベルを選択 |
+| `V` | 早送りを切り替え |
+| `Space` | 一時停止メニューを開く |
+| `Enter` | ポインターの位置をタップ |
+| `Esc` | Android の「戻る」 |
+
+このキー配置は r8 から使えます。テンキーの `1～8` でもカードを選べます。固定位置をタップするため、対応するボタンが表示されているときに使ってください。一時停止後はメニューから再開します。
 
 次回だけ標準画質で遊ぶには、Windows の **SHUTTLE Settings** または Mac のゲームメニューで **High resolution (next launch)** をオフにします。
 

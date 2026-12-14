@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
-The all-in-one installers include the 26.11.1 APK and 460.9 OBB. [All downloads](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r7)
+The all-in-one installers include the 26.11.1 APK and 460.9 OBB. [All downloads](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r8)
 
 [Plants vs. Zombies 2](https://www.ea.com/games/plants-vs-zombies/plants-vs-zombies-2) by PopCap Games, published by EA · [SHUTTLE](https://www.pvz2shuttle.cn/#follow-us-developers) by Plum, Hua Ren Tian Xia You and CZ · [Desktop port and component authors](CREDITS.md)
 
@@ -12,12 +12,26 @@ The all-in-one installers include the 26.11.1 APK and 460.9 OBB. [All downloads]
 
 | Your computer | Installer |
 | --- | --- |
-| Windows 10 or 11 · Intel or AMD 64-bit processor | [Windows-x64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r7/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-x64.exe) |
-| Windows 10 or 11 · ARM64 processor, such as Snapdragon | [Windows-arm64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r7/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-arm64.exe) |
-| Mac with an Apple M-series chip · macOS 14 or later | [macOS-arm64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r7/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg) |
-| Mac with an Intel processor · macOS 15 or later | [macOS-x86_64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r7/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.pkg) |
+| Windows 10 or 11 · Intel or AMD 64-bit processor | [Windows-x64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r8/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-x64.exe) |
+| Windows 10 or 11 · ARM64 processor, such as Snapdragon | [Windows-arm64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r8/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-arm64.exe) |
+| Mac with an Apple M-series chip · macOS 14 or later | [macOS-arm64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r8/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg) |
+| Mac with an Intel processor · macOS 15 or later | [macOS-x86_64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r8/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.pkg) |
 
 On Windows, open **Settings → System → About** and check **System type**. On a Mac, open ** → About This Mac** and check the chip or processor.
+
+## Hardware and storage
+
+| System and 64-bit CPU | Graphics backend | Suggested RAM | Free disk space before download |
+| --- | --- | ---: | ---: |
+| Windows 10/11 · Intel or AMD x64 | Direct3D 11 | 16 GB | 8 GB |
+| Windows 10/11 · ARM64 | Direct3D 11 | 8 GB | 6 GB |
+| macOS 14+ · Apple M series | Metal | 8 GB | 6 GB |
+| macOS 15+ · Intel x86_64 | Metal, with an OpenGL fallback | 16 GB | 10 GB |
+
+Use the installer for your CPU and a driver that supports the listed graphics backend. There is no 32-bit build. RAM and disk figures are planning estimates for a fresh install. Minimum RAM and VRAM have not been established.
+
+- Allow about 2.2 GB for the bundled download and 2.15 GB for the APK and OBB in the installed game. The table includes both, the app, temporary files and cache. Standard installers keep the selected originals and install a separate copy.
+- Windows x64 and Intel Macs translate code on first launch. One Windows x64 install used 2.85 GB including 0.50 GB of translation cache. Intel Macs also need room on the system volume for temporary files and swap. Both ARM64 builds run the game code directly.
 
 ## Install and play
 
@@ -27,7 +41,7 @@ On Intel Macs and Windows x64 PCs, the first launch translates the game code and
 
 If Windows lacks a compatible WebView2 Runtime, Setup downloads it from Microsoft automatically. The video covers the standard installation method.
 
-For the standard Mac package, choose your extracted 26.11.1 APK and main.460 OBB. r7 checks SHA-256 and upgrades 460.1 or 460.2 to 460.9 on a local copy. The all-in-one installers above need no file selection.
+For the standard Mac package, choose your extracted 26.11.1 APK and main.460 OBB. r8 checks SHA-256 and upgrades 460.1 or 460.2 to 460.9 on a local copy. The all-in-one installers above need no file selection.
 
 <details>
 <summary>Watch the first-install guide · 1:00</summary>
@@ -62,9 +76,20 @@ Choose **Restore Save** and select `pp.dat`, `ppshuttle.dat` or `pp.dat.bak`. Th
 ## Controls
 
 - Click or drag to tap or swipe.
-- During battle, use `1`–`8` to select a card, `S` for the shovel, and `Space` to tap at the pointer.
-- `P` opens the pause menu when the pause button is visible. `Esc` sends Android Back.
 - **Mac full screen** — Choose **Window → Enter Full Screen** or press `Control-Command-F`. The game fills the display and keeps pointer input mapped to the game.
+
+| Key | Action |
+| --- | --- |
+| `1` `2` `3` `4` | Card slots 1–4, top to bottom |
+| `Q` `W` `E` `R` | Card slots 5–8, top to bottom |
+| `F` | Select Plant Food |
+| `D` | Select the shovel |
+| `V` | Toggle fast forward |
+| `Space` | Open the pause menu |
+| `Enter` | Tap at the pointer |
+| `Esc` | Android Back |
+
+These shortcuts apply from r8 onward. Numpad `1–8` also selects slots. Shortcuts tap fixed positions, so use them when the corresponding buttons are visible. Choose **Resume** in the pause menu to continue.
 
 To use standard resolution once, turn off **High resolution (next launch)** in **SHUTTLE Settings** on Windows or the game menu on Mac.
 

@@ -4,7 +4,9 @@
 
 1. 为 Windows 10 或 11 选择 x64 或 ARM64 安装包。
 2. 内置版会自动安装 APK 和 OBB。使用标准版时，在安装向导选择原版 26.11.1 APK、`main.460.com.ea.game.pvz2_shu.obb`，460.11 核心已包含在 APK 中。安装器校验每个文件的 SHA-256，再复制到安装目录。升级时选择同一个安装目录，可留空以复用原版文件。
-3. 从开始菜单打开 **PvZ 2 SHUTTLE Original Native**，在启动器选择画质和帧率上限，再点「开始游戏」。启动器也提供存档管理、官方公告和 GitHub 更新检查。首次启动会翻译原版游戏代码，可能需要几分钟。日志位于安装目录的 `shuttle-startup.log`。
+3. 从开始菜单打开 **PvZ 2 SHUTTLE Original Native**，在启动器选择画质和帧率上限，再点「开始游戏」。启动器也提供存档管理、官方公告和 GitHub 更新检查。x64 版首次启动会翻译原版游戏代码，可能需要几分钟。日志位于安装目录的 `shuttle-startup.log`。
+
+两种 Windows 版本均需 64 位处理器和支持 Direct3D 11 的图形驱动。下载前建议 x64 预留 8 GB 磁盘空间、配备 16 GB 内存，ARM64 预留 6 GB 磁盘空间、配备 8 GB 内存。详见[空间估算](../README.zh-CN.md#硬件与磁盘空间)和[战斗快捷键](../README.zh-CN.md#操作)。
 
 默认安装目录是 `%LOCALAPPDATA%\Programs\PvZ2SHUTTLE-OriginalNative`。安装器以当前用户权限运行。缺少兼容的 WebView2 Runtime 时，GitHub 内置版从微软自动下载并安装运行时。完整离线包和标准版自带运行时。
 
@@ -16,7 +18,7 @@ Windows x64 和 ARM64 都把 `shuttle-startup.log` 写在 `ShuttleNative.exe` �
 
 ### 如果安装器提示 main.460 OBB 版本不匹配
 
-r7 标准版可直接选择解压的 460.1、460.2 或 460.9。前两版长度相同，文件名也可能相同。安装器按 SHA-256 匹配，在临时目录分块更新副本，校验为 460.9 后再安装。内置版已含 460.9。升级前请备份存档。
+r8 标准版可直接选择解压的 460.1、460.2 或 460.9。前两版长度相同，文件名也可能相同。安装器按 SHA-256 匹配，在临时目录分块更新副本，校验为 460.9 后再安装。内置版已含 460.9。升级前请备份存档。
 
 2026 年 12 月 13 日对照 [SHUTTLE 官方更新清单](https://down.pvz2shuttle.cn/manifest.json) 与三份完整文件。官网列出 MD5，桌面版使用下表实测的 SHA-256。
 

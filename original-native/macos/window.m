@@ -11,6 +11,7 @@
 #include <sys/file.h>
 #include <unistd.h>
 #include "../consent-host.h"
+#include "../battle-keys.h"
 #include "husk-tl-pvz2.h"
 #include "husk-tl-xmem.h"
 #if defined(__x86_64__)
@@ -185,41 +186,7 @@ static NSString *local(NSString *english, NSString *chinese)
     self.mouseHeld = NO;
     [self sendTouch:3 point:[self gamePoint:event.locationInWindow]];
 }
-- (BOOL)shortcut:(NSEvent *)event
-{
-    static const unsigned short digits[] = {
-        kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8,
-    };
-    static const unsigned short keypad[] = {
-        kVK_ANSI_Keypad1, kVK_ANSI_Keypad2, kVK_ANSI_Keypad3, kVK_ANSI_Keypad4,
-        kVK_ANSI_Keypad5, kVK_ANSI_Keypad6, kVK_ANSI_Keypad7, kVK_ANSI_Keypad8,
-    };
-    if (self.mouseHeld || self.shortcutKey || !self.window.isKeyWindow ||
-        (event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl |
-                                NSEventModifierFlagOption | NSEventModifierFlagShift))) return NO;
-    NSPoint point = NSZeroPoint;
-    if (event.keyCode == kVK_Space) {
-        point = [self gamePoint:self.window.mouseLocationOutsideOfEventStream];
-        if (!NSPointInRect(point, NSMakeRect(0, 0, width, height))) return NO;
-    } else if (event.keyCode == kVK_ANSI_S) {
-        point = NSMakePoint(1202, 681);
-    } else if (event.keyCode == kVK_ANSI_P) {
-        point = NSMakePoint(1236, 40);
-    } else {
-        for (NSUInteger i = 0; i < sizeof digits / sizeof digits[0]; ++i) {
-            if (event.keyCode == digits[i] || event.keyCode == keypad[i]) {
-                point = NSMakePoint(72, 113 + i * 71);
-                break;
-            }
-        }
-        if (NSEqualPoints(point, NSZeroPoint)) return NO;
-    }
-    if (!event.isARepeat) {
-        self.shortcutKey = event.keyCode;
-        [self sendTouch:0 point:point];
-    }
-    return YES;
-}
+#include "battle-input.inc"
 - (void)keyDown:(NSEvent *)event
 {
     if (!ready || shuttle_consent_visible()) return;
@@ -244,12 +211,6 @@ static NSString *local(NSString *english, NSString *chinese)
     if (entered.length && [entered characterAtIndex:0] >= 0x20 && [entered characterAtIndex:0] != 0x7f &&
         !(event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl)))
         tl_pvz2_text_action(0, entered.UTF8String);
-}
-- (void)keyUp:(NSEvent *)event
-{
-    if (!ready || !self.shortcutKey || event.keyCode != self.shortcutKey) return;
-    self.shortcutKey = 0;
-    [self sendTouch:3 point:self.lastTouch];
 }
 @end
 

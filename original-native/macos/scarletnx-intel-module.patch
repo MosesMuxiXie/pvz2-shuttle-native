@@ -67,7 +67,7 @@
  /* The module's objects (its descriptor and units, not the runtime library), loaded into the recompiler's arena: made
     with the runtime library first when there is none. The objects' globals stay the module's (each one's descriptor
     has the same name) */
-@@ -924,11 +941,28 @@ static int arena_load(struct snx_recompiler* r, struct snx_recompiled* m, const
+@@ -924,25 +941,64 @@ static int arena_load(struct snx_recompiler* r, struct snx_recompiled* m, const
      SnxU64 address = 0;
      char error[1024];
      if (!r->arena) {
@@ -91,7 +91,7 @@
 +        }
 +        for (size_t i = 0; i < 3; ++i) need[i] += runtime[i];
 +        fprintf(stderr, "Intel module arena (bytes): code=%zu rodata=%zu data=%zu\n", need[0], need[1], need[2]);
-+        r->arena = snx_code_loader_new_regions(need, error, sizeof(error));
++        r->arena = snx_code_loader_new_module(need, error, sizeof(error));
 +#else
 +        r->arena = snx_code_loader_new((size_t)1 << 31, error, sizeof(error));
 +#endif
@@ -99,12 +99,36 @@
              fail(r, "the code arena: %s", error);
              snx_code_loader_free(r->arena);
              r->arena = NULL;
-@@ -939,10 +973,11 @@ static int arena_load(struct snx_recompiler* r, struct snx_recompiled* m, const
+             return -1;
+         }
+     }
++#ifdef SNX_INTEL_DARWIN_ARENA
++    if (r->arena_modules) {
++        fail(r, "the Intel game module is already loaded");
++        return -1;
++    }
++#endif
+     if (snx_code_load_private(r->arena, inputs, count, &name, 1, &address, error, sizeof(error))) {
          fail(r, "loading the recompiled module failed: %s", error);
          return -1;
      }
++#ifdef SNX_INTEL_DARWIN_ARENA
++    if (snx_code_module_seal(r->arena, error, sizeof(error))) {
++        fail(r, "sealing the Intel game module: %s", error);
++        snx_code_loader_free(r->arena);
++        r->arena = NULL;
++        return -1;
++    }
++#endif
 +    /* an ELFv1 function's address is its descriptor, as a pointer to it is */
-+    if (load_descriptor(r, m, ((DescriptorFn)(uintptr_t)address)())) return -1;
++    if (load_descriptor(r, m, ((DescriptorFn)(uintptr_t)address)())) {
++#ifdef SNX_INTEL_DARWIN_ARENA
++        /* A failed descriptor must not leave a sealed arena for a subsequent attempt. */
++        snx_code_loader_free(r->arena);
++        r->arena = NULL;
++#endif
++        return -1;
++    }
      m->arena_owner = r;
      ++r->arena_modules;
 -    /* an ELFv1 function's address is its descriptor, as a pointer to it is */
@@ -113,7 +137,7 @@
  }
  
  /* the cached module's objects at path, loaded; nonzero when there are none or they can't be (then made again) */
-@@ -951,11 +986,20 @@ static int load_cached_objects(struct snx_recompiler* r, struct snx_recompiled*
+@@ -951,11 +1007,20 @@ static int load_cached_objects(struct snx_recompiler* r, struct snx_recompiled*
      unsigned char* data = snx_read_file(path, &size);
      SnxLinkInput* inputs = data ? snx_objects_unpack(data, size, "cached object", &count) : NULL;
      int rc = -1;
@@ -137,7 +161,7 @@
      }
  done:
      free(inputs);
-@@ -987,7 +1031,7 @@ static int recompile_llvm(struct snx_recompiler* r, struct snx_recompiled* m, Sn
+@@ -987,7 +1052,7 @@ static int recompile_llvm(struct snx_recompiler* r, struct snx_recompiled* m, Sn
      profile_mark("llvm init", &t);
      if (r->cache) {
          cached = cache_path(r, codegen);
@@ -146,7 +170,7 @@
          if (!load_cached_objects(r, m, cached)) {
  #else
          if (!load_cached(r, m, cached)) {
-@@ -1030,7 +1074,7 @@ static int recompile_llvm(struct snx_recompiler* r, struct snx_recompiled* m, Sn
+@@ -1030,7 +1095,7 @@ static int recompile_llvm(struct snx_recompiler* r, struct snx_recompiled* m, Sn
          fail(r, "LLVM backend: %s", q.error);
          goto done;
      }
@@ -155,7 +179,7 @@
      if (!ir || llvm_descriptor(ir, codegen, error, sizeof(error)) ||
          (r->keep_ir && snx_save_ir(ir, r->keep_ir, "module")) ||
          snx_ir_object(ir, r->opt, &descriptor_object, &descriptor_size, error, sizeof(error))) {
-@@ -1038,6 +1082,10 @@ static int recompile_llvm(struct snx_recompiler* r, struct snx_recompiled* m, Sn
+@@ -1038,6 +1103,10 @@ static int recompile_llvm(struct snx_recompiler* r, struct snx_recompiled* m, Sn
          goto done;
      }
      profile_mark("descriptor", &t);
@@ -166,7 +190,7 @@
      const unsigned char* rtlib = NULL;
      size_t rtlib_size = 0;
      if (rtlib_object(r->cache, r->opt, &rtlib, &rtlib_size, error, sizeof(error))) {
-@@ -1064,15 +1112,29 @@ static int recompile_llvm(struct snx_recompiler* r, struct snx_recompiled* m, Sn
+@@ -1064,15 +1133,29 @@ static int recompile_llvm(struct snx_recompiler* r, struct snx_recompiled* m, Sn
      }
      const char* exports[1];
      exports[0] = DESCRIPTOR_SYMBOL;
@@ -197,3 +221,206 @@
      }
      rc = 0;
      goto done;
+--- a/src/common/cpu/recompiler/llvm/code_loader.h
++++ b/src/common/cpu/recompiler/llvm/code_loader.h
+@@ -59,6 +59,13 @@
+ 
+ typedef struct SnxCodeLoader SnxCodeLoader;
+ 
++#if defined(__APPLE__) && defined(__x86_64__)
++/* Single Intel game module only. Seal after both loads and before executing any code.
++   Incremental JIT loaders always need writable aliases. */
++SnxCodeLoader* snx_code_loader_new_module(const size_t size[3], char* error, size_t error_size);
++int snx_code_module_seal(SnxCodeLoader* loader, char* error, size_t error_size);
++#endif
++
+ /* the machine of Windows' x86-64 COFF objects (IMAGE_FILE_MACHINE_AMD64), for snx_code_loader_new_machine */
+ #define SNX_CODE_COFF_X64 0x8664u
+ 
+--- a/src/common/cpu/recompiler/llvm/code_loader.c
++++ b/src/common/cpu/recompiler/llvm/code_loader.c
+@@ -271,6 +271,61 @@
+     return 0;
+ }
+ #else
++#if defined(__APPLE__) && defined(__x86_64__)
++#define INTEL_MAC_ARENA 1
++#include <errno.h>
++#include <mach/mach.h>
++#include <sys/mount.h>
++
++/* Capture errno at the call site, before close or either diagnostic query. */
++static void arena_error(const char* op, int reason, void* address, size_t size, char* error, size_t error_size) {
++    struct statfs fs;
++    mach_task_basic_info_data_t info;
++    mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
++    long long available = -1, rss = -1;
++    if (!statfs("/tmp", &fs)) available = (long long)fs.f_bavail * fs.f_bsize;
++    if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO, (task_info_t)&info, &count) == KERN_SUCCESS)
++        rss = (long long)info.resident_size;
++    char message[512];
++    snprintf(message, sizeof(message), "%s errno=%d (%s) addr=%p bytes=%zu tmp_available=%lld rss=%lld",
++             op, reason, strerror(reason), address, size, available, rss);
++    fprintf(stderr, "Intel arena: %s\n", message);
++    snprintf(error, error_size, "%s", message);
++}
++
++/* No code is live yet. Replace both regions together, including any partially installed
++   file view. DATA stays PROT_NONE until snx_code_commit touches it. */
++static int anonymous_module(SnxCodeLoader* loader, char* error, size_t error_size) {
++    size_t size = loader->region[DATA].start;
++    if (mmap(loader->base, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_FIXED, -1, 0) == MAP_FAILED) {
++        arena_error("anonymous mmap RW", errno, loader->base, size, error, error_size);
++        return -1;
++    }
++    for (int i = CODE; i <= RODATA; ++i) {
++        Region* r = &loader->region[i];
++        if (r->write) munmap(r->write, r->size);
++        r->write = loader->base + r->start;
++    }
++    if (error_size) error[0] = 0;
++    fprintf(stderr, "Intel module: using anonymous memory (%zu bytes)\n", size);
++    return 0;
++}
++
++int snx_code_module_seal(SnxCodeLoader* loader, char* error, size_t error_size) {
++    if (loader->region[CODE].write != loader->base) return 0;
++    for (int i = CODE; i <= RODATA; ++i) {
++        Region* r = &loader->region[i];
++        if (mprotect(r->write, r->size, PROT_READ | (i == CODE ? PROT_EXEC : 0))) {
++            arena_error(i == CODE ? "mprotect code RX" : "mprotect rodata R", errno,
++                        r->write, r->size, error, error_size);
++            return -1;
++        }
++    }
++    fprintf(stderr, "Intel module: anonymous code RX, rodata R\n");
++    return 0;
++}
++#endif
++
+ /* Shared memory of size bytes, mapped at at (in the arena's reservation) readable, and executable when asked, and once
+    more read-write where the system puts it: that view, or NULL with the reason in error */
+ static unsigned char* map_views(unsigned char* at, size_t size, int executable, char* error, size_t error_size) {
+@@ -285,7 +340,16 @@
+     char template_path[] = "/tmp/eden_mem_XXXXXX";
+     fd = mkstemp(template_path);
+     if (fd >= 0) {
++#ifdef INTEL_MAC_ARENA
++        if (unlink(template_path)) {
++            int reason = errno;
++            close(fd);
++            arena_error("unlink /tmp", reason, at, size, error, error_size);
++            return NULL;
++        }
++#else
+         unlink(template_path);
++#endif
+     }
+ #elif defined(__linux__) && defined(SYS_memfd_create)
+     /* the system call itself: Android's C library has memfd_create only from Android 11 (API 30) */
+@@ -293,6 +357,28 @@
+ #else
+     fd = memfd_create("HostMemory", 0);
+ #endif
++#ifdef INTEL_MAC_ARENA
++    const char* op = "mkstemp /tmp";
++    void* requested = at;
++    if (fd >= 0) {
++        op = "ftruncate";
++        if (!ftruncate(fd, (off_t)size)) {
++            op = executable ? "mmap fixed RX" : "mmap fixed R";
++            void* view = mmap(at, size, PROT_READ | (executable ? PROT_EXEC : 0), MAP_SHARED | MAP_FIXED, fd, 0);
++            if (view == at) {
++                op = executable ? "mmap code RW" : "mmap rodata RW";
++                requested = NULL;
++                write = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
++            }
++        }
++    }
++    int reason = errno;
++    if (fd >= 0) close(fd);
++    if (write == MAP_FAILED) {
++        arena_error(op, reason, requested, size, error, error_size);
++        return NULL;
++    }
++#else
+     if (fd < 0) {
+         snprintf(error, error_size, "no anonymous shared memory for the code arena");
+         return NULL;
+@@ -306,6 +392,7 @@
+         snprintf(error, error_size, "cannot map %lu MiB of code memory twice", (unsigned long)(size >> 20));
+         return NULL;
+     }
++#endif
+     return (unsigned char*)write;
+ }
+ #endif
+@@ -350,11 +437,17 @@
+     return snx_code_loader_new_machine(reserve, HOST_MACHINE, error, error_size);
+ }
+ 
+-static SnxCodeLoader* new_loader(size_t reserve, const size_t* sizes, unsigned machine, uint64_t toc, int shared,
++static SnxCodeLoader* new_loader(size_t reserve, const size_t* sizes, unsigned machine, uint64_t toc, int shared, int module,
+                                  char* error, size_t error_size);
+ 
++#ifdef INTEL_MAC_ARENA
++SnxCodeLoader* snx_code_loader_new_module(const size_t size[3], char* error, size_t error_size) {
++    return new_loader(0, size, HOST_MACHINE, 0, 0, 1, error, error_size);
++}
++#endif
++
+ SnxCodeLoader* snx_code_loader_new_machine(size_t reserve, unsigned machine, char* error, size_t error_size) {
+-    return new_loader(reserve, NULL, machine, 0, 0, error, error_size);
++    return new_loader(reserve, NULL, machine, 0, 0, 0, error, error_size);
+ }
+ 
+ SnxCodeLoader* snx_code_loader_new_regions(const size_t size[3], char* error, size_t error_size) {
+@@ -367,7 +460,7 @@
+ 
+ SnxCodeLoader* snx_code_loader_new_regions_machine(const size_t size[3], unsigned machine, char* error,
+                                                    size_t error_size) {
+-    return new_loader(0, size, machine, 0, 0, error, error_size);
++    return new_loader(0, size, machine, 0, 0, 0, error, error_size);
+ }
+ 
+ #if defined(__powerpc64__)
+@@ -405,7 +498,7 @@
+     if (!reserve) reserve = SNX_CODE_ARENA_DEFAULT;
+     /* the module and what the system mapped near it may leave less room in reach: a smaller arena then */
+     for (; !loader && reserve >= ((size_t)1 << 26); reserve /= 2)
+-        loader = new_loader(reserve, NULL, HOST_MACHINE, toc, 1, error, error_size);
++        loader = new_loader(reserve, NULL, HOST_MACHINE, toc, 1, 0, error, error_size);
+     return loader;
+ #else
+     (void)toc;
+@@ -415,8 +508,9 @@
+ 
+ /* The arena of sizes' regions (snx_code_loader_new_regions), or of reserve bytes in snx_code_loader_new's shares when
+    sizes is NULL */
+-static SnxCodeLoader* new_loader(size_t reserve, const size_t* sizes, unsigned machine, uint64_t toc, int shared,
++static SnxCodeLoader* new_loader(size_t reserve, const size_t* sizes, unsigned machine, uint64_t toc, int shared, int module,
+                                  char* error, size_t error_size) {
++    (void)module;
+     size_t page = plat_mem_page(), size[REGIONS];
+     int i;
+     if (sizes) {
+@@ -503,6 +597,9 @@
+         loader->region[i].write =
+             map_views(loader->base + loader->region[i].start, loader->region[i].size, i == CODE, error, error_size);
+         if (!loader->region[i].write) {
++#ifdef INTEL_MAC_ARENA
++            if (module && !anonymous_module(loader, error, error_size)) break;
++#endif
+             snx_code_loader_free(loader);
+             return NULL;
+         }
+@@ -552,6 +649,9 @@
+     snprintf(error, error_size, "a code arena is unshared only on Linux and the BSDs");
+     return -1;
+ #else
++#ifdef INTEL_MAC_ARENA
++    if (loader->region[CODE].write == loader->base) return 0; /* already private */
++#endif
+     for (int i = CODE; i <= RODATA; ++i) {
+         Region* r = &loader->region[i];
+         unsigned char* copy = (unsigned char*)malloc(r->used ? r->used : 1);
