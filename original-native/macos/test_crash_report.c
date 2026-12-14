@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 #include "crash-report.h"
 
-#include <fcntl.h>
+#include <sys/wait.h>
+#include <sys/resource.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,10 +39,34 @@ int main(void)
     require_contains(output, "host_sp=0x7000");
     require_contains(output, "host_fp=0x7100");
 
-    if (shuttle_crash_install() != 4) return 3;
-    struct sigaction installed = {0};
-    if (sigaction(SIGSEGV, NULL, &installed) != 0 ||
-        !(installed.sa_flags & SA_SIGINFO) || !(installed.sa_flags & SA_RESETHAND)) return 4;
-    puts("macOS crash diagnostics: signal, fault address, host context and handlers verified");
+    /* Test delivery and default termination in a disposable process. */
+    if (pipe(descriptors)) return 3;
+    pid_t child = fork();
+    if (child < 0) return 4;
+    if (!child) {
+        struct rlimit limit = {0, 0};
+        setrlimit(RLIMIT_CORE, &limit);
+        close(descriptors[0]);
+        if (dup2(descriptors[1], STDERR_FILENO) < 0 || shuttle_crash_install() != 4) _exit(5);
+        close(descriptors[1]);
+        alarm(5);
+        raise(SIGSEGV);
+        raise(SIGSEGV);
+        _exit(6);
+    }
+    close(descriptors[1]);
+    int status = 0;
+    if (waitpid(child, &status, 0) != child || !WIFSIGNALED(status) || WTERMSIG(status) != SIGSEGV) {
+        fprintf(stderr, "unexpected crash test status %d\n", status);
+        return 7;
+    }
+    count = read(descriptors[0], output, sizeof(output) - 1);
+    close(descriptors[0]);
+    if (count <= 0) return 8;
+    output[count] = 0;
+    require_contains(output, "CRASH: signal=SIGSEGV");
+    require_contains(output, "host_pc=0x");
+    if (strstr(output + 1, "CRASH: signal=")) return 9;
+    puts("macOS crash diagnostics: signal, fault address, host context and default termination verified");
     return 0;
 }

@@ -117,8 +117,10 @@ static void fatal_signal(int signal_number, siginfo_t *info, void *raw_context)
 #if defined(__x86_64__)
     tl_x64_crash_note_fd(STDERR_FILENO, (uint64_t)pc);
 #endif
-    /* SA_RESETHAND restored the default disposition. Preserve the OS crash report. */
-    if (info && info->si_code <= 0) raise(signal_number);
+    /* Do not rely on Darwin exposing SA_RESETHAND on a subsequent query.
+       A synchronous fault retries its instruction with the original context. */
+    signal(signal_number, SIG_DFL);
+    if (!info || info->si_code <= 0) raise(signal_number);
 }
 
 int shuttle_crash_install(void)
