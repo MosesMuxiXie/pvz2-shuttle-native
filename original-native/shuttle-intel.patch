@@ -94,6 +94,14 @@
      put_result(c, e->sig[0], rax, xmm);
      if (e->trace && g_trace_left > 0) {
          g_trace_left--;
+@@ -259,6 +265,7 @@ bool tl_x64_open(char *err, size_t errlen)
+     }
+     memcpy(rw + HELPER_SETJMP, k_setjmp, sizeof(k_setjmp));
+     memcpy(rw + HELPER_LONGJMP, k_longjmp, sizeof(k_longjmp));
++    tl_xmem_flush(rx, STUB_PAGE);
+     g_stubs = rx;
+     g_stop = STUB_ADDR(TL_X64_STUBS - 1);
+     snx_runtime_defaults(&g_rt);
 @@ -271,7 +298,7 @@
  
  static uint64_t add_entry(entry e)
