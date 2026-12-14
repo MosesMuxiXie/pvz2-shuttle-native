@@ -240,7 +240,7 @@ jobs:
           path: original-native/build/installer/*-macOS-arm64.pkg
           if-no-files-found: error
   offline:
-    if: ${{ always() && inputs.offline && needs.intel-calls.result == 'success' && (inputs.intel_only || needs.build.result == 'success') }}
+    if: ${{ always() && inputs.offline && needs.intel-calls.result == 'success' && (inputs.intel_only || needs.build.result == 'success') && (!inputs.intel_only || matrix.arch == 'x86_64') }}
     needs: [build, intel-calls]
     strategy:
       fail-fast: false
@@ -251,7 +251,6 @@ jobs:
           - arch: x86_64
             runner: macos-15-intel
     runs-on: ${{ matrix.runner }}
-    if: ${{ !inputs.intel_only || matrix.arch == 'x86_64' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
