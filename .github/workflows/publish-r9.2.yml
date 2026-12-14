@@ -33,23 +33,30 @@ jobs:
           sha=$(jq -er .head_sha "$RUNNER_TEMP/build-run.json")
           git merge-base --is-ancestor "$sha" HEAD
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-      - name: Download validated Intel installers
+      - name: Download validated standard Intel installer
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
           run-id: ${{ inputs.build_run_id }}
-          pattern: PvZ2SHUTTLE-*-macOS-x86_64
-          path: release-assets
-          merge-multiple: true
+          name: PvZ2SHUTTLE-macOS-x86_64
+          path: release-assets/standard
+      - name: Download validated offline Intel installer
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.build_run_id }}
+          name: PvZ2SHUTTLE-Offline-macOS-x86_64
+          path: release-assets/offline
       - name: Verify assets and publish r9.2
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ steps.verify.outputs.sha }}
         run: |
           set -euo pipefail
-          standard='release-assets/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg'
-          offline='release-assets/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.pkg'
+          standard='release-assets/standard/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg'
+          offline='release-assets/offline/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.pkg'
           test -s "$standard" && test -s "$offline"
           for file in "$standard" "$offline"; do
             size=$(stat -c %s "$file")
