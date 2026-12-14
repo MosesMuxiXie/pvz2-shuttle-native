@@ -49,7 +49,7 @@ for pass in "${passes[@]}"; do
         tail -30 "$pass-bootstrap.log" "$log" || true
         exit 1
     fi
-    grep -m1 'release=original-native-26.11.1-r10 .*build=261214' "$log"
+    grep -m1 'release=original-native-26.11.1-r9.2 .*build=261214' "$log"
     grep -m1 "architecture=$(uname -m)" "$log"
     if [[ "$pass" != cold ]]; then cmp prior.log "${log%.log}.previous.log"; fi
     if [[ "$(uname -m)" = x86_64 ]]; then

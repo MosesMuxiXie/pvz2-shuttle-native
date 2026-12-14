@@ -30,7 +30,7 @@
      CacheKey k = {0xcbf29ce484222325ull, 0x84222325cbf29ce4ull};
      key_bytes(&k, "snx-module-cache-3-rfl-fp-entry", 31); /* Reflourished: no per-entry snx_fp_env */
 +#ifdef SNX_INTEL_DARWIN_ARENA
-+    static const char revision[] = "shuttle-intel-r10-llvm22-460.11-sha256";
++    static const char revision[] = "shuttle-intel-r9.2-llvm22-460.11-sha256";
 +    key_bytes(&k, revision, sizeof revision);
 +#endif
      key_u64(&k, SNX_ABI);
@@ -50,7 +50,7 @@
      CacheKey k = {0xcbf29ce484222325ull, 0x84222325cbf29ce4ull};
      key_bytes(&k, "snx-rtlib-cache-1", 17);
 +#ifdef SNX_INTEL_DARWIN_ARENA
-+    static const char revision[] = "shuttle-intel-r10-llvm22-460.11-sha256";
++    static const char revision[] = "shuttle-intel-r9.2-llvm22-460.11-sha256";
 +    key_bytes(&k, revision, sizeof revision);
 +#endif
      key_u64(&k, SNX_ABI);

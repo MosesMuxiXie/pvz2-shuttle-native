@@ -34,7 +34,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          if ($env:RELEASE_TAG -notmatch '^original-native-26\.11\.1-r[0-9]{1,5}$') {
+          if ($env:RELEASE_TAG -notmatch '^original-native-26\.11\.1-r[0-9]{1,5}(\.[0-9]+)?$') {
             throw 'Expected an Original Native 26.11.1 release tag.'
           }
           $name = "PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-$env:TARGET_ARCH.exe"

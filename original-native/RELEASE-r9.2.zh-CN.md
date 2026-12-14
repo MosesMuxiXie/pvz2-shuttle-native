@@ -1,4 +1,4 @@
-## PvZ 2 SHUTTLE 26.11.1 r10
+## PvZ 2 SHUTTLE 26.11.1 r9.2
 
 ### Intel Mac 启动修复
 
@@ -8,10 +8,10 @@
 
 ### 范围说明
 
-- r10 是 Intel Mac 启动修复版本。
+- r9.2 是 Intel Mac 启动修复版本。
 - Windows x64 与 Intel Mac 首次启动仍会在本机翻译游戏代码。AOT 预编译和跨机器缓存尚未完成验证。
 - 尚未完成 8 GB Intel Mac 实机验证，本次不下调最低硬件要求。
-- r10 故障修复来自两份用户日志。干净 Intel CI 先后未复现原始构造失败，修复通过新增的 stub 指令缓存刷新和冷/暖启动测试验证。
+- r9.2 修复依据两份用户日志定位。干净 Intel CI 先后未复现原始构造失败，修复通过新增的 stub 指令缓存刷新和冷/暖启动测试验证。
 
 ### 验证记录
 
@@ -22,5 +22,5 @@
 
 ### 下载说明
 
-- Intel Mac 请选择 r10 的 macOS x86_64 安装包。
+- Intel Mac 请选择 r9.2 的 macOS x86_64 安装包。
 - Windows x64、Windows ARM64 和 Apple Silicon Mac 使用 r9 对应安装包。本次没有更改这些平台的程序。
