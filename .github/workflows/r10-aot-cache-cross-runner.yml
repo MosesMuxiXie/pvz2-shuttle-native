@@ -2,6 +2,9 @@ name: Verify portable x64 AOT cache across runners
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - codex/r10-intel-stub-flush
 
 permissions:
   contents: read
