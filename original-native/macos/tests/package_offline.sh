@@ -26,9 +26,37 @@ pkg="candidate/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-$arch.pkg"
 pkgbuild --min-os-version "$minimum" --compression latest --root "$root" \
     --component-plist components.plist --install-location /Applications \
     --identifier org.pvz2shuttle.originalnative.installer --version "26.11.1.$GITHUB_RUN_NUMBER" "$pkg"
-test "$(stat -f %z "$pkg")" -lt 2147483648
-shasum -a 256 candidate/*.pkg
-sudo installer -pkg "$pkg" -target /
+bytes="$(stat -f %z "$pkg")"
+echo "Offline package bytes=$bytes"
+media="$PWD/candidate/media"
+mkdir "$media"
+if (( bytes >= 2147483648 )); then
+    # Keep a single installer and a single signed application. Finder opens
+    # the first disk image alongside its .dmgpart volumes, without a join tool.
+    source_dir="$RUNNER_TEMP/image-source"
+    mount_dir="$RUNNER_TEMP/offline-mounted"
+    mkdir "$source_dir" "$mount_dir"
+    ln "$pkg" "$source_dir/"
+    hdiutil create -srcfolder "$source_dir" -volname 'PvZ 2 SHUTTLE' -format UDRO "$RUNNER_TEMP/offline.dmg"
+    name="$(basename "$pkg" .pkg)"
+    hdiutil segment -segmentSize 1800m -o "$media/$name.dmg" "$RUNNER_TEMP/offline.dmg"
+    test -s "$media/$name.dmg"
+    parts=("$media"/*.dmgpart)
+    test -s "${parts[0]}"
+    hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$media/$name.dmg"
+    trap 'hdiutil detach "$mount_dir"' EXIT
+    install_pkg="$mount_dir/$(basename "$pkg")"
+    cmp "$pkg" "$install_pkg"
+else
+    ln "$pkg" "$media/"
+    install_pkg="$media/$(basename "$pkg")"
+fi
+for file in "$media"/*; do
+    stat -f 'Offline volume %N bytes=%z' "$file"
+    test "$(stat -f %z "$file")" -lt 2147483648
+done
+(cd "$media" && shasum -a 256 ./* > SHA256SUMS.txt && shasum -a 256 -c SHA256SUMS.txt)
+sudo installer -pkg "$install_pkg" -target /
 codesign --verify --deep --strict "$app"
 test "$(lipo -archs "$app/Contents/MacOS/ShuttleNative")" = "$arch"
 diff -qr "$bundle" "$app"

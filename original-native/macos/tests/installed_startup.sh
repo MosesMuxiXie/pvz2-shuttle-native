@@ -29,14 +29,21 @@ if [[ "${R10_PORTABLE_MODE:-}" = load ]]; then
     export TL_X64_CACHE_ONLY=1
 fi
 
-# Automate the Play click in a disposable copy. The installed host is unchanged.
-cp -R "$app" Test.app
-page=Test.app/Contents/Resources/Launcher.html
-chmod u+w "$page"
-sed -i '' "s/inputsReady = data.ready;/inputsReady = data.ready; if (inputsReady) setTimeout(() => element('play').click(), 300);/" "$page"
-codesign --force --sign - Test.app
+# Test builds run directly from the installed bundle with the native Play path.
+# Other branches have no test hook. Automate only a disposable copy there.
+if [[ "$GITHUB_REF_NAME" = codex/r10-intel-stub-flush ]]; then
+    export SHUTTLE_TEST_AUTOPLAY=1
+else
+    cp -R "$app" Test.app
+    app="$PWD/Test.app"
+    page="$app/Contents/Resources/Launcher.html"
+    chmod u+w "$page"
+    grep -Fq 'inputsReady = data.ready;' "$page"
+    sed -i '' "s/inputsReady = data.ready;/inputsReady = data.ready; if (inputsReady) setTimeout(() => element('play').click(), 300);/" "$page"
+    codesign --force --sign - "$app"
+fi
 if [[ "${R10_PORTABLE_MODE:-}" = signed ]]; then
-    aot=Test.app/Contents/Resources/aot
+    aot="$app/Contents/Resources/aot"
     snapshot "$aot" > before.sha256
     test -s before.sha256
     test ! -e "$data/translated"
@@ -57,7 +64,7 @@ for pass in "${passes[@]}"; do
     echo "Checking $pass startup on $(uname -m)"
     log="$HOME/Library/Logs/PvZ2SHUTTLE-OriginalNative/shuttle-startup.log"
     if [[ "$pass" != cold ]]; then cp "$log" prior.log; fi
-    Test.app/Contents/MacOS/ShuttleNative >"$pass-bootstrap.log" 2>&1 &
+    "$app/Contents/MacOS/ShuttleNative" >"$pass-bootstrap.log" 2>&1 &
     pid=$!
     trap 'kill "$pid" 2>/dev/null || true' EXIT
     budget=450
@@ -73,7 +80,7 @@ for pass in "${passes[@]}"; do
     grep -E 'first frame|egl: display|egl: swap|display startup|translation failed' "$log" || true
     if ! kill -0 "$pid" 2>/dev/null || ! grep -q 'shuttle: first frame presented' "$log" ||
        ! grep -q 'egl: swap #3, actual surface 1280x720' "$log"; then
-        tail -30 "$pass-bootstrap.log" "$log" || true
+        tail -n 30 "$pass-bootstrap.log" "$log" || true
         exit 1
     fi
     grep -m1 'release=original-native-26.11.1-r10 .*build=261214' "$log"
@@ -143,6 +150,13 @@ for pass in "${passes[@]}"; do
         done
     fi
     if grep -Eiq 'undefined instruction|cache-only mode: required|SHUTTLE fatal|AOT-003|MEM-002|CRASH: signal=' "$log"; then exit 1; fi
+    if [[ "${TL_PVZ2_CDN:-}" = offline ]]; then
+        grep -Fm1 'CDN fallback (forced offline)' "$log"
+        if grep -E 'CDN live |CDN cache updated|CDN fallback ' "$log" | grep -Fv 'CDN fallback (forced offline)'; then
+            echo 'Unexpected CDN access in offline mode'
+            exit 1
+        fi
+    fi
     awk 'NF { n=0; next } ++n > 1 { exit 1 }' "$log"
     kill "$pid"
     wait "$pid" || true
@@ -154,7 +168,7 @@ for pass in "${passes[@]}"; do
         snapshot "$aot" > after.sha256
         cmp before.sha256 after.sha256
         test ! -e "$data/translated"
-        codesign --verify --deep --strict Test.app
+        codesign --verify --deep --strict "$app"
         echo "Signed installed AOT unchanged after $pass"
     fi
 done

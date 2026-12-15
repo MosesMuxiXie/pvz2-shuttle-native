@@ -290,6 +290,15 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
     [self.downloadTask resume];
 }
 
+- (void)startWithHighResolution:(BOOL)high fps:(NSInteger)fps
+{
+    if (self.closing || !self.apk || (fps != 0 && fps != 30 && fps != 60)) return;
+    self.closing = YES;
+    [self.session invalidateAndCancel];
+    [self.metadataSession invalidateAndCancel];
+    self.play(high, fps);
+}
+
 - (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message
 {
     if (self.closing || !message.frameInfo.mainFrame || ![message.body isKindOfClass:NSDictionary.class]) return;
@@ -324,12 +333,7 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
         }];
     } else if ([action isEqual:@"play"] && self.apk && [data[@"fps"] isKindOfClass:NSNumber.class] &&
                [data[@"high"] isKindOfClass:NSNumber.class]) {
-        NSInteger fps = [data[@"fps"] integerValue];
-        if (fps != 0 && fps != 30 && fps != 60) return;
-        self.closing = YES;
-        [self.session invalidateAndCancel];
-        [self.metadataSession invalidateAndCancel];
-        self.play([data[@"high"] boolValue], fps);
+        [self startWithHighResolution:[data[@"high"] boolValue] fps:[data[@"fps"] integerValue]];
     } else if ([action isEqual:@"download"]) {
         [self download:data];
     }
@@ -370,6 +374,7 @@ NSView *shuttle_launcher_view(NSURL *apk, NSURL *data, void (^play)(BOOL, NSInte
     launcher.web.navigationDelegate = launcher;
     [launcher addSubview:launcher.web];
     [launcher.web loadHTMLString:page baseURL:[NSURL URLWithString:@"https://shuttle-launcher.example/"]];
+    fprintf(stderr, "stage=03-inputs status=%s\n", apk ? "ready" : "missing");
     return launcher;
 }
 
@@ -381,6 +386,14 @@ void shuttle_launcher_set_inputs(NSView *view, NSURL *apk)
     BOOL bundled = ![NSBundle.mainBundle.infoDictionary[@"ShuttlePublicBuild"] boolValue];
     [launcher send:@"inputs" data:@{@"ready":@(apk != nil), @"bundled":@(bundled)} cached:NO];
     if (!apk) return;
+#if defined(SHUTTLE_TEST_AUTOPLAY)
+    if ([NSProcessInfo.processInfo.environment[@"SHUTTLE_TEST_AUTOPLAY"] isEqual:@"1"]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            fprintf(stderr, "SHUTTLE test: launcher ready, starting installed host\n");
+            [launcher startWithHighResolution:NO fps:30];
+        });
+    }
+#endif
     __weak ShuttleLauncher *owner = launcher;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         NSString *image = background_image(apk);

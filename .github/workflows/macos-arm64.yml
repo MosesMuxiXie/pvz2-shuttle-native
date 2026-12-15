@@ -15,6 +15,10 @@ on:
         type: boolean
         description: Build and test only the Intel Mac packages
         default: false
+      arm_only:
+        type: boolean
+        description: Build and test only the Apple Silicon packages
+        default: false
       aot_run:
         type: string
         description: Test a signed Intel module from this one-day producer run
@@ -35,7 +39,7 @@ permissions:
 
 jobs:
   portable-intel:
-    if: github.ref_name == 'codex/r10-intel-stub-flush' && !inputs.aot_run
+    if: github.ref_name == 'codex/r10-intel-stub-flush' && !inputs.aot_run && !inputs.arm_only
     needs: intel-calls
     runs-on: macos-15-intel
     timeout-minutes: 40
@@ -58,12 +62,21 @@ jobs:
           codesign --verify --deep --strict "$SHUTTLE_TEST_APP"
           R10_PORTABLE_MODE=load R10_ARENA_CHECKS=1 bash macos/tests/installed_startup.sh
   intel-calls:
+    if: ${{ !inputs.arm_only }}
     permissions:
       contents: read
       actions: read
     runs-on: macos-15-intel
     timeout-minutes: 55
     steps:
+      - name: Guard Intel AOT inputs
+        if: inputs.aot_run
+        env:
+          AOT_RUN: ${{ inputs.aot_run }}
+          AOT_METADATA: ${{ inputs.aot_metadata }}
+        run: |
+          test -n "$AOT_METADATA"
+          [[ "$AOT_RUN" =~ ^[0-9]+$ ]]
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -120,6 +133,7 @@ jobs:
           # ScarletNX needs upstream Clang to emit ELF objects with the Darwin ABI.
           if [[ "$GITHUB_REF_NAME" = codex/r10-intel-stub-flush ]]; then
             export CFLAGS="-DSHUTTLE_ARENA_TESTING=1"
+            export SHUTTLE_TEST_AUTOPLAY=1
           fi
           CC="$llvm_bin/clang" CXX="$llvm_bin/clang++" \
             python3 macos/build_host.py --arch x86_64 --sdk "$(xcrun --sdk macosx --show-sdk-path)" \
@@ -216,7 +230,7 @@ jobs:
         working-directory: original-native
         env:
           R10_PORTABLE_MODE: ${{ inputs.aot_run && 'signed' || 'generate' }}
-          R10_ARENA_CHECKS: ${{ inputs.aot_run && '1' || '0' }}
+          R10_ARENA_CHECKS: ${{ inputs.aot_run && !inputs.offline && '1' || '0' }}
           TL_PVZ2_CDN: ${{ inputs.offline && 'offline' || '' }}
         run: bash macos/tests/installed_startup.sh
       - name: Stage only the Intel test host and the two generated code files
@@ -314,6 +328,8 @@ jobs:
         run: bash macos/tests/release_inputs.sh "$PWD/build/release-inputs"
       - name: Compile, package and verify the public application
         shell: bash
+        env:
+          SHUTTLE_TEST_AUTOPLAY: ${{ github.ref_name == 'codex/r10-intel-stub-flush' && '1' || '' }}
         run: |
           set -euo pipefail
           python macos/build_host.py --sdk "$(xcrun --sdk macosx --show-sdk-path)" --clang "$(xcrun -f clang)" --lld "$(xcrun -f ld)"
@@ -368,12 +384,15 @@ jobs:
           retention-days: 1
           compression-level: 0
   offline:
-    if: ${{ always() && inputs.offline && needs.intel-calls.result == 'success' && (inputs.intel_only || needs.build.result == 'success') }}
+    if: >-
+      ${{ !cancelled() && inputs.offline && !(inputs.intel_only && inputs.arm_only) &&
+          (inputs.arm_only || (inputs.aot_run && needs.intel-calls.result == 'success')) &&
+          (inputs.intel_only || needs.build.result == 'success') }}
     needs: [build, intel-calls]
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.intel_only && '[{"arch":"x86_64","runner":"macos-15-intel"}]' || '[{"arch":"arm64","runner":"macos-15"},{"arch":"x86_64","runner":"macos-15-intel"}]') }}
+        include: ${{ fromJSON(inputs.intel_only && '[{"arch":"x86_64","runner":"macos-15-intel"}]' || inputs.arm_only && '[{"arch":"arm64","runner":"macos-15"}]' || '[{"arch":"arm64","runner":"macos-15"},{"arch":"x86_64","runner":"macos-15-intel"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
@@ -387,11 +406,16 @@ jobs:
       - name: Package and install the bundled application
         run: bash original-native/macos/tests/package_offline.sh
       - name: Verify bundled startup without a previous import
+        env:
+          TL_PVZ2_CDN: offline
+          R10_PORTABLE_MODE: ${{ matrix.arch == 'x86_64' && 'signed' || '' }}
+          R10_ARENA_CHECKS: ${{ matrix.arch == 'x86_64' && '1' || '0' }}
         run: bash original-native/macos/tests/installed_startup.sh
       - uses: actions/upload-artifact@v4
+        if: github.ref_name != 'codex/r10-intel-stub-flush'
         with:
           name: PvZ2SHUTTLE-Offline-macOS-${{ matrix.arch }}
-          path: candidate/*-Offline-Setup-*.pkg
+          path: candidate/media/*
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
