@@ -5,9 +5,17 @@ $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty 
 "runner=$env:RUNNER_ARCH cpu=$cpu"
 $setup = Join-Path $env:RUNNER_TEMP 'r9-input.exe'
 $base = 'https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r9'
-Invoke-WebRequest -Uri "$base/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-x64.exe" -OutFile $setup -MaximumRetryCount 3
-if ((Get-Item -LiteralPath $setup).Length -ne 2134754441 -or
-    (Get-FileHash -LiteralPath $setup).Hash -ne '9f93b6e46af567f05f51f74e8369651cdde0bb9a77dcb4b263e0c2fc85d1cb8f') {
+if ($env:RUNNER_ARCH -eq 'ARM64') {
+    $arch = 'arm64'
+    $length = 2098274874
+    $digest = '262d8f89080f4cb7140b99a98d01743afb430454d11fde4b43e44e3f5fc7f41d'
+} else {
+    $arch = 'x64'
+    $length = 2134754441
+    $digest = '9f93b6e46af567f05f51f74e8369651cdde0bb9a77dcb4b263e0c2fc85d1cb8f'
+}
+Invoke-WebRequest -Uri "$base/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-$arch.exe" -OutFile $setup -MaximumRetryCount 3
+if ((Get-Item -LiteralPath $setup).Length -ne $length -or (Get-FileHash -LiteralPath $setup).Hash -ne $digest) {
     throw 'r9 download or integrity check failed.'
 }
 $arguments = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR="' + $Install + '"'

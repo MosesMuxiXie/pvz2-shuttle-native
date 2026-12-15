@@ -7,6 +7,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $cache = Join-Path $Install 'game-data/translated'
 $hostName = 'shuttle-window.exe'
+$runtime = @('libEGL.dll','libGLESv2.dll','shuttle-consent.dll','libLLVM-23.dll','libffi-8.dll',
+             'libzstd.dll','libxml2-16.dll','zlib1.dll','libc++.dll','libiconv-2.dll','libwinpthread-1.dll')
 $consumer = $Mode -eq 'load'
 function Get-ModuleFiles([string]$Folder) {
     $files = @(Get-ChildItem -LiteralPath $Folder -Force)
@@ -28,6 +30,12 @@ if (Test-Path -LiteralPath $cache) {
     if (Get-ChildItem -Force -LiteralPath $cache) { throw 'Must use a fresh install.' }
 } else { New-Item -ItemType Directory -Path $cache | Out-Null }
 if ($consumer) {
+    if ($env:RUNNER_ARCH -eq 'ARM64') {
+        # Native setup supplies the verified game data. Run only the x64 test host in emulation.
+        foreach ($dll in $runtime) {
+            Copy-Item -LiteralPath (Join-Path $Bundle $dll) -Destination $Install -Force
+        }
+    }
     foreach ($item in (Get-ModuleFiles $Bundle)) { Copy-Item -LiteralPath $item.FullName -Destination $cache }
     $before = Get-Snapshot $cache
     $env:TL_X64_CACHE_ONLY = '1'
@@ -65,7 +73,8 @@ try {
         }
         if ($null -ne $frame -and $timer.Elapsed.TotalSeconds - $frame -ge $WatchSeconds) { break }
     }
-    "mode=$Mode peak_working_set_bytes=$($proc.PeakWorkingSet64) observation_s=$WatchSeconds"
+    if ($log -notmatch 'AGE_GATE_SHOWN|NOTICE_SHOWN') { throw 'No first-run form event.' }
+    "mode=$Mode peak_working_set_bytes=$($proc.PeakWorkingSet64) observation_s=$WatchSeconds form=shown"
 } finally {
     if (!$proc.HasExited) { $proc.Kill(); $proc.WaitForExit() }
 }
@@ -74,5 +83,8 @@ if ($consumer) {
     'Transferred game module and unit cache loaded read-only.'
 } else {
     foreach ($item in (Get-ModuleFiles $cache)) { Copy-Item -LiteralPath $item.FullName -Destination $Bundle }
-    if (@(Get-ChildItem -LiteralPath $Bundle -Force).Count -ne 3) { throw 'Unexpected files in test artifact.' }
+    foreach ($dll in $runtime) {
+        Copy-Item -LiteralPath (Join-Path $Install $dll) -Destination $Bundle
+    }
+    if (@(Get-ChildItem -LiteralPath $Bundle -Force).Count -ne (3 + $runtime.Count)) { throw 'Unexpected files in test artifact.' }
 }
