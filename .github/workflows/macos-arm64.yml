@@ -207,7 +207,6 @@ jobs:
       - name: Package and install the Intel application
         env:
           R10_PROBE: ${{ github.ref_name == 'codex/r10-intel-stub-flush' && !inputs.aot_run && '1' || '0' }}
-          R10_BUNDLED: ${{ inputs.aot_run && inputs.offline && '1' || '0' }}
         run: bash original-native/macos/tests/package_intel.sh
       - name: Test Android checked reads
         working-directory: original-native
@@ -256,6 +255,14 @@ jobs:
           name: PvZ2SHUTTLE-macOS-x86_64
           path: original-native/build/installer/*-macOS-x86_64.pkg
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: github.ref_name == 'codex/r10-intel-stub-flush' && inputs.aot_run
+        with:
+          name: PvZ2SHUTTLE-macOS-x86_64
+          path: original-native/build/installer/*-macOS-x86_64.pkg
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
   build:
     if: ${{ !inputs.intel_only }}
     runs-on: macos-15
@@ -310,11 +317,7 @@ jobs:
         run: |
           set -euo pipefail
           python macos/build_host.py --sdk "$(xcrun --sdk macosx --show-sdk-path)" --clang "$(xcrun -f clang)" --lld "$(xcrun -f ld)"
-          if [[ "$GITHUB_REF_NAME" = codex/r10-intel-stub-flush && "${{ inputs.offline }}" = true ]]; then
-            python -m macos.package build/release-inputs/{shuttle.apk,*.obb}
-          else
-            python -m macos.package --public --signer "$PWD/build/tools/rcodesign"
-          fi
+          python -m macos.package --public --signer "$PWD/build/tools/rcodesign"
           ditto -x -k build/installer/*-macOS-arm64.zip "$RUNNER_TEMP/shuttle"
           app="$RUNNER_TEMP/shuttle/PvZ 2 SHUTTLE.app"
           codesign --verify --deep --strict --verbose=2 "$app"
@@ -355,8 +358,16 @@ jobs:
           name: PvZ2SHUTTLE-macOS-arm64
           path: original-native/build/installer/*-macOS-arm64.pkg
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: github.ref_name == 'codex/r10-intel-stub-flush'
+        with:
+          name: PvZ2SHUTTLE-macOS-arm64
+          path: original-native/build/installer/*-macOS-arm64.pkg
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
   offline:
-    if: ${{ always() && github.ref_name != 'codex/r10-intel-stub-flush' && inputs.offline && needs.intel-calls.result == 'success' && (inputs.intel_only || needs.build.result == 'success') }}
+    if: ${{ always() && inputs.offline && needs.intel-calls.result == 'success' && (inputs.intel_only || needs.build.result == 'success') }}
     needs: [build, intel-calls]
     strategy:
       fail-fast: false
@@ -382,4 +393,4 @@ jobs:
           path: candidate/*-Offline-Setup-*.pkg
           if-no-files-found: error
           compression-level: 0
-          retention-days: 3
+          retention-days: 1

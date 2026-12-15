@@ -13,10 +13,7 @@ if [[ ! -f build/macos-toolchain/$zip ]]; then
         -o "build/macos-toolchain/$zip"
 fi
 version=26.11.1
-if [[ "${R10_BUNDLED:-0}" = 1 ]]; then
-    python3 -m macos.package build/release-inputs/{shuttle.apk,*.obb} --arch x86_64 --aot "${R10_AOT_DIR:?signed Intel AOT directory required}"
-    version=26.11.1-dev
-elif [[ "${R10_PROBE:-0}" = 1 ]]; then
+if [[ "${R10_PROBE:-0}" = 1 ]]; then
     python3 -m macos.package --public --arch x86_64 --translation-probe
 else
     python3 -m macos.package --public --arch x86_64 --aot "${R10_AOT_DIR:?signed Intel AOT directory required}"
