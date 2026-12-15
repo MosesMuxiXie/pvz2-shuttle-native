@@ -32,6 +32,8 @@ s="$out/ScarletNX-$scarlet"
 (cd "$s" && patch --batch --forward -p1 < "$here/scarletnx-aot.patch")
 (cd "$s" && patch --batch --forward -p1 < "$here/scarletnx-readonly-jit-cache.patch")
 (cd "$s" && patch --batch --forward -p1 < "$here/scarletnx-portable-x64.patch")
+(cd "$s" && patch --batch --forward -p1 < "$here/scarletnx-descriptor-coverage.patch")
+(cd "$s" && patch --batch --forward -p1 < "$here/scarletnx-unit-diagnostics.patch")
 cmake -S "$s" -B "$s/build/lib" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
     -DSNX_PORTABLE_AOT_TARGET=ON \

@@ -1,0 +1,27 @@
+--- a/runtime/win/husk-tl-bionic-win.c
++++ b/runtime/win/husk-tl-bionic-win.c
+@@ -58,10 +58,21 @@
+     double t = (double)(now.QuadPart - g_log_t0.QuadPart) / (double)g_log_freq.QuadPart;
+     char line[4096];
+     int n = snprintf(line, sizeof(line), "[%7.3f] ", t);
++    if (n < 0 || (size_t)n >= sizeof(line)) n = 0;
+     va_list ap; va_start(ap, fmt);
+-    vsnprintf(line + n, sizeof(line) - (size_t)n, fmt, ap);
++    int wrote = vsnprintf(line + n, sizeof(line) - (size_t)n, fmt, ap);
+     va_end(ap);
+-    fputs(line, stderr); fputc('\n', stderr); fflush(stderr);
+-    if (g_log_file) { fputs(line, g_log_file); fputc('\n', g_log_file); fflush(g_log_file); }
++    if (wrote < 0) strcpy(line, "LOG-001: diagnostic formatting failed");
++    size_t len = strlen(line);
++    while (len && (line[len-1] == '\r' || line[len-1] == '\n')) line[--len] = 0;
++    int bad = fputs(line, stderr) < 0 || fputc('\n', stderr) == EOF || fflush(stderr);
++    if (g_log_file && (fputs(line, g_log_file) < 0 || fputc('\n', g_log_file) == EOF || fflush(g_log_file)))
++        bad = 1;
++    if (bad) {
++        static const char fallback[] = "LOG-001: diagnostic output failed\r\n";
++        DWORD sent;
++        WriteFile(GetStdHandle(STD_ERROR_HANDLE), fallback, sizeof(fallback)-1, &sent, NULL);
++        OutputDebugStringA(fallback);
++    }
+     ReleaseSRWLockExclusive(&g_log_lock);
+ }

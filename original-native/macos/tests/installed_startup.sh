@@ -39,7 +39,14 @@ ulimit -c 0
 passes=(cold warm)
 if [[ "$(uname -m)" = x86_64 ]]; then passes+=(warm2 warm3); fi
 if [[ "${R10_PORTABLE_MODE:-}" = load ]]; then passes=(cold warm); fi
+if [[ "${R10_ARENA_CHECKS:-}" = 1 ]]; then passes+=(module units combined); fi
 for pass in "${passes[@]}"; do
+    unset SHUTTLE_TEST_MODULE_RX_FAIL SHUTTLE_TEST_UNITS_RX_FAIL
+    case "$pass" in
+        module) export SHUTTLE_TEST_MODULE_RX_FAIL=1 ;;
+        units) export SHUTTLE_TEST_UNITS_RX_FAIL=1 ;;
+        combined) export SHUTTLE_TEST_MODULE_RX_FAIL=1 SHUTTLE_TEST_UNITS_RX_FAIL=1 ;;
+    esac
     echo "Checking $pass startup on $(uname -m)"
     log="$HOME/Library/Logs/PvZ2SHUTTLE-OriginalNative/shuttle-startup.log"
     if [[ "$pass" != cold ]]; then cp "$log" prior.log; fi
@@ -47,6 +54,7 @@ for pass in "${passes[@]}"; do
     pid=$!
     trap 'kill "$pid" 2>/dev/null || true' EXIT
     budget=450
+    if [[ "${R10_PORTABLE_MODE:-}" = load ]]; then budget=80; fi
     if [[ "$pass" != cold ]]; then budget=60; fi
     for ((step=0; step<budget; ++step)); do
         sleep 3
@@ -74,6 +82,7 @@ for pass in "${passes[@]}"; do
         grep -m1 'AOT host stubs=65535/65535 jump helpers=2/2' "$log"
         if [[ "$pass" != cold || "${R10_PORTABLE_MODE:-}" = load ]]; then grep -m1 'loaded cached module' "$log"; fi
         if [[ "${R10_PORTABLE_MODE:-}" = load ]]; then
+            grep -m1 'AOT descriptor coverage=' "$log"
             grep -m1 'cache-only mode enabled' "$log"
             grep -Em1 'module ready, [1-9][0-9]+ functions \(cached\)' "$log"
         fi
@@ -104,12 +113,24 @@ for pass in "${passes[@]}"; do
         if [[ "$attempt" = 3 ]]; then exit 1; fi
         sleep 12
     done
-    echo "$pass reached the first-run form with visible window content"
-    if [[ "${R10_PORTABLE_MODE:-}" = load && "$pass" = cold ]]; then
-        sleep 305
-        kill -0 "$pid"
+    if [[ "$pass" = module || "$pass" = combined ]]; then
+        grep -m1 'Intel module: anonymous code RX, rodata R' "$log"
     fi
-    if grep -Eiq 'undefined instruction|cache-only mode: required|SHUTTLE fatal' "$log"; then exit 1; fi
+    if [[ "$pass" = units || "$pass" = combined ]]; then
+        grep -m1 'Intel units: sealed first code pages RX' "$log"
+    fi
+    echo "$pass reached the first-run form with visible window content"
+    if [[ -n "${R10_PORTABLE_MODE:-}" && "$pass" = cold ]]; then
+        for ((i=0; i<61; ++i)); do
+            sleep 5
+            if ! kill -0 "$pid" 2>/dev/null || grep -Eiq 'undefined instruction|cache-only mode: required|SHUTTLE fatal|AOT-003|MEM-002|CRASH: signal=' "$log"; then
+                echo "Observation failed after $((5 * (i+1))) s"
+                grep -Ei 'undefined instruction|AOT-003|MEM-002|CRASH:|guest_pc|guest_lr|cache-only mode: required|SHUTTLE fatal|egl: swap #|Intel units:|code changed at' "$log" | tail -28 || true
+                exit 1
+            fi
+        done
+    fi
+    if grep -Eiq 'undefined instruction|cache-only mode: required|SHUTTLE fatal|AOT-003|MEM-002|CRASH: signal=' "$log"; then exit 1; fi
     awk 'NF { n=0; next } ++n > 1 { exit 1 }' "$log"
     kill "$pid"
     wait "$pid" || true

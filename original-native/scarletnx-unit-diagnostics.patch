@@ -1,0 +1,25 @@
+--- a/src/common/cpu/recompiler/library.c
++++ b/src/common/cpu/recompiler/library.c
+@@ -296,6 +296,11 @@
+ 
+ /* The module's JIT, made by the first miss of any thread (the first to publish it keeps its own): NULL when it can't
+    start (a host without the JIT loader) */
++static void module_unit_failure(const SnxJitReport* report) {
++    if (report->error) fprintf(stderr, "AOT-003: unit pc=0x%llx count=%zu error=%s\n",
++                               (unsigned long long)report->pc, report->pcs, report->error);
++}
++
+ static SnxJitService* module_jit(struct snx_recompiled* m) {
+     SnxJitService *s = __atomic_load_n(&m->jit, __ATOMIC_ACQUIRE), *expected = NULL;
+     char error[512];
+@@ -316,8 +321,10 @@
+     config.features = m->features;
+     config.cache_path = m->jit_cache_path; /* read when the service starts */
+     config.cache_only = m->cache_only;
++    if (m->cache_only) config.report = module_unit_failure;
+     config.hook_direct_calls = m->hook_direct_calls;
+     s = snx_jit_service_new(&config, error, sizeof(error));
++    if (!s) fprintf(stderr, "MEM-002: unit loader failed: %s\n", error);
+     if (!__atomic_compare_exchange_n(&m->jit, &expected, s ? s : JIT_NONE, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+         snx_jit_service_free(s);
+         s = expected;

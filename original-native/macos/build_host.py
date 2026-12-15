@@ -51,6 +51,11 @@ def main():
              "-I", str(driver), "-I", str(base), "-I", str(decoder), "-I", str(runtime / "tools")]
     if args.arch == "x86_64":
         x64 = runtime / "win/x64"
+        crypto = Path(subprocess.check_output(["brew", "--prefix", "openssl@3"], text=True).strip())
+        subprocess.run([sys.executable, ROOT / "aot_contract.py", "macOS-x86_64", "--header",
+                        out / "aot-format.h"], check=True)
+        sources.append(ROOT / "shuttle-aot.c")
+        flags.extend(["-I", str(out), "-I", str(crypto / "include")])
         sources.extend([x64 / "husk-tl-x64.c", ROOT / "macos/intel-calls.c", ROOT / "macos/intel-calls.S"])
         flags.extend(["-I", str(scarlet / "src"), "-I", str(x64), "-I", str(ROOT / "macos")])
 
@@ -102,6 +107,7 @@ def main():
                         "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_OSX_ARCHITECTURES=x86_64",
                         "-DCMAKE_OSX_DEPLOYMENT_TARGET=14.0", f"-DCMAKE_OSX_SYSROOT={sdk}",
                         f"-DSHUTTLE_SCARLET={scarlet}", f"-DSHUTTLE_OUTPUT={target.parent}",
+                        f"-DSHUTTLE_CRYPTO={crypto / 'lib/libcrypto.a'}",
                         "-DSHUTTLE_OBJECTS=" + ";".join(str(p) for p, _ in results),
                         "-DSHUTTLE_FRAMEWORKS=" + ";".join(frameworks)], check=True)
         subprocess.run(["cmake", "--build", cmake, "--target", "ShuttleNative", "--parallel", "4"], check=True)

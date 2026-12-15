@@ -13,7 +13,8 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 from launcher_page import launcher_page
 from inputs import APK, OBB, LEGACY_OBBS, check_file, verify, write_obb_delta
-from r10_runtime import R10_RELEASE_TAG, R10Error, verify_aot_directory
+from r10_runtime import R10_RELEASE_TAG, R10Error
+from aot_contract import stage_bundle
 from macos.build_host import REVISION
 from macos.bundle_intel import relocate
 
@@ -135,6 +136,8 @@ def main():
     parser.add_argument("--build", type=Path, default=ROOT / "build")
     parser.add_argument("--arch", choices=GRAPHICS, default="arm64")
     parser.add_argument("--signer", help="rcodesign executable (defaults to native codesign)")
+    parser.add_argument("--translation-probe", action="store_true",
+                        help="build the Intel CI development host used to generate AOT files")
     parser.add_argument("--aot", type=Path, help="verified r10 AOT directory containing manifest.json")
     args = parser.parse_args()
     if args.public and (args.apk or args.obb):
@@ -146,17 +149,11 @@ def main():
     verify_macho(host, 2, args.arch)
     if not args.public:
         verify(args.apk, args.obb)
-    if args.aot:
-        verify_aot_directory(
-            args.aot / "manifest.json",
-            expected={
-                "release_tag": R10_RELEASE_TAG,
-                "os": "macOS",
-                "arch": args.arch,
-            },
-            strict=False,
-        )
-    elif args.arch == "x86_64" and not args.public:
+    if args.translation_probe and (not args.public or args.aot or args.arch != "x86_64"):
+        raise R10Error("translation probes require the standalone Intel test host")
+    if args.aot and args.arch != "x86_64":
+        raise R10Error("native ARM64 applications do not use x64 AOT components")
+    if args.arch == "x86_64" and not args.aot and not args.translation_probe:
         raise R10Error("r10 Intel packages require --aot")
     suffix, size, digest = GRAPHICS[args.arch]
     graphics = build / f"macos-toolchain/electron-v38.0.0-darwin-{suffix}.zip"
@@ -180,7 +177,7 @@ def main():
             shutil.copyfile(args.apk, resources / "shuttle.apk")
             shutil.copyfile(args.obb, resources / OBB[0])
         if args.aot:
-            shutil.copytree(args.aot, resources / "aot")
+            stage_bundle(args.aot / "manifest.json", resources / "aot", "macOS-x86_64")
         (contents / "Info.plist").write_bytes(plistlib.dumps(dict(
             CFBundleExecutable="ShuttleNative", CFBundleIdentifier="org.pvz2shuttle.originalnative",
             CFBundleName="PvZ 2 SHUTTLE", CFBundleShortVersionString="26.11.1", CFBundleVersion="261214",
@@ -204,6 +201,9 @@ def main():
             dest = "Reflourished-Darwin-GPL-2.0.txt" if source.name == "LICENSE" else source.name
             shutil.copyfile(source, notices / dest)
         if args.arch == "x86_64":
+            crypto = Path(subprocess.check_output(["brew", "--prefix", "openssl@3"], text=True).strip())
+            license_path = next(f for f in crypto.resolve().glob("LICENSE*") if f.is_file())
+            shutil.copyfile(license_path, notices / "OpenSSL.txt")
             shutil.copyfile(ROOT / "licenses/ScarletNX-GPL-3.0.txt", notices / "ScarletNX-GPL-3.0.txt")
             plist = contents / "Info.plist"
             info = plistlib.loads(plist.read_bytes())

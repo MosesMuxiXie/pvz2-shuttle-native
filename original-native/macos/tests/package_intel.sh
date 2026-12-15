@@ -12,7 +12,11 @@ if [[ ! -f build/macos-toolchain/$zip ]]; then
     curl -fLsS --retry 3 "https://github.com/electron/electron/releases/download/v38.0.0/$zip" \
         -o "build/macos-toolchain/$zip"
 fi
-python3 -m macos.package --public --arch x86_64
+if [[ "${R10_PROBE:-0}" = 1 ]]; then
+    python3 -m macos.package --public --arch x86_64 --translation-probe
+else
+    python3 -m macos.package --public --arch x86_64 --aot "${R10_AOT_DIR:?signed Intel AOT directory required}"
+fi
 root="$(mktemp -d "$RUNNER_TEMP/shuttle-pkg.XXXXXXXX")"
 ditto -x -k build/installer/PvZ2SHUTTLE-OriginalNative-26.11.1-macOS-x86_64.zip "$root"
 components="$RUNNER_TEMP/shuttle-intel-components.plist"

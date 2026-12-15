@@ -1,0 +1,152 @@
+"""Build and validate the fixed r10 game module layout shared with the native loader."""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import re
+import shutil
+from zipfile import ZipFile
+
+from inputs import APK, GAME, SHUTTLE_CORE, check_file
+from r10_runtime import (
+    R10Error, R10_RELEASE_TAG, X64_AOT_CPU_BASELINE, artifact_record,
+    build_aot_manifest, canonical_json, verify_aot_directory,
+    verify_signature_with_command,
+)
+
+ABI = "snx-abi-18"
+TRANSLATORS = {
+    "Windows-x64": ("scarletnx-f5c2fa84-llvm23.1.5-r10", ".dll"),
+    "macOS-x86_64": ("scarletnx-f5c2fa84-llvm22.1.8-r10", ".intel-macos.objs"),
+}
+UNITS = "library-jit.cache"
+REPORT = "coverage-report.json"
+
+
+def verified_signature(payload, signature):
+    return verify_signature_with_command(
+        ["node", Path(__file__).with_name("ed25519_tool.cjs"), "--verify"], payload, signature)
+
+
+def metadata(target):
+    return dict(release_tag=R10_RELEASE_TAG, game_version="26.11.1", apk_sha256=APK[2],
+                game_library_sha256=GAME[2], core_sha256=SHUTTLE_CORE[2],
+                translator_version=TRANSLATORS[target][0], host_abi=ABI,
+                cpu_baseline=X64_AOT_CPU_BASELINE)
+
+
+def validate_bundle(path, target):
+    os_name, arch = target.split("-")
+    checked = verify_aot_directory(path, strict=True, signature_verifier=verified_signature,
+                                   expected=dict(os=os_name, arch=arch, **metadata(target)))
+    if canonical_json(checked) != path.read_bytes():
+        raise R10Error("non-canonical signed AOT manifest")
+    files = checked["components"]
+    if [f["component"] for f in files] != ["module", "units", "coverage-report"] or \
+            not re.fullmatch("[a-f0-9]{32}" + re.escape(TRANSLATORS[target][1]), files[0]["path"]) or \
+            [f["path"] for f in files[1:]] != [UNITS, REPORT] or checked["coverage"]["report_path"] != REPORT:
+        raise R10Error("AOT components do not match the r10 native loader")
+    if checked["coverage"]["report_sha256"] != files[2]["sha256"]:
+        raise R10Error("AOT report digest mismatch")
+    if any((path.parent / f["path"]).is_symlink() for f in files):
+        raise R10Error("AOT components must be regular files")
+    expected = manifest_for(target, files, checked["coverage"]["functions_total"], checked["signature"])
+    if checked != expected:
+        raise R10Error("non-canonical AOT contract")
+    return checked
+
+
+def stage_bundle(path, destination, target):
+    checked = validate_bundle(path, target)
+    destination.mkdir(parents=True, exist_ok=False)
+    for f in checked["components"]:
+        shutil.copyfile(path.parent / f["path"], destination / f["path"])
+    shutil.copyfile(path, destination / "manifest.json")
+    validate_bundle(destination / "manifest.json", target)
+
+
+def manifest_for(target, files, total, signature=None):
+    os_name, arch = target.split("-")
+    return build_aot_manifest(**metadata(target), os_name=os_name, arch=arch, components=files,
+                              coverage=dict(functions_aot=total, functions_total=total,
+                                            report_path=REPORT, report_sha256=files[2]["sha256"],
+                                            dynamic_code_strategy="pre-generated"), signature=signature)
+
+
+def native_format(target):
+    # Generate the canonical JSON grammar instead of maintaining a second JSON serializer in C.
+    files = [dict(component=name, path=path, size=900001+i, sha256=str(i+1)*64)
+             for i, (name, path) in enumerate([("module", "MODULE_FILE"), ("units", UNITS),
+                                                ("coverage-report", REPORT)])]
+    manifest = manifest_for(target, files, 900004)
+    del manifest["signature"]
+    raw = canonical_json(manifest).decode()
+    for before, after in [("MODULE_FILE", "%s"), ("1"*64, "%s"), ("2"*64, "%s"), ("3"*64, "%s"),
+                          ("900001", "%llu"), ("900002", "%llu"), ("900003", "%llu"), ("900004", "%u")]:
+        raw = raw.replace(before, after)
+    return '#define AOT_FORMAT ' + json.dumps(raw) + '\n#define AOT_APK "' + APK[2] + '"\n'
+
+
+def coverage_from_log(log, target):
+    matches = re.findall(r"AOT descriptor coverage=(\d+)/(\d+)", log)
+    if len(matches) != 1 or matches[0][0] != matches[0][1] or int(matches[0][0]) <= 65537:
+        raise R10Error("missing or incomplete loaded descriptor coverage")
+    count = int(matches[0][0])
+    markers = ["cache-only mode enabled", "AOT host stubs=65535/65535 jump helpers=2/2",
+               f"module ready, {count} functions (cached)", "libczProject.so JNI_OnLoad -> 65542",
+               "shuttle: first frame presented", "egl: swap #3,"]
+    if target == "macOS-x86_64":
+        markers.extend(["Intel core after ctor=40 ", "Intel core after ctor=254 ", "loaded cached module"])
+    if any(m not in log for m in markers) or not re.search("AGE_GATE_SHOWN|NOTICE_SHOWN", log) or \
+            re.search(r"undefined instruction|cache-only mode: required|SHUTTLE fatal|\(compiled\)|\n[ \t]*\n[ \t]*\n", log, re.I):
+        raise R10Error("cache-only run did not pass startup checks")
+    return count
+
+
+def prepare(target, apk, cache, log, out):
+    check_file(apk, *APK[1:])
+    with ZipFile(apk) as archive:
+        from inputs import check_stream
+        for name, size, digest in [GAME, ("lib/arm64-v8a/libczProject.so", *SHUTTLE_CORE[1:])]:
+            with archive.open(name) as stream:
+                check_stream(stream, name, archive.getinfo(name).file_size, size, digest)
+    count = coverage_from_log(log.read_text(encoding="utf-8", errors="replace"), target)
+    modules = [p for p in cache.iterdir() if re.fullmatch("[a-f0-9]{32}" + re.escape(TRANSLATORS[target][1]), p.name)]
+    if len(modules) != 1 or not (cache / UNITS).is_file():
+        raise R10Error("expected exactly one module and a unit cache")
+    out.mkdir(parents=True, exist_ok=False)
+    files = []
+    for path, role in [(modules[0], "module"), (cache / UNITS, "units")]:
+        if path.is_symlink() or not path.is_file():
+            raise R10Error("invalid code input")
+        shutil.copyfile(path, out / path.name)
+        files.append(artifact_record(out / path.name, role))
+    report = dict(schema=1, target=target, **metadata(target), functions_total=count, functions_aot=count,
+                  dynamic_code_strategy="pre-generated", host_stubs=65535, jump_helpers=2,
+                  component_sha256={f["component"]: f["sha256"] for f in files})
+    (out / REPORT).write_bytes(canonical_json(report))
+    files.append(artifact_record(out / REPORT, "coverage-report"))
+    (out / "unsigned.json").write_bytes(canonical_json(manifest_for(target, files, count)))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("target", choices=TRANSLATORS)
+    parser.add_argument("--header", type=Path)
+    parser.add_argument("--verify", type=Path)
+    for option in ("cache", "log", "apk", "out"):
+        parser.add_argument("--" + option, type=Path)
+    args = parser.parse_args()
+    try:
+        if args.header:
+            args.header.write_text(native_format(args.target), encoding="ascii")
+        elif args.verify:
+            validate_bundle(args.verify, args.target)
+            print("Signed module, unit cache, coverage report and target verified.")
+        elif all((args.cache, args.log, args.apk, args.out)):
+            prepare(args.target, args.apk, args.cache, args.log, args.out)
+        else:
+            parser.error("provide --header, --verify or --cache --log --apk --out")
+    except (OSError, ValueError, KeyError) as error:
+        parser.exit(1, f"AOT contract failed: {error}\n")

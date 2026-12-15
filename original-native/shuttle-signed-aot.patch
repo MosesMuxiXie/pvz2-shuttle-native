@@ -1,0 +1,112 @@
+--- a/runtime/src/translation-layer-next/husk-tl-pvz2.c
++++ b/runtime/src/translation-layer-next/husk-tl-pvz2.c
+@@ -2790,9 +2790,17 @@
+ #endif
+         if (strict_aot && !release_aot_mode)
+             return shuttle_start_failed("AOT-001", "release AOT directory is not configured");
+-        if (release_aot_mode)
+-            return shuttle_start_failed("AOT-001",
+-                "this host build has no verified AOT loader; refusing translation fallback");
++        extern unsigned shuttle_verify_aot(const char *, const char *);
++        extern unsigned shuttle_aot_verified_functions;
++        if (release_aot_mode) {
++            if (strlen(release_aot) >= sizeof cache)
++                return shuttle_start_failed("AOT-001", "precompiled directory path is too long");
++            strcpy(cache, release_aot);
++            shuttle_aot_verified_functions = shuttle_verify_aot(cache, P.apk);
++            if (!shuttle_aot_verified_functions)
++                return shuttle_start_failed("AOT-002", "signed AOT validation failed; repair the installed components");
++            tl_log_line("shuttle: stage=06-aot status=verified functions=%u", shuttle_aot_verified_functions);
++        } else {
+ #if defined(__APPLE__) && defined(__x86_64__)
+         snprintf(cache, sizeof(cache), "%s/translated/r10-460.11-%llx-%llx%s", P.data,
+                  (unsigned long long)(uintptr_t)tl_ld_lib_base(game),
+@@ -2802,8 +2810,10 @@
+ #else
+         snprintf(cache, sizeof(cache), "%s/translated", P.data);
+ #endif
+-        tl_log_line("pvz2: translating the game's code for this computer (the first start takes minutes) into %s", cache);
+-        if (!tl_x64_translate(cache, err, sizeof(err))) return shuttle_start_failed("code translation / linking", err);
++            tl_log_line("pvz2: preparing development cache in %s", cache);
++        }
++        if (!tl_x64_translate(cache, err, sizeof(err)))
++            return shuttle_start_failed(release_aot_mode ? "AOT-003" : "code translation / linking", err);
+     }
+ #endif
+     if (getenv("TL_PVZ2_MONITOR")) {
+@@ -2825,6 +2835,8 @@
+ #if defined(__APPLE__) && defined(__x86_64__)
+         extern const char *shuttle_core_error(void);
+         if (*shuttle_core_error()) {
++            if (getenv("SHUTTLE_AOT_DIR"))
++                return shuttle_start_failed(shuttle_core_error(), "Check signed game components and the startup log.");
+             bool first = mkdir(reset, 0700) == 0;
+             return shuttle_start_failed(shuttle_core_error(), first ?
+                 "Restart once to rebuild the Intel translation cache." :
+--- a/runtime/win/x64/husk-tl-x64.c
++++ b/runtime/win/x64/husk-tl-x64.c
+@@ -1088,6 +1088,9 @@
+ #ifdef _WIN32
+     remove_stale_copies();
+ #endif
++    extern unsigned shuttle_aot_verified_functions;
++    const char *only = getenv("TL_X64_CACHE_ONLY");
++    const bool readonly_aot = shuttle_aot_verified_functions || (only && strcmp(only, "0"));
+     ranges R = { 0 };
+     tl_ld_iterate(add_lib, &R);
+     R.r[R.n++] = (struct snx_code_range){ .address = STUB_ADDR(0), .code = g_stubs, .size = STUB_PAGE };
+@@ -1114,15 +1117,19 @@
+         snx_recompiler_set_hook_direct_calls(g_rec, 1);
+         const char *jobs = getenv("TL_X64_JOBS");
+         if (jobs) snx_recompiler_set_jobs(g_rec, (unsigned)strtoul(jobs, NULL, 10));
+-        const char *opt = getenv("TL_X64_OPT");
++        const char *opt = shuttle_aot_verified_functions ? "0" : getenv("TL_X64_OPT");
+         if (opt && opt[0] >= '0' && opt[0] <= '3') snx_recompiler_set_optimization(g_rec, opt[0]);
+         if (cache_dir && snx_recompiler_set_cache(g_rec, cache_dir))
+             tl_log_line("x64: cache unavailable, continuing without it: %s", snx_recompiler_error(g_rec));
+-        const char *cache_only = getenv("TL_X64_CACHE_ONLY");
+-        if (cache_only && strcmp(cache_only, "0")) {
+-            snx_recompiler_set_cache_only(g_rec, 1);
+-            tl_log_line("x64: cache-only mode enabled; missing modules fail without runtime JIT");
+-        }
++    }
++    if (readonly_aot) {
++        if (snx_recompiler_set_cache_only(g_rec, 1)) {
++            free(hints);
++            atomic_store(&g_progress_running, 0);
++            snprintf(err, errlen, "cannot enforce cache-only mode");
++            return false;
++        }
++        tl_log_line("x64: cache-only mode enabled; missing modules fail without runtime JIT");
+     }
+     /* Callbacks may register host functions after translation starts. Compile
+        the complete process-local stub table plus the guest jump helpers now. */
+@@ -1149,8 +1156,8 @@
+     aot_hints[aot_stub_count + 1] = tl_x64_guest_longjmp();
+     hints = aot_hints;
+     nh += added_hints;
+-    tl_log_line("x64: precompiling %zu host stub entries and setjmp/longjmp", aot_stub_count);
+-    tl_log_line("x64: translating %zu code ranges with %zu function starts", R.n, nh);
++    tl_log_line("x64: preparing %zu host stub entries and setjmp/longjmp", aot_stub_count);
++    tl_log_line("x64: %s %zu code ranges with %zu function starts", readonly_aot ? "loading" : "translating", R.n, nh);
+ #ifdef _WIN32
+     FILETIME created, exited, kernel, user;
+     GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user);
+@@ -1177,11 +1184,15 @@
+     GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user);
+     ULONGLONG cpu = ((ULONGLONG)kernel.dwHighDateTime << 32 | kernel.dwLowDateTime) +
+                     ((ULONGLONG)user.dwHighDateTime << 32 | user.dwLowDateTime) - cpu0;
+-    tl_log_line("x64: %zu functions translated in %.1f s", snx_recompiled_functions(g_mod), (double)wall / 1000.0);
+-    tl_log_line("x64: translation used %.1f s CPU over %.1f s wall (%.1f cores)", (double)cpu / 10000000.0,
++    tl_log_line(readonly_aot ? "x64: %zu functions loaded in %.1f s" : "x64: %zu functions translated in %.1f s", snx_recompiled_functions(g_mod), (double)wall / 1000.0);
++    tl_log_line("x64: module preparation used %.1f s CPU over %.1f s wall (%.1f cores)", (double)cpu / 10000000.0,
+                 (double)wall / 1000.0, wall ? (double)cpu / 10000.0 / (double)wall : 0.0);
+ #endif
+ 
++    if (shuttle_aot_verified_functions && snx_recompiled_functions(g_mod) != shuttle_aot_verified_functions) {
++        snprintf(err, errlen, "AOT function count does not match signed coverage");
++        return false;
++    }
+     size_t cached_stubs = 0;
+     for (size_t i = 0; i < aot_stub_count; ++i)
+         if (snx_recompiled_function(g_mod, STUB_ADDR(i))) ++cached_stubs;

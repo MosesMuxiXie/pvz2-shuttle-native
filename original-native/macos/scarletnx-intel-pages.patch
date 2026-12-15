@@ -1,0 +1,134 @@
+--- a/src/common/cpu/recompiler/llvm/code_loader_int.h
++++ b/src/common/cpu/recompiler/llvm/code_loader_int.h
+@@ -21,6 +21,9 @@
+ struct SnxCodeLoader {
+     unsigned char* base; /* the arena */
+     size_t reserved, page;
++#if defined(__APPLE__) && defined(__x86_64__)
++    int seal_new_pages; /* 1: anonymous incremental loader, -1: failed to seal or publish */
++#endif
+     unsigned machine; /* the objects' machine: an ELF e_machine, or SNX_CODE_COFF_X64 */
+     SnxCodeRegion region[SNX_CODE_REGIONS];
+     size_t committed;     /* bytes from the data region's start that are read-write */
+--- a/src/common/cpu/recompiler/llvm/code_loader.c
++++ b/src/common/cpu/recompiler/llvm/code_loader.c
+@@ -295,8 +295,14 @@
+ 
+ /* No code is live yet. Replace both regions together, including any partially installed
+    file view. DATA stays PROT_NONE until snx_code_commit touches it. */
+-static int anonymous_module(SnxCodeLoader* loader, char* error, size_t error_size) {
++static int anonymous_module(SnxCodeLoader* loader, int module, char* error, size_t error_size) {
+     size_t size = loader->region[DATA].start;
++#ifdef SHUTTLE_ARENA_TESTING
++    if (getenv("SHUTTLE_TEST_ANON_FAIL")) {
++        arena_error("anonymous mmap RW", ENOMEM, loader->base, size, error, error_size);
++        return -1;
++    }
++#endif
+     if (mmap(loader->base, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_FIXED, -1, 0) == MAP_FAILED) {
+         arena_error("anonymous mmap RW", errno, loader->base, size, error, error_size);
+         return -1;
+@@ -307,7 +313,8 @@
+         r->write = loader->base + r->start;
+     }
+     if (error_size) error[0] = 0;
+-    fprintf(stderr, "Intel module: using anonymous memory (%zu bytes)\n", size);
++    loader->seal_new_pages = !module;
++    fprintf(stderr, "Intel %s: using anonymous memory (%zu bytes)\n", module ? "module" : "units", size);
+     return 0;
+ }
+ 
+@@ -315,6 +322,12 @@
+     if (loader->region[CODE].write != loader->base) return 0;
+     for (int i = CODE; i <= RODATA; ++i) {
+         Region* r = &loader->region[i];
++#ifdef SHUTTLE_ARENA_TESTING
++        if (getenv("SHUTTLE_TEST_SEAL_FAIL")) {
++            arena_error("mprotect code RX", EACCES, r->write, r->size, error, error_size);
++            return -1;
++        }
++#endif
+         if (mprotect(r->write, r->size, PROT_READ | (i == CODE ? PROT_EXEC : 0))) {
+             arena_error(i == CODE ? "mprotect code RX" : "mprotect rodata R", errno,
+                         r->write, r->size, error, error_size);
+@@ -594,11 +607,16 @@
+         return NULL;
+     }
+     for (i = CODE; i <= RODATA; ++i) {
++#if defined(INTEL_MAC_ARENA) && defined(SHUTTLE_ARENA_TESTING)
++        if (i == CODE && getenv(module ? "SHUTTLE_TEST_MODULE_RX_FAIL" : "SHUTTLE_TEST_UNITS_RX_FAIL")) {
++            arena_error("mmap fixed RX", EACCES, loader->base, loader->region[i].size, error, error_size);
++        } else
++#endif
+         loader->region[i].write =
+             map_views(loader->base + loader->region[i].start, loader->region[i].size, i == CODE, error, error_size);
+         if (!loader->region[i].write) {
+ #ifdef INTEL_MAC_ARENA
+-            if (module && !anonymous_module(loader, error, error_size)) break;
++            if (!anonymous_module(loader, module, error, error_size)) break;
+ #endif
+             snx_code_loader_free(loader);
+             return NULL;
+@@ -1204,6 +1222,12 @@
+     size_t found;
+     unsigned abi = loader->abi; /* PowerPC64's: the first load's (0 takes the object's), every load's after it */
+     int rc = -1, absolute;
++#ifdef INTEL_MAC_ARENA
++    if (loader->seal_new_pages < 0) {
++        snprintf(error, error_size, "Intel incremental loader stopped after a failed page seal");
++        return -1;
++    }
++#endif
+     if (loader->machine == SNX_CODE_COFF_X64)
+         return snx_code_load_coff(loader, inputs, count, names, name_count, addresses, error, error_size);
+     ld.count = count;
+@@ -1283,7 +1307,34 @@
+     }
+     int failed = relocate(loader, &ld, error, error_size);
+     snx_code_writable(0);
+-    if (failed || snx_code_publish(loader, start[CODE], end[CODE], error, error_size)) goto done;
++    if (failed) goto done;
++#ifdef INTEL_MAC_ARENA
++    if (loader->seal_new_pages) {
++        /* Advance both allocation cursors by complete pages. Future loads can never
++           share or unseal a page containing a previously published unit. */
++        loader->seal_new_pages = -1;
++        for (int i = CODE; i <= RODATA; ++i) {
++            uint64_t first = next_free(loader, i);
++            if (end[i] <= first) continue;
++            uint64_t limit = ld.arena_start + loader->region[i].start + loader->region[i].size;
++            end[i] = snx_align_up(end[i], loader->page);
++            if (first % loader->page || end[i] > limit || end[i] < first) {
++                snprintf(error, error_size, "Intel incremental page bounds are invalid");
++                goto done;
++            }
++            size_t bytes = (size_t)(end[i] - first);
++            void* ptr = (void*)(uintptr_t)first;
++            if (mprotect(ptr, bytes, PROT_READ | (i == CODE ? PROT_EXEC : 0))) {
++                arena_error(i == CODE ? "unit mprotect RX" : "unit mprotect R", errno,
++                            ptr, bytes, error, error_size);
++                goto done;
++            }
++            if (i == CODE && !loader->region[i].used)
++                fprintf(stderr, "Intel units: sealed first code pages RX\n");
++        }
++    }
++#endif
++    if (snx_code_publish(loader, start[CODE], end[CODE], error, error_size)) goto done;
+     for (size_t i = 0; i < name_count; ++i)
+         if (snx_link_find(&ld.globals, names[i], &found))
+             addresses[i] = snx_elf_symbol_address(ld.objs, found >> 32, found & 0xFFFFFFFFu, &absolute);
+@@ -1308,6 +1359,13 @@
+     /* a region the unit put nothing into keeps its next free byte, so an empty load uses nothing */
+     for (size_t i = 0; i < REGIONS; ++i)
+         if (end[i] > start[i]) loader->region[i].used = (size_t)(end[i] - ld.arena_start - loader->region[i].start);
++#ifdef INTEL_MAC_ARENA
++    if (loader->seal_new_pages) {
++        for (int i = CODE; i <= RODATA; ++i)
++            loader->region[i].used = (size_t)(end[i] - ld.arena_start - loader->region[i].start);
++        loader->seal_new_pages = 1;
++    }
++#endif
+     /* another machine's objects (a test's) run nowhere here, nor does GDB debug them */
+     if (loader->machine == HOST_MACHINE)
+         for (size_t i = 0; i < count; ++i) gdb_register(loader, &ld.objs[i]);

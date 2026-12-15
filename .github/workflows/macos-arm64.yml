@@ -19,6 +19,9 @@ on:
     branches: [port/original-native, codex/r10-intel-stub-flush]
     paths:
       - 'original-native/**'
+      - '!original-native/tests/*.ps1'
+      - '!original-native/installer/**'
+      - '!original-native/*.md'
       - '.github/workflows/macos-arm64.yml'
 
 permissions:
@@ -47,7 +50,7 @@ jobs:
           tar xf "$RUNNER_TEMP/r10-intel.tar" -C "$RUNNER_TEMP"
           export SHUTTLE_TEST_APP="$RUNNER_TEMP/seed/Probe.app"
           codesign --verify --deep --strict "$SHUTTLE_TEST_APP"
-          R10_PORTABLE_MODE=load bash macos/tests/installed_startup.sh
+          R10_PORTABLE_MODE=load R10_ARENA_CHECKS=1 bash macos/tests/installed_startup.sh
   intel-calls:
     runs-on: macos-15-intel
     timeout-minutes: 55
@@ -103,9 +106,12 @@ jobs:
           fetch https://codeload.github.com/scarletnx/ScarletNX/tar.gz/f5c2fa84d52f75744739c3ad8edef79217f5a42c scarlet.tgz 8665421a3e8cc2c3794e1934d820047c6b62332865e6d95abfa3006d4aa460c9
           fetch https://files.pythonhosted.org/packages/d8/25/603483a6c5f0fcd694732cbb079c83a026aa4ff153278a1f400c2bdf65e7/texture2ddecoder-1.0.6.tar.gz astc-source.tgz 88f04d8951018ac13b8dacd07e57e8adad4a6f1cfe5509646e8a1020346a81ca
           (cd ScarletNX-* && patch --batch --forward -p1 < ../Reflourished-Darwin-*/runtime/win/x64/scarletnx/scarletnx.patch)
-          (cd ScarletNX-* && patch --batch --forward -p1 < ../../macos/scarletnx-intel-jit.patch && patch --batch --forward -p1 < ../../macos/scarletnx-intel-module.patch && patch --batch --forward -p1 < ../../scarletnx-aot.patch && patch --batch --forward -p1 < ../../scarletnx-readonly-jit-cache.patch && patch --batch --forward -p1 < ../../scarletnx-portable-x64.patch)
+          (cd ScarletNX-* && patch --batch --forward -p1 < ../../macos/scarletnx-intel-jit.patch && patch --batch --forward -p1 < ../../macos/scarletnx-intel-module.patch && patch --batch --forward -p1 < ../../scarletnx-aot.patch && patch --batch --forward -p1 < ../../scarletnx-readonly-jit-cache.patch && patch --batch --forward -p1 < ../../scarletnx-portable-x64.patch && patch --batch --forward -p1 < ../../scarletnx-descriptor-coverage.patch && patch --batch --forward -p1 < ../../scarletnx-unit-diagnostics.patch && patch --batch --forward -p1 < ../../macos/scarletnx-intel-pages.patch)
           cd ..
           # ScarletNX needs upstream Clang to emit ELF objects with the Darwin ABI.
+          if [[ "$GITHUB_REF_NAME" = codex/r10-intel-stub-flush ]]; then
+            export CFLAGS="-DSHUTTLE_ARENA_TESTING=1"
+          fi
           CC="$llvm_bin/clang" CXX="$llvm_bin/clang++" \
             python3 macos/build_host.py --arch x86_64 --sdk "$(xcrun --sdk macosx --show-sdk-path)" \
               --clang "$(xcrun -f clang)" --lld "$(xcrun -f ld)"
@@ -148,6 +154,18 @@ jobs:
               grep -Fq 'Intel module: anonymous code RX, rodata R' <<< "$output"
             done
           )
+          if [[ "$GITHUB_REF_NAME" = codex/r10-intel-stub-flush ]]; then
+            probe=build/macos-x86_64/link/test_game_module
+            cache="$RUNNER_TEMP/module-cache"
+            for failure in ANON SEAL; do
+              if env SHUTTLE_TEST_MODULE_RX_FAIL=1 "SHUTTLE_TEST_${failure}_FAIL=1" "$probe" "$cache" warm >fault.log 2>&1; then
+                echo "Injected $failure failure unexpectedly succeeded"
+                exit 1
+              fi
+              if [[ "$failure" = ANON ]]; then grep -m1 'anonymous mmap RW errno=' fault.log
+              else grep -m1 'mprotect code RX errno=' fault.log; fi
+            done
+          fi
       - name: Run Intel game calling-convention and import tests
         working-directory: original-native/macos
         run: |
@@ -163,6 +181,8 @@ jobs:
         working-directory: original-native
         run: bash macos/tests/release_inputs.sh "$PWD/build/release-inputs"
       - name: Package and install the Intel application
+        env:
+          R10_PROBE: ${{ github.ref_name == 'codex/r10-intel-stub-flush' && '1' || '0' }}
         run: bash original-native/macos/tests/package_intel.sh
       - name: Test Android checked reads
         working-directory: original-native
@@ -170,7 +190,7 @@ jobs:
       - name: Check installed cold and cached game startup
         if: inputs.startup || inputs.offline || github.ref_name == 'codex/r10-intel-stub-flush'
         working-directory: original-native
-        run: bash macos/tests/installed_startup.sh
+        run: R10_PORTABLE_MODE=generate bash macos/tests/installed_startup.sh
       - name: Stage only the Intel test host and the two generated code files
         if: github.ref_name == 'codex/r10-intel-stub-flush'
         shell: bash

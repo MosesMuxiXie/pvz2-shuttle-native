@@ -105,9 +105,14 @@ void tl_log_line(const char *format, ...)
         fputs("LOG-001: diagnostic formatting failed\n", stderr);
         return;
     }
+    size_t length = (size_t)count < sizeof line ? (size_t)count : sizeof line - 1;
+    while (length && (line[length-1] == '\r' || line[length-1] == '\n')) --length;
+    if (!length) return;
     flockfile(stderr);
-    fwrite(line, 1, (size_t)count < sizeof line ? (size_t)count : sizeof line - 1, stderr);
-    fputc('\n', stderr);
+    if (fwrite(line, 1, length, stderr) != length || fputc('\n', stderr) == EOF || fflush(stderr)) {
+        static const char fallback[] = "LOG-001: diagnostic output failed\n";
+        (void)write(STDERR_FILENO, fallback, sizeof fallback - 1);
+    }
     funlockfile(stderr);
 }
 static const int width = 1280, height = 720;
@@ -498,7 +503,8 @@ static void fail(NSString *message)
     fprintf(stderr, "stage=02-environment status=ok\n");
 #if defined(__x86_64__)
     NSURL *aotDirectory = [NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:@"aot" isDirectory:YES];
-    if ([NSFileManager.defaultManager fileExistsAtPath:[aotDirectory.path stringByAppendingPathComponent:@"manifest.json"]]) {
+    if ([NSBundle.mainBundle.infoDictionary[@"ShuttleAOT"] boolValue] ||
+        [NSFileManager.defaultManager fileExistsAtPath:[aotDirectory.path stringByAppendingPathComponent:@"manifest.json"]]) {
         setenv("SHUTTLE_AOT_DIR", aotDirectory.fileSystemRepresentation, 1);
         setenv("SHUTTLE_AOT_STRICT", "1", 1);
         fprintf(stderr, "stage=06-aot status=present path=%s\n", aotDirectory.fileSystemRepresentation);

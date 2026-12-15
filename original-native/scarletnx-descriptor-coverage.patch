@@ -1,0 +1,18 @@
+--- a/src/common/cpu/recompiler/library.c
++++ b/src/common/cpu/recompiler/library.c
+@@ -1258,5 +1258,15 @@
+         m->compiled_functions[i].prefix_max_end = prefix_end;
+     }
+     m->compiled_function_count = count;
++    if (m->cache_only) {
++        size_t bound = 0;
++        for (size_t i = 0; i < count; ++i)
++            if (m->compiled_functions[i].code) ++bound;
++        fprintf(stderr, "AOT descriptor coverage=%zu/%zu\n", bound, codegen->function_count);
++        if (bound != codegen->function_count) {
++            fail(r, "AOT descriptor is missing function entries");
++            return -1;
++        }
++    }
+     return 0;
+ }
