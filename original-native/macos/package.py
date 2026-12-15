@@ -13,6 +13,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 from launcher_page import launcher_page
 from inputs import APK, OBB, LEGACY_OBBS, check_file, verify, write_obb_delta
+from r10_runtime import R10_RELEASE_TAG, R10Error, verify_aot_directory
 from macos.build_host import REVISION
 from macos.bundle_intel import relocate
 
@@ -134,6 +135,7 @@ def main():
     parser.add_argument("--build", type=Path, default=ROOT / "build")
     parser.add_argument("--arch", choices=GRAPHICS, default="arm64")
     parser.add_argument("--signer", help="rcodesign executable (defaults to native codesign)")
+    parser.add_argument("--aot", type=Path, help="verified r10 AOT directory containing manifest.json")
     args = parser.parse_args()
     if args.public and (args.apk or args.obb):
         parser.error("the public archive must be built without game file arguments")
@@ -144,6 +146,18 @@ def main():
     verify_macho(host, 2, args.arch)
     if not args.public:
         verify(args.apk, args.obb)
+    if args.aot:
+        verify_aot_directory(
+            args.aot / "manifest.json",
+            expected={
+                "release_tag": R10_RELEASE_TAG,
+                "os": "macOS",
+                "arch": args.arch,
+            },
+            strict=False,
+        )
+    elif args.arch == "x86_64" and not args.public:
+        raise R10Error("r10 Intel packages require --aot")
     suffix, size, digest = GRAPHICS[args.arch]
     graphics = build / f"macos-toolchain/electron-v38.0.0-darwin-{suffix}.zip"
     check_file(graphics, size, digest)
@@ -165,11 +179,13 @@ def main():
         else:
             shutil.copyfile(args.apk, resources / "shuttle.apk")
             shutil.copyfile(args.obb, resources / OBB[0])
+        if args.aot:
+            shutil.copytree(args.aot, resources / "aot")
         (contents / "Info.plist").write_bytes(plistlib.dumps(dict(
             CFBundleExecutable="ShuttleNative", CFBundleIdentifier="org.pvz2shuttle.originalnative",
             CFBundleName="PvZ 2 SHUTTLE", CFBundleShortVersionString="26.11.1", CFBundleVersion="261214",
             CFBundlePackageType="APPL", LSMinimumSystemVersion="14.0", NSHighResolutionCapable=True,
-            ShuttlePublicBuild=args.public, ShuttleReleaseTag="original-native-26.11.1-r9.2")))
+            ShuttlePublicBuild=args.public, ShuttleAOT=bool(args.aot), ShuttleReleaseTag=R10_RELEASE_TAG)))
         (resources / "GameInputs.plist").write_bytes(plistlib.dumps(GAME_INPUT_MANIFEST))
         (resources / "Launcher.html").write_text(launcher_page(), encoding="utf-8")
         notices = resources / "licenses"

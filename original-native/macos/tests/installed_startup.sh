@@ -2,7 +2,7 @@
 # Run only in a fresh CI account. Never start the game against a player's saves.
 set -euo pipefail
 test "${GITHUB_ACTIONS:-}" = true
-app='/Applications/PvZ 2 SHUTTLE.app'
+app="${SHUTTLE_TEST_APP:-/Applications/PvZ 2 SHUTTLE.app}"
 data="$HOME/Library/Application Support/PvZ2SHUTTLE-OriginalNative"
 test ! -e "$data"
 codesign --verify --deep --strict "$app"
@@ -17,6 +17,17 @@ elif [[ "$(uname -m)" = x86_64 ]]; then
     export TL_X64_JOBS=2
 fi
 cd "$scratch"
+snapshot() {
+    (cd "$data/translated" && find . -type f -print | LC_ALL=C sort | while read -r file; do
+        shasum -a 256 "$file"
+    done)
+}
+if [[ "${R10_PORTABLE_MODE:-}" = load ]]; then
+    cp -R "$RUNNER_TEMP/seed/translated" "$data/"
+    snapshot > before.sha256
+    test -s before.sha256
+    export TL_X64_CACHE_ONLY=1
+fi
 
 # Automate the Play click in a disposable copy. The installed host is unchanged.
 cp -R "$app" Test.app
@@ -27,6 +38,7 @@ codesign --force --sign - Test.app
 ulimit -c 0
 passes=(cold warm)
 if [[ "$(uname -m)" = x86_64 ]]; then passes+=(warm2 warm3); fi
+if [[ "${R10_PORTABLE_MODE:-}" = load ]]; then passes=(cold warm); fi
 for pass in "${passes[@]}"; do
     echo "Checking $pass startup on $(uname -m)"
     log="$HOME/Library/Logs/PvZ2SHUTTLE-OriginalNative/shuttle-startup.log"
@@ -49,7 +61,7 @@ for pass in "${passes[@]}"; do
         tail -30 "$pass-bootstrap.log" "$log" || true
         exit 1
     fi
-    grep -m1 'release=original-native-26.11.1-r9.2 .*build=261214' "$log"
+    grep -m1 'release=original-native-26.11.1-r10 .*build=261214' "$log"
     grep -m1 "architecture=$(uname -m)" "$log"
     if [[ "$pass" != cold ]]; then cmp prior.log "${log%.log}.previous.log"; fi
     if [[ "$(uname -m)" = x86_64 ]]; then
@@ -59,7 +71,12 @@ for pass in "${passes[@]}"; do
         grep -m1 'Intel core after ctor=254 .*status=valid' "$log"
         grep -m1 'libczProject.so JNI_OnLoad -> 65542' "$log"
         grep -m1 'Intel module arena' "$log"
-        if [[ "$pass" != cold ]]; then grep -m1 'loaded cached module' "$log"; fi
+        grep -m1 'AOT host stubs=65535/65535 jump helpers=2/2' "$log"
+        if [[ "$pass" != cold || "${R10_PORTABLE_MODE:-}" = load ]]; then grep -m1 'loaded cached module' "$log"; fi
+        if [[ "${R10_PORTABLE_MODE:-}" = load ]]; then
+            grep -m1 'cache-only mode enabled' "$log"
+            grep -Em1 'module ready, [1-9][0-9]+ functions \(cached\)' "$log"
+        fi
     fi
     # A deadlocked resource loader can leave a visible progress bar after valid swaps.
     # This fresh account never submits the first-run form.
@@ -88,7 +105,17 @@ for pass in "${passes[@]}"; do
         sleep 12
     done
     echo "$pass reached the first-run form with visible window content"
+    if [[ "${R10_PORTABLE_MODE:-}" = load && "$pass" = cold ]]; then
+        sleep 305
+        kill -0 "$pid"
+    fi
+    if grep -Eiq 'undefined instruction|cache-only mode: required|SHUTTLE fatal' "$log"; then exit 1; fi
+    awk 'NF { n=0; next } ++n > 1 { exit 1 }' "$log"
     kill "$pid"
     wait "$pid" || true
     trap - EXIT
+    if [[ "${R10_PORTABLE_MODE:-}" = load ]]; then
+        snapshot > after.sha256
+        cmp before.sha256 after.sha256
+    fi
 done

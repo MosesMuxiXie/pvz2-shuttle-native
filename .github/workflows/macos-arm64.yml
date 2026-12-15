@@ -16,7 +16,7 @@ on:
         description: Build and test only the Intel Mac packages
         default: false
   push:
-    branches: [port/original-native]
+    branches: [port/original-native, codex/r10-intel-stub-flush]
     paths:
       - 'original-native/**'
       - '.github/workflows/macos-arm64.yml'
@@ -25,11 +25,36 @@ permissions:
   contents: read
 
 jobs:
+  portable-intel:
+    if: github.ref_name == 'codex/r10-intel-stub-flush'
+    needs: intel-calls
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: r10-intel-test-module
+          path: ${{ runner.temp }}
+      - name: Load the transferred module on a second Intel runner
+        working-directory: original-native
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash macos/tests/release_inputs.sh "$PWD/build/release-inputs"
+          tar xf "$RUNNER_TEMP/r10-intel.tar" -C "$RUNNER_TEMP"
+          export SHUTTLE_TEST_APP="$RUNNER_TEMP/seed/Probe.app"
+          codesign --verify --deep --strict "$SHUTTLE_TEST_APP"
+          R10_PORTABLE_MODE=load bash macos/tests/installed_startup.sh
   intel-calls:
     runs-on: macos-15-intel
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Exercise AppKit battle shortcuts
         working-directory: original-native/macos
         run: |
@@ -78,7 +103,7 @@ jobs:
           fetch https://codeload.github.com/scarletnx/ScarletNX/tar.gz/f5c2fa84d52f75744739c3ad8edef79217f5a42c scarlet.tgz 8665421a3e8cc2c3794e1934d820047c6b62332865e6d95abfa3006d4aa460c9
           fetch https://files.pythonhosted.org/packages/d8/25/603483a6c5f0fcd694732cbb079c83a026aa4ff153278a1f400c2bdf65e7/texture2ddecoder-1.0.6.tar.gz astc-source.tgz 88f04d8951018ac13b8dacd07e57e8adad4a6f1cfe5509646e8a1020346a81ca
           (cd ScarletNX-* && patch --batch --forward -p1 < ../Reflourished-Darwin-*/runtime/win/x64/scarletnx/scarletnx.patch)
-          (cd ScarletNX-* && patch --batch --forward -p1 < ../../macos/scarletnx-intel-jit.patch && patch --batch --forward -p1 < ../../macos/scarletnx-intel-module.patch)
+          (cd ScarletNX-* && patch --batch --forward -p1 < ../../macos/scarletnx-intel-jit.patch && patch --batch --forward -p1 < ../../macos/scarletnx-intel-module.patch && patch --batch --forward -p1 < ../../scarletnx-aot.patch && patch --batch --forward -p1 < ../../scarletnx-readonly-jit-cache.patch && patch --batch --forward -p1 < ../../scarletnx-portable-x64.patch)
           cd ..
           # ScarletNX needs upstream Clang to emit ELF objects with the Darwin ABI.
           CC="$llvm_bin/clang" CXX="$llvm_bin/clang++" \
@@ -143,10 +168,41 @@ jobs:
         working-directory: original-native
         run: python3 -m unittest test_darwin_stdio test_darwin_audio test_startup_report
       - name: Check installed cold and cached game startup
-        if: inputs.startup || inputs.offline
+        if: inputs.startup || inputs.offline || github.ref_name == 'codex/r10-intel-stub-flush'
         working-directory: original-native
         run: bash macos/tests/installed_startup.sh
+      - name: Stage only the Intel test host and the two generated code files
+        if: github.ref_name == 'codex/r10-intel-stub-flush'
+        shell: bash
+        run: |
+          set -euo pipefail
+          src='/Applications/PvZ 2 SHUTTLE.app/Contents'
+          data="$HOME/Library/Application Support/PvZ2SHUTTLE-OriginalNative"
+          seed="$RUNNER_TEMP/seed"
+          out="$seed/Probe.app/Contents"
+          mkdir -p "$out/Resources"
+          cp -R "$src"/{MacOS,Frameworks,Info.plist} "$out/"
+          cp -R "$src"/Resources/{Launcher.html,licenses,GameInputs.plist} "$out/Resources/"
+          codesign --force --sign - "$seed/Probe.app"
+          codesign --verify --deep --strict "$seed/Probe.app"
+          objects=("$data"/translated/r10-460.11-*/*.intel-macos.objs)
+          test "${#objects[@]}" = 1
+          cache="$(dirname "${objects[0]}")"
+          test -s "${objects[0]}"
+          test -s "$cache/library-jit.cache"
+          dest="$seed/translated/$(basename "$cache")"
+          mkdir -p "$dest"
+          cp "${objects[0]}" "$cache/library-jit.cache" "$dest/"
+          tar cf "$RUNNER_TEMP/r10-intel.tar" -C "$RUNNER_TEMP" seed
       - uses: actions/upload-artifact@v4
+        if: github.ref_name == 'codex/r10-intel-stub-flush'
+        with:
+          name: r10-intel-test-module
+          path: ${{ runner.temp }}/r10-intel.tar
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: github.ref_name != 'codex/r10-intel-stub-flush'
         with:
           name: PvZ2SHUTTLE-macOS-x86_64
           path: original-native/build/installer/*-macOS-x86_64.pkg
@@ -160,6 +216,8 @@ jobs:
         working-directory: original-native
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Exercise AppKit battle shortcuts
         working-directory: original-native/macos
         run: |
@@ -231,16 +289,17 @@ jobs:
         working-directory: original-native
         run: python3 -m unittest test_darwin_stdio test_darwin_audio test_startup_report
       - name: Check installed cold and cached game startup
-        if: inputs.startup || inputs.offline
+        if: inputs.startup || inputs.offline || github.ref_name == 'codex/r10-intel-stub-flush'
         working-directory: original-native
         run: bash macos/tests/installed_startup.sh
       - uses: actions/upload-artifact@v4
+        if: github.ref_name != 'codex/r10-intel-stub-flush'
         with:
           name: PvZ2SHUTTLE-macOS-arm64
           path: original-native/build/installer/*-macOS-arm64.pkg
           if-no-files-found: error
   offline:
-    if: ${{ always() && inputs.offline && needs.intel-calls.result == 'success' && (inputs.intel_only || needs.build.result == 'success') }}
+    if: ${{ always() && github.ref_name != 'codex/r10-intel-stub-flush' && inputs.offline && needs.intel-calls.result == 'success' && (inputs.intel_only || needs.build.result == 'success') }}
     needs: [build, intel-calls]
     strategy:
       fail-fast: false

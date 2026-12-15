@@ -6,6 +6,8 @@
 #import <QuartzCore/CATransaction.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <stdarg.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
@@ -89,17 +91,24 @@ static void start_diagnostics(void)
         NSProcessInfo.processInfo.operatingSystemVersionString.UTF8String,
         osBuild.UTF8String, model.UTF8String, cpu.UTF8String,
         (unsigned long long)(NSProcessInfo.processInfo.physicalMemory >> 20), getpid(), crashHandlers);
+    fprintf(stderr, "stage=01-launcher status=ok\n");
 }
 
 void tl_log_line(const char *format, ...)
 {
+    char line[1024];
     va_list args;
     va_start(args, format);
+    int count = vsnprintf(line, sizeof line, format, args);
+    va_end(args);
+    if (count < 0) {
+        fputs("LOG-001: diagnostic formatting failed\n", stderr);
+        return;
+    }
     flockfile(stderr);
-    vfprintf(stderr, format, args);
+    fwrite(line, 1, (size_t)count < sizeof line ? (size_t)count : sizeof line - 1, stderr);
     fputc('\n', stderr);
     funlockfile(stderr);
-    va_end(args);
 }
 static const int width = 1280, height = 720;
 static BOOL ready;
@@ -486,6 +495,19 @@ static void fail(NSString *message)
     setenv("TL_X64_JOBS", NSProcessInfo.processInfo.physicalMemory <= (8ULL << 30) ? "2" : "5", 0);
 #endif
     fprintf(stderr, "SHUTTLE game session: display=%dx%d\n", width, height);
+    fprintf(stderr, "stage=02-environment status=ok\n");
+#if defined(__x86_64__)
+    NSURL *aotDirectory = [NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:@"aot" isDirectory:YES];
+    if ([NSFileManager.defaultManager fileExistsAtPath:[aotDirectory.path stringByAppendingPathComponent:@"manifest.json"]]) {
+        setenv("SHUTTLE_AOT_DIR", aotDirectory.fileSystemRepresentation, 1);
+        setenv("SHUTTLE_AOT_STRICT", "1", 1);
+        fprintf(stderr, "stage=06-aot status=present path=%s\n", aotDirectory.fileSystemRepresentation);
+    } else {
+        unsetenv("SHUTTLE_AOT_DIR");
+        unsetenv("SHUTTLE_AOT_STRICT");
+        fprintf(stderr, "stage=06-aot status=absent\n");
+    }
+#endif
 #if defined(__x86_64__)
     fprintf(stderr, "SHUTTLE translation settings: optimization=%s jobs=%s\n",
             getenv("TL_X64_OPT") ?: "default", getenv("TL_X64_JOBS") ?: "default");
@@ -501,12 +523,16 @@ static void fail(NSString *message)
             fprintf(stderr, "SHUTTLE opening runtime, high=%s fps=%s\n",
                     getenv("SHUTTLE_HIGH_RESOLUTION"), getenv("SHUTTLE_FPS_LIMIT"));
             bool ok = tl_xmem_open((size_t)1536 << 20, reason, sizeof reason);
+            fprintf(stderr, "stage=07-memory status=%s\n", ok ? "ok" : "failed");
 #if defined(__x86_64__)
             if (ok) ok = tl_x64_open(reason, sizeof reason);
+            fprintf(stderr, "stage=08-translator status=%s\n", ok ? "ok" : "failed");
 #endif
             if (ok) {
                 tl_audio_install();
+                fprintf(stderr, "stage=12-audio status=ok\n");
                 ok = tl_pvz2_start(&config);
+                fprintf(stderr, "stage=09-core status=%s\n", ok ? "ok" : "failed");
                 if (!ok) snprintf(reason, sizeof reason, "%s", shuttle_startup_error());
                 if (ok && !tl_pvz2_run()) {
                     ok = false;
