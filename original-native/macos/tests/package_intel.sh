@@ -12,19 +12,23 @@ if [[ ! -f build/macos-toolchain/$zip ]]; then
     curl -fLsS --retry 3 "https://github.com/electron/electron/releases/download/v38.0.0/$zip" \
         -o "build/macos-toolchain/$zip"
 fi
-if [[ "${R10_PROBE:-0}" = 1 ]]; then
+version=26.11.1
+if [[ "${R10_BUNDLED:-0}" = 1 ]]; then
+    python3 -m macos.package build/release-inputs/{shuttle.apk,*.obb} --arch x86_64 --aot "${R10_AOT_DIR:?signed Intel AOT directory required}"
+    version=26.11.1-dev
+elif [[ "${R10_PROBE:-0}" = 1 ]]; then
     python3 -m macos.package --public --arch x86_64 --translation-probe
 else
     python3 -m macos.package --public --arch x86_64 --aot "${R10_AOT_DIR:?signed Intel AOT directory required}"
 fi
 root="$(mktemp -d "$RUNNER_TEMP/shuttle-pkg.XXXXXXXX")"
-ditto -x -k build/installer/PvZ2SHUTTLE-OriginalNative-26.11.1-macOS-x86_64.zip "$root"
+ditto -x -k "build/installer/PvZ2SHUTTLE-OriginalNative-$version-macOS-x86_64.zip" "$root"
 components="$RUNNER_TEMP/shuttle-intel-components.plist"
 receipt=org.pvz2shuttle.originalnative.installer
 pkg=build/installer/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg
 pkgbuild --analyze --root "$root" "$components"
 /usr/libexec/PlistBuddy -c 'Set :0:BundleIsRelocatable false' "$components"
-pkgbuild --root "$root" --component-plist "$components" --install-location /Applications \
+pkgbuild --compression latest --root "$root" --component-plist "$components" --install-location /Applications \
     --identifier "$receipt" --version "26.11.1.${GITHUB_RUN_NUMBER:-0}" "$pkg"
 sudo installer -pkg "$pkg" -target /
 pkgutil --pkg-info "$receipt"
@@ -42,4 +46,5 @@ for bin in "$app/Contents/MacOS/ShuttleNative" "$app"/Contents/Frameworks/*.dyli
         END { exit invalid }
     '
 done
+stat -f 'package bytes=%z' "$pkg"
 shasum -a 256 "$pkg"

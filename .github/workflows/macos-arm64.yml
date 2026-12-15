@@ -15,6 +15,12 @@ on:
         type: boolean
         description: Build and test only the Intel Mac packages
         default: false
+      aot_run:
+        type: string
+        description: Test a signed Intel module from this one-day producer run
+      aot_metadata:
+        type: string
+        description: Public signed AOT manifest and coverage report (JSON)
   push:
     branches: [port/original-native, codex/r10-intel-stub-flush]
     paths:
@@ -29,7 +35,7 @@ permissions:
 
 jobs:
   portable-intel:
-    if: github.ref_name == 'codex/r10-intel-stub-flush'
+    if: github.ref_name == 'codex/r10-intel-stub-flush' && !inputs.aot_run
     needs: intel-calls
     runs-on: macos-15-intel
     timeout-minutes: 40
@@ -52,6 +58,9 @@ jobs:
           codesign --verify --deep --strict "$SHUTTLE_TEST_APP"
           R10_PORTABLE_MODE=load R10_ARENA_CHECKS=1 bash macos/tests/installed_startup.sh
   intel-calls:
+    permissions:
+      contents: read
+      actions: read
     runs-on: macos-15-intel
     timeout-minutes: 55
     steps:
@@ -180,9 +189,25 @@ jobs:
       - name: Prepare verified data for offline OBB upgrades
         working-directory: original-native
         run: bash macos/tests/release_inputs.sh "$PWD/build/release-inputs"
+      - uses: actions/download-artifact@v4
+        if: inputs.aot_run && github.ref_name == 'codex/r10-intel-stub-flush'
+        with:
+          name: r10-intel-test-module
+          path: ${{ runner.temp }}
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.aot_run }}
+      - name: Verify the transferred Intel module before packaging
+        if: inputs.aot_run && github.ref_name == 'codex/r10-intel-stub-flush'
+        working-directory: original-native
+        env:
+          AOT_METADATA: ${{ inputs.aot_metadata }}
+        run: |
+          python3 -m macos.tests.restore_aot "$RUNNER_TEMP/r10-intel.tar" "$RUNNER_TEMP/aot"
+          echo "R10_AOT_DIR=$RUNNER_TEMP/aot" >> "$GITHUB_ENV"
       - name: Package and install the Intel application
         env:
-          R10_PROBE: ${{ github.ref_name == 'codex/r10-intel-stub-flush' && '1' || '0' }}
+          R10_PROBE: ${{ github.ref_name == 'codex/r10-intel-stub-flush' && !inputs.aot_run && '1' || '0' }}
+          R10_BUNDLED: ${{ inputs.aot_run && inputs.offline && '1' || '0' }}
         run: bash original-native/macos/tests/package_intel.sh
       - name: Test Android checked reads
         working-directory: original-native
@@ -190,9 +215,13 @@ jobs:
       - name: Check installed cold and cached game startup
         if: inputs.startup || inputs.offline || github.ref_name == 'codex/r10-intel-stub-flush'
         working-directory: original-native
-        run: R10_PORTABLE_MODE=generate bash macos/tests/installed_startup.sh
+        env:
+          R10_PORTABLE_MODE: ${{ inputs.aot_run && 'signed' || 'generate' }}
+          R10_ARENA_CHECKS: ${{ inputs.aot_run && '1' || '0' }}
+          TL_PVZ2_CDN: ${{ inputs.offline && 'offline' || '' }}
+        run: bash macos/tests/installed_startup.sh
       - name: Stage only the Intel test host and the two generated code files
-        if: github.ref_name == 'codex/r10-intel-stub-flush'
+        if: github.ref_name == 'codex/r10-intel-stub-flush' && !inputs.aot_run
         shell: bash
         run: |
           set -euo pipefail
@@ -215,7 +244,7 @@ jobs:
           cp "${objects[0]}" "$cache/library-jit.cache" "$dest/"
           tar cf "$RUNNER_TEMP/r10-intel.tar" -C "$RUNNER_TEMP" seed
       - uses: actions/upload-artifact@v4
-        if: github.ref_name == 'codex/r10-intel-stub-flush'
+        if: github.ref_name == 'codex/r10-intel-stub-flush' && !inputs.aot_run
         with:
           name: r10-intel-test-module
           path: ${{ runner.temp }}/r10-intel.tar
@@ -281,7 +310,11 @@ jobs:
         run: |
           set -euo pipefail
           python macos/build_host.py --sdk "$(xcrun --sdk macosx --show-sdk-path)" --clang "$(xcrun -f clang)" --lld "$(xcrun -f ld)"
-          python -m macos.package --public --signer "$PWD/build/tools/rcodesign"
+          if [[ "$GITHUB_REF_NAME" = codex/r10-intel-stub-flush && "${{ inputs.offline }}" = true ]]; then
+            python -m macos.package build/release-inputs/{shuttle.apk,*.obb}
+          else
+            python -m macos.package --public --signer "$PWD/build/tools/rcodesign"
+          fi
           ditto -x -k build/installer/*-macOS-arm64.zip "$RUNNER_TEMP/shuttle"
           app="$RUNNER_TEMP/shuttle/PvZ 2 SHUTTLE.app"
           codesign --verify --deep --strict --verbose=2 "$app"
@@ -296,8 +329,10 @@ jobs:
           pkg="build/installer/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-arm64.pkg"
           pkgbuild --analyze --root "$root" "$components"
           /usr/libexec/PlistBuddy -c "Set :0:BundleIsRelocatable false" "$components"
-          pkgbuild --root "$root" --component-plist "$components" --install-location /Applications \
+          pkgbuild --compression latest --root "$root" --component-plist "$components" --install-location /Applications \
             --identifier "$receipt" --version "26.11.1.$GITHUB_RUN_NUMBER" "$pkg"
+          stat -f 'package bytes=%z' "$pkg"
+          shasum -a 256 "$pkg"
           installed="/Applications/PvZ 2 SHUTTLE.app"
           test ! -e "$installed"
           sudo installer -pkg "$pkg" -target /
@@ -311,6 +346,8 @@ jobs:
       - name: Check installed cold and cached game startup
         if: inputs.startup || inputs.offline || github.ref_name == 'codex/r10-intel-stub-flush'
         working-directory: original-native
+        env:
+          TL_PVZ2_CDN: ${{ inputs.offline && 'offline' || '' }}
         run: bash macos/tests/installed_startup.sh
       - uses: actions/upload-artifact@v4
         if: github.ref_name != 'codex/r10-intel-stub-flush'

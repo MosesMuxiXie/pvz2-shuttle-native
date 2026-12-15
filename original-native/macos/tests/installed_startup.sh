@@ -18,7 +18,7 @@ elif [[ "$(uname -m)" = x86_64 ]]; then
 fi
 cd "$scratch"
 snapshot() {
-    (cd "$data/translated" && find . -type f -print | LC_ALL=C sort | while read -r file; do
+    (cd "${1:-$data/translated}" && find . -type f -print | LC_ALL=C sort | while read -r file; do
         shasum -a 256 "$file"
     done)
 }
@@ -35,10 +35,17 @@ page=Test.app/Contents/Resources/Launcher.html
 chmod u+w "$page"
 sed -i '' "s/inputsReady = data.ready;/inputsReady = data.ready; if (inputsReady) setTimeout(() => element('play').click(), 300);/" "$page"
 codesign --force --sign - Test.app
+if [[ "${R10_PORTABLE_MODE:-}" = signed ]]; then
+    aot=Test.app/Contents/Resources/aot
+    snapshot "$aot" > before.sha256
+    test -s before.sha256
+    test ! -e "$data/translated"
+    unset TL_X64_CACHE_ONLY SHUTTLE_AOT_DIR SHUTTLE_AOT_STRICT
+fi
 ulimit -c 0
 passes=(cold warm)
 if [[ "$(uname -m)" = x86_64 ]]; then passes+=(warm2 warm3); fi
-if [[ "${R10_PORTABLE_MODE:-}" = load ]]; then passes=(cold warm); fi
+if [[ "${R10_PORTABLE_MODE:-}" = load || "${R10_PORTABLE_MODE:-}" = signed ]]; then passes=(cold warm); fi
 if [[ "${R10_ARENA_CHECKS:-}" = 1 ]]; then passes+=(module units combined); fi
 for pass in "${passes[@]}"; do
     unset SHUTTLE_TEST_MODULE_RX_FAIL SHUTTLE_TEST_UNITS_RX_FAIL
@@ -54,7 +61,7 @@ for pass in "${passes[@]}"; do
     pid=$!
     trap 'kill "$pid" 2>/dev/null || true' EXIT
     budget=450
-    if [[ "${R10_PORTABLE_MODE:-}" = load ]]; then budget=80; fi
+    if [[ "${R10_PORTABLE_MODE:-}" = load || "${R10_PORTABLE_MODE:-}" = signed ]]; then budget=80; fi
     if [[ "$pass" != cold ]]; then budget=60; fi
     for ((step=0; step<budget; ++step)); do
         sleep 3
@@ -81,7 +88,12 @@ for pass in "${passes[@]}"; do
         grep -m1 'Intel module arena' "$log"
         grep -m1 'AOT host stubs=65535/65535 jump helpers=2/2' "$log"
         if [[ "$pass" != cold || "${R10_PORTABLE_MODE:-}" = load ]]; then grep -m1 'loaded cached module' "$log"; fi
-        if [[ "${R10_PORTABLE_MODE:-}" = load ]]; then
+        if [[ "${R10_PORTABLE_MODE:-}" = signed ]]; then
+            grep -m1 'stage=06-aot status=verified functions=171373' "$log"
+            grep -m1 'loaded cached module' "$log"
+            if grep -Eq 'preparing development cache|\(compiled\)|x64: translating ' "$log"; then exit 1; fi
+        fi
+        if [[ "${R10_PORTABLE_MODE:-}" = load || "${R10_PORTABLE_MODE:-}" = signed ]]; then
             grep -m1 'AOT descriptor coverage=' "$log"
             grep -m1 'cache-only mode enabled' "$log"
             grep -Em1 'module ready, [1-9][0-9]+ functions \(cached\)' "$log"
@@ -138,5 +150,11 @@ for pass in "${passes[@]}"; do
     if [[ "${R10_PORTABLE_MODE:-}" = load ]]; then
         snapshot > after.sha256
         cmp before.sha256 after.sha256
+    elif [[ "${R10_PORTABLE_MODE:-}" = signed ]]; then
+        snapshot "$aot" > after.sha256
+        cmp before.sha256 after.sha256
+        test ! -e "$data/translated"
+        codesign --verify --deep --strict Test.app
+        echo "Signed installed AOT unchanged after $pass"
     fi
 done
