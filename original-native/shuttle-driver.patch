@@ -24,7 +24,7 @@
  
  static struct {
      tl_ga_config cfg;
-@@ -2744,8 +2744,8 @@
+@@ -2744,11 +2744,21 @@
      /* x86-64: all the code goes into one translation (calls between the libraries stay inside it), made before any of
       * it runs and kept in the data folder, so only the first start waits for it. That includes the libraries the game
       * opens later itself (libcrashlytics.so at the surface's creation): loaded now, its dlopen finds them here. */
@@ -34,7 +34,21 @@
 +    if (!shuttle) return false;
      {
          char cache[1100], err[300];
-         snprintf(cache, sizeof(cache), "%s/translated", P.data);
+-        snprintf(cache, sizeof(cache), "%s/translated", P.data);
++        const char *release_aot = getenv("SHUTTLE_AOT_DIR");
++        const bool strict_aot = getenv("SHUTTLE_AOT_STRICT") && !strcmp(getenv("SHUTTLE_AOT_STRICT"), "1");
++        if (strict_aot && (!release_aot || !*release_aot)) {
++            tl_log_line("shuttle: AOT-001 release AOT directory is not configured");
++            return false;
++        }
++        if (release_aot && *release_aot)
++            return shuttle_start_failed("AOT-001", "this host build has no verified AOT loader; refusing translation fallback");
++        else {
++            snprintf(cache, sizeof(cache), "%s/translated", P.data);
++        }
+         tl_log_line("pvz2: translating the game's code for this computer (the first start takes minutes) into %s", cache);
+         if (!tl_x64_translate(cache, err, sizeof(err))) { tl_log_line("pvz2: the translation failed: %s", err); return false; }
+     }
 @@ -2768,33 +2768,9 @@
      onload(nimble);
      if (onload(game) < 0) tl_log_line("pvz2: libPVZ2 has no JNI_OnLoad");

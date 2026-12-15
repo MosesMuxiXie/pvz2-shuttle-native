@@ -1,0 +1,54 @@
+--- a/runtime/win/x64/husk-tl-x64.c
++++ b/runtime/win/x64/husk-tl-x64.c
+@@ -1124,6 +1124,32 @@
+             tl_log_line("x64: cache-only mode enabled; missing modules fail without runtime JIT");
+         }
+     }
++    /* Callbacks may register host functions after translation starts. Compile
++       the complete process-local stub table plus the guest jump helpers now. */
++    const size_t aot_stub_count = TL_X64_STUBS - 1;
++    const size_t aot_helpers = 2;
++    const size_t added_hints = aot_stub_count + aot_helpers;
++    if (nh > SIZE_MAX / sizeof(*hints) - added_hints) {
++        free(hints);
++        atomic_store(&g_progress_running, 0);
++        snprintf(err, errlen, "AOT function hint count overflow");
++        return false;
++    }
++    uint64_t *aot_hints = realloc(hints, (nh + added_hints) * sizeof(*hints));
++    if (!aot_hints) {
++        free(hints);
++        atomic_store(&g_progress_running, 0);
++        snprintf(err, errlen, "AOT function hint allocation failed");
++        return false;
++    }
++    memmove(aot_hints + added_hints, aot_hints, nh * sizeof(*aot_hints));
++    for (size_t i = 0; i < aot_stub_count; ++i)
++        aot_hints[i] = STUB_ADDR(i);
++    aot_hints[aot_stub_count] = tl_x64_guest_setjmp();
++    aot_hints[aot_stub_count + 1] = tl_x64_guest_longjmp();
++    hints = aot_hints;
++    nh += added_hints;
++    tl_log_line("x64: precompiling %zu host stub entries and setjmp/longjmp", aot_stub_count);
+     tl_log_line("x64: translating %zu code ranges with %zu function starts", R.n, nh);
+ #ifdef _WIN32
+     FILETIME created, exited, kernel, user;
+@@ -1156,6 +1182,18 @@
+                 (double)wall / 1000.0, wall ? (double)cpu / 10000.0 / (double)wall : 0.0);
+ #endif
+ 
++    size_t cached_stubs = 0;
++    for (size_t i = 0; i < aot_stub_count; ++i)
++        if (snx_recompiled_function(g_mod, STUB_ADDR(i))) ++cached_stubs;
++    const size_t cached_helpers =
++        !!snx_recompiled_function(g_mod, tl_x64_guest_setjmp()) +
++        !!snx_recompiled_function(g_mod, tl_x64_guest_longjmp());
++    tl_log_line("x64: AOT host stubs=%zu/%zu jump helpers=%zu/2",
++                cached_stubs, aot_stub_count, cached_helpers);
++    if (cached_stubs != aot_stub_count || cached_helpers != 2) {
++        snprintf(err, errlen, "AOT host stub or jump-helper coverage is incomplete");
++        return false;
++    }
+     if (t_th && snx_recompiled_bind(g_mod, &t_th->cpu)) {
+         snprintf(err, errlen, "cannot bind the startup CPU to the translated module");
+         return false;

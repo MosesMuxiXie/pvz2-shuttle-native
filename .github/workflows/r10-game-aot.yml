@@ -1,0 +1,80 @@
+name: Test r10 Windows game AOT on separate machines
+on:
+  push:
+    branches: [codex/r10-intel-stub-flush]
+    paths:
+      - '.github/workflows/r10-game-aot.yml'
+      - 'original-native/tests/portable-game.ps1'
+      - 'original-native/tests/install-r9.ps1'
+      - 'original-native/shuttle-precompile-stubs.patch'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: windows-2025
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          update: true
+          install: base-devel
+      - name: Build portable x64 host
+        working-directory: original-native
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          export SHUTTLE_BUILD_DIR="$(cygpath -u "$RUNNER_TEMP")/r10-build"
+          mkdir -p "$SHUTTLE_BUILD_DIR"
+          upstream=9e78183476ededd1f14e5ae83b96f906c4d1052f
+          curl -fsSL --retry 3 "https://codeload.github.com/oenderg/Reflourished-Darwin/tar.gz/$upstream" -o "$SHUTTLE_BUILD_DIR/upstream.tgz"
+          echo "26a6a183585d81cc55f82bba1aabacf855ba4046f165074b7c84c26ee9a17800  $SHUTTLE_BUILD_DIR/upstream.tgz" | sha256sum --check
+          tar xzf "$SHUTTLE_BUILD_DIR/upstream.tgz" -C "$SHUTTLE_BUILD_DIR"
+          bash "$SHUTTLE_BUILD_DIR/Reflourished-Darwin-$upstream/runtime/win/x64/setup-msys2.sh"
+          bash build-probe.sh
+          bash build-window.sh
+          bundle="$(cygpath -u "$RUNNER_TEMP")/r10-seed"
+          mkdir "$bundle"
+          cp "$SHUTTLE_BUILD_DIR/bin/shuttle-window.exe" "$bundle/"
+      - name: Warm verified r9 inputs through first frames
+        shell: pwsh
+        run: |
+          $dest = "$env:RUNNER_TEMP\r10 producer"
+          ./original-native/tests/install-r9.ps1 -Install $dest
+          ./original-native/tests/portable-game.ps1 -Mode build -Install $dest -Bundle "$env:RUNNER_TEMP\r10-seed" -WatchSeconds 60
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r10-x64-test-module
+          path: |
+            ${{ runner.temp }}/r10-seed/shuttle-window.exe
+            ${{ runner.temp }}/r10-seed/*.dll
+            ${{ runner.temp }}/r10-seed/library-jit.cache
+          retention-days: 1
+          if-no-files-found: error
+  consume:
+    needs: generate
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2022, windows-11-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: r10-x64-test-module
+          path: ${{ runner.temp }}/r10-seed
+      - name: Use only transferred code on a fresh install
+        shell: pwsh
+        run: |
+          $dest = "$env:RUNNER_TEMP\r10 跨机 游戏"
+          ./original-native/tests/install-r9.ps1 -Install $dest
+          ./original-native/tests/portable-game.ps1 -Mode load -Install $dest -Bundle "$env:RUNNER_TEMP\r10-seed"

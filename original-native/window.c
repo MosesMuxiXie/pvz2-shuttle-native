@@ -4,7 +4,9 @@
 #include <windows.h>
 #include <windowsx.h>
 #include <objbase.h>
+#include <shellapi.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "consent-host.h"
 #include "battle-keys.h"
@@ -355,7 +357,22 @@ static LRESULT CALLBACK handle(HWND hwnd, UINT msg, WPARAM w, LPARAM l)
     return DefWindowProcW(hwnd, msg, w, l);
 }
 
-int main(int argc, char **argv)
+static char *utf8_from_wide_argument(const WCHAR *argument)
+{
+    int bytes = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, argument, -1,
+                                    NULL, 0, NULL, NULL);
+    if (bytes <= 0) return NULL;
+    char *utf8 = malloc((size_t)bytes);
+    if (!utf8) return NULL;
+    if (!WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, argument, -1,
+                             utf8, bytes, NULL, NULL)) {
+        free(utf8);
+        return NULL;
+    }
+    return utf8;
+}
+
+static int shuttle_window_run(int argc, char **argv)
 {
     if (argc == 2 && !strcmp(argv[1], "--write-app-icon")) return shuttle_write_app_icon();
     if (argc != 5) {
@@ -418,4 +435,29 @@ int main(int argc, char **argv)
     game_worker = NULL;
     if (SUCCEEDED(sta)) CoUninitialize();
     return status < 0 ? 1 : (int)message.wParam;
+}
+
+int main(int crt_argc, char **crt_argv)
+{
+    if (crt_argc != 5) return shuttle_window_run(crt_argc, crt_argv);
+    int argc = 0;
+    WCHAR **wide_argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!wide_argv || argc != crt_argc) {
+        fprintf(stderr, "Cannot read the Unicode command line.\n");
+        if (wide_argv) LocalFree(wide_argv);
+        return 2;
+    }
+    /* The game-data helpers consume UTF-8. APK and DLL loaders retain the
+       encoding supplied by the Windows CRT and existing file APIs. */
+    char *utf8_data_dir = utf8_from_wide_argument(wide_argv[2]);
+    if (!utf8_data_dir) {
+        fprintf(stderr, "Cannot convert a command-line argument to UTF-8.\n");
+        LocalFree(wide_argv);
+        return 2;
+    }
+    char *argv[5] = {crt_argv[0], crt_argv[1], utf8_data_dir, crt_argv[3], crt_argv[4]};
+    int result = shuttle_window_run(argc, argv);
+    free(utf8_data_dir);
+    LocalFree(wide_argv);
+    return result;
 }

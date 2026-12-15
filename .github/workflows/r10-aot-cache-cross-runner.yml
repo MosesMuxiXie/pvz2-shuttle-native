@@ -5,6 +5,9 @@ on:
   push:
     branches:
       - codex/r10-intel-stub-flush
+    paths:
+      - '.github/workflows/r10-aot-cache-cross-runner.yml'
+      - 'original-native/tests/cache-only-jit/**'
 
 permissions:
   contents: read
@@ -67,7 +70,7 @@ jobs:
           name: r10-aot-cache-seed
           path: ${{ runner.temp }}/r10-aot-cache-seed
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
 
   load-cache:
     needs: build-cache

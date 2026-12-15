@@ -1,0 +1,14 @@
+--- a/runtime/win/x64/husk-tl-x64.c
++++ b/runtime/win/x64/husk-tl-x64.c
+@@ -1118,6 +1118,11 @@
+         if (opt && opt[0] >= '0' && opt[0] <= '3') snx_recompiler_set_optimization(g_rec, opt[0]);
+         if (cache_dir && snx_recompiler_set_cache(g_rec, cache_dir))
+             tl_log_line("x64: cache unavailable, continuing without it: %s", snx_recompiler_error(g_rec));
++        const char *cache_only = getenv("TL_X64_CACHE_ONLY");
++        if (cache_only && strcmp(cache_only, "0")) {
++            snx_recompiler_set_cache_only(g_rec, 1);
++            tl_log_line("x64: cache-only mode enabled; missing modules fail without runtime JIT");
++        }
+     }
+     tl_log_line("x64: translating %zu code ranges with %zu function starts", R.n, nh);
+ #ifdef _WIN32

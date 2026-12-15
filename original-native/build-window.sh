@@ -5,10 +5,21 @@ here="$(cd "$(dirname "$0")" && pwd)"
 cd "${SHUTTLE_BUILD_DIR:-$here/build}"
 r="$(pwd)/Reflourished-Darwin-9e78183476ededd1f14e5ae83b96f906c4d1052f/runtime"
 s="$(pwd)/ScarletNX-f5c2fa84d52f75744739c3ad8edef79217f5a42c"
+if ! grep -q '^SNX_PORTABLE_AOT_TARGET:BOOL=ON$' "$s/build/lib/CMakeCache.txt"; then
+    echo "Build the recompiler with build-probe.sh and SNX_PORTABLE_AOT_TARGET=ON first." >&2
+    exit 1
+fi
 python "$here/apply-window-overlays.py" "$r/.."
+same_file() {
+    PYTHONUTF8=1 python - "$1" "$2" <<'PY'
+from pathlib import Path
+import sys
+sys.exit(0 if Path(sys.argv[1]).read_bytes() == Path(sys.argv[2]).read_bytes() else 1)
+PY
+}
 for name in shuttle-platform.inc shuttle-form.inc shuttle-locale.inc consent-host.h; do
     target="$r/src/translation-layer-next/$name"
-    if ! cmp -s "$here/$name" "$target"; then
+    if ! same_file "$here/$name" "$target"; then
         cp "$here/$name" "$target"
         touch "$r/src/translation-layer-next/husk-tl-pvz2.c"
     fi
