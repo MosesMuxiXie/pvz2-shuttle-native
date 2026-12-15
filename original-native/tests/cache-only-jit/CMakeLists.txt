@@ -1,0 +1,11 @@
+cmake_minimum_required(VERSION 3.21)
+project(shuttle_cache_only_jit_test C)
+
+find_package(ScarletNXRecompiler CONFIG REQUIRED)
+set(SCARLETNX_SOURCE_DIR "" CACHE PATH "Pinned ScarletNX source tree for the public header dependencies")
+if(NOT EXISTS "${SCARLETNX_SOURCE_DIR}/src/common/utilities/bits.h")
+    message(FATAL_ERROR "Set SCARLETNX_SOURCE_DIR to the pinned ScarletNX source tree")
+endif()
+add_executable(cache-only-jit ../cache_only_jit.c)
+target_include_directories(cache-only-jit PRIVATE "${SCARLETNX_SOURCE_DIR}/src")
+target_link_libraries(cache-only-jit PRIVATE ScarletNX::recompiler)

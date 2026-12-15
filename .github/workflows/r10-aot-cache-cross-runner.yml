@@ -1,0 +1,98 @@
+name: Verify portable x64 AOT cache across runners
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-cache:
+    runs-on: windows-2025
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          update: true
+          install: base-devel
+      - name: Build the pinned portable x64 recompiler and warm a fixture cache
+        shell: msys2 {0}
+        working-directory: original-native
+        run: |
+          set -euo pipefail
+          build_root="$(cygpath -u "$RUNNER_TEMP")/r10-aot-cache-build"
+          mkdir -p "$build_root"
+          upstream=9e78183476ededd1f14e5ae83b96f906c4d1052f
+          curl -fL --retry 3 \
+            "https://codeload.github.com/oenderg/Reflourished-Darwin/tar.gz/$upstream" \
+            -o "$build_root/upstream.tgz"
+          printf '%s  %s\n' \
+            26a6a183585d81cc55f82bba1aabacf855ba4046f165074b7c84c26ee9a17800 \
+            "$build_root/upstream.tgz" | sha256sum --check
+          tar xzf "$build_root/upstream.tgz" -C "$build_root"
+          bash "$build_root/Reflourished-Darwin-$upstream/runtime/win/x64/setup-msys2.sh"
+          export SHUTTLE_BUILD_DIR="$build_root"
+          ./build-probe.sh
+
+          scarlet="$build_root/ScarletNX-f5c2fa84d52f75744739c3ad8edef79217f5a42c"
+          cmake --install "$scarlet/build/lib" --prefix "$build_root/recompiler-install"
+          cmake -S tests/cache-only-jit -B "$build_root/cache-only-jit-test" -G Ninja \
+            -DCMAKE_PREFIX_PATH="$build_root/recompiler-install" \
+            -DSCARLETNX_SOURCE_DIR="$scarlet"
+          cmake --build "$build_root/cache-only-jit-test" --parallel 4
+
+          exe="$build_root/cache-only-jit-test/cache-only-jit.exe"
+          cache="$build_root/cache-only-jit-cache"
+          bundle="$(cygpath -u "$RUNNER_TEMP")/r10-aot-cache-seed"
+          mkdir -p "$cache" "$bundle/bin" "$bundle/cache"
+          "$exe" "$cache" warm
+          "$exe" "$cache" cache-only
+          "$exe" "$cache" cache-miss
+          cp "$exe" "$bundle/bin/"
+          for dependency in libLLVM-23.dll libffi-8.dll libzstd.dll libxml2-16.dll zlib1.dll libc++.dll libiconv-2.dll; do
+            cp "/clang64/bin/$dependency" "$bundle/bin/"
+          done
+          cp -R "$cache/." "$bundle/cache/"
+          powershell.exe -NoProfile -Command \
+            'Get-CimInstance Win32_Processor | Select-Object -ExpandProperty Name'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r10-aot-cache-seed
+          path: ${{ runner.temp }}/r10-aot-cache-seed
+          if-no-files-found: error
+          retention-days: 3
+
+  load-cache:
+    needs: build-cache
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: r10-aot-cache-seed
+          path: ${{ runner.temp }}/r10-aot-cache-seed
+      - name: Load the x64 cache on a separate ARM64 runner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'r10-aot-cache-seed'
+          $exe = Join-Path $root 'bin/cache-only-jit.exe'
+          $cache = Join-Path $root 'cache'
+          $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name)
+          "runner_arch=$env:RUNNER_ARCH cpu=$cpu"
+          $snapshotBefore = (Get-ChildItem -LiteralPath $cache -File | Sort-Object Name | ForEach-Object {
+            '{0}:{1}:{2}' -f $_.Name, $_.Length, (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+          }) -join "`n"
+          & $exe $cache 'cache-only'
+          if ($LASTEXITCODE -ne 0) { throw "Portable cache load failed with exit code $LASTEXITCODE." }
+          & $exe $cache 'cache-miss'
+          if ($LASTEXITCODE -ne 0) { throw "Cache miss did not fail closed with exit code $LASTEXITCODE." }
+          $snapshotAfter = (Get-ChildItem -LiteralPath $cache -File | Sort-Object Name | ForEach-Object {
+            '{0}:{1}:{2}' -f $_.Name, $_.Length, (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+          }) -join "`n"
+          if ($snapshotBefore -cne $snapshotAfter) { throw 'The transferred cache changed during read-only loading.' }
+          'Cross-runner module load, cache-only hit, cache miss refusal, and read-only integrity passed.'

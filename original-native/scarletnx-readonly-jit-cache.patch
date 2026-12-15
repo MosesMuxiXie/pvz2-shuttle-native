@@ -1,0 +1,71 @@
+--- a/src/common/cpu/recompiler/llvm/jit_service.h
++++ b/src/common/cpu/recompiler/llvm/jit_service.h
+@@ -113,6 +113,7 @@
+        instead of compiling it when the code it was compiled from is the same, byte for byte, and the file was written
+        by the same ABI, IR object version, target triple, LLVM, runtime library, host CPU and settings */
+     const char* cache_path;
++    int cache_only; /* load verified records; never compile a miss or modify the cache */
+ } SnxJitConfig;
+ 
+ /* NULL with the reason in error: no code arena, a host the loader doesn't support (Windows before 10 1803), entries out of
+--- a/src/common/cpu/recompiler/llvm/jit_service.c
++++ b/src/common/cpu/recompiler/llvm/jit_service.c
+@@ -758,9 +758,9 @@
+         }
+     }
+     if (c->buffer && used == (size_t)length) {
+-        c->file = fopen(s->config.cache_path, "ab");
++        if (!s->config.cache_only) c->file = fopen(s->config.cache_path, "ab");
+         c->size = used;
+-    } else {
++    } else if (!s->config.cache_only) {
+         /* a new file: the header, and the whole records of the old one */
+         char* temporary = (char*)malloc(strlen(s->config.cache_path) + 8);
+         if (temporary) {
+@@ -1078,6 +1078,28 @@
+         report.pc = pcs[0];
+         report.pcs = count;
+     }
++    if (s->config.cache_only) {
++        report.seconds = snx_seconds() - report.seconds;
++        lock(&s->lock);
++        for (size_t i = 0; i < count; ++i) {
++            Entry* e = find(s, pcs[i]);
++            if (!e || e->state != IN_FLIGHT || e->taken != stamp) continue;
++            e->state = FAILED;
++            e->code = NULL;
++            ++failed;
++        }
++        ++s->stats.batches;
++        s->stats.failures += (unsigned long)failed;
++        s->stats.seconds += report.seconds;
++        s->stats.queued = (unsigned long)(s->queues[LIVE].count + s->queues[WARM].count);
++        cond_broadcast(&s->done);
++        unlock(&s->lock);
++        report.error = failed ? "cache-only mode: required JIT unit is missing or invalid" : NULL;
++        if (s->config.report) s->config.report(&report);
++        if (images) images_release(s, images, taken);
++        free(left);
++        return;
++    }
+     lock(&s->lock);
+     /* memory changing after the code is read makes this batch's code stale: the publish skips it */
+     SnxU64 epoch = s->epoch;
+--- a/src/common/cpu/recompiler/library.c
++++ b/src/common/cpu/recompiler/library.c
+@@ -299,7 +299,6 @@
+ static SnxJitService* module_jit(struct snx_recompiled* m) {
+     SnxJitService *s = __atomic_load_n(&m->jit, __ATOMIC_ACQUIRE), *expected = NULL;
+     char error[512];
+-    if (m->cache_only) return NULL;
+     if (s) return s == JIT_NONE ? NULL : s;
+     if (!m->view_count) return NULL; /* snx_recompile_from's: the caller compiles what the module lacks */
+     /* PowerPC64: the units call the module's functions directly (snx_aot_<address>) and share its table, so their
+@@ -316,6 +315,7 @@
+     config.opt = m->opt;
+     config.features = m->features;
+     config.cache_path = m->jit_cache_path; /* read when the service starts */
++    config.cache_only = m->cache_only;
+     config.hook_direct_calls = m->hook_direct_calls;
+     s = snx_jit_service_new(&config, error, sizeof(error));
+     if (!__atomic_compare_exchange_n(&m->jit, &expected, s ? s : JIT_NONE, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {

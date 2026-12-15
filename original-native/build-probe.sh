@@ -26,8 +26,15 @@ r="$out/Reflourished-Darwin-$upstream/runtime"
 s="$out/ScarletNX-$scarlet"
 (cd "$r/.." && patch --batch --forward -p1 < "$here/shuttle-bionic.patch")
 (cd "$s" && patch --batch --forward -p1 < "$r/win/x64/scarletnx/scarletnx.patch")
+# Keep the cache-only API in the pinned recompiler source.  The current
+# runtime still fails closed before using it for release AOT, but every probe
+# and future static-loader build must compile against the same ABI.
+(cd "$s" && patch --batch --forward -p1 < "$here/scarletnx-aot.patch")
+(cd "$s" && patch --batch --forward -p1 < "$here/scarletnx-readonly-jit-cache.patch")
+(cd "$s" && patch --batch --forward -p1 < "$here/scarletnx-portable-x64.patch")
 cmake -S "$s" -B "$s/build/lib" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+    -DSNX_PORTABLE_AOT_TARGET=ON \
     -DSNX_TOOLS_ONLY=ON -DBUILD_TESTING=OFF -DSNX_BUILD_TESTING=OFF \
     -DSNX_BUILD_NX=OFF -DSNX_BUILD_GUI=OFF -DSNX_BUILD_ANDROID=OFF \
     -DSNX_BUILD_3DS=OFF -DSNX_BUILD_VITA=OFF -DSNX_BUILD_AGB=OFF -DSNX_BUILD_GNUABI=OFF "$@"

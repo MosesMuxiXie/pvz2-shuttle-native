@@ -1,0 +1,103 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -126,6 +126,7 @@
+ 
+ set(THREADS_PREFER_PTHREAD_FLAG ON)
+ find_package(Threads REQUIRED)
++option(SNX_PORTABLE_AOT_TARGET "Use an x86-64 baseline plus CX16 for generated host code" OFF)
+ option(SNX_TOOLS_ONLY "Build the C99 extraction/recompilation driver without the runtime" OFF)
+ set(snx_gui_default OFF)
+ if(SNX_BUILD_NX AND NOT SNX_TOOLS_ONLY)
+--- a/src/common/cpu/recompiler/llvm/CMakeLists.txt
++++ b/src/common/cpu/recompiler/llvm/CMakeLists.txt
+@@ -163,5 +163,8 @@
+ target_include_directories(snx_llvm SYSTEM PUBLIC "${SNX_LLVM_INCLUDE_DIR}")
+ target_compile_options(snx_llvm PRIVATE -Wall -Wextra -Werror=missing-prototypes)
+ target_compile_definitions(snx_llvm PRIVATE _CRT_SECURE_NO_WARNINGS)
++if(SNX_PORTABLE_AOT_TARGET)
++    target_compile_definitions(snx_llvm PRIVATE SNX_PORTABLE_AOT_TARGET=1)
++endif()
+ target_link_directories(snx_llvm PUBLIC "${SNX_LLVM_LIBRARY_DIR}")
+ target_link_libraries(snx_llvm PUBLIC scarletnx-common snx_arm_llvm ${SNX_LLVM_LIBS} ${SNX_LLVM_SYSTEM_LIBS} Threads::Threads)
+--- a/src/common/cpu/recompiler/llvm/ir.c
++++ b/src/common/cpu/recompiler/llvm/ir.c
+@@ -51,8 +51,20 @@
+     return 0;
+ }
+ 
++char* snx_ir_host_cpu_name(void) {
++#if defined(SNX_PORTABLE_AOT_TARGET) && (defined(__x86_64__) || defined(_M_X64))
++    return LLVMCreateMessage("x86-64");
++#else
++    return LLVMGetHostCPUName();
++#endif
++}
++
+ char* snx_ir_host_features(void) {
++#if defined(SNX_PORTABLE_AOT_TARGET) && (defined(__x86_64__) || defined(_M_X64))
++    char* features = LLVMCreateMessage("+cx16");
++#else
+     char* features = LLVMGetHostCPUFeatures();
++#endif
+     size_t n = strlen(g_ir.host_drop);
+     /* "+name" becomes "-name" where it stands: a later "+" of one that needs it would turn it on again */
+     for (char* p = features; n && p && *p;) {
+@@ -189,7 +201,7 @@
+         snx_ir_host.aarch64 = 1; /* last, as x86 above */
+     }
+     if (ppc && !snx_ir_host.ppc) {
+-        char *f = snx_ir_host_features(), *cpu = LLVMGetHostCPUName();
++        char *f = snx_ir_host_features(), *cpu = snx_ir_host_cpu_name();
+         snx_ir_host.ppc_vsx = has_feature(f, "vsx") || ppc_cpu_vsx(cpu, ppc_le);
+         snx_ir_host.ppc_fsqrt = ppc_cpu_fsqrt(cpu, ppc_le);
+         LLVMDisposeMessage(f);
+@@ -291,7 +303,7 @@
+        POWER8) the generic CPU, since an x86 CPU name crashes another target's instruction selection */
+     int ppc = !strncmp(triple, "powerpc64", 9) || !strncmp(triple, "ppc64", 5);
+     if (!target_triple) {
+-        cpu = LLVMGetHostCPUName();
++        cpu = snx_ir_host_cpu_name();
+         features = snx_ir_host_features();
+     } else if (!strncmp(triple, "x86_64", 6)) {
+         cpu = LLVMCreateMessage("x86-64");
+--- a/src/common/cpu/recompiler/llvm/ir.h
++++ b/src/common/cpu/recompiler/llvm/ir.h
+@@ -234,6 +234,7 @@
+ int snx_ir_host_drop(const char* prefix, char* error, size_t error_size);
+ /* The host's CPU features as the target machines get them, LLVMGetHostCPUFeatures's less snx_ir_host_drop's, which
+    the caches' keys hold. LLVMDisposeMessage frees it */
++char* snx_ir_host_cpu_name(void);
+ char* snx_ir_host_features(void);
+ /* LLVM's SLP vectorizer on or off for every module this process makes (the setting slp_vectorizer): an option of
+    LLVM's command line, so once per process, from one thread, before any module is made */
+--- a/src/common/cpu/recompiler/llvm/jit_cache.c
++++ b/src/common/cpu/recompiler/llvm/jit_cache.c
+@@ -147,7 +147,7 @@
+ }
+ 
+ char* snx_jit_cache_key(char opt, int hook, int svc, SnxU64 guest) {
+-    char* cpu = LLVMGetHostCPUName();
++    char* cpu = snx_ir_host_cpu_name();
+     char* features = snx_ir_host_features();
+     char* triple = LLVMGetDefaultTargetTriple();
+     if (!cpu || !features || !triple) {
+--- a/src/common/cpu/recompiler/library.c
++++ b/src/common/cpu/recompiler/library.c
+@@ -798,7 +798,7 @@
+     key_u64(&k, snx_a64_decoder_hash()); /* what each word decodes to: the decoder and the guest's features */
+     key_u64(&k, r->features);
+     key_u64(&k, (uint64_t)codegen->hook_direct_calls);
+-    char* cpu = LLVMGetHostCPUName();
++    char* cpu = snx_ir_host_cpu_name();
+     char* features = snx_ir_host_features();
+     key_bytes(&k, cpu, strlen(cpu) + 1);
+     key_bytes(&k, features, strlen(features) + 1);
+@@ -851,7 +851,7 @@
+     key_u64(&k, SNX_ABI);
+     key_u64(&k, (uint64_t)(unsigned char)opt);
+     key_bytes(&k, snx_rtlib_bitcode, snx_rtlib_bitcode_size);
+-    char* cpu = LLVMGetHostCPUName();
++    char* cpu = snx_ir_host_cpu_name();
+     char* features = snx_ir_host_features();
+     key_bytes(&k, cpu, strlen(cpu) + 1);
+     key_bytes(&k, features, strlen(features) + 1);
