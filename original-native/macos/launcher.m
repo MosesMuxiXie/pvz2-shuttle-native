@@ -375,6 +375,12 @@ NSView *shuttle_launcher_view(NSURL *apk, NSURL *data, void (^play)(BOOL, NSInte
     [launcher addSubview:launcher.web];
     [launcher.web loadHTMLString:page baseURL:[NSURL URLWithString:@"https://shuttle-launcher.example/"]];
     fprintf(stderr, "stage=03-inputs status=%s\n", apk ? "ready" : "missing");
+#if defined(SHUTTLE_TEST_AUTOPLAY)
+    if (apk) dispatch_async(dispatch_get_main_queue(), ^{
+        fprintf(stderr, "SHUTTLE test: launcher view mounted, starting installed host\n");
+        [launcher startWithHighResolution:NO fps:30];
+    });
+#endif
     return launcher;
 }
 
@@ -386,12 +392,6 @@ void shuttle_launcher_set_inputs(NSView *view, NSURL *apk)
     BOOL bundled = ![NSBundle.mainBundle.infoDictionary[@"ShuttlePublicBuild"] boolValue];
     [launcher send:@"inputs" data:@{@"ready":@(apk != nil), @"bundled":@(bundled)} cached:NO];
     if (!apk) return;
-#if defined(SHUTTLE_TEST_AUTOPLAY)
-    dispatch_async(dispatch_get_main_queue(), ^{
-        fprintf(stderr, "SHUTTLE test: launcher ready, starting installed host\n");
-        [launcher startWithHighResolution:NO fps:30];
-    });
-#endif
     __weak ShuttleLauncher *owner = launcher;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         NSString *image = background_image(apk);
