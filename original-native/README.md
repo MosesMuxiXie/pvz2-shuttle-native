@@ -1,6 +1,8 @@
 # PvZ 2 SHUTTLE 原版桌面移植 · 构建与实测记录
 
-**[下载 26.11.1 安装包](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r9.2)** · Windows x64 / ARM64 · Apple Silicon / Intel Mac
+**[下载当前稳定版 26.11.1 安装包](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r9.2)** · Windows x64 / ARM64 · Apple Silicon / Intel Mac
+
+r10 仍是候选构建。可移植发行 AOT 尚未通过验证，四平台实机测试也未完成，不能宣称免翻译启动。正式 r10 发布前请继续使用上方稳定版，并查看 [r10 发布状态](RELEASE-r10.zh-CN.md)。
 
 [English player guide](README.en.md) · [简体中文玩家指南](README.zh-CN.md) · [日本語プレイヤーガイド](README.ja.md)
 

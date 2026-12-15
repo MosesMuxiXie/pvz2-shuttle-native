@@ -2,7 +2,7 @@
 
 **English** · [简体中文](docs/README.zh-CN.md) · [日本語](docs/README.ja.md)
 
-The all-in-one installers include the 26.11.1 APK and 460.9 OBB. [All downloads](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r9)
+The all-in-one installers include the 26.11.1 APK and 460.9 OBB. r10 remains a candidate. Portable release AOT has not passed validation, and four-platform hardware checks are incomplete, so the current stable release remains the recommended download. [Current downloads](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r9.2)
 
 [Plants vs. Zombies 2](https://www.ea.com/games/plants-vs-zombies/plants-vs-zombies-2) by PopCap Games, published by EA · [SHUTTLE](https://www.pvz2shuttle.cn/#follow-us-developers) by Plum, Hua Ren Tian Xia You and CZ · [Desktop port and component authors](original-native/CREDITS.md)
 

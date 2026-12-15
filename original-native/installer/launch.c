@@ -4,6 +4,8 @@
 #include <shellapi.h>
 #include <stdio.h>
 #include <stdarg.h>
+#include <stdint.h>
+#include <string.h>
 #include <wchar.h>
 
 #include "saves.h"
@@ -15,7 +17,7 @@
 #define APP_TITLE L"PvZ 2 SHUTTLE Original Native"
 #endif
 #ifndef SHUTTLE_RELEASE_TAG
-#define SHUTTLE_RELEASE_TAG L"original-native-26.11.1-r9"
+#define SHUTTLE_RELEASE_TAG L"original-native-26.11.1-r10"
 #endif
 #ifdef SHUTTLE_BUNDLED_GAME_DATA
 #define BUNDLED_GAME_DATA 1
@@ -41,9 +43,33 @@ static void report(HANDLE log, const char *format, ...)
     va_start(args, format);
     int count = vsnprintf(line, sizeof line, format, args);
     va_end(args);
-    DWORD written;
-    if (count > 0 && (size_t)count < sizeof line)
-        WriteFile(log, line, (DWORD)count, &written, NULL);
+    if (count < 0) {
+        const char *fallback = "LOG-001: diagnostic formatting failed\r\n";
+        DWORD written = 0;
+        WriteFile(log, fallback, (DWORD)strlen(fallback), &written, NULL);
+        OutputDebugStringA(fallback);
+        return;
+    }
+    DWORD length = (DWORD)((size_t)count < sizeof line ? count : sizeof line - 1);
+    DWORD offset = 0;
+    while (offset < length) {
+        DWORD written = 0;
+        if (!WriteFile(log, line + offset, length - offset, &written, NULL) || !written) {
+            OutputDebugStringA("LOG-001: diagnostic write failed\r\n");
+            break;
+        }
+        offset += written;
+    }
+    if ((size_t)count >= sizeof line) {
+        const char *truncated = " [truncated]\r\n";
+        DWORD written = 0;
+        WriteFile(log, truncated, (DWORD)strlen(truncated), &written, NULL);
+    }
+}
+
+static void report_stage(HANDLE log, const char *stage, const char *status)
+{
+    report(log, "stage=%s status=%s\r\n", stage, status);
 }
 
 static HANDLE open_report(SECURITY_ATTRIBUTES *inherit, const wchar_t **path)
@@ -77,6 +103,13 @@ static HANDLE open_report(SECURITY_ATTRIBUTES *inherit, const wchar_t **path)
     report(log, "SHUTTLE diagnostics-1 Windows %s session started %04u-%02u-%02uT%02u:%02u:%02uZ\r\n"
            "release=%ls edition=%s\r\n", architecture, now.wYear, now.wMonth, now.wDay,
            now.wHour, now.wMinute, now.wSecond, SHUTTLE_RELEASE_TAG, edition);
+    SYSTEM_INFO system = {0};
+    MEMORYSTATUSEX memory = {.dwLength = sizeof(memory)};
+    GetNativeSystemInfo(&system);
+    GlobalMemoryStatusEx(&memory);
+    report(log, "environment=page_size:%lu processors:%lu physical_memory:%lluMiB available_memory:%lluMiB\r\n",
+           (unsigned long)system.dwPageSize, (unsigned long)system.dwNumberOfProcessors,
+           (unsigned long long)(memory.ullTotalPhys >> 20), (unsigned long long)(memory.ullAvailPhys >> 20));
     return log;
 }
 
@@ -111,16 +144,32 @@ static int start_game(const wchar_t *directory)
     SetEnvironmentVariableW(L"TL_X64_OPT", L"0");
     SetEnvironmentVariableW(L"TL_X64_JOBS", L"5");
     SetEnvironmentVariableW(L"SHUTTLE_FRAME_DIR", NULL);
+#if defined(SHUTTLE_REQUIRE_AOT)
+    if (GetFileAttributesW(L"game-data\\aot\\manifest.json") == INVALID_FILE_ATTRIBUTES)
+        return show_error(L"AOT-001: Missing precompiled game components. Repair this installation.", ERROR_FILE_NOT_FOUND);
+    SetEnvironmentVariableW(L"SHUTTLE_AOT_DIR", L"game-data\\aot");
+    SetEnvironmentVariableW(L"SHUTTLE_AOT_STRICT", L"1");
+#else
+    SetEnvironmentVariableW(L"SHUTTLE_AOT_DIR", NULL);
+    SetEnvironmentVariableW(L"SHUTTLE_AOT_STRICT", NULL);
+#endif
 
     SECURITY_ATTRIBUTES inherit = { .nLength = sizeof(inherit), .bInheritHandle = TRUE };
     const wchar_t *path;
     HANDLE log = open_report(&inherit, &path);
     if (log == INVALID_HANDLE_VALUE)
         return show_error(L"Could not prepare game output.", GetLastError());
+    report_stage(log, "01-launcher", "ok");
+    ULARGE_INTEGER available = {0}, total = {0}, free_bytes = {0};
+    if (GetDiskFreeSpaceExW(directory, &available, &total, &free_bytes))
+        report(log, "disk=%lluMiB available=%lluMiB\r\n",
+               (unsigned long long)(available.QuadPart >> 20),
+               (unsigned long long)(free_bytes.QuadPart >> 20));
     HANDLE input = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
                                &inherit, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     if (input == INVALID_HANDLE_VALUE) {
         DWORD error = GetLastError();
+        report(log, "error=INPUT-001 win32=%lu\r\n", (unsigned long)error);
         report(log, "Could not prepare input: %lu\r\n", (unsigned long)error);
         CloseHandle(log);
         return host_error(L"Could not prepare the game process.", error, directory, path);
@@ -133,6 +182,7 @@ static int start_game(const wchar_t *directory)
     DWORD start_error = GetLastError();
     CloseHandle(input);
     if (!started) {
+        report(log, "error=CORE-001 win32=%lu\r\n", (unsigned long)start_error);
         report(log, "CreateProcess failed: %lu\r\n", (unsigned long)start_error);
         CloseHandle(log);
         return host_error(L"Could not start shuttle-window.exe.", start_error, directory, path);
@@ -140,12 +190,14 @@ static int start_game(const wchar_t *directory)
 
     /* The Android home screen starts each new launch with high resolution checked. */
     DWORD settings_error = shuttle_graphics_settings(SETTINGS_CONSUME);
+    report_stage(log, "02-host-process", "ok");
     CloseHandle(process.hThread);
     WaitForSingleObject(process.hProcess, INFINITE);
     DWORD exit_code = 1;
     GetExitCodeProcess(process.hProcess, &exit_code);
     CloseHandle(process.hProcess);
     report(log, "host exit code: %lu (0x%08lx)\r\n", (unsigned long)exit_code, (unsigned long)exit_code);
+    report_stage(log, "host-exit", exit_code ? "failed" : "ok");
     FlushFileBuffers(log);
     CloseHandle(log);
     if (exit_code)

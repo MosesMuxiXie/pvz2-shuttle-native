@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 const assert = require('node:assert/strict');
+const {generateKeyPairSync, sign} = require('node:crypto');
 const {chromium} = require('playwright');
 const {execFileSync} = require('node:child_process');
 const path = require('node:path');
+const {canonicalManifestPayload} = require('./model.js');
 
 (async () => {
   const html = execFileSync('python', ['-c', 'import sys; from macos.package import launcher_page; sys.stdout.buffer.write(launcher_page().encode())'], {
@@ -13,17 +15,28 @@ const path = require('node:path');
     const page = await browser.newPage({locale:'zh-CN', viewport:{width:1160,height:650}});
     const errors = [];
     page.on('pageerror', error => errors.push(error));
-    await page.evaluate(() => {
+    await page.addInitScript(() => {
       window.sent = [];
       window.webkit = {messageHandlers:{launcher:{postMessage:message => window.sent.push(message)}}};
     });
-    await page.setContent(html);
+    await page.route('https://shuttle-launcher.example/**', route => route.fulfill({contentType:'text/html',body:html}));
+    await page.goto('https://shuttle-launcher.example/index.html');
     const send = (kind, data, cached) => page.evaluate(event => window.shuttleReceive(event), {kind,data,cached});
     const sent = () => page.evaluate(() => window.sent);
     assert.deepEqual(await sent(), [{action:'ready'}]);
+    const {privateKey, publicKey} = generateKeyPairSync('ed25519');
+    const signedProbe = {schema:1, generated_at:123, releases:[]};
+    signedProbe.signature = {algorithm:'ed25519',key_id:'web-test',value:sign(null, Buffer.from(canonicalManifestPayload(signedProbe)), privateKey).toString('base64')};
+    const browserVerification = await page.evaluate(({manifest, publicRaw}) =>
+      verifyReleaseManifestSignature(manifest, publicRaw, 'web-test'),
+      {manifest:signedProbe, publicRaw:publicKey.export({format:'der',type:'spki'}).subarray(-32).toString('base64')});
+    assert.equal(browserVerification, true);
     await send('config', {tag:'original-native-26.11.1-r4', platform:'macOS-x86_64'});
     await send('inputs', {ready:false,bundled:false});
     assert.deepEqual(await sent(), [{action:'ready'}, {action:'refresh'}]);
+    await send('manifest', {schema:1, signature:{algorithm:'ed25519',key_id:'r10-ed25519-20261215',value:'A'.repeat(86) + '=='},releases:[]});
+    assert.equal((await sent()).at(-1).action, 'fallback-release');
+    assert.equal(await page.locator('#download').isHidden(), true);
 
     const announcement = {live_notices:[{title_zh:'官方公告',body_zh:'<img src=x onerror=alert(1)>\n第二行'}]};
     await send('news', announcement, true);
@@ -59,6 +72,14 @@ const path = require('node:path');
     await send('checked', null);
     await page.locator('#download').click();
     assert.deepEqual((await sent()).at(-1), {action:'download',url,digest,size:42});
+    await send('progress', {received:21,total:42});
+    assert.equal(await page.locator('#download-progress').evaluate(node => node.value), 21);
+    assert.match(await page.locator('#download-progress-text').textContent(), /50%/);
+    await page.locator('#cancel-download').click();
+    assert.equal((await sent()).at(-1).action, 'cancel-download');
+    await send('download', 'cancelled');
+    assert.match(await page.locator('#update-status').textContent(), /已取消/);
+    await page.locator('#download').click();
     await send('download', false);
     assert.match(await page.locator('#update-status').textContent(), /失败/);
     assert.equal(await page.locator('#download').isEnabled(), true);

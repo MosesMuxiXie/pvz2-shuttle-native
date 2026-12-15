@@ -1,0 +1,115 @@
+"""Run the non-negotiable r10 release checks before publishing artifacts."""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import shutil
+import sys
+from urllib.parse import unquote, urlparse
+
+from r10_runtime import (
+    R10Error,
+    R10_RELEASE_TAG,
+    SUPPORTED_TARGETS,
+    sha256_file,
+    validate_release_manifest,
+    validate_release_signature,
+    verify_aot_directory,
+    verify_signature_with_command,
+)
+
+
+def arguments() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--release-manifest", type=Path, required=True)
+    parser.add_argument("--aot", action="append", default=[], metavar="TARGET=MANIFEST",
+                        help="AOT manifest for Windows-x64 and macOS-x86_64")
+    parser.add_argument("--package", action="append", default=[], metavar="TARGET=FILE",
+                        help="Final package path for each supported target")
+    parser.add_argument("--report", type=Path, required=True)
+    parser.add_argument("--allow-unverified", action="store_true",
+                        help="Run structural checks for development builds without release signatures")
+    parser.add_argument("--signature-verifier", nargs="+", metavar="COMMAND",
+                        help="verifier command, such as node ed25519_tool.cjs --verify")
+    return parser
+
+
+def pairs(values: list[str]) -> dict[str, Path]:
+    result = {}
+    for value in values:
+        target, separator, path = value.partition("=")
+        if not separator or target not in SUPPORTED_TARGETS or not path:
+            raise R10Error(f"invalid target mapping: {value!r}")
+        result[target] = Path(path)
+    return result
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = arguments()
+    args = parser.parse_args(argv)
+    report = {"release_manifest": str(args.release_manifest), "packages": {}, "aot": {}, "errors": []}
+    try:
+        manifest = json.loads(args.release_manifest.read_text(encoding="utf-8"))
+        validate_release_manifest(manifest)
+        if not args.allow_unverified:
+            verifier_command = args.signature_verifier or [
+                shutil.which("node") or "node", str(Path(__file__).with_name("ed25519_tool.cjs")), "--verify"
+            ]
+        else:
+            verifier_command = args.signature_verifier
+        verifier = None
+        if verifier_command:
+            verifier = lambda payload, signature: verify_signature_with_command(
+                verifier_command, payload, signature
+            )
+        if not args.allow_unverified:
+            validate_release_signature(manifest, signature_verifier=verifier)
+        packages = pairs(args.package)
+        missing = sorted(SUPPORTED_TARGETS - packages.keys())
+        if missing:
+            raise R10Error(f"missing final packages: {', '.join(missing)}")
+        matching_releases = [item for item in manifest["releases"] if item.get("tag") == R10_RELEASE_TAG]
+        if len(matching_releases) != 1:
+            raise R10Error(f"release manifest must contain exactly one {R10_RELEASE_TAG} entry")
+        artifacts = matching_releases[0]["artifacts"]
+        artifact_targets = [item.get("platform") for item in artifacts]
+        if set(artifact_targets) != SUPPORTED_TARGETS or len(artifact_targets) != len(SUPPORTED_TARGETS):
+            raise R10Error("release manifest must contain exactly one artifact for each supported platform")
+        for target, path in packages.items():
+            if not path.is_file() or path.stat().st_size == 0:
+                raise R10Error(f"missing or empty package for {target}: {path}")
+            artifact = next(item for item in artifacts if item["platform"] == target)
+            size, digest = sha256_file(path)
+            if artifact["size"] != size or artifact["sha256"].removeprefix("sha256:").lower() != digest:
+                raise R10Error(f"release manifest size or SHA-256 does not match package for {target}")
+            if unquote(Path(urlparse(artifact["url"]).path).name) != path.name:
+                raise R10Error(f"release URL filename does not match package for {target}")
+            report["packages"][target] = {"path": str(path), "size": size, "sha256": digest}
+        aot = pairs(args.aot)
+        for target in ("Windows-x64", "macOS-x86_64"):
+            if target not in aot:
+                raise R10Error(f"missing release AOT manifest for {target}")
+            checked = verify_aot_directory(
+                aot[target],
+                strict=not args.allow_unverified,
+                signature_verifier=verifier,
+            )
+            report["aot"][target] = {
+                "manifest": str(aot[target]),
+                "release_tag": checked["release_tag"],
+                "coverage": checked["coverage"],
+            }
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(args.report)
+        return 0
+    except (OSError, json.JSONDecodeError, R10Error) as exc:
+        report["errors"].append(str(exc))
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        parser.exit(1, f"r10 release gate failed: {exc}\n")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

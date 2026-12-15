@@ -1,0 +1,114 @@
+--- a/runtime/win/husk-tl-cdn-win.c
++++ b/runtime/win/husk-tl-cdn-win.c
+@@ -279,7 +279,10 @@
+     bool archive = path && path_len == strlen("/main.tar.26.11") &&
+                    !strncmp(path, "/main.tar.26.11", path_len);
+     const char *cache = archive ? j->cache : NULL;
+-    if (tl_cdn_allowed_url(j->url))
++    const char *mode = getenv("TL_PVZ2_CDN");
++    if (mode && !strcmp(mode, "offline"))
++        snprintf(why, sizeof(why), "forced offline");
++    else if (tl_cdn_allowed_url(j->url))
+         r = http_fetch(j->url, cache, why, sizeof(why));
+     else
+         snprintf(why, sizeof(why), "URL not allowed");
+--- a/runtime/win/x64/husk-tl-x64.c
++++ b/runtime/win/x64/husk-tl-x64.c
+@@ -187,12 +187,17 @@
+     memset(&c->v[0], 0, 16); c->v[0].d[0] = xmm[0];
+ }
+ 
++static atomic_int shuttle_guest_error;
++int shuttle_guest_failed(void) { return atomic_load(&shuttle_guest_error); }
++
+ static void on_svc(CPU *c, uint32_t imm)
+ {
+     atomic_fetch_add_explicit(&g_svc_calls, 1, memory_order_relaxed);
+     if (imm < TL_X64_STUBS) g_svc_count[imm]++;
+     const entry *e = imm < TL_X64_STUBS ? &g_ent[imm] : NULL;
+     if (!e || e->k == K_FREE) {
++        atomic_store(&shuttle_guest_error, 1);
++        c->pc = g_stop;
+         tl_log_line("x64: the guest called stub %u, which is not in use (from %#llx)", imm, (unsigned long long)c->x[30]);
+         c->x[0] = 0;
+         return;
+@@ -200,7 +205,13 @@
+     if (e->k == K_RAW) { e->raw(c, e->user); return; }
+     if (e->k == K_VA) { call_va(c, e); return; }
+     uint64_t slots[24], xmm[2];
+-    if (!e->sig || !e->fn) { c->x[0] = 0; return; }
++    if (!e->sig || !e->fn) {
++        tl_log_line("AOT-003: missing target for host stub %u (%s)", imm, e->name ? e->name : "?");
++        atomic_store(&shuttle_guest_error, 1);
++        c->pc = g_stop;
++        c->x[0] = 0;
++        return;
++    }
+     int n = gather(c, e->sig + 1, slots, 24);
+     if (e->trace && g_trace_left > 0 && !strncmp(e->name, "inflate", 7) && slots[0]) {
+         /* z_stream as the guest lays it out: next_in, avail_in, total_in, next_out, avail_out */
+@@ -234,6 +245,7 @@
+ {
+     const char *lib = NULL; const void *sa = NULL;
+     const char *sym = tl_ld_symbol_at((const void *)(uintptr_t)pc, &lib, &sa);
++    atomic_store(&shuttle_guest_error, 1);
+     tl_log_line("x64: undefined instruction %08x at %#llx (%s %s), lr %#llx", word, (unsigned long long)pc,
+                 lib ? lib : "?", sym ? sym : "?", (unsigned long long)c->x[30]);
+     c->pc = g_stop;
+--- a/runtime/src/translation-layer-next/husk-tl-ld.c
++++ b/runtime/src/translation-layer-next/husk-tl-ld.c
+@@ -2361,7 +2361,18 @@
+ #else
+ #define CALL_INIT(f) ((init_fn)(f))(argc, argv, envp)
+ #endif
++#if defined(__x86_64__)
++    extern int shuttle_guest_failed(void);
++    if (shuttle_guest_failed()) { L->state = -1; return false; }
++#endif
+     if (L->init) CALL_INIT(L->rx + (L->init - L->base_vaddr));
++#if defined(__x86_64__)
++    if (shuttle_guest_failed()) {
++        tl_log_line("CORE-001: %s DT_INIT failed", L->name);
++        L->state = -1;
++        return false;
++    }
++#endif
+     if (L->init_array) {
+         const uint64_t *fns = at(L, L->init_array);
+         size_t n = L->init_arraysz / 8;
+@@ -2391,6 +2402,13 @@
+               if (b && !strcmp(b, L->name)) __asm__ volatile("mov x0, %0\n mov x1, %1\n brk #0xf00d" :: "r"(f), "r"((uint64_t)(uintptr_t)L->rx) : "x0", "x1"); }
+ #endif
+             CALL_INIT((uintptr_t)f);
++#if defined(__x86_64__)
++            if (shuttle_guest_failed()) {
++                tl_log_line("CORE-%03zu: %s constructor %zu failed at %#llx", i, L->name, i, (unsigned long long)f);
++                L->state = -1;
++                return false;
++            }
++#endif
+ #if defined(__APPLE__) && defined(__x86_64__)
+             if (core) {
+                 shuttle_traced_guard = 0;
+--- a/runtime/src/translation-layer-next/husk-tl-pvz2.c
++++ b/runtime/src/translation-layer-next/husk-tl-pvz2.c
+@@ -2828,10 +2828,18 @@
+         tl_log_line("pvz2: constructors failed");
+         return shuttle_start_failed("library constructors", "see guest fault above");
+     }
++#if defined(__x86_64__)
++    extern int shuttle_guest_failed(void);
++    if (onload(nimble) != 65542 || shuttle_guest_failed())
++        return shuttle_start_failed("CORE-001", "libNimble.so JNI_OnLoad");
++    if (onload(game) != 65540 || shuttle_guest_failed())
++        return shuttle_start_failed("CORE-001", "libPVZ2.so JNI_OnLoad");
++    if (!tl_ld_init(shuttle) || onload(shuttle) != 65542 || shuttle_guest_failed()) {
++#else
+     onload(nimble);
+     if (onload(game) < 0) tl_log_line("pvz2: libPVZ2 has no JNI_OnLoad");
+-
+     if (!tl_ld_init(shuttle) || onload(shuttle) < 0) {
++#endif
+ #if defined(__APPLE__) && defined(__x86_64__)
+         extern const char *shuttle_core_error(void);
+         if (*shuttle_core_error()) {

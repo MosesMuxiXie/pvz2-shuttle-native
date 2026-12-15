@@ -1,14 +1,18 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 #include <windows.h>
+#include <shellapi.h>
 #include <winhttp.h>
 #include <bcrypt.h>
 #include <wrl.h>
 #include <WebView2.h>
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <regex>
@@ -28,6 +32,7 @@ constexpr wchar_t notice_temp[] = L"game-data\\config\\official-notices.tmp";
 constexpr wchar_t hostname[] = L"shuttle-launcher.example";
 constexpr wchar_t origin[] = L"https://shuttle-launcher.example/index.html";
 constexpr wchar_t news_url[] = L"https://down.pvz2shuttle.cn/manifest.json";
+constexpr wchar_t release_manifest_url[] = L"https://down.pvz2shuttle.cn/desktop-release-manifest.json";
 constexpr wchar_t repo[] = L"MosesMuxiXie/pvz2-shuttle-native";
 #if defined(_M_ARM64)
 constexpr wchar_t platform[] = L"Windows-arm64";
@@ -62,7 +67,8 @@ struct HttpHandle {
 };
 
 template<class Sink>
-bool fetch(const std::wstring &url, uint64_t maximum, bool asset, Sink sink)
+bool fetch(const std::wstring &url, uint64_t maximum, bool asset, uint64_t range_start,
+           uint64_t *accepted_start, Sink sink, const std::function<void(uint64_t)> &progress = {})
 {
     HttpHandle session{WinHttpOpen(L"PvZ2SHUTTLE Windows Launcher", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                                     nullptr, nullptr, 0)};
@@ -84,6 +90,9 @@ bool fetch(const std::wstring &url, uint64_t maximum, bool asset, Sink sink)
                                                nullptr, WINHTTP_FLAG_SECURE)};
         DWORD policy = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
         if (!request.handle || !WinHttpSetOption(request.handle, WINHTTP_OPTION_REDIRECT_POLICY, &policy, sizeof(policy)) ||
+            (asset && range_start && !WinHttpAddRequestHeaders(request.handle,
+                (L"Range: bytes=" + std::to_wstring(range_start) + L"-\r\n").c_str(),
+                static_cast<DWORD>(-1), WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE)) ||
             !WinHttpSendRequest(request.handle, nullptr, 0, nullptr, 0, 0, 0) ||
             !WinHttpReceiveResponse(request.handle, nullptr)) return false;
         DWORD status = 0, status_size = sizeof(status);
@@ -96,14 +105,17 @@ bool fetch(const std::wstring &url, uint64_t maximum, bool asset, Sink sink)
             target = location;
             continue;
         }
-        if (status != 200) return false;
+        if (status != 200 && status != 206) return false;
+        const uint64_t start = asset && range_start && status == 206 ? range_start : 0;
+        if (accepted_start) *accepted_start = start;
         std::vector<char> buffer(128 * 1024);
-        uint64_t total = 0;
+        uint64_t total = start;
         for (;;) {
             DWORD count = 0;
             if (!WinHttpReadData(request.handle, buffer.data(), static_cast<DWORD>(buffer.size()), &count)) return false;
             if (!count) return total != 0 && (!asset || total == maximum);
             total += count;
+            if (progress) progress(total);
             if (total > maximum || !sink(buffer.data(), count)) return false;
         }
     }
@@ -113,40 +125,118 @@ bool fetch(const std::wstring &url, uint64_t maximum, bool asset, Sink sink)
 std::wstring metadata(const std::wstring &url)
 {
     std::string bytes;
-    const bool ok = fetch(url, metadata_limit, false, [&](const char *data, DWORD count) {
+    const bool ok = fetch(url, metadata_limit, false, 0, nullptr, [&](const char *data, DWORD count) {
         bytes.append(data, count);
         return true;
     });
     return ok ? utf16(bytes) : std::wstring{};
 }
 
-std::wstring verified_installer(const std::wstring &url, const std::wstring &expected, uint64_t size)
+std::wstring verified_installer(const std::wstring &url, const std::wstring &expected, uint64_t size,
+                               const std::shared_ptr<std::atomic<bool>> &cancelled,
+                               const std::function<void(uint64_t)> &progress)
 {
-    wchar_t temp[MAX_PATH], guid[40];
-    GUID id;
+    wchar_t temp[MAX_PATH];
     const DWORD length = GetTempPathW(MAX_PATH, temp);
-    if (!length || length >= MAX_PATH || FAILED(CoCreateGuid(&id)) || !StringFromGUID2(id, guid, 40)) return {};
-    const std::wstring path = std::wstring(temp) + L"Shuttle-" + guid + L".exe";
-    HANDLE output = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (!length || length >= MAX_PATH) return {};
+    const std::wstring prefix = std::wstring(temp) + L"Shuttle-" + expected;
+    const std::wstring part = prefix + L".part";
+    const std::wstring path = prefix + L".exe";
+    HANDLE output = CreateFileW(part.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+                                OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (output == INVALID_HANDLE_VALUE) return {};
+    LARGE_INTEGER existing_size = {0};
+    if (!GetFileSizeEx(output, &existing_size) || existing_size.QuadPart < 0 ||
+        static_cast<uint64_t>(existing_size.QuadPart) > size) {
+        LARGE_INTEGER zero = {0};
+        SetFilePointerEx(output, zero, nullptr, FILE_BEGIN);
+        SetEndOfFile(output);
+        existing_size.QuadPart = 0;
+    }
+    uint64_t existing = static_cast<uint64_t>(existing_size.QuadPart);
     BCRYPT_ALG_HANDLE algorithm = nullptr;
     BCRYPT_HASH_HANDLE hash = nullptr;
     unsigned char digest[32];
     const bool valid = BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0) == 0 &&
-        BCryptCreateHash(algorithm, &hash, nullptr, 0, nullptr, 0, 0) == 0 &&
-        fetch(url, size, true, [&](char *data, DWORD count) {
+        BCryptCreateHash(algorithm, &hash, nullptr, 0, nullptr, 0, 0) == 0;
+    bool prefix_valid = valid;
+    if (prefix_valid && existing) {
+        LARGE_INTEGER zero = {0};
+        SetFilePointerEx(output, zero, nullptr, FILE_BEGIN);
+        char buffer[128 * 1024];
+        uint64_t read_total = 0;
+        while (read_total < existing) {
+            DWORD wanted = static_cast<DWORD>(std::min<uint64_t>(sizeof buffer, existing - read_total));
+            DWORD got = 0;
+            if (!ReadFile(output, buffer, wanted, &got, nullptr) || !got ||
+                BCryptHashData(hash, reinterpret_cast<PUCHAR>(buffer), got, 0) != 0) {
+                prefix_valid = false;
+                break;
+            }
+            read_total += got;
+        }
+        LARGE_INTEGER end = existing_size;
+        SetFilePointerEx(output, end, nullptr, FILE_BEGIN);
+    }
+    if (prefix_valid && existing == size) {
+        unsigned char complete_digest[32];
+        std::wstring complete;
+        constexpr wchar_t complete_hex[] = L"0123456789abcdef";
+        if (BCryptFinishHash(hash, complete_digest, sizeof(complete_digest), 0) == 0) {
+            for (auto byte : complete_digest) { complete += complete_hex[byte >> 4]; complete += complete_hex[byte & 15]; }
+            if (complete == expected) {
+                if (progress) progress(size);
+                if (hash) BCryptDestroyHash(hash);
+                if (algorithm) BCryptCloseAlgorithmProvider(algorithm, 0);
+                FlushFileBuffers(output);
+                CloseHandle(output);
+                if (MoveFileExW(part.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) return path;
+                return {};
+            }
+        }
+        if (hash) BCryptDestroyHash(hash);
+        hash = nullptr;
+        LARGE_INTEGER zero = {0};
+        SetFilePointerEx(output, zero, nullptr, FILE_BEGIN);
+        SetEndOfFile(output);
+        existing_size.QuadPart = 0;
+        existing = 0;
+        if (BCryptCreateHash(algorithm, &hash, nullptr, 0, nullptr, 0, 0) != 0) prefix_valid = false;
+    }
+    if (!prefix_valid && algorithm) {
+        if (hash) BCryptDestroyHash(hash);
+        hash = nullptr;
+        LARGE_INTEGER zero = {0};
+        SetFilePointerEx(output, zero, nullptr, FILE_BEGIN);
+        SetEndOfFile(output);
+        existing = 0;
+        prefix_valid = BCryptCreateHash(algorithm, &hash, nullptr, 0, nullptr, 0, 0) == 0;
+    }
+    if (prefix_valid && progress) progress(existing);
+    uint64_t accepted = existing;
+    bool first_chunk = true;
+    const bool downloaded = prefix_valid && fetch(url, size, true, existing, &accepted, [&](char *data, DWORD count) {
+            if (cancelled && cancelled->load()) return false;
+            if (first_chunk && accepted != existing) {
+                LARGE_INTEGER zero = {0};
+                if (!SetFilePointerEx(output, zero, nullptr, FILE_BEGIN) || !SetEndOfFile(output)) return false;
+                if (hash) BCryptDestroyHash(hash);
+                hash = nullptr;
+                if (BCryptCreateHash(algorithm, &hash, nullptr, 0, nullptr, 0, 0) != 0) return false;
+            }
+            first_chunk = false;
             DWORD written = 0;
             return WriteFile(output, data, count, &written, nullptr) && written == count &&
                    BCryptHashData(hash, reinterpret_cast<PUCHAR>(data), count, 0) == 0;
-        }) && BCryptFinishHash(hash, digest, sizeof(digest), 0) == 0;
+        }, progress) && BCryptFinishHash(hash, digest, sizeof(digest), 0) == 0;
     if (hash) BCryptDestroyHash(hash);
     if (algorithm) BCryptCloseAlgorithmProvider(algorithm, 0);
+    FlushFileBuffers(output);
     CloseHandle(output);
     std::wstring actual;
     constexpr wchar_t hex[] = L"0123456789abcdef";
-    if (valid) for (auto byte : digest) { actual += hex[byte >> 4]; actual += hex[byte & 15]; }
-    if (valid && actual == expected) return path;
-    DeleteFileW(path.c_str());
+    if (downloaded) for (auto byte : digest) { actual += hex[byte >> 4]; actual += hex[byte & 15]; }
+    if (downloaded && actual == expected && MoveFileExW(part.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) return path;
     return {};
 }
 
@@ -186,6 +276,8 @@ struct Launcher : std::enable_shared_from_this<Launcher> {
     bool checking = false;
     bool downloading = false;
     bool initialized = false;
+    bool static_manifest_verified = false;
+    std::shared_ptr<std::atomic<bool>> download_cancel;
     void (__cdecl *saves)() = nullptr;
 
     void send(const std::wstring &message)
@@ -197,14 +289,19 @@ struct Launcher : std::enable_shared_from_this<Launcher> {
     {
         if (checking) return;
         checking = true;
+        static_manifest_verified = false;
         std::thread([out = queue] {
             const auto cached = utf16(read_file(notice_cache, metadata_limit));
             if (!cached.empty()) out->post({L"news-cached\n" + cached, {}});
             const auto news = metadata(news_url);
             if (!news.empty()) out->post({L"news\n" + news, {}});
             else if (cached.empty()) out->post({L"news\nnull", {}});
-            const auto release = metadata(std::wstring(L"https://api.github.com/repos/") + repo + L"/releases/latest");
-            out->post({L"release\n" + (release.empty() ? L"null" : release), {}});
+            const auto release_manifest = metadata(release_manifest_url);
+            if (!release_manifest.empty()) out->post({L"manifest\n" + release_manifest, {}});
+            else {
+                const auto release = metadata(std::wstring(L"https://api.github.com/repos/") + repo + L"/releases/latest");
+                out->post({L"release\n" + (release.empty() ? L"null" : release), {}});
+            }
             out->post({L"checked", {}});
         }).detach();
     }
@@ -212,23 +309,34 @@ struct Launcher : std::enable_shared_from_this<Launcher> {
     void download(const std::wstring &command)
     {
         if (downloading) return;
-        const std::wregex format(LR"(^download\|https://github\.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/(original-native-([0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3})(?:-r[0-9]{1,5})?)/(PvZ2SHUTTLE-OriginalNative-(?:Offline-)?Setup-[^|]+)\|sha256:([0-9a-f]{64})\|([0-9]{1,10})$)");
+        const std::wregex format(LR"(^download\|((?:https://github\.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/|https://release-assets\.githubusercontent\.com/|https://down\.pvz2shuttle\.cn/)[^|]+)\|sha256:([0-9a-f]{64})\|([0-9]{1,10})$)");
         std::wsmatch match;
         if (!std::regex_match(command, match, format)) { send(L"download\nfalse"); return; }
-        const std::wstring version = match[2], name = match[3], digest = match[4];
-        const uint64_t size = std::stoull(match[5]);
-        const std::wstring suffix = L"Setup-" + version + L"-" + platform + L".exe";
-        if (!size || size >= (1ull << 31) || (name != L"PvZ2SHUTTLE-OriginalNative-Offline-" + suffix &&
-                                              name != L"PvZ2SHUTTLE-OriginalNative-" + suffix)) {
+        const std::wstring url = match[1], digest = match[2];
+        const uint64_t size = std::stoull(match[3]);
+        if (!size || size >= (1ull << 31) || url.find(platform) == std::wstring::npos ||
+            url.size() < 4 || url.substr(url.size() - 4) != L".exe") {
             send(L"download\nfalse");
             return;
         }
-        const std::wstring url = std::wstring(L"https://github.com/") + repo + L"/releases/download/" +
-                                 match[1].str() + L"/" + name;
         downloading = true;
-        std::thread([out = queue, url, digest, size] {
-            auto path = verified_installer(url, digest, size);
-            out->post({path.empty() ? L"download\nfalse" : L"download\ntrue", std::move(path)});
+        download_cancel = std::make_shared<std::atomic<bool>>(false);
+        const auto cancelled = download_cancel;
+        std::thread([out = queue, url, digest, size, cancelled] {
+            auto last_report = std::chrono::steady_clock::time_point{};
+            const auto progress = [out, size, &last_report](uint64_t received) {
+                const auto now = std::chrono::steady_clock::now();
+                if (received < size && last_report.time_since_epoch().count() &&
+                    now - last_report < std::chrono::milliseconds(250)) return;
+                last_report = now;
+                out->post({L"progress\n{\"received\":" + std::to_wstring(received) +
+                           L",\"total\":" + std::to_wstring(size) + L"}", {}});
+            };
+            progress(0);
+            auto path = verified_installer(url, digest, size, cancelled, progress);
+            const std::wstring result = !path.empty() ? L"download\ntrue" :
+                cancelled->load() ? L"download\n\"cancelled\"" : L"download\nfalse";
+            out->post({result, std::move(path)});
         }).detach();
     }
 
@@ -261,8 +369,19 @@ struct Launcher : std::enable_shared_from_this<Launcher> {
             send(std::wstring(L"inputs\n{\"ready\":") + (ready ? L"true" : L"false") +
                  L",\"bundled\":" + (bundled ? L"true" : L"false") + L"}");
         } else if (command == L"refresh") refresh();
+        else if (command == L"manifest-verified") static_manifest_verified = true;
+        else if (command == L"fallback-release") {
+            std::thread([out = queue] {
+                const auto release = metadata(std::wstring(L"https://api.github.com/repos/") + repo + L"/releases/latest");
+                out->post({L"release\n" + (release.empty() ? L"null" : release), {}});
+            }).detach();
+        }
         else if (command == L"cache-news") cache_notice();
         else if (command == L"saves") PostMessageW(window, open_saves, 0, 0);
+        else if (command == L"show-log")
+            ShellExecuteW(window, L"open", L"shuttle-startup.log", nullptr, nullptr, SW_SHOWNORMAL);
+        else if (command == L"cancel-download" && downloading && download_cancel)
+            download_cancel->store(true);
         else if (command == L"inputs" && !ready) {
             MessageBoxW(window, L"请重新运行 Windows 安装程序并选择有效的 APK 和 OBB。\n"
                                  L"Run Windows Setup again and select the verified APK and OBB.",

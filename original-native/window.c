@@ -410,7 +410,7 @@ static int shuttle_window_run(int argc, char **argv)
         .package_name = "com.ea.game.pvz2_shu", .width = 1280, .height = 720,
         .metal_layer = window, .angle_egl = argv[3], .angle_gles = argv[4]};
     config.frame_dir = getenv("SHUTTLE_FRAME_DIR");
-    config.frame_every = 30;
+    config.frame_every = getenv("SHUTTLE_LATEST_FRAME") ? -30 : 30;
     HRESULT sta = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     if (SUCCEEDED(sta)) shuttle_consent_attach(window);
     if (!SetTimer(window, 1, 250, NULL)) return 1;

@@ -7,6 +7,7 @@
 #include <stdlib.h>
 
 static NSString *const newsURL = @"https://down.pvz2shuttle.cn/manifest.json";
+static NSString *const releaseManifestURL = @"https://down.pvz2shuttle.cn/desktop-release-manifest.json";
 static NSString *const releaseURL = @"https://api.github.com/repos/MosesMuxiXie/pvz2-shuttle-native/releases/latest";
 static NSString *const assetRoot = @"https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/";
 #if defined(__x86_64__)
@@ -92,19 +93,23 @@ static BOOL verify_download(NSURL *file, NSNumber *size, NSString *expected)
     return [hex isEqual:expected];
 }
 
-@interface ShuttleLauncher : NSView <WKScriptMessageHandler, WKNavigationDelegate>
+@interface ShuttleLauncher : NSView <WKScriptMessageHandler, WKNavigationDelegate, NSURLSessionDownloadDelegate>
 @property (strong) WKWebView *web;
 @property (strong) NSURLSession *session;
 @property (strong) NSURLSession *metadataSession;
+@property (strong) NSURLSessionDownloadTask *downloadTask;
+@property (strong) NSURL *downloadResumeURL;
 @property (strong) NSURL *cache;
 @property (strong) NSURL *apk;
 @property (copy) void (^play)(BOOL, NSInteger);
 @property (copy) void (^saves)(void);
 @property (copy) void (^selectInputs)(void);
 @property (strong) NSDictionary *latestRelease;
+@property (strong) NSDictionary *latestManifest;
 @property NSUInteger pendingChecks;
 @property BOOL ready;
 @property BOOL downloading;
+@property BOOL latestManifestVerified;
 @property BOOL closing;
 @end
 
@@ -124,6 +129,19 @@ static BOOL verify_download(NSURL *file, NSNumber *size, NSString *expected)
 {
     [_session invalidateAndCancel];
     [_metadataSession invalidateAndCancel];
+}
+
+- (void)URLSession:(NSURLSession *)session downloadTask:(NSURLSessionDownloadTask *)downloadTask
+      didWriteData:(int64_t)bytesWritten totalBytesWritten:(int64_t)totalBytesWritten
+totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
+{
+    (void)session;
+    (void)bytesWritten;
+    if (downloadTask != self.downloadTask || totalBytesExpectedToWrite <= 0) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (downloadTask != self.downloadTask || self.closing) return;
+        [self send:@"progress" data:@{@"received":@(totalBytesWritten), @"total":@(totalBytesExpectedToWrite)} cached:NO];
+    });
 }
 
 - (void)send:(NSString *)kind data:(id)data cached:(BOOL)cached
@@ -155,6 +173,8 @@ static BOOL verify_download(NSURL *file, NSNumber *size, NSString *expected)
     if (self.pendingChecks || self.downloading) return;
     self.pendingChecks = 2;
     self.latestRelease = nil;
+    self.latestManifest = nil;
+    self.latestManifestVerified = NO;
     NSDictionary *previous = dictionary_from_data(bounded_data(self.cache, 512 * 1024));
     if (previous) [self send:@"news" data:previous cached:YES];
     __weak ShuttleLauncher *owner = self;
@@ -168,21 +188,74 @@ static BOOL verify_download(NSURL *file, NSNumber *size, NSString *expected)
         [launcher send:@"news" data:news cached:cached];
         if (!launcher.pendingChecks) [launcher send:@"checked" data:nil cached:NO];
     }];
-    [self fetch:releaseURL completion:^(NSDictionary *release, NSData *bytes) {
+    [self fetch:releaseManifestURL completion:^(NSDictionary *manifest, NSData *bytes) {
         (void)bytes;
         ShuttleLauncher *launcher = owner;
         if (!launcher || launcher.closing) return;
-        launcher.pendingChecks--;
-        launcher.latestRelease = release;
-        [launcher send:@"release" data:release cached:NO];
-        if (!launcher.pendingChecks) [launcher send:@"checked" data:nil cached:NO];
+        if (manifest) {
+            launcher.latestManifest = manifest;
+            [launcher send:@"manifest" data:manifest cached:NO];
+            launcher.pendingChecks--;
+            if (!launcher.pendingChecks) [launcher send:@"checked" data:nil cached:NO];
+            return;
+        }
+        [launcher fetch:releaseURL completion:^(NSDictionary *release, NSData *fallbackBytes) {
+            (void)fallbackBytes;
+            if (!launcher || launcher.closing) return;
+            launcher.pendingChecks--;
+            launcher.latestRelease = release;
+            [launcher send:@"release" data:release cached:NO];
+            if (!launcher.pendingChecks) [launcher send:@"checked" data:nil cached:NO];
+        }];
     }];
+}
+
+- (void)finishDownload:(NSURL *)temporary response:(NSURLResponse *)response error:(NSError *)error
+                 owner:(ShuttleLauncher *)owner asset:(NSDictionary *)asset data:(NSURL *)data
+       bundledResources:(NSURL *)bundledResources
+{
+    NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
+    NSURL *package = nil;
+    BOOL preserveFailed = NO;
+    BOOL trustedOrigin = [http.URL.scheme isEqual:@"https"] &&
+        ([http.URL.host isEqual:@"release-assets.githubusercontent.com"] ||
+         [http.URL.host isEqual:@"down.pvz2shuttle.cn"] || [http.URL isEqual:[NSURL URLWithString:asset[@"url"]]]);
+    if (!error && (http.statusCode == 200 || http.statusCode == 206) && trustedOrigin && verify_download(temporary, asset[@"size"], asset[@"digest"])) {
+        preserveFailed = bundledResources && !shuttle_preserve_bundled_inputs(bundledResources, data);
+        NSURL *folder = [data URLByAppendingPathComponent:@"updates" isDirectory:YES];
+        NSFileManager *files = NSFileManager.defaultManager;
+        if (!preserveFailed && [files createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:nil error:NULL]) {
+            NSURL *target = [folder URLByAppendingPathComponent:[NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"pkg"]];
+            if ([files moveItemAtURL:temporary toURL:target error:NULL]) package = target;
+        }
+    }
+    if (self.downloadResumeURL && package) [NSFileManager.defaultManager removeItemAtURL:self.downloadResumeURL error:NULL];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!owner) return;
+        BOOL cancelled = error.code == NSURLErrorCancelled;
+        owner.downloadTask = nil;
+        owner.downloading = NO;
+        BOOL opened = package && !owner.closing && [NSWorkspace.sharedWorkspace openURL:package];
+        if (package && !opened) [NSFileManager.defaultManager removeItemAtURL:package error:NULL];
+        id result = cancelled ? @"cancelled" : preserveFailed ? @"preserve-failed" : @(opened);
+        [owner send:@"download" data:result cached:NO];
+    });
 }
 
 - (void)download:(NSDictionary *)asset
 {
     BOOL listed = NO;
-    if (valid_asset(asset) && [self.latestRelease[@"draft"] isEqual:@NO] &&
+    if (self.latestManifestVerified) {
+        for (NSDictionary *release in self.latestManifest[@"releases"]) {
+            if (![release isKindOfClass:NSDictionary.class] || ![release[@"artifacts"] isKindOfClass:NSArray.class]) continue;
+            for (NSDictionary *item in release[@"artifacts"]) {
+                if ([item isKindOfClass:NSDictionary.class] && [item[@"platform"] isEqual:platform] &&
+                    [item[@"url"] isEqual:asset[@"url"]] && [item[@"sha256"] isEqual:asset[@"digest"]] &&
+                    [item[@"size"] isEqual:asset[@"size"]]) listed = YES;
+            }
+        }
+    }
+    if (!listed && valid_asset(asset) && [self.latestRelease[@"draft"] isEqual:@NO] &&
         [self.latestRelease[@"prerelease"] isEqual:@NO] && [self.latestRelease[@"assets"] isKindOfClass:NSArray.class]) {
         for (id item in self.latestRelease[@"assets"]) {
             if ([item isKindOfClass:NSDictionary.class] && [item[@"state"] isEqual:@"uploaded"] &&
@@ -198,34 +271,23 @@ static BOOL verify_download(NSURL *file, NSNumber *size, NSString *expected)
     self.downloading = YES;
     NSURL *url = [NSURL URLWithString:asset[@"url"]];
     NSURL *data = self.cache.URLByDeletingLastPathComponent;
+    NSURL *updates = [data URLByAppendingPathComponent:@"updates" isDirectory:YES];
+    [[NSFileManager defaultManager] createDirectoryAtURL:updates withIntermediateDirectories:YES attributes:nil error:NULL];
+    self.downloadResumeURL = [updates URLByAppendingPathComponent:
+        [NSString stringWithFormat:@"%@.resume", asset[@"digest"]]];
     NSURL *bundledResources = [NSBundle.mainBundle.infoDictionary[@"ShuttlePublicBuild"] boolValue]
         ? nil : NSBundle.mainBundle.resourceURL;
     __weak ShuttleLauncher *owner = self;
-    [[self.session downloadTaskWithURL:url completionHandler:^(NSURL *temporary, NSURLResponse *response, NSError *error) {
-        NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
-        NSURL *package = nil;
-        BOOL preserveFailed = NO;
-        // GitHub uses this host for signed, short-lived release asset URLs.
-        BOOL trustedOrigin = [http.URL.scheme isEqual:@"https"] &&
-            ([http.URL.host isEqual:@"release-assets.githubusercontent.com"] || [http.URL isEqual:url]);
-        if (!error && http.statusCode == 200 && trustedOrigin && verify_download(temporary, asset[@"size"], asset[@"digest"])) {
-            preserveFailed = bundledResources && !shuttle_preserve_bundled_inputs(bundledResources, data);
-            NSURL *folder = [data URLByAppendingPathComponent:@"updates" isDirectory:YES];
-            NSFileManager *files = NSFileManager.defaultManager;
-            if (!preserveFailed && [files createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:nil error:NULL]) {
-                NSURL *target = [folder URLByAppendingPathComponent:[NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"pkg"]];
-                if ([files moveItemAtURL:temporary toURL:target error:NULL]) package = target;
-            }
-        }
-        dispatch_async(dispatch_get_main_queue(), ^{
-            ShuttleLauncher *launcher = owner;
-            launcher.downloading = NO;
-            BOOL opened = package && launcher && !launcher.closing && [NSWorkspace.sharedWorkspace openURL:package];
-            if (package && !opened) [NSFileManager.defaultManager removeItemAtURL:package error:NULL];
-            id result = preserveFailed ? @"preserve-failed" : @(opened);
-            [launcher send:@"download" data:result cached:NO];
-        });
-    }] resume];
+    NSData *resumeData = [NSData dataWithContentsOfURL:self.downloadResumeURL];
+    NSURLSessionDownloadTask *task = resumeData
+        ? [self.session downloadTaskWithResumeData:resumeData completionHandler:^(NSURL *temporary, NSURLResponse *response, NSError *error) {
+            [self finishDownload:temporary response:response error:error owner:owner asset:asset data:data bundledResources:bundledResources];
+        }]
+        : [self.session downloadTaskWithURL:url completionHandler:^(NSURL *temporary, NSURLResponse *response, NSError *error) {
+        [self finishDownload:temporary response:response error:error owner:owner asset:asset data:data bundledResources:bundledResources];
+    }];
+    self.downloadTask = task;
+    [self.downloadTask resume];
 }
 
 - (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message
@@ -236,7 +298,7 @@ static BOOL verify_download(NSURL *file, NSNumber *size, NSString *expected)
     if ([action isEqual:@"ready"] && !self.ready) {
         self.ready = YES;
         NSString *tag = NSBundle.mainBundle.infoDictionary[@"ShuttleReleaseTag"];
-        [self send:@"config" data:@{@"tag":tag ?: @"original-native-26.11.1-r9.2", @"platform":platform} cached:NO];
+        [self send:@"config" data:@{@"tag":tag ?: @"original-native-26.11.1-r10", @"platform":platform} cached:NO];
         shuttle_launcher_set_inputs(self, self.apk);
     } else if ([action isEqual:@"inputs"] && !self.apk) {
         self.selectInputs();
@@ -244,6 +306,22 @@ static BOOL verify_download(NSURL *file, NSNumber *size, NSString *expected)
         [self refresh];
     } else if ([action isEqual:@"saves"]) {
         self.saves();
+    } else if ([action isEqual:@"show-log"]) {
+        NSURL *log = [NSURL fileURLWithPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Library/Logs/PvZ2SHUTTLE-OriginalNative/shuttle-startup.log"]];
+        [NSWorkspace.sharedWorkspace openURL:log];
+    } else if ([action isEqual:@"manifest-verified"]) {
+        self.latestManifestVerified = YES;
+    } else if ([action isEqual:@"fallback-release"]) {
+        [self fetch:releaseURL completion:^(NSDictionary *release, NSData *bytes) {
+            (void)bytes;
+            if (!self || self.closing) return;
+            self.latestRelease = release;
+            [self send:@"release" data:release cached:NO];
+        }];
+    } else if ([action isEqual:@"cancel-download"] && self.downloading) {
+        [self.downloadTask cancelByProducingResumeData:^(NSData *resumeData) {
+            if (resumeData) [resumeData writeToURL:self.downloadResumeURL options:NSDataWritingAtomic error:NULL];
+        }];
     } else if ([action isEqual:@"play"] && self.apk && [data[@"fps"] isKindOfClass:NSNumber.class] &&
                [data[@"high"] isKindOfClass:NSNumber.class]) {
         NSInteger fps = [data[@"fps"] integerValue];
@@ -279,7 +357,7 @@ NSView *shuttle_launcher_view(NSURL *apk, NSURL *data, void (^play)(BOOL, NSInte
     NSURLSessionConfiguration *network = NSURLSessionConfiguration.ephemeralSessionConfiguration;
     network.timeoutIntervalForRequest = 15;
     network.timeoutIntervalForResource = 30 * 60;
-    launcher.session = [NSURLSession sessionWithConfiguration:network];
+    launcher.session = [NSURLSession sessionWithConfiguration:network delegate:launcher delegateQueue:nil];
     network.timeoutIntervalForResource = 20;
     launcher.metadataSession = [NSURLSession sessionWithConfiguration:network];
     WKWebViewConfiguration *config = [WKWebViewConfiguration new];
@@ -291,7 +369,7 @@ NSView *shuttle_launcher_view(NSURL *apk, NSURL *data, void (^play)(BOOL, NSInte
     launcher.web.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     launcher.web.navigationDelegate = launcher;
     [launcher addSubview:launcher.web];
-    [launcher.web loadHTMLString:page baseURL:nil];
+    [launcher.web loadHTMLString:page baseURL:[NSURL URLWithString:@"https://shuttle-launcher.example/"]];
     return launcher;
 }
 

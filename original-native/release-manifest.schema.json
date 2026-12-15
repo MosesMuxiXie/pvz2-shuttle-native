@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["schema", "generated_at", "releases"],
+  "properties": {
+    "schema": {"const": 1},
+    "generated_at": {"type": "integer", "minimum": 0},
+    "signature": {"type": "object"},
+    "releases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["tag", "game_version", "artifacts"],
+        "properties": {
+          "tag": {"type": "string", "pattern": "^original-native-"},
+          "game_version": {"const": "26.11.1"},
+          "notes": {"type": "string"},
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["platform", "url", "size", "sha256"],
+              "properties": {
+                "platform": {"enum": ["Windows-x64", "Windows-arm64", "macOS-x86_64", "macOS-arm64"]},
+                "url": {"type": "string", "pattern": "^https://"},
+                "size": {"type": "integer", "minimum": 1},
+                "sha256": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -48,6 +48,11 @@ LZMAUseSeparateProcess=yes
 Compression=lzma2/fast
 #endif
 SolidCompression=no
+#if DiskParts == "1"
+DiskSpanning=yes
+DiskSliceSize=1900000000
+SlicesPerDisk=1
+#endif
 CloseApplications=yes
 AppMutex=Local\ShuttleOriginalNative26-40EF8BB9-694E-4481-B9D3-2C0F983AEDE8
 
@@ -84,6 +89,7 @@ Type: files; Name: "{app}\shuttle-startup.previous.log"
 Type: files; Name: "{app}\shuttle-startup.fallback.log"
 Type: files; Name: "{app}\{#IconFile}"
 Type: filesandordirs; Name: "{app}\game-data\translated"
+Type: filesandordirs; Name: "{app}\game-data\aot"
 Type: filesandordirs; Name: "{app}\game-data\cache"
 Type: filesandordirs; Name: "{app}\game-data\sdcard\Android\data\com.ea.game.pvz2_shu\cache"
 
@@ -345,7 +351,19 @@ begin
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  FreeBytes, TotalBytes: Int64;
 begin
+  Result := '';
+#if HostOnly == "1"
+  Result := CheckOriginalFiles;
+  if Result <> '' then Exit;
+#endif
+  if not GetSpaceOnDisk64(ExpandConstant('{tmp}'), FreeBytes, TotalBytes) or
+     (FreeBytes < 402653184) then begin
+    Result := 'DISK-001  Setup needs at least 384 MiB free in the temporary folder.';
+    Exit;
+  end;
   if IsWritableInstallDir then
     Result := EnsureWebView2Runtime
   else

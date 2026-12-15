@@ -1,6 +1,7 @@
 """Build a Windows x64 or ARM64 installer for SHUTTLE 26.11.1."""
 import argparse
 import base64
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -11,6 +12,8 @@ from zipfile import ZipFile
 
 from launcher_page import launcher_page
 from inputs import APK, OBB, LEGACY_OBBS, SHUTTLE_CORE, check_file, verify, write_obb_delta
+from r10_runtime import R10_RELEASE_TAG, R10Error
+from aot_contract import stage_bundle
 
 
 INSTALLER = Path(__file__).resolve().parent
@@ -124,6 +127,13 @@ def stage_payload(args, stage):
     subprocess.run([windres, "-I", INSTALLER, "-i", INSTALLER / "settings.rc", "-O", "coff",
                     "-o", resource], check=True)
     edition_flags = [] if args.host_only or args.offline else ["-DSHUTTLE_DEVELOPMENT_BUILD"]
+    if args.aot_manifest:
+        if arm or args.release_tag != R10_RELEASE_TAG:
+            raise R10Error("AOT components require the r10 x64 runtime")
+        stage_bundle(args.aot_manifest, stage / "game-data" / "aot", "Windows-x64")
+        edition_flags.append("-DSHUTTLE_REQUIRE_AOT")
+    elif not arm and (args.offline or args.host_only) and args.release_tag == R10_RELEASE_TAG:
+        raise R10Error("r10 Windows x64 installers require --aot-manifest")
     edition_flags.append(f'-DSHUTTLE_RELEASE_TAG=L"{args.release_tag}"')
     if not args.host_only:
         edition_flags.append("-DSHUTTLE_BUNDLED_GAME_DATA")
@@ -167,6 +177,7 @@ def stage_payload(args, stage):
     ]
     if not arm:
         notices.extend([
+            (args.clang64 / "share/licenses/openssl/LICENSE", "OpenSSL.txt"),
             (build / "ScarletNX-f5c2fa84d52f75744739c3ad8edef79217f5a42c/LICENSE", "ScarletNX-GPL-3.0.txt"),
             (build / "libdeflate-1.26/COPYING", "libdeflate.txt"),
             (build / "yyjson-0.13.0/LICENSE", "yyjson.txt"),
@@ -230,12 +241,16 @@ def argument_parser():
                           help="build the Windows release installer with the verified APK and OBB")
     parser.add_argument("--bundle-webview2", action="store_true",
                         help="with --offline, embed the full runtime for air-gapped installation (larger than GitHub's asset limit)")
-    parser.add_argument("--release-tag", default="original-native-26.11.1-r9")
+    parser.add_argument("--split", action="store_true",
+                        help="create an offline setup executable with matching data volumes")
+    parser.add_argument("--release-tag", default=R10_RELEASE_TAG)
     parser.add_argument("--upgrade-obb", type=Path, help="verified 460.9 input for the host-only import delta")
     parser.add_argument("--arch", choices=("x64", "arm64"), default="x64")
     parser.add_argument("--build", type=Path, default=Path(os.getenv("SHUTTLE_BUILD_DIR", ROOT / "build")))
     parser.add_argument("--core", type=Path,
                         help="optional compatibility check for an external copy of the core already in the APK")
+    parser.add_argument("--aot-manifest", type=Path,
+                        help="verified r10 AOT manifest to embed in the package")
     parser.add_argument("--clang64", type=Path, help="MSYS2 clang64 directory (defaults to BUILD/msys/clang64)")
     parser.add_argument("--consent-dll", type=Path, help="consent DLL built for the selected architecture")
     parser.add_argument("--iscc", type=Path, help="path to ISCC.exe")
@@ -249,6 +264,8 @@ def parse_args(argv=None):
         parser.error("--release-tag must match the packaged game version")
     if args.bundle_webview2 and not args.offline:
         parser.error("--bundle-webview2 requires --offline")
+    if args.split and not args.bundle_webview2:
+        parser.error("--split requires --offline --bundle-webview2")
     if args.upgrade_obb and not args.host_only:
         parser.error("--upgrade-obb requires --host-only")
     if args.host_only:
@@ -271,6 +288,7 @@ def installer_defines(args):
         "HostOnly": "1" if args.host_only else "0",
         "TargetArch": args.arch,
         "OutputName": output_name,
+        "DiskParts": "1" if args.split else "0",
         "ObbName": OBB[0],
         "Obb4601": LEGACY_OBBS["460.1"],
         "Obb4602": LEGACY_OBBS["460.2"],
@@ -288,6 +306,8 @@ def main():
     args.consent_dll = args.consent_dll or consent_dir / "shuttle-consent.dll"
     args.clang64 = (args.clang64 or args.build / "msys" / "clang64").resolve()
     output = args.build / "installer"
+    if args.split:
+        output = output / ("volumes-" + args.arch)
     try:
         if args.core:
             check_file(args.core, *SHUTTLE_CORE[1:])
@@ -314,8 +334,19 @@ def main():
             package = work / output_name
             if args.offline and not args.bundle_webview2 and package.stat().st_size >= GITHUB_ASSET_LIMIT:
                 raise ValueError(f"{output_name} exceeds the GitHub release asset size limit")
+            if args.split:
+                parts = sorted(work.glob(defines["OutputName"] + "-*.bin"))
+                if len(parts) < 2 or any(not 0 < p.stat().st_size < GITHUB_ASSET_LIMIT for p in [package, *parts]):
+                    raise ValueError("Invalid offline installer volumes")
+                checks = []
+                for file in [package, *parts]:
+                    with file.open("rb") as data:
+                        checks.append(hashlib.file_digest(data, "sha256").hexdigest() + "  " + file.name)
+                for part in parts:
+                    part.replace(output / part.name)
+                (output / "SHA256SUMS.txt").write_text("\n".join(checks) + "\n", encoding="ascii")
             package.replace(output / output_name)
-    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
+    except (OSError, ValueError, KeyError, R10Error, subprocess.CalledProcessError) as exc:
         argument_parser().exit(1, f"Installer build failed: {exc}\n")
     print(output / output_name)
 

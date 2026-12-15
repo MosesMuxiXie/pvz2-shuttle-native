@@ -6,6 +6,8 @@
 
 原作 [《植物大战僵尸 2》](https://www.ea.com/games/plants-vs-zombies/plants-vs-zombies-2) 由 PopCap Games 开发、EA 发行 · [SHUTTLE](https://www.pvz2shuttle.cn/#follow-us-developers) 制作者为李子、华人天下游和明非的小樱花（CZ）· [桌面移植与各组件作者](CREDITS.md)
 
+> r10 仍是候选构建。可移植发行 AOT 尚未通过验证，四平台实机测试也未完成，不能宣称免翻译启动。下载链接仍指向已发布的 r9.2。详见 [r10 发布状态](RELEASE-r10.zh-CN.md)。
+
 ![古埃及第 5 天实战，第一行已种下向日葵](screenshots/egypt-day-5.jpg)
 
 ## 下载安装包
