@@ -10,6 +10,7 @@
 - 新发布公钥已接入客户端，私钥保存在本机 DPAPI 保护路径。本机真实游戏 AOT 清单已签名并验证，启动到首帧、年龄确认和音频；该密钥没有交给 GitHub Actions。
 - 本机真实游戏模块覆盖了 171373 个描述符，宿主跳板为 65535/65535，`setjmp/longjmp` 辅助入口为 2/2。
 - 本机签名 Windows x64 AOT bundle 已通过 `aot_contract.py` 严格验签，并成功构建了仅供验证的 Windows x64 host-only 安装器。该包验证组件可进入安装载荷，不是完整离线安装包。
+- Intel Actions run `49518505827` 的 580853824 字节模块已从一天有效期测试 artifact 取回。本机用同一 Ed25519 发布密钥生成 Intel AOT 清单，`aot_contract.py` 对目标架构、翻译器版本、输入哈希、覆盖率和签名全部验签通过。签名 Intel bundle 尚未在 macOS 安装包或宿主中加载。
 - Windows x64 真实游戏 AOT 跨 runner run `49513364180` 通过。AMD Windows x64 生成的模块在另一 Windows x64 runner 和 Windows ARM64 x64 仿真环境加载，达到首帧并完成 305 秒观察，缓存保持不变。
 - Intel macOS 最新跨 runner run `49518505827` 通过。一个 Intel runner 生成真实游戏模块，独立 Intel runner 以 cache-only 方式加载，覆盖 171373 个函数并通过首帧、年龄确认、音频和 305 秒观察。两次较早的 Intel run 曾失败，因此仍需重复稳定性与玩法测试。最新日志里的进程终止由观察脚本在观察结束后发出，不是该次运行的崩溃。
 - 这两个 Actions 工作流把临时测试模块跨机器传递，保留期限为一天。模块尚未成为签名发行包的一部分。
@@ -33,7 +34,7 @@
 
 ### 发行 AOT 与安装包
 
-- Windows 和 Intel macOS 的跨 runner 产物目前是短期诊断用缓存。尚未由本机发布密钥签名并经四平台最终安装器打包、验签和干净安装验证。
+- Windows 和 Intel macOS 的跨 runner 缓存现已生成本机密钥签名的 AOT bundle。Windows 组件进入了 host-only 安装器候选包，Intel bundle 通过合约验签。两者都未完成完整离线安装器、干净安装和完整玩法验收。
 - Intel macOS 工作流的成功包仍用于生成测试缓存，不能视作正式签名 AOT 安装包。
 - 尚无包含签名发行 AOT 的完整 Windows x64、Windows ARM64、Intel macOS、Apple Silicon macOS 四平台最终离线包及校验报告。
 
