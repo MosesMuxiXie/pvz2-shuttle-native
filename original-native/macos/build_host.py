@@ -50,8 +50,10 @@ def main():
                     ROOT / "macos/save-manager.m", ROOT / "save-profile.c"])
     flags = ["-target", f"{args.arch}-apple-macos14.0", "-isysroot", str(sdk), "-O1", "-fblocks",
              "-I", str(driver), "-I", str(base), "-I", str(decoder), "-I", str(runtime / "tools")]
-    if os.getenv("SHUTTLE_TEST_AUTOPLAY") == "1":
+    test_autoplay = os.getenv("SHUTTLE_TEST_AUTOPLAY") == "1"
+    if test_autoplay:
         flags.append("-DSHUTTLE_TEST_AUTOPLAY=1")
+        print("SHUTTLE test autoplay hook enabled")
     if args.arch == "x86_64":
         x64 = runtime / "win/x64"
         crypto = Path(subprocess.check_output(["brew", "--prefix", "openssl@3"], text=True).strip())

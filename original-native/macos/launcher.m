@@ -387,12 +387,10 @@ void shuttle_launcher_set_inputs(NSView *view, NSURL *apk)
     [launcher send:@"inputs" data:@{@"ready":@(apk != nil), @"bundled":@(bundled)} cached:NO];
     if (!apk) return;
 #if defined(SHUTTLE_TEST_AUTOPLAY)
-    if ([NSProcessInfo.processInfo.environment[@"SHUTTLE_TEST_AUTOPLAY"] isEqual:@"1"]) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            fprintf(stderr, "SHUTTLE test: launcher ready, starting installed host\n");
-            [launcher startWithHighResolution:NO fps:30];
-        });
-    }
+    dispatch_async(dispatch_get_main_queue(), ^{
+        fprintf(stderr, "SHUTTLE test: launcher ready, starting installed host\n");
+        [launcher startWithHighResolution:NO fps:30];
+    });
 #endif
     __weak ShuttleLauncher *owner = launcher;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{

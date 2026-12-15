@@ -73,6 +73,12 @@ for pass in "${passes[@]}"; do
     for ((step=0; step<budget; ++step)); do
         sleep 3
         kill -0 "$pid" 2>/dev/null || break
+        if [[ "$GITHUB_REF_NAME" = codex/r10-intel-stub-flush && "$pass" = cold && "$step" -eq 30 ]] &&
+           ! grep -Fq 'SHUTTLE test: launcher ready' "$pass-bootstrap.log"; then
+            echo "Test launcher hook did not start the installed host"
+            tail -n 30 "$pass-bootstrap.log" "$log" || true
+            exit 1
+        fi
         [[ -s "$log" ]] || continue
         if [[ "$pass" != cold ]] && cmp -s "$log" prior.log; then continue; fi
         if grep -Eq 'egl: swap #3,|SHUTTLE fatal|startup failed|translation failed' "$log"; then break; fi

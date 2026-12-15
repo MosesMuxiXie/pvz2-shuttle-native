@@ -138,6 +138,9 @@ jobs:
           CC="$llvm_bin/clang" CXX="$llvm_bin/clang++" \
             python3 macos/build_host.py --arch x86_64 --sdk "$(xcrun --sdk macosx --show-sdk-path)" \
               --clang "$(xcrun -f clang)" --lld "$(xcrun -f ld)"
+          if [[ "$GITHUB_REF_NAME" = codex/r10-intel-stub-flush ]]; then
+            strings build/macos-x86_64/ShuttleNative | grep -Fq 'SHUTTLE test: launcher ready, starting installed host'
+          fi
           test "$(lipo -archs build/macos-x86_64/ShuttleNative)" = x86_64
           cmake --build build/macos-x86_64/link --target test_game_module
           # Only the tiny fixture is constrained. The old arena needed a 1280 MiB backing file.
