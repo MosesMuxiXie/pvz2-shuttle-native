@@ -25,7 +25,8 @@ receipt=org.pvz2shuttle.originalnative.installer
 pkg=build/installer/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg
 pkgbuild --analyze --root "$root" "$components"
 /usr/libexec/PlistBuddy -c 'Set :0:BundleIsRelocatable false' "$components"
-pkgbuild --compression latest --root "$root" --component-plist "$components" --install-location /Applications \
+minimum="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$root/PvZ 2 SHUTTLE.app/Contents/Info.plist")"
+pkgbuild --min-os-version "$minimum" --compression latest --root "$root" --component-plist "$components" --install-location /Applications \
     --identifier "$receipt" --version "26.11.1.${GITHUB_RUN_NUMBER:-0}" "$pkg"
 sudo installer -pkg "$pkg" -target /
 pkgutil --pkg-info "$receipt"
