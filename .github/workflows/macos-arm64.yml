@@ -415,7 +415,6 @@ jobs:
           R10_ARENA_CHECKS: ${{ matrix.arch == 'x86_64' && '1' || '0' }}
         run: bash original-native/macos/tests/installed_startup.sh
       - uses: actions/upload-artifact@v4
-        if: github.ref_name != 'codex/r10-intel-stub-flush'
         with:
           name: PvZ2SHUTTLE-Offline-macOS-${{ matrix.arch }}
           path: candidate/media/*
