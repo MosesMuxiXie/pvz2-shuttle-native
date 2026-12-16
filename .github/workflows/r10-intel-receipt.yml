@@ -25,15 +25,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PRODUCER: ${{ inputs.producer }}
-          PREVIOUS: ${{ github.event.before }}
         shell: bash
         run: |
           set -euo pipefail
-          # On first deployment, check the build immediately preceding this workflow.
+          # Only push builds run both Intel jobs by default. ARM-only dispatches
+          # may finish later for the very same commit.
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            PRODUCER=$(gh run list -R "$GITHUB_REPOSITORY" -w macos-arm64.yml --commit "$PREVIOUS" \
+            PRODUCER=$(gh run list -R "$GITHUB_REPOSITORY" -w macos-arm64.yml --event push --limit 1 \
               -b "$GITHUB_REF_NAME" --status success --json databaseId --jq '.[0].databaseId // empty')
-            if [[ -z "$PRODUCER" ]]; then echo "No successful previous build to inspect"; exit 0; fi
           fi
           [[ "$PRODUCER" =~ ^[0-9]+$ ]]
           gh run view "$PRODUCER" -R "$GITHUB_REPOSITORY" --json headBranch,headSha,workflowName,conclusion,jobs > run.json
