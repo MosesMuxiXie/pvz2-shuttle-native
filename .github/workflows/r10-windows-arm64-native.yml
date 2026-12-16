@@ -1,6 +1,15 @@
 name: Test r10 Windows ARM64 native startup
 
 on:
+  push:
+    branches: [codex/r10-intel-stub-flush]
+    paths:
+      - '.github/workflows/r10-windows-arm64-native.yml'
+      - 'original-native/build-window-arm64.sh'
+      - 'original-native/apply-window-overlays.py'
+      - 'original-native/shuttle-*.patch'
+      - 'original-native/tests/arm64-native-startup.ps1'
+      - 'original-native/tests/install-r9.ps1'
   workflow_dispatch:
 
 permissions:
