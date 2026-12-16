@@ -50,9 +50,22 @@ jobs:
           echo "R10_CLANG64_PATH=$(cygpath -w /clang64)" >> "$(cygpath -u "$GITHUB_ENV")"
           bash original-native/build-window-arm64.sh
 
-      - name: Install the pinned Inno Setup compiler
+      - name: Install the vendor-signed Inno Setup compiler
         shell: pwsh
-        run: choco install innosetup --version 6.7.3 --exact --yes --no-progress
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.4.exe'
+          curl.exe --fail --location --retry 3 --silent --show-error --output $installer 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe'
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the official Inno Setup compiler.' }
+          $signature = Get-AuthenticodeSignature -LiteralPath $installer
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Pyrsys B\.V\.') {
+            throw 'The Inno Setup installer Authenticode signature did not match its publisher.'
+          }
+          $installProcess = Start-Process -FilePath $installer -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-' -WindowStyle Hidden -Wait -PassThru
+          if ($installProcess.ExitCode -ne 0) { throw "Inno Setup installer exited with $($installProcess.ExitCode)." }
+          $programFilesX86 = [Environment]::GetFolderPath([System.Environment+SpecialFolder]::ProgramFilesX86)
+          $compiler = Join-Path $programFilesX86 'Inno Setup 6/ISCC.exe'
+          if (!(Test-Path -LiteralPath $compiler -PathType Leaf)) { throw 'The Inno Setup compiler did not install to its expected location.' }
 
       - name: Fetch pinned offline installer dependencies
         shell: pwsh
