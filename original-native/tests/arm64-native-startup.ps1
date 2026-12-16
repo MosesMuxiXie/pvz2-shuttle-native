@@ -121,6 +121,20 @@ try {
 
     $output = [string](Get-Content -LiteralPath $stdout -Raw) + [string](Get-Content -LiteralPath $stderr -Raw)
     if ($output -notmatch 'AGE_GATE_SHOWN|NOTICE_SHOWN') { throw 'No first-run form event was reported.' }
+    $diagnosticChecks = @(
+        'SHUTTLE diagnostics-2 Windows session started',
+        'environment=architecture:arm64',
+        'environment=cpu_features arm_v8=',
+        'stage=02-environment status=ok',
+        'stage=03-inputs status=ready',
+        'stage=07-memory-runtime status=ok',
+        'stage=08-translation-runtime status=not-applicable strategy=native-arm64',
+        'stage=14-first-frame status=ok',
+        'telemetry=runtime'
+    )
+    foreach ($pattern in $diagnosticChecks) {
+        if ($output -notmatch $pattern) { throw "Missing ARM64 startup diagnostic field '$pattern'." }
+    }
     if ($output -match 'undefined instruction|translated in') { throw 'The native ARM64 run reported an instruction or translation failure.' }
     if ((Get-FileHash -LiteralPath $hostExePath -Algorithm SHA256).Hash -ne $hostHash) { throw 'The installed host changed during startup.' }
     if ((Test-Path -LiteralPath $cache -PathType Container) -and (Get-ChildItem -LiteralPath $cache -Force)) {

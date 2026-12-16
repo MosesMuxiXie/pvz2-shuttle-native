@@ -5,6 +5,8 @@
 #include <windowsx.h>
 #include <objbase.h>
 #include <shellapi.h>
+#include <psapi.h>
+#include <winreg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -36,22 +38,191 @@ static float last_touch_y;
 static HANDLE game_worker;
 static int close_pending;
 static int worker_done;
+static int first_frame_logged;
 static WCHAR loading[160] = L"PvZ 2 SHUTTLE  ·  正在启动游戏…";
+static ULONGLONG session_started;
+
+static ULONGLONG stage_begin(const char *name)
+{
+    ULONGLONG started = GetTickCount64();
+    fprintf(stderr, "stage=%s status=begin elapsed_ms=%llu\n", name,
+            (unsigned long long)(started - session_started));
+    fflush(stderr);
+    return started;
+}
+
+static void stage_end(const char *name, ULONGLONG started, const char *status, const char *detail)
+{
+    fprintf(stderr, "stage=%s status=%s duration_ms=%llu elapsed_ms=%llu",
+            name, status, (unsigned long long)(GetTickCount64() - started),
+            (unsigned long long)(GetTickCount64() - session_started));
+    if (detail && *detail) fprintf(stderr, " detail=%s", detail);
+    fputc('\n', stderr);
+    fflush(stderr);
+}
+
+static void log_device_name(const WCHAR *value)
+{
+    char text[256];
+    int count = WideCharToMultiByte(CP_UTF8, 0, value, -1, text, sizeof(text), NULL, NULL);
+    if (count <= 0) return;
+    for (int i = 0; i < count; ++i)
+        if (text[i] == '\r' || text[i] == '\n' || text[i] == '\t') text[i] = ' ';
+    fprintf(stderr, "environment=display_adapter:%s\n", text);
+}
+
+static void log_processor_name(void)
+{
+    HKEY key = NULL;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE,
+        L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", 0, KEY_QUERY_VALUE, &key) != ERROR_SUCCESS)
+        return;
+    WCHAR name[256] = {0};
+    DWORD type = 0, bytes = sizeof(name);
+    LONG result = RegQueryValueExW(key, L"ProcessorNameString", NULL, &type, (BYTE *)name, &bytes);
+    RegCloseKey(key);
+    if (result == ERROR_SUCCESS && type == REG_SZ) {
+        char text[512];
+        int count = WideCharToMultiByte(CP_UTF8, 0, name, -1, text, sizeof(text), NULL, NULL);
+        if (count > 0) fprintf(stderr, "environment=cpu_model:%s\n", text);
+    }
+}
+
+static void log_environment(const char *architecture)
+{
+    SYSTEM_INFO system = {0};
+    MEMORYSTATUSEX memory = {.dwLength = sizeof(memory)};
+    GetNativeSystemInfo(&system);
+    const BOOL memory_ok = GlobalMemoryStatusEx(&memory);
+    OSVERSIONINFOW version = {.dwOSVersionInfoSize = sizeof(version)};
+    HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+    typedef LONG (WINAPI *rtl_get_version_fn)(OSVERSIONINFOW *);
+    rtl_get_version_fn get_version = ntdll
+        ? (rtl_get_version_fn)(void *)GetProcAddress(ntdll, "RtlGetVersion") : NULL;
+    LONG version_status = get_version ? get_version(&version) : -1;
+    fprintf(stderr, "environment=processor_architecture:%u processor_level:%u processor_revision:%u "
+            "active_processor_mask:%llu\n", system.wProcessorArchitecture, system.wProcessorLevel,
+            system.wProcessorRevision, (unsigned long long)(uintptr_t)system.dwActiveProcessorMask);
+    log_processor_name();
+    fprintf(stderr, "environment=architecture:%s os_version:%lu.%lu build:%lu os_status:%ld "
+            "page_size:%lu processors:%lu physical_memory_mib:%llu available_memory_mib:%llu "
+            "display:%dx%d dpi:%u\n",
+            architecture, version.dwMajorVersion, version.dwMinorVersion, version.dwBuildNumber,
+            version_status, system.dwPageSize, system.dwNumberOfProcessors,
+            (unsigned long long)(memory_ok ? memory.ullTotalPhys >> 20 : 0),
+            (unsigned long long)(memory_ok ? memory.ullAvailPhys >> 20 : 0),
+            GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), GetDpiForSystem());
+#if defined(__x86_64__) || defined(_M_X64)
+    fprintf(stderr, "environment=cpu_features sse2=%d ssse3=%d sse4_1=%d sse4_2=%d xsave=%d avx=%d avx2=%d avx512f=%d\n",
+            IsProcessorFeaturePresent(PF_XMMI64_INSTRUCTIONS_AVAILABLE),
+            IsProcessorFeaturePresent(PF_SSSE3_INSTRUCTIONS_AVAILABLE),
+            IsProcessorFeaturePresent(PF_SSE4_1_INSTRUCTIONS_AVAILABLE),
+            IsProcessorFeaturePresent(PF_SSE4_2_INSTRUCTIONS_AVAILABLE),
+            IsProcessorFeaturePresent(PF_XSAVE_ENABLED),
+            IsProcessorFeaturePresent(PF_AVX_INSTRUCTIONS_AVAILABLE),
+            IsProcessorFeaturePresent(PF_AVX2_INSTRUCTIONS_AVAILABLE),
+            IsProcessorFeaturePresent(PF_AVX512F_INSTRUCTIONS_AVAILABLE));
+#elif defined(__aarch64__) || defined(_M_ARM64)
+    fprintf(stderr, "environment=cpu_features arm_v8=%d neon=%d crypto=%d crc32=%d\n",
+            IsProcessorFeaturePresent(PF_ARM_V8_INSTRUCTIONS_AVAILABLE),
+            IsProcessorFeaturePresent(PF_ARM_NEON_INSTRUCTIONS_AVAILABLE),
+            IsProcessorFeaturePresent(PF_ARM_V8_CRYPTO_INSTRUCTIONS_AVAILABLE),
+            IsProcessorFeaturePresent(PF_ARM_V8_CRC32_INSTRUCTIONS_AVAILABLE));
+#endif
+    DISPLAY_DEVICEW display = {.cb = sizeof(display)};
+    for (DWORD index = 0; EnumDisplayDevicesW(NULL, index, &display, 0) && index < 8; ++index) {
+        if (display.StateFlags & DISPLAY_DEVICE_ATTACHED_TO_DESKTOP) log_device_name(display.DeviceString);
+        display.cb = sizeof(display);
+    }
+    ULARGE_INTEGER available = {0}, total = {0}, free_bytes = {0};
+    if (GetDiskFreeSpaceExW(L".", &available, &total, &free_bytes))
+        fprintf(stderr, "environment=disk_install_available_mib:%llu disk_install_free_mib:%llu "
+                "disk_install_total_mib:%llu\n",
+                (unsigned long long)(available.QuadPart >> 20),
+                (unsigned long long)(free_bytes.QuadPart >> 20),
+                (unsigned long long)(total.QuadPart >> 20));
+    WCHAR temporary[MAX_PATH];
+    DWORD temporary_length = GetTempPathW(ARRAYSIZE(temporary), temporary);
+    if (temporary_length && temporary_length < ARRAYSIZE(temporary) &&
+        GetDiskFreeSpaceExW(temporary, &available, &total, &free_bytes))
+        fprintf(stderr, "environment=disk_temp_available_mib:%llu disk_temp_free_mib:%llu "
+                "disk_temp_total_mib:%llu\n",
+                (unsigned long long)(available.QuadPart >> 20),
+                (unsigned long long)(free_bytes.QuadPart >> 20),
+                (unsigned long long)(total.QuadPart >> 20));
+    PROCESS_MEMORY_COUNTERS_EX process = {.cb = sizeof(process)};
+    if (GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *)&process, sizeof(process)))
+        fprintf(stderr, "environment=process_working_set_mib:%llu process_peak_working_set_mib:%llu "
+                "process_private_mib:%llu\n",
+                (unsigned long long)(process.WorkingSetSize >> 20),
+                (unsigned long long)(process.PeakWorkingSetSize >> 20),
+                (unsigned long long)(process.PrivateUsage >> 20));
+    else
+        fprintf(stderr, "environment=process_memory_query_error:%lu\n", (unsigned long)GetLastError());
+}
+
+static void log_runtime_resources(void)
+{
+    PROCESS_MEMORY_COUNTERS_EX process = {.cb = sizeof(process)};
+    MEMORYSTATUSEX memory = {.dwLength = sizeof(memory)};
+    BOOL process_ok = GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *)&process, sizeof(process));
+    BOOL memory_ok = GlobalMemoryStatusEx(&memory);
+    fprintf(stderr, "telemetry=runtime elapsed_ms:%llu process_working_set_mib:%llu "
+            "process_peak_working_set_mib:%llu process_private_mib:%llu system_available_mib:%llu "
+            "process_status:%s system_status:%s\n",
+            (unsigned long long)(GetTickCount64() - session_started),
+            (unsigned long long)(process_ok ? process.WorkingSetSize >> 20 : 0),
+            (unsigned long long)(process_ok ? process.PeakWorkingSetSize >> 20 : 0),
+            (unsigned long long)(process_ok ? process.PrivateUsage >> 20 : 0),
+            (unsigned long long)(memory_ok ? memory.ullAvailPhys >> 20 : 0),
+            process_ok ? "ok" : "failed", memory_ok ? "ok" : "failed");
+    fflush(stderr);
+}
+
+static BOOL log_file_metadata(const char *label, const WCHAR *path)
+{
+    WIN32_FILE_ATTRIBUTE_DATA info;
+    const BOOL found = GetFileAttributesExW(path, GetFileExInfoStandard, &info);
+    const DWORD error = found ? ((info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? ERROR_DIRECTORY : ERROR_SUCCESS)
+                              : GetLastError();
+    if (!found || error != ERROR_SUCCESS) {
+        fprintf(stderr, "input=%s status=missing win32_error=%lu\n", label, (unsigned long)error);
+        return FALSE;
+    }
+    ULARGE_INTEGER size = {.HighPart = info.nFileSizeHigh, .LowPart = info.nFileSizeLow};
+    fprintf(stderr, "input=%s status=present size_bytes=%llu\n", label, (unsigned long long)size.QuadPart);
+    return TRUE;
+}
 
 static void update_lifecycle(void);
 
 static void update_startup(HWND hwnd)
 {
     const char *frame = shuttle_first_frame();
+    if (frame && !*frame && !first_frame_logged) {
+        first_frame_logged = 1;
+        fprintf(stderr, "stage=14-first-frame status=ok elapsed_ms=%llu\n",
+                (unsigned long long)(GetTickCount64() - session_started));
+        fflush(stderr);
+    }
     if (frame && *frame) {
         KillTimer(hwnd, 1);
-        fprintf(stderr, "Display startup failed at %s\n", frame);
+        fprintf(stderr, "stage=14-first-frame status=failed elapsed_ms=%llu detail=%s\n",
+                (unsigned long long)(GetTickCount64() - session_started), frame);
+        fflush(stderr);
         PostQuitMessage(1);
         return;
     }
     if (worker_done && frame) {
         KillTimer(hwnd, 1);
         ready = 1;
+        fprintf(stderr, "stage=15-window-ready status=ok elapsed_ms=%llu\n",
+                (unsigned long long)(GetTickCount64() - session_started));
+        if (shuttle_consent_visible())
+            fprintf(stderr, "stage=15-first-run-ui status=visible elapsed_ms=%llu\n",
+                    (unsigned long long)(GetTickCount64() - session_started));
+        fflush(stderr);
+        log_runtime_resources();
         SetWindowTextW(hwnd, L"PvZ 2 SHUTTLE 26.11.1");
         if (close_pending) PostMessageW(hwnd, WM_CLOSE, 0, 0);
         else update_lifecycle();
@@ -92,11 +263,21 @@ static void client_to_game(float *x, float *y, int width, int height)
 static DWORD WINAPI start_game(void *unused)
 {
     (void)unused;
+    ULONGLONG started = stage_begin("12-audio");
     tl_audio_install();
+    stage_end("12-audio", started, "ok", NULL);
+    started = stage_begin("09-core-initialization");
     int ok = tl_pvz2_start(&config);
+    stage_end("09-core-initialization", started, ok ? "ok" : "failed", ok ? NULL : shuttle_startup_error());
+    log_runtime_resources();
     if (!ok) fprintf(stderr, "SHUTTLE startup failure: %s\n", shuttle_startup_error());
-    else if (!(ok = tl_pvz2_run())) fprintf(stderr, "SHUTTLE game run failed after initialization\n");
-    else fprintf(stderr, "SHUTTLE startup worker: ready\n");
+    else {
+        started = stage_begin("13-game-loop");
+        ok = tl_pvz2_run();
+        stage_end("13-game-loop", started, ok ? "ok" : "failed", ok ? NULL : "runtime returned failure");
+        if (!ok) fprintf(stderr, "SHUTTLE game run failed after initialization\n");
+        else fprintf(stderr, "SHUTTLE startup worker: ready\n");
+    }
     PostMessageW(window, WM_APP, ok, 0);
     return 0;
 }
@@ -224,6 +405,7 @@ static LRESULT CALLBACK handle(HWND hwnd, UINT msg, WPARAM w, LPARAM l)
     switch (msg) {
     case WM_TIMER:
         if (w == 1 && !ready) update_startup(hwnd);
+        else if (w == 2) log_runtime_resources();
         return 0;
     case WM_PAINT:
         if (!ready && !shuttle_first_frame()) {
@@ -349,6 +531,8 @@ static LRESULT CALLBACK handle(HWND hwnd, UINT msg, WPARAM w, LPARAM l)
         DestroyWindow(hwnd);
         return 0;
     case WM_DESTROY:
+        KillTimer(hwnd, 1);
+        KillTimer(hwnd, 2);
         shuttle_consent_detach();
         shuttle_clear_window_icon(hwnd);
         PostQuitMessage(0);
@@ -382,13 +566,34 @@ static int shuttle_window_run(int argc, char **argv)
     /* ANGLE, Win32 input and the embedded form share physical client pixels. */
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     setvbuf(stdout, NULL, _IONBF, 0);
+    setvbuf(stderr, NULL, _IONBF, 0);
+    session_started = GetTickCount64();
+    fprintf(stderr, "SHUTTLE diagnostics-2 Windows session started tick_ms=%llu pid=%lu\n",
+            (unsigned long long)session_started, (unsigned long)GetCurrentProcessId());
+    stage_begin("02-environment");
+#if defined(_M_ARM64) || defined(__aarch64__)
+    const char *architecture = "arm64";
+#else
+    const char *architecture = "x64";
+#endif
+    log_environment(architecture);
+    stage_end("02-environment", session_started, "ok", NULL);
+    ULONGLONG started = stage_begin("07-memory-runtime");
     tl_win_install_crash_handler();
     const char *jni_trace = getenv("SHUTTLE_JNI_TRACE");
     if (jni_trace) tl_jni_set_trace(atoi(jni_trace));
     char error[320] = "";
     int runtime_ready = tl_xmem_open((size_t)1536 << 20, error, sizeof error);
+    stage_end("07-memory-runtime", started, runtime_ready ? "ok" : "failed", runtime_ready ? "reserved_mib=1536" : error);
 #if defined(__x86_64__)
-    if (runtime_ready) runtime_ready = tl_x64_open(error, sizeof error);
+    if (runtime_ready) {
+        started = stage_begin("08-translation-runtime");
+        runtime_ready = tl_x64_open(error, sizeof error);
+        stage_end("08-translation-runtime", started, runtime_ready ? "ok" : "failed",
+                  runtime_ready ? "release_aot_or_development_runtime" : error);
+    }
+#else
+    fprintf(stderr, "stage=08-translation-runtime status=not-applicable strategy=native-arm64\n");
 #endif
     if (!runtime_ready) {
         fprintf(stderr, "Cannot initialize the game code runtime: %s\n", error);
@@ -411,12 +616,40 @@ static int shuttle_window_run(int argc, char **argv)
         .metal_layer = window, .angle_egl = argv[3], .angle_gles = argv[4]};
     config.frame_dir = getenv("SHUTTLE_FRAME_DIR");
     config.frame_every = getenv("SHUTTLE_LATEST_FRAME") ? -30 : 30;
+    ULONGLONG input_stage = GetTickCount64();
+    const BOOL apk_present = log_file_metadata("apk", L"shuttle.apk");
+    const BOOL obb_present = log_file_metadata("obb", L"game-data\\sdcard\\Android\\obb\\com.ea.game.pvz2_shu\\main.460.com.ea.game.pvz2_shu.obb");
+    const BOOL egl_present = GetFileAttributesW(L"libEGL.dll") != INVALID_FILE_ATTRIBUTES;
+    const BOOL gles_present = GetFileAttributesW(L"libGLESv2.dll") != INVALID_FILE_ATTRIBUTES;
+    fprintf(stderr, "stage=03-inputs status=%s duration_ms=%llu apk_present=%d obb_present=%d "
+            "data_directory_argument_present=%d egl_present=%d gles_present=%d\n",
+            apk_present && obb_present && egl_present && gles_present ? "ready" : "incomplete",
+            (unsigned long long)(GetTickCount64() - input_stage), apk_present, obb_present, argv[2] != NULL,
+            egl_present, gles_present);
+    fprintf(stderr, "environment=display_surface:%dx%d fps_limit:%s high_resolution:%s "
+            "frame_capture:%s\n", config.width, config.height,
+            getenv("SHUTTLE_FPS_LIMIT") ?: "default",
+            getenv("SHUTTLE_HIGH_RESOLUTION") ?: "default",
+            config.frame_dir ? "enabled" : "disabled");
     HRESULT sta = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    fprintf(stderr, "environment=com_initialize_hresult:0x%08lx\n", (unsigned long)sta);
     if (SUCCEEDED(sta)) shuttle_consent_attach(window);
-    if (!SetTimer(window, 1, 250, NULL)) return 1;
+    if (!SetTimer(window, 1, 250, NULL)) {
+        fprintf(stderr, "error=CORE-001 operation=startup_timer win32_error=%lu\n", (unsigned long)GetLastError());
+        return 1;
+    }
+    if (!SetTimer(window, 2, 30000, NULL)) {
+        fprintf(stderr, "error=CORE-001 operation=runtime_telemetry_timer win32_error=%lu\n",
+                (unsigned long)GetLastError());
+        KillTimer(window, 1);
+        return 1;
+    }
     ShowWindow(window, SW_SHOW);
     game_worker = CreateThread(NULL, 0, start_game, NULL, 0, NULL);
     if (!game_worker) {
+        fprintf(stderr, "error=CORE-001 operation=create_game_thread win32_error=%lu\n",
+                (unsigned long)GetLastError());
+        fflush(stderr);
         DestroyWindow(window);
         if (SUCCEEDED(sta)) CoUninitialize();
         return 1;

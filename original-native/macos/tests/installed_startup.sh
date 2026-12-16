@@ -91,6 +91,14 @@ for pass in "${passes[@]}"; do
     fi
     grep -m1 'release=original-native-26.11.1-r10 .*build=261214' "$log"
     grep -m1 "architecture=$(uname -m)" "$log"
+    grep -m1 'SHUTTLE diagnostics-2 session started' "$log"
+    grep -Em1 'environment=processors:[0-9]+ active_processors:[0-9]+ page_size:[0-9]+ physical_memory_mib:[0-9]+' "$log"
+    grep -Em1 'environment=disk_(home|application_data|application_bundle|temporary) free_mib=[0-9]+' "$log"
+    grep -Em1 'stage=02-environment status=ok duration_ms=[0-9]+' "$log"
+    grep -Em1 'stage=03-inputs status=(ready|missing) duration_ms=[0-9]+' "$log"
+    grep -Em1 'stage=07-memory-runtime status=ok duration_ms=[0-9]+' "$log"
+    grep -Em1 'stage=14-first-frame status=ok elapsed_ms=[0-9]+' "$log"
+    if [[ "$(uname -m)" = arm64 ]]; then grep -m1 'stage=08-translation-runtime status=not-applicable native_arm64' "$log"; fi
     if [[ "$pass" != cold ]]; then cmp prior.log "${log%.log}.previous.log"; fi
     if [[ "$(uname -m)" = x86_64 ]]; then
         grep -m1 'SHUTTLE translation settings:' "$log"

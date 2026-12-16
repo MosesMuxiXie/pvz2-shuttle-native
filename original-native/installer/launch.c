@@ -10,6 +10,7 @@
 
 #include "saves.h"
 #include "settings.h"
+#include "diagnostics.h"
 
 #ifdef SHUTTLE_DEVELOPMENT_BUILD
 #define APP_TITLE L"PvZ 2 SHUTTLE Original Native (Development)"
@@ -72,15 +73,26 @@ static void report_stage(HANDLE log, const char *stage, const char *status)
     report(log, "stage=%s status=%s\r\n", stage, status);
 }
 
-static HANDLE open_report(SECURITY_ATTRIBUTES *inherit, const wchar_t **path)
+static HANDLE open_report(SECURITY_ATTRIBUTES *inherit, wchar_t *directory, DWORD directory_capacity,
+                          const wchar_t **path)
 {
-    *path = L"shuttle-startup.log";
-    BOOL rotated = MoveFileExW(*path, L"shuttle-startup.previous.log", MOVEFILE_REPLACE_EXISTING);
+    static wchar_t primary[MAX_PATH], previous[MAX_PATH], fallback[MAX_PATH];
+    BOOL have_directory = shuttle_diagnostic_log_directory(directory, directory_capacity);
+    if (have_directory &&
+        (!shuttle_diagnostic_log_path(primary, ARRAYSIZE(primary), L"shuttle-startup.log") ||
+         !shuttle_diagnostic_log_path(previous, ARRAYSIZE(previous), L"shuttle-startup.previous.log")))
+        have_directory = FALSE;
+    *path = have_directory ? primary : L"shuttle-startup.log";
+    BOOL rotated = MoveFileExW(*path, have_directory ? previous : L"shuttle-startup.previous.log",
+                               MOVEFILE_REPLACE_EXISTING);
     HANDLE log = INVALID_HANDLE_VALUE;
     if (rotated || GetLastError() == ERROR_FILE_NOT_FOUND)
         log = CreateFileW(*path, GENERIC_WRITE, FILE_SHARE_READ, inherit, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
     if (log == INVALID_HANDLE_VALUE) {
-        *path = L"shuttle-startup.fallback.log";
+        if (have_directory && shuttle_diagnostic_log_path(fallback, ARRAYSIZE(fallback), L"shuttle-startup.fallback.log"))
+            *path = fallback;
+        else
+            *path = L"shuttle-startup.fallback.log";
         log = CreateFileW(*path, GENERIC_WRITE, FILE_SHARE_READ, inherit, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     }
     if (log == INVALID_HANDLE_VALUE) {
@@ -116,7 +128,10 @@ static HANDLE open_report(SECURITY_ATTRIBUTES *inherit, const wchar_t **path)
 static int host_error(const wchar_t *message, DWORD error, const wchar_t *directory, const wchar_t *path)
 {
     wchar_t detail[1024];
-    if (path && wcslen(directory) < 768)
+    if (path && wcschr(path, L':'))
+        swprintf(detail, ARRAYSIZE(detail), L"%ls\n\nCode %lu (0x%08lx).\n\nDiagnostic log\n%ls",
+                 message, (unsigned long)error, (unsigned long)error, path);
+    else if (path && directory && wcslen(directory) < 768)
         swprintf(detail, ARRAYSIZE(detail), L"%ls\n\nCode %lu (0x%08lx).\n\nDiagnostic log\n%ls\\%ls",
                  message, (unsigned long)error, (unsigned long)error, directory, path);
     else
@@ -124,6 +139,36 @@ static int host_error(const wchar_t *message, DWORD error, const wchar_t *direct
                  path ? path : L"Could not write a diagnostic log in the installation folder.");
     MessageBoxW(NULL, detail, APP_TITLE, MB_OK | MB_ICONERROR);
     return 1;
+}
+
+static void apply_low_memory_default(void)
+{
+    wchar_t configured[16] = {0};
+    GetPrivateProfileStringW(L"Graphics", L"HighResolution", L"", configured,
+                             ARRAYSIZE(configured), L"game-data\\config\\launcher.ini");
+    if (!wcscmp(configured, L"0") || !wcscmp(configured, L"1")) {
+        SetEnvironmentVariableW(L"SHUTTLE_QUALITY_SOURCE", L"stored-setting");
+        return;
+    }
+    wchar_t override[8] = {0};
+    if (GetEnvironmentVariableW(L"SHUTTLE_HIGH_RESOLUTION", override, ARRAYSIZE(override)) > 0) {
+        SetEnvironmentVariableW(L"SHUTTLE_QUALITY_SOURCE", L"environment-override");
+        return;
+    }
+    MEMORYSTATUSEX memory = {.dwLength = sizeof(memory)};
+    if (!GlobalMemoryStatusEx(&memory)) {
+        SetEnvironmentVariableW(L"SHUTTLE_QUALITY_SOURCE", L"launcher-default-memory-query-failed");
+        return;
+    }
+    if (memory.ullTotalPhys <= (8ull << 30)) {
+        if (SetEnvironmentVariableW(L"SHUTTLE_HIGH_RESOLUTION", L"0")) {
+            SetEnvironmentVariableW(L"SHUTTLE_QUALITY_SOURCE", L"automatic-low-memory");
+            return;
+        }
+        SetEnvironmentVariableW(L"SHUTTLE_QUALITY_SOURCE", L"launcher-default-environment-write-failed");
+        return;
+    }
+    SetEnvironmentVariableW(L"SHUTTLE_QUALITY_SOURCE", L"launcher-default");
 }
 
 static int start_game(const wchar_t *directory)
@@ -155,10 +200,33 @@ static int start_game(const wchar_t *directory)
 #endif
 
     SECURITY_ATTRIBUTES inherit = { .nLength = sizeof(inherit), .bInheritHandle = TRUE };
+    wchar_t diagnostic_directory[MAX_PATH] = {0};
     const wchar_t *path;
-    HANDLE log = open_report(&inherit, &path);
+    HANDLE log = open_report(&inherit, diagnostic_directory, ARRAYSIZE(diagnostic_directory), &path);
     if (log == INVALID_HANDLE_VALUE)
         return show_error(L"Could not prepare game output.", GetLastError());
+    /* The launcher WebView writes its event log before this per-run log exists. */
+    wchar_t launcher_log_path[MAX_PATH];
+    if (!shuttle_diagnostic_log_path(launcher_log_path, ARRAYSIZE(launcher_log_path), L"shuttle-launcher.log"))
+        swprintf(launcher_log_path, ARRAYSIZE(launcher_log_path), L"%ls\\shuttle-launcher.log", directory);
+    HANDLE launcher_log = CreateFileW(launcher_log_path, FILE_APPEND_DATA,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (launcher_log != INVALID_HANDLE_VALUE) {
+        static const char marker[] = "event=game-host-launcher-bridge status=connected\r\n";
+        DWORD written = 0;
+        WriteFile(launcher_log, marker, (DWORD)(sizeof(marker) - 1), &written, NULL);
+        CloseHandle(launcher_log);
+    }
+    if (path) {
+        HANDLE launch_log = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                        NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (launch_log != INVALID_HANDLE_VALUE) {
+            static const char marker[] = "stage=01-launcher status=ok detail=launcher_and_host_logs_separate\r\n";
+            DWORD written = 0;
+            WriteFile(launch_log, marker, (DWORD)(sizeof(marker) - 1), &written, NULL);
+            CloseHandle(launch_log);
+        }
+    }
     report_stage(log, "01-launcher", "ok");
     ULARGE_INTEGER available = {0}, total = {0}, free_bytes = {0};
     if (GetDiskFreeSpaceExW(directory, &available, &total, &free_bytes))
@@ -282,6 +350,7 @@ static int run_launcher(int argc, wchar_t **argv, wchar_t *update_path, size_t p
     DWORD error = shuttle_graphics_settings(SETTINGS_APPLY);
     if (error) return show_error(L"Could not apply game graphics settings.", error);
     if (action == START_GAME) {
+        apply_low_memory_default();
         /* Keep the DLL loaded for any in-flight background operations. */
         HMODULE dll = LoadLibraryExW(L"shuttle-consent.dll", NULL,
                                     LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);

@@ -11,7 +11,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
+#include <sys/resource.h>
+#include <sys/statvfs.h>
 #include <sys/sysctl.h>
+#include <mach/mach.h>
+#include <time.h>
 #include <unistd.h>
 #include "../consent-host.h"
 #include "../battle-keys.h"
@@ -25,10 +29,116 @@
 #import "game-inputs.h"
 #import "launcher.h"
 #import "save-manager.h"
+#import "diagnostics.h"
 
 void tl_audio_install(void);
 const char *shuttle_startup_error(void);
 static NSString *diagnosticPath;
+static struct timespec diagnosticStarted;
+void tl_log_line(const char *format, ...);
+
+static uint64_t diagnostic_now_ns(void)
+{
+    struct timespec now = {0};
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (uint64_t)now.tv_sec * 1000000000ull + (uint64_t)now.tv_nsec;
+}
+
+void shuttle_diagnostic_event(const char *name, const char *status, const char *detail)
+{
+    uint64_t elapsed = diagnosticStarted.tv_sec || diagnosticStarted.tv_nsec
+        ? (diagnostic_now_ns() - ((uint64_t)diagnosticStarted.tv_sec * 1000000000ull + diagnosticStarted.tv_nsec)) / 1000000ull
+        : 0;
+    if (detail && *detail)
+        tl_log_line("stage=%s status=%s elapsed_ms=%llu detail=%s", name, status,
+                    (unsigned long long)elapsed, detail);
+    else
+        tl_log_line("stage=%s status=%s elapsed_ms=%llu", name, status, (unsigned long long)elapsed);
+}
+
+uint64_t shuttle_diagnostic_stage_begin(const char *name)
+{
+    uint64_t started = diagnostic_now_ns();
+    shuttle_diagnostic_event(name, "begin", NULL);
+    return started;
+}
+
+void shuttle_diagnostic_stage_end(const char *name, uint64_t started, const char *status, const char *detail)
+{
+    uint64_t now = diagnostic_now_ns();
+    uint64_t elapsed = diagnosticStarted.tv_sec || diagnosticStarted.tv_nsec
+        ? (now - ((uint64_t)diagnosticStarted.tv_sec * 1000000000ull + diagnosticStarted.tv_nsec)) / 1000000ull
+        : 0;
+    uint64_t duration = now >= started ? (now - started) / 1000000ull : 0;
+    if (detail && *detail)
+        tl_log_line("stage=%s status=%s duration_ms=%llu elapsed_ms=%llu detail=%s", name, status,
+                    (unsigned long long)duration, (unsigned long long)elapsed, detail);
+    else
+        tl_log_line("stage=%s status=%s duration_ms=%llu elapsed_ms=%llu", name, status,
+                    (unsigned long long)duration, (unsigned long long)elapsed);
+}
+
+static void log_volume_space(const char *label, const char *path)
+{
+    struct statvfs info;
+    if (statvfs(path, &info) != 0) {
+        tl_log_line("environment=disk_%s status=unavailable error=%d", label, errno);
+        return;
+    }
+    unsigned long long block = info.f_frsize ? info.f_frsize : info.f_bsize;
+    tl_log_line("environment=disk_%s free_mib=%llu total_mib=%llu", label,
+                (unsigned long long)((block * info.f_bavail) >> 20),
+                (unsigned long long)((block * info.f_blocks) >> 20));
+}
+
+static void log_environment(void)
+{
+    vm_size_t page_size = 0;
+    vm_statistics64_data_t vm = {0};
+    mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
+    host_page_size(mach_host_self(), &page_size);
+    kern_return_t vm_status = host_statistics64(mach_host_self(), HOST_VM_INFO64,
+                                                 (host_info64_t)&vm, &count);
+    struct rusage usage = {0};
+    int usage_status = getrusage(RUSAGE_SELF, &usage);
+    tl_log_line("environment=processors:%lu active_processors:%lu page_size:%u "
+                "physical_memory_mib:%llu available_memory_mib:%llu vm_status:%d "
+                "process_peak_rss_mib:%llu rss_status:%d",
+                (unsigned long)NSProcessInfo.processInfo.processorCount,
+                (unsigned long)NSProcessInfo.processInfo.activeProcessorCount, page_size,
+                (unsigned long long)(NSProcessInfo.processInfo.physicalMemory >> 20),
+                (unsigned long long)(vm_status == KERN_SUCCESS
+                    ? ((vm.free_count + vm.inactive_count + vm.speculative_count) * page_size) >> 20 : 0),
+                vm_status, (unsigned long long)(usage_status == 0 ? usage.ru_maxrss >> 20 : 0), usage_status);
+    id<MTLDevice> gpu = MTLCreateSystemDefaultDevice();
+    if (gpu) tl_log_line("environment=gpu:%s", gpu.name.UTF8String ?: "unknown");
+    NSScreen *screen = NSScreen.mainScreen;
+    if (screen) tl_log_line("environment=display_points:%gx%g backing_scale:%g",
+                            NSWidth(screen.frame), NSHeight(screen.frame), screen.backingScaleFactor);
+    log_volume_space("home", NSHomeDirectory().fileSystemRepresentation);
+    log_volume_space("application_bundle", NSBundle.mainBundle.bundleURL.fileSystemRepresentation);
+    log_volume_space("temporary", NSTemporaryDirectory().fileSystemRepresentation);
+}
+
+void shuttle_diagnostic_telemetry(void)
+{
+    struct rusage usage = {0};
+    int usage_status = getrusage(RUSAGE_SELF, &usage);
+    vm_size_t page_size = 0;
+    vm_statistics64_data_t vm = {0};
+    mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
+    host_page_size(mach_host_self(), &page_size);
+    kern_return_t vm_status = host_statistics64(mach_host_self(), HOST_VM_INFO64,
+                                                 (host_info64_t)&vm, &count);
+    unsigned long long available = vm_status == KERN_SUCCESS
+        ? (unsigned long long)((vm.free_count + vm.inactive_count + vm.speculative_count) * page_size >> 20) : 0;
+    tl_log_line("telemetry=runtime elapsed_ms=%llu process_peak_rss_mib=%llu "
+                "system_available_memory_mib=%llu vm_status=%d rss_status=%d",
+                (unsigned long long)(diagnostic_now_ns() -
+                    ((uint64_t)diagnosticStarted.tv_sec * 1000000000ull + diagnosticStarted.tv_nsec)) / 1000000ull,
+                (unsigned long long)(usage_status == 0 ? usage.ru_maxrss >> 20 : 0), available,
+                vm_status, usage_status);
+}
 
 static NSString *system_string(const char *name)
 {
@@ -44,6 +154,7 @@ static NSString *system_string(const char *name)
 
 static void start_diagnostics(void)
 {
+    clock_gettime(CLOCK_MONOTONIC, &diagnosticStarted);
     NSString *folder = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Logs/PvZ2SHUTTLE-OriginalNative"];
     NSFileManager *files = NSFileManager.defaultManager;
     NSError *error = nil;
@@ -91,7 +202,10 @@ static void start_diagnostics(void)
         NSProcessInfo.processInfo.operatingSystemVersionString.UTF8String,
         osBuild.UTF8String, model.UTF8String, cpu.UTF8String,
         (unsigned long long)(NSProcessInfo.processInfo.physicalMemory >> 20), getpid(), crashHandlers);
-    fprintf(stderr, "stage=01-launcher status=ok\n");
+    shuttle_diagnostic_event("01-launcher", "ok", "log_initialized=true");
+    uint64_t environment = shuttle_diagnostic_stage_begin("02-environment");
+    log_environment();
+    shuttle_diagnostic_stage_end("02-environment", environment, "ok", NULL);
 }
 
 void tl_log_line(const char *format, ...)
@@ -279,6 +393,8 @@ static void fail(NSString *message)
 @property BOOL workerDone;
 @property(strong) NSTextField *loading;
 @property(strong) NSTimer *startupTimer;
+@property(strong) NSTimer *telemetryTimer;
+@property BOOL firstFrameLogged;
 @end
 @implementation ShuttleApplication
 - (void)installMenu
@@ -365,6 +481,7 @@ static void fail(NSString *message)
             }
             // Initialize logging only after obtaining the lock: a second instance must not rotate an active log.
             start_diagnostics();
+            log_volume_space("application_data", data.fileSystemRepresentation);
             // The OS will release the instance lock after this application exits.
             if (managing) shuttle_manage_saves(data);
             [self prepareGameInDirectory:data];
@@ -374,8 +491,13 @@ static void fail(NSString *message)
 - (void)prepareGameInDirectory:(NSURL *)data
 {
     NSURL *resources = NSBundle.mainBundle.resourceURL;
+    uint64_t inputsStarted = shuttle_diagnostic_stage_begin("03-inputs");
     shuttle_game_inputs(resources, data, NO, ^(NSURL *apk, NSError *inputError) {
-        if (inputError) { fail(inputError.localizedDescription); return; }
+        if (inputError) {
+            shuttle_diagnostic_stage_end("03-inputs", inputsStarted, "failed", "input validation or preparation error");
+            fail(inputError.localizedDescription); return;
+        }
+        shuttle_diagnostic_stage_end("03-inputs", inputsStarted, apk ? "ready" : "missing", NULL);
         if (apk) shuttle_apply_app_icon(apk);
         self.window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1160, 650)
             styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable |
@@ -418,13 +540,22 @@ static void fail(NSString *message)
     if (!self.launching) return;
     const char *frame = shuttle_first_frame();
     if (frame && *frame) {
+        shuttle_diagnostic_event("14-first-frame", "failed", frame);
         [self.startupTimer invalidate];
         self.launching = NO;
         if (self.pendingQuit) { [NSApp replyToApplicationShouldTerminate:YES]; return; }
         fail([NSString stringWithFormat:local(@"Could not display the first frame (%s).", @"无法显示游戏首帧（%s）。"), frame]);
         return;
     }
+    if (frame && !*frame && !self.firstFrameLogged) {
+        self.firstFrameLogged = YES;
+        shuttle_diagnostic_event("11-graphics", "ready", "first_frame_presented=true");
+        shuttle_diagnostic_event("14-first-frame", "ok", NULL);
+    }
     if (self.workerDone && (frame || self.pendingQuit)) {
+        if (frame)
+            shuttle_diagnostic_event("15-window-ready", "ok",
+                                     shuttle_consent_visible() ? "first_run_ui=visible" : "first_run_ui=not_visible");
         [self.startupTimer invalidate];
         self.launching = NO;
         if (self.pendingQuit) { [NSApp replyToApplicationShouldTerminate:YES]; return; }
@@ -451,6 +582,7 @@ static void fail(NSString *message)
 }
 - (void)startGameWithAPK:(NSURL *)apk dataDirectory:(NSURL *)data
 {
+    shuttle_diagnostic_event("05-game-launch", "begin", "surface=1280x720");
     self.window.minSize = NSMakeSize(0, 0);
     [self.window setContentSize:NSMakeSize(width, height)];
     self.window.title = @"PvZ 2 SHUTTLE 26.11.1";
@@ -483,6 +615,11 @@ static void fail(NSString *message)
     [surface addSubview:self.loading];
     [self.window center];
     [self.window makeKeyAndOrderFront:nil];
+    if (!self.telemetryTimer)
+        self.telemetryTimer = [NSTimer scheduledTimerWithTimeInterval:30 repeats:YES block:^(NSTimer *timer) {
+            (void)timer;
+            shuttle_diagnostic_telemetry();
+        }];
     [self.window makeFirstResponder:surface];
     [NSApp activateIgnoringOtherApps:YES];
     NSURL *frameworks = NSBundle.mainBundle.privateFrameworksURL;
@@ -500,18 +637,18 @@ static void fail(NSString *message)
     setenv("TL_X64_JOBS", NSProcessInfo.processInfo.physicalMemory <= (8ULL << 30) ? "2" : "5", 0);
 #endif
     fprintf(stderr, "SHUTTLE game session: display=%dx%d\n", width, height);
-    fprintf(stderr, "stage=02-environment status=ok\n");
+    shuttle_diagnostic_event("05-game-launch", "ok", "window_created=true");
 #if defined(__x86_64__)
     NSURL *aotDirectory = [NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:@"aot" isDirectory:YES];
     if ([NSBundle.mainBundle.infoDictionary[@"ShuttleAOT"] boolValue] ||
         [NSFileManager.defaultManager fileExistsAtPath:[aotDirectory.path stringByAppendingPathComponent:@"manifest.json"]]) {
         setenv("SHUTTLE_AOT_DIR", aotDirectory.fileSystemRepresentation, 1);
         setenv("SHUTTLE_AOT_STRICT", "1", 1);
-        fprintf(stderr, "stage=06-aot status=present path=%s\n", aotDirectory.fileSystemRepresentation);
+        shuttle_diagnostic_event("06-aot", "present", "strict_cache_only=true");
     } else {
         unsetenv("SHUTTLE_AOT_DIR");
         unsetenv("SHUTTLE_AOT_STRICT");
-        fprintf(stderr, "stage=06-aot status=absent\n");
+        shuttle_diagnostic_event("06-aot", "absent", "development_translation_path");
     }
 #endif
 #if defined(__x86_64__)
@@ -528,17 +665,26 @@ static void fail(NSString *message)
             char reason[768] = "";
             fprintf(stderr, "SHUTTLE opening runtime, high=%s fps=%s\n",
                     getenv("SHUTTLE_HIGH_RESOLUTION"), getenv("SHUTTLE_FPS_LIMIT"));
+            uint64_t stage = shuttle_diagnostic_stage_begin("07-memory-runtime");
             bool ok = tl_xmem_open((size_t)1536 << 20, reason, sizeof reason);
-            fprintf(stderr, "stage=07-memory status=%s\n", ok ? "ok" : "failed");
+            shuttle_diagnostic_stage_end("07-memory-runtime", stage, ok ? "ok" : "failed",
+                                         ok ? "reserved_mib=1536" : "memory_runtime_initialization_failed");
 #if defined(__x86_64__)
+            stage = shuttle_diagnostic_stage_begin("08-translation-runtime");
             if (ok) ok = tl_x64_open(reason, sizeof reason);
-            fprintf(stderr, "stage=08-translator status=%s\n", ok ? "ok" : "failed");
+            shuttle_diagnostic_stage_end("08-translation-runtime", stage, ok ? "ok" : "failed",
+                                         ok ? "x86_64_runtime_ready" : "translation_runtime_initialization_failed");
+#else
+            shuttle_diagnostic_event("08-translation-runtime", "not-applicable", "native_arm64");
 #endif
             if (ok) {
+                stage = shuttle_diagnostic_stage_begin("12-audio");
                 tl_audio_install();
-                fprintf(stderr, "stage=12-audio status=ok\n");
+                shuttle_diagnostic_stage_end("12-audio", stage, "ok", NULL);
+                stage = shuttle_diagnostic_stage_begin("09-core-initialization");
                 ok = tl_pvz2_start(&config);
-                fprintf(stderr, "stage=09-core status=%s\n", ok ? "ok" : "failed");
+                shuttle_diagnostic_stage_end("09-core-initialization", stage, ok ? "ok" : "failed",
+                                             ok ? NULL : "core initialization returned failure");
                 if (!ok) snprintf(reason, sizeof reason, "%s", shuttle_startup_error());
                 if (ok && !tl_pvz2_run()) {
                     ok = false;
@@ -576,7 +722,9 @@ static void fail(NSString *message)
 - (void)windowDidResignKey:(NSNotification *)note { [self.surface cancelInput]; }
 - (void)applicationWillTerminate:(NSNotification *)note
 {
+    [self.telemetryTimer invalidate];
     fprintf(stderr, "SHUTTLE session ending; ready=%d launching=%d\n", ready, self.launching);
+    shuttle_diagnostic_event("20-session", "ended", ready ? "game_had_reached_first_frame=true" : "game_had_reached_first_frame=false");
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)app { return YES; }
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)app

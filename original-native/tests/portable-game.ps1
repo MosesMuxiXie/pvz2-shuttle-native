@@ -74,6 +74,20 @@ try {
         if ($null -ne $frame -and $timer.Elapsed.TotalSeconds - $frame -ge $WatchSeconds) { break }
     }
     if ($log -notmatch 'AGE_GATE_SHOWN|NOTICE_SHOWN') { throw 'No first-run form event.' }
+    $diagnosticChecks = @(
+        'SHUTTLE diagnostics-2 Windows session started',
+        'environment=architecture:x64',
+        'environment=cpu_features sse2=',
+        'stage=02-environment status=ok',
+        'stage=03-inputs status=ready',
+        'stage=07-memory-runtime status=ok',
+        'stage=08-translation-runtime status=ok',
+        'stage=14-first-frame status=ok',
+        'telemetry=runtime'
+    )
+    foreach ($pattern in $diagnosticChecks) {
+        if ($log -notmatch $pattern) { throw "Missing startup diagnostic field '$pattern'." }
+    }
     "mode=$Mode peak_working_set_bytes=$($proc.PeakWorkingSet64) observation_s=$WatchSeconds form=shown"
 } finally {
     if (!$proc.HasExited) { $proc.Kill(); $proc.WaitForExit() }

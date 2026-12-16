@@ -3,7 +3,9 @@
 #import "game-inputs.h"
 #import <CommonCrypto/CommonDigest.h>
 #import <WebKit/WebKit.h>
+#import "diagnostics.h"
 #include "husk-tl-internal.h"
+#include <stdio.h>
 #include <stdlib.h>
 
 static NSString *const newsURL = @"https://down.pvz2shuttle.cn/manifest.json";
@@ -101,6 +103,7 @@ static BOOL verify_download(NSURL *file, NSNumber *size, NSString *expected)
 @property (strong) NSURL *downloadResumeURL;
 @property (strong) NSURL *cache;
 @property (strong) NSURL *apk;
+@property NSTimeInterval lastProgressLog;
 @property (copy) void (^play)(BOOL, NSInteger);
 @property (copy) void (^saves)(void);
 @property (copy) void (^selectInputs)(void);
@@ -138,6 +141,13 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
     (void)session;
     (void)bytesWritten;
     if (downloadTask != self.downloadTask || totalBytesExpectedToWrite <= 0) return;
+    NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
+    if (!self.lastProgressLog || now - self.lastProgressLog >= 5.0 || totalBytesWritten == totalBytesExpectedToWrite) {
+        self.lastProgressLog = now;
+        shuttle_diagnostic_event("19-installer-download", "progress",
+            [[NSString stringWithFormat:@"received_bytes=%lld total_bytes=%lld",
+                (long long)totalBytesWritten, (long long)totalBytesExpectedToWrite] UTF8String]);
+    }
     dispatch_async(dispatch_get_main_queue(), ^{
         if (downloadTask != self.downloadTask || self.closing) return;
         [self send:@"progress" data:@{@"received":@(totalBytesWritten), @"total":@(totalBytesExpectedToWrite)} cached:NO];
@@ -158,12 +168,22 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
 - (void)fetch:(NSString *)address completion:(void (^)(NSDictionary *, NSData *))completion
 {
     NSURL *url = [NSURL URLWithString:address];
+    const char *stageName = [url.host isEqualToString:@"down.pvz2shuttle.cn"]
+        ? ([url.path isEqualToString:@"/manifest.json"] ? "16-update-news" : "17-release-manifest")
+        : "18-release-api";
+    uint64_t stageStarted = shuttle_diagnostic_stage_begin(stageName);
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
     [request setValue:@"PvZ2SHUTTLE-Desktop" forHTTPHeaderField:@"User-Agent"];
     [[self.metadataSession downloadTaskWithRequest:request completionHandler:^(NSURL *file, NSURLResponse *response, NSError *error) {
         NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
         NSData *bytes = !error && http.statusCode == 200 && [http.URL isEqual:url] ? bounded_data(file, 512 * 1024) : nil;
         NSDictionary *value = dictionary_from_data(bytes);
+        char detail[160];
+        snprintf(detail, sizeof(detail), "http_status=%ld bytes=%llu error_code=%ld json_valid=%s",
+                 (long)http.statusCode, (unsigned long long)bytes.length, (long)error.code,
+                 value ? "true" : "false");
+        shuttle_diagnostic_stage_end(stageName, stageStarted,
+            value ? "ok" : error ? "network-error" : "invalid-response", detail);
         dispatch_async(dispatch_get_main_queue(), ^{ completion(value, bytes); });
     }] resume];
 }
@@ -171,6 +191,7 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
 - (void)refresh
 {
     if (self.pendingChecks || self.downloading) return;
+    shuttle_diagnostic_event("16-update-check", "begin", "local_game_start_remains_available=true");
     self.pendingChecks = 2;
     self.latestRelease = nil;
     self.latestManifest = nil;
@@ -212,7 +233,7 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
 
 - (void)finishDownload:(NSURL *)temporary response:(NSURLResponse *)response error:(NSError *)error
                  owner:(ShuttleLauncher *)owner asset:(NSDictionary *)asset data:(NSURL *)data
-       bundledResources:(NSURL *)bundledResources
+       bundledResources:(NSURL *)bundledResources stageStarted:(uint64_t)stageStarted
 {
     NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
     NSURL *package = nil;
@@ -220,7 +241,9 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
     BOOL trustedOrigin = [http.URL.scheme isEqual:@"https"] &&
         ([http.URL.host isEqual:@"release-assets.githubusercontent.com"] ||
          [http.URL.host isEqual:@"down.pvz2shuttle.cn"] || [http.URL isEqual:[NSURL URLWithString:asset[@"url"]]]);
-    if (!error && (http.statusCode == 200 || http.statusCode == 206) && trustedOrigin && verify_download(temporary, asset[@"size"], asset[@"digest"])) {
+    BOOL integrityOK = !error && (http.statusCode == 200 || http.statusCode == 206) && trustedOrigin &&
+        verify_download(temporary, asset[@"size"], asset[@"digest"]);
+    if (integrityOK) {
         preserveFailed = bundledResources && !shuttle_preserve_bundled_inputs(bundledResources, data);
         NSURL *folder = [data URLByAppendingPathComponent:@"updates" isDirectory:YES];
         NSFileManager *files = NSFileManager.defaultManager;
@@ -229,6 +252,13 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
             if ([files moveItemAtURL:temporary toURL:target error:NULL]) package = target;
         }
     }
+    char detail[192];
+    snprintf(detail, sizeof(detail), "http_status=%ld expected_bytes=%llu trusted_origin=%s integrity=%s error_code=%ld",
+             (long)http.statusCode, (unsigned long long)[asset[@"size"] unsignedLongLongValue],
+             trustedOrigin ? "true" : "false", integrityOK ? "passed" : "failed", (long)error.code);
+    shuttle_diagnostic_stage_end("19-installer-download", stageStarted,
+        error.code == NSURLErrorCancelled ? "cancelled" : package ? "verified" : preserveFailed ? "preserve-failed" : "failed",
+        detail);
     if (self.downloadResumeURL && package) [NSFileManager.defaultManager removeItemAtURL:self.downloadResumeURL error:NULL];
     dispatch_async(dispatch_get_main_queue(), ^{
         if (!owner) return;
@@ -268,6 +298,7 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
     }
     if (self.downloading) return;
     if (!listed) { [self send:@"download" data:@NO cached:NO]; return; }
+    uint64_t stageStarted = shuttle_diagnostic_stage_begin("19-installer-download");
     self.downloading = YES;
     NSURL *url = [NSURL URLWithString:asset[@"url"]];
     NSURL *data = self.cache.URLByDeletingLastPathComponent;
@@ -281,18 +312,24 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
     NSData *resumeData = [NSData dataWithContentsOfURL:self.downloadResumeURL];
     NSURLSessionDownloadTask *task = resumeData
         ? [self.session downloadTaskWithResumeData:resumeData completionHandler:^(NSURL *temporary, NSURLResponse *response, NSError *error) {
-            [self finishDownload:temporary response:response error:error owner:owner asset:asset data:data bundledResources:bundledResources];
+            [self finishDownload:temporary response:response error:error owner:owner asset:asset data:data bundledResources:bundledResources stageStarted:stageStarted];
         }]
         : [self.session downloadTaskWithURL:url completionHandler:^(NSURL *temporary, NSURLResponse *response, NSError *error) {
-        [self finishDownload:temporary response:response error:error owner:owner asset:asset data:data bundledResources:bundledResources];
+        [self finishDownload:temporary response:response error:error owner:owner asset:asset data:data bundledResources:bundledResources stageStarted:stageStarted];
     }];
     self.downloadTask = task;
+    self.lastProgressLog = 0;
+    shuttle_diagnostic_event("19-installer-download", resumeData ? "resuming" : "starting",
+                             resumeData ? "resume_data_available=true" : "resume_data_available=false");
     [self.downloadTask resume];
 }
 
 - (void)startWithHighResolution:(BOOL)high fps:(NSInteger)fps
 {
     if (self.closing || !self.apk || (fps != 0 && fps != 30 && fps != 60)) return;
+    shuttle_diagnostic_event("05-launch-settings", "selected",
+        high ? (fps == 0 ? "resolution=high fps=default" : fps == 30 ? "resolution=high fps=30" : "resolution=high fps=60")
+             : (fps == 0 ? "resolution=standard fps=default" : fps == 30 ? "resolution=standard fps=30" : "resolution=standard fps=60"));
     self.closing = YES;
     [self.session invalidateAndCancel];
     [self.metadataSession invalidateAndCancel];
@@ -320,7 +357,9 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
         [NSWorkspace.sharedWorkspace openURL:log];
     } else if ([action isEqual:@"manifest-verified"]) {
         self.latestManifestVerified = YES;
+        shuttle_diagnostic_event("17-release-manifest", "verified", "signature=ed25519");
     } else if ([action isEqual:@"fallback-release"]) {
+        shuttle_diagnostic_event("17-release-manifest", "rejected", "signature-or-schema-invalid; api-fallback=true");
         [self fetch:releaseURL completion:^(NSDictionary *release, NSData *bytes) {
             (void)bytes;
             if (!self || self.closing) return;
@@ -328,6 +367,7 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
             [self send:@"release" data:release cached:NO];
         }];
     } else if ([action isEqual:@"cancel-download"] && self.downloading) {
+        shuttle_diagnostic_event("19-installer-download", "cancellation-requested", "partial-download-resume-enabled=true");
         [self.downloadTask cancelByProducingResumeData:^(NSData *resumeData) {
             if (resumeData) [resumeData writeToURL:self.downloadResumeURL options:NSDataWritingAtomic error:NULL];
         }];

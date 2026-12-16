@@ -234,6 +234,49 @@ class R10RuntimeTests(unittest.TestCase):
             self.assertTrue(all(line.strip() for line in lines))
             self.assertIn("<user>", path.read_text(encoding="utf-8"))
 
+    def test_platform_startup_diagnostics_capture_environment_stages_and_telemetry(self):
+        root = Path(__file__).parent
+        windows = (root / "window.c").read_text(encoding="utf-8")
+        self.assertIn("environment=cpu_model:%s", windows)
+        self.assertIn("GetProcessMemoryInfo", windows)
+        self.assertIn("PF_AVX2_INSTRUCTIONS_AVAILABLE", windows)
+        self.assertIn("PF_ARM_V8_INSTRUCTIONS_AVAILABLE", windows)
+        self.assertIn("GetDiskFreeSpaceExW", windows)
+        self.assertIn('log_file_metadata("apk"', windows)
+        self.assertIn('log_file_metadata("obb"', windows)
+        self.assertIn('stage_begin("08-translation-runtime")', windows)
+        self.assertIn('stage=14-first-frame status=ok', windows)
+        self.assertIn("telemetry=runtime", windows)
+        self.assertIn("if (w == 2) log_runtime_resources();", windows)
+        self.assertIn("KillTimer(hwnd, 2);", windows.split("case WM_DESTROY:", 1)[1])
+        startup_poll = windows.split("static void update_startup(HWND hwnd)", 1)[1].split("static void client_to_game", 1)[0]
+        self.assertNotIn("KillTimer(hwnd, 2);", startup_poll)
+        installer = (root / "installer/launch.c").read_text(encoding="utf-8")
+        self.assertIn("shuttle_diagnostic_log_directory", installer)
+        self.assertIn("diagnostic_directory", installer)
+        self.assertIn("memory.ullTotalPhys <= (8ull << 30)", installer)
+        self.assertIn('L"automatic-low-memory"', installer)
+        self.assertIn('L"stored-setting"', installer)
+        self.assertIn('L"environment-override"', installer)
+        consent_ui = (root / "consent-ui/shuttle-launcher.cpp").read_text(encoding="utf-8")
+        self.assertIn('"performance-profile", profile', consent_ui)
+        self.assertIn('"installer-download-progress"', consent_ui)
+        self.assertIn("launcher_log_path(L\"shuttle-launcher.log\")", consent_ui)
+        diagnostics = (root / "installer/diagnostics.h").read_text(encoding="utf-8")
+        self.assertIn("LOCALAPPDATA", diagnostics)
+
+        mac = (root / "macos/window.m").read_text(encoding="utf-8")
+        launcher = (root / "macos/launcher.m").read_text(encoding="utf-8")
+        consent = (root / "consent-ui/shuttle-launcher.cpp").read_text(encoding="utf-8")
+        self.assertIn("shuttle_diagnostic_stage_begin", mac)
+        self.assertIn("process_peak_rss_mib", mac)
+        self.assertIn('shuttle_diagnostic_event("14-first-frame"', mac)
+        self.assertIn('"19-installer-download"', launcher)
+        self.assertIn('"http_status=%ld', launcher)
+        self.assertIn('"network-request"', consent)
+        self.assertIn('win32_error=%lu', consent)
+        self.assertNotIn('launcher_log("network-request", url', consent)
+
     def test_release_signature_requires_real_verifier(self):
         manifest = {
             "schema": 1,

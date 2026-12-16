@@ -39,5 +39,5 @@ sed -e 's|\$X/x64-starttest.c|$X/shuttle-window.c $X/consent-host.c $N/husk-tl-p
 bash "$here/build-textures.sh"
 python "$here/aot_contract.py" Windows-x64 --header "$(pwd)/bin/aot-format.h"
 clang -std=gnu11 -O2 -Wall -Wextra -Werror -I"$(pwd)/bin" -c "$here/shuttle-aot.c" -o "$(pwd)/bin/shuttle-aot.o"
-LDX="$(pwd)/bin/shuttle-aot.o $(pwd)/bin/astc-decode.o $(pwd)/bin/shuttle-astc.o $(pwd)/bin/windows-icon.o $(pwd)/webp-x64/libwebpdecoder.a -l:libcrypto.a -lcrypt32 -ladvapi32 -lgdi32 -lwinmm -lole32 -luuid -lwinhttp -lshell32 -lcomdlg32" \
+LDX="$(pwd)/bin/shuttle-aot.o $(pwd)/bin/astc-decode.o $(pwd)/bin/shuttle-astc.o $(pwd)/bin/windows-icon.o $(pwd)/webp-x64/libwebpdecoder.a -l:libcrypto.a -lcrypt32 -ladvapi32 -lgdi32 -lwinmm -lole32 -luuid -lwinhttp -lshell32 -lcomdlg32 -lpsapi" \
     bash build-window-local.sh "$r" "$s" "$(pwd)/zlib" "$(pwd)/bin" starttest

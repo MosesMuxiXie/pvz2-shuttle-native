@@ -5,6 +5,7 @@
 #include <bcrypt.h>
 #include <wrl.h>
 #include <WebView2.h>
+#include "../installer/diagnostics.h"
 
 #include <algorithm>
 #include <atomic>
@@ -40,6 +41,103 @@ constexpr wchar_t platform[] = L"Windows-arm64";
 constexpr wchar_t platform[] = L"Windows-x64";
 #endif
 
+std::mutex launcher_log_mutex;
+
+std::wstring launcher_log_path(const wchar_t *name)
+{
+    wchar_t path[MAX_PATH];
+    if (!shuttle_diagnostic_log_path(path, ARRAYSIZE(path), name)) return name;
+    return path;
+}
+
+void launcher_log(const char *event, const char *detail)
+{
+    std::lock_guard<std::mutex> guard(launcher_log_mutex);
+    const auto path = launcher_log_path(L"shuttle-launcher.log");
+    const auto previous = launcher_log_path(L"shuttle-launcher.previous.log");
+    HANDLE file = CreateFileW(path.c_str(), FILE_APPEND_DATA,
+                              FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                              nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        OutputDebugStringA("LOG-001: could not open launcher diagnostic log\r\n");
+        return;
+    }
+    LARGE_INTEGER size;
+    if (GetFileSizeEx(file, &size) && size.QuadPart > (1ll << 20)) {
+        CloseHandle(file);
+        if (MoveFileExW(path.c_str(), previous.c_str(), MOVEFILE_REPLACE_EXISTING))
+            file = CreateFileW(path.c_str(), FILE_APPEND_DATA,
+                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                               nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        else
+            file = CreateFileW(path.c_str(), FILE_APPEND_DATA,
+                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                               nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file == INVALID_HANDLE_VALUE) {
+            OutputDebugStringA("LOG-001: could not reopen launcher diagnostic log\r\n");
+            return;
+        }
+    }
+    SYSTEMTIME now;
+    GetSystemTime(&now);
+    char line[1024];
+    int count = snprintf(line, sizeof(line),
+        "time=%04u-%02u-%02uT%02u:%02u:%02u.%03uZ event=%s %s\r\n",
+        now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond,
+        now.wMilliseconds, event ? event : "unknown", detail ? detail : "");
+    DWORD written = 0;
+    if (count > 0 && (size_t)count < sizeof(line)) {
+        if (!WriteFile(file, line, (DWORD)count, &written, nullptr) || written != (DWORD)count)
+            OutputDebugStringA("LOG-001: could not write launcher diagnostic log\r\n");
+    }
+    CloseHandle(file);
+}
+
+void launcher_log_download_result(const char *result, uint64_t bytes)
+{
+    char detail[192];
+    snprintf(detail, sizeof(detail), "result=%s bytes=%llu",
+             result, (unsigned long long)bytes);
+    launcher_log("installer-download", detail);
+}
+
+std::string utf8(const std::wstring &value)
+{
+    if (value.empty()) return {};
+    int size = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, value.data(),
+        static_cast<int>(value.size()), nullptr, 0, nullptr, nullptr);
+    if (size <= 0) return {};
+    std::string result(static_cast<size_t>(size), '\0');
+    if (!WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, value.data(),
+        static_cast<int>(value.size()), result.data(), size, nullptr, nullptr)) return {};
+    for (char &character : result)
+        if (character == '\r' || character == '\n' || character == '\t' || character == ' ') character = '_';
+    return result;
+}
+
+struct RequestTrace {
+    ULONGLONG started = GetTickCount64();
+    std::string host = "unknown";
+    DWORD status = 0;
+    DWORD last_error = ERROR_SUCCESS;
+    uint64_t transferred = 0;
+    bool succeeded = false;
+    void capture_error()
+    {
+        const DWORD observed_error = GetLastError();
+        if (!succeeded && observed_error != ERROR_SUCCESS) last_error = observed_error;
+    }
+    ~RequestTrace()
+    {
+        char detail[256];
+        snprintf(detail, sizeof(detail), "host=%s http_status=%lu win32_error=%lu bytes=%llu duration_ms=%llu result=%s",
+                 host.c_str(), (unsigned long)status, (unsigned long)last_error,
+                 (unsigned long long)transferred,
+                 (unsigned long long)(GetTickCount64() - started), succeeded ? "ok" : "failed");
+        launcher_log("network-request", detail);
+    }
+};
+
 std::wstring utf16(const std::string &bytes)
 {
     if (bytes.empty()) return {};
@@ -70,22 +168,27 @@ template<class Sink>
 bool fetch(const std::wstring &url, uint64_t maximum, bool asset, uint64_t range_start,
            uint64_t *accepted_start, Sink sink, const std::function<void(uint64_t)> &progress = {})
 {
+    RequestTrace trace;
     HttpHandle session{WinHttpOpen(L"PvZ2SHUTTLE Windows Launcher", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                                     nullptr, nullptr, 0)};
-    if (!session.handle) return false;
-    WinHttpSetTimeouts(session.handle, 5000, 5000, 15000, 15000);
+    if (!session.handle) { trace.capture_error(); return false; }
+    if (!WinHttpSetTimeouts(session.handle, 5000, 5000, 15000, 15000)) {
+        trace.capture_error();
+        return false;
+    }
     std::wstring target = url;
     for (int redirect = 0; redirect < 2; ++redirect) {
         URL_COMPONENTS parts{sizeof(parts)};
         parts.dwHostNameLength = parts.dwUrlPathLength = parts.dwExtraInfoLength = DWORD(-1);
         if (!WinHttpCrackUrl(target.c_str(), 0, 0, &parts) || parts.nScheme != INTERNET_SCHEME_HTTPS ||
-            parts.nPort != INTERNET_DEFAULT_HTTPS_PORT) return false;
+            parts.nPort != INTERNET_DEFAULT_HTTPS_PORT) { trace.capture_error(); return false; }
         const std::wstring host(parts.lpszHostName, parts.dwHostNameLength);
+        trace.host = utf8(host);
         if (redirect && host != L"release-assets.githubusercontent.com") return false;
         std::wstring path(parts.lpszUrlPath, parts.dwUrlPathLength);
         if (parts.dwExtraInfoLength) path.append(parts.lpszExtraInfo, parts.dwExtraInfoLength);
         HttpHandle connection{WinHttpConnect(session.handle, host.c_str(), parts.nPort, 0)};
-        if (!connection.handle) return false;
+        if (!connection.handle) { trace.capture_error(); return false; }
         HttpHandle request{WinHttpOpenRequest(connection.handle, L"GET", path.c_str(), nullptr, nullptr,
                                                nullptr, WINHTTP_FLAG_SECURE)};
         DWORD policy = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
@@ -94,14 +197,15 @@ bool fetch(const std::wstring &url, uint64_t maximum, bool asset, uint64_t range
                 (L"Range: bytes=" + std::to_wstring(range_start) + L"-\r\n").c_str(),
                 static_cast<DWORD>(-1), WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE)) ||
             !WinHttpSendRequest(request.handle, nullptr, 0, nullptr, 0, 0, 0) ||
-            !WinHttpReceiveResponse(request.handle, nullptr)) return false;
+            !WinHttpReceiveResponse(request.handle, nullptr)) { trace.capture_error(); return false; }
         DWORD status = 0, status_size = sizeof(status);
         if (!WinHttpQueryHeaders(request.handle, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-                                 nullptr, &status, &status_size, nullptr)) return false;
+                                 nullptr, &status, &status_size, nullptr)) { trace.capture_error(); return false; }
+        trace.status = status;
         if (asset && !redirect && (status == 302 || status == 307)) {
             wchar_t location[8192];
             DWORD length = sizeof(location);
-            if (!WinHttpQueryHeaders(request.handle, WINHTTP_QUERY_LOCATION, nullptr, location, &length, nullptr)) return false;
+            if (!WinHttpQueryHeaders(request.handle, WINHTTP_QUERY_LOCATION, nullptr, location, &length, nullptr)) { trace.capture_error(); return false; }
             target = location;
             continue;
         }
@@ -112,11 +216,15 @@ bool fetch(const std::wstring &url, uint64_t maximum, bool asset, uint64_t range
         uint64_t total = start;
         for (;;) {
             DWORD count = 0;
-            if (!WinHttpReadData(request.handle, buffer.data(), static_cast<DWORD>(buffer.size()), &count)) return false;
-            if (!count) return total != 0 && (!asset || total == maximum);
+            if (!WinHttpReadData(request.handle, buffer.data(), static_cast<DWORD>(buffer.size()), &count)) { trace.capture_error(); return false; }
+            if (!count) {
+                trace.succeeded = total != 0 && (!asset || total == maximum);
+                return trace.succeeded;
+            }
             total += count;
+            trace.transferred = total - start;
             if (progress) progress(total);
-            if (total > maximum || !sink(buffer.data(), count)) return false;
+            if (total > maximum || !sink(buffer.data(), count)) { trace.capture_error(); return false; }
         }
     }
     return false;
@@ -288,20 +396,27 @@ struct Launcher : std::enable_shared_from_this<Launcher> {
     void refresh()
     {
         if (checking) return;
+        launcher_log("update-check", "result=started source=static-manifest-plus-notices");
         checking = true;
         static_manifest_verified = false;
         std::thread([out = queue] {
             const auto cached = utf16(read_file(notice_cache, metadata_limit));
             if (!cached.empty()) out->post({L"news-cached\n" + cached, {}});
             const auto news = metadata(news_url);
+            launcher_log("update-news", news.empty() ? "result=unavailable cache_fallback=available" : "result=received");
             if (!news.empty()) out->post({L"news\n" + news, {}});
             else if (cached.empty()) out->post({L"news\nnull", {}});
             const auto release_manifest = metadata(release_manifest_url);
-            if (!release_manifest.empty()) out->post({L"manifest\n" + release_manifest, {}});
+            if (!release_manifest.empty()) {
+                launcher_log("update-manifest", "result=received verification=pending");
+                out->post({L"manifest\n" + release_manifest, {}});
+            }
             else {
+                launcher_log("update-manifest", "result=unavailable fallback=github-api");
                 const auto release = metadata(std::wstring(L"https://api.github.com/repos/") + repo + L"/releases/latest");
                 out->post({L"release\n" + (release.empty() ? L"null" : release), {}});
             }
+            launcher_log("update-check", "result=completed");
             out->post({L"checked", {}});
         }).detach();
     }
@@ -316,24 +431,47 @@ struct Launcher : std::enable_shared_from_this<Launcher> {
         const uint64_t size = std::stoull(match[3]);
         if (!size || size >= (1ull << 31) || url.find(platform) == std::wstring::npos ||
             url.size() < 4 || url.substr(url.size() - 4) != L".exe") {
+            launcher_log("installer-download", "result=rejected reason=asset_metadata_invalid");
             send(L"download\nfalse");
             return;
         }
+        char detail[192];
+        snprintf(detail, sizeof(detail), "result=started size=%llu sha256_prefix=%.*ls",
+                 (unsigned long long)size, 12, digest.c_str());
+        launcher_log("installer-download", detail);
         downloading = true;
         download_cancel = std::make_shared<std::atomic<bool>>(false);
         const auto cancelled = download_cancel;
         std::thread([out = queue, url, digest, size, cancelled] {
             auto last_report = std::chrono::steady_clock::time_point{};
-            const auto progress = [out, size, &last_report](uint64_t received) {
+            auto last_logged = std::chrono::steady_clock::time_point{};
+            uint64_t last_logged_bytes = 0;
+            const auto progress = [out, size, &last_report, &last_logged, &last_logged_bytes](uint64_t received) {
                 const auto now = std::chrono::steady_clock::now();
                 if (received < size && last_report.time_since_epoch().count() &&
                     now - last_report < std::chrono::milliseconds(250)) return;
                 last_report = now;
                 out->post({L"progress\n{\"received\":" + std::to_wstring(received) +
                            L",\"total\":" + std::to_wstring(size) + L"}", {}});
+                if (!last_logged.time_since_epoch().count() || received >= size ||
+                    now - last_logged >= std::chrono::seconds(5)) {
+                    const auto elapsed = last_logged.time_since_epoch().count()
+                        ? std::chrono::duration_cast<std::chrono::milliseconds>(now - last_logged).count() : 0;
+                    const uint64_t delta = received >= last_logged_bytes ? received - last_logged_bytes : received;
+                    const uint64_t rate = elapsed > 0 ? delta * 1000 / static_cast<uint64_t>(elapsed) : 0;
+                    char detail[192];
+                    snprintf(detail, sizeof(detail), "received_bytes=%llu total_bytes=%llu elapsed_ms=%lld rate_bytes_per_second=%llu",
+                             (unsigned long long)received, (unsigned long long)size,
+                             static_cast<long long>(elapsed), (unsigned long long)rate);
+                    launcher_log("installer-download-progress", detail);
+                    last_logged = now;
+                    last_logged_bytes = received;
+                }
             };
             progress(0);
             auto path = verified_installer(url, digest, size, cancelled, progress);
+            launcher_log_download_result(!path.empty() ? "verified" : cancelled->load() ? "cancelled_or_resumable" : "failed",
+                                         path.empty() ? 0 : size);
             const std::wstring result = !path.empty() ? L"download\ntrue" :
                 cancelled->load() ? L"download\n\"cancelled\"" : L"download\nfalse";
             out->post({result, std::move(path)});
@@ -364,12 +502,25 @@ struct Launcher : std::enable_shared_from_this<Launcher> {
     {
         if (command == L"ready" && !initialized) {
             initialized = true;
+            const auto quality_source = [] {
+                wchar_t source[96] = {0};
+                const DWORD length = GetEnvironmentVariableW(L"SHUTTLE_QUALITY_SOURCE", source, ARRAYSIZE(source));
+                return length > 0 && length < ARRAYSIZE(source)
+                    ? utf8(source) : std::string("unknown");
+            }();
+            char profile[224];
+            snprintf(profile, sizeof(profile), "initial_resolution=%s source=%s total_memory_threshold_mib=8192",
+                     high ? "high" : "standard", quality_source.c_str());
+            launcher_log("performance-profile", profile);
             send(L"config\n{\"tag\":\"" + tag + L"\",\"platform\":\"" + platform +
                  L"\",\"high\":" + (high ? L"true" : L"false") + L"}");
             send(std::wstring(L"inputs\n{\"ready\":") + (ready ? L"true" : L"false") +
                  L",\"bundled\":" + (bundled ? L"true" : L"false") + L"}");
         } else if (command == L"refresh") refresh();
-        else if (command == L"manifest-verified") static_manifest_verified = true;
+        else if (command == L"manifest-verified") {
+            static_manifest_verified = true;
+            launcher_log("update-manifest", "result=verified signature=ed25519");
+        }
         else if (command == L"fallback-release") {
             std::thread([out = queue] {
                 const auto release = metadata(std::wstring(L"https://api.github.com/repos/") + repo + L"/releases/latest");
@@ -378,10 +529,16 @@ struct Launcher : std::enable_shared_from_this<Launcher> {
         }
         else if (command == L"cache-news") cache_notice();
         else if (command == L"saves") PostMessageW(window, open_saves, 0, 0);
-        else if (command == L"show-log")
-            ShellExecuteW(window, L"open", L"shuttle-startup.log", nullptr, nullptr, SW_SHOWNORMAL);
-        else if (command == L"cancel-download" && downloading && download_cancel)
+        else if (command == L"show-log") {
+            const auto startup_log = launcher_log_path(L"shuttle-startup.log");
+            const auto launcher_log_file = launcher_log_path(L"shuttle-launcher.log");
+            ShellExecuteW(window, L"open", startup_log.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            ShellExecuteW(window, L"open", launcher_log_file.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        }
+        else if (command == L"cancel-download" && downloading && download_cancel) {
+            launcher_log("installer-download", "result=cancellation_requested");
             download_cancel->store(true);
+        }
         else if (command == L"inputs" && !ready) {
             MessageBoxW(window, L"请重新运行 Windows 安装程序并选择有效的 APK 和 OBB。\n"
                                  L"Run Windows Setup again and select the verified APK and OBB.",
@@ -394,6 +551,9 @@ struct Launcher : std::enable_shared_from_this<Launcher> {
             if (value != L"0" && value != L"30" && value != L"60") return;
             high = command[5] == L'1';
             fps = std::stoi(value);
+            launcher_log("launch-settings", high
+                ? (fps == 30 ? "resolution=high fps=30" : fps == 60 ? "resolution=high fps=60" : "resolution=high fps=default")
+                : (fps == 30 ? "resolution=standard fps=30" : fps == 60 ? "resolution=standard fps=60" : "resolution=standard fps=default"));
             result = 1;
             DestroyWindow(window);
         } else if (command.rfind(L"download|", 0) == 0 && command.size() < 512) download(command);
@@ -402,6 +562,10 @@ struct Launcher : std::enable_shared_from_this<Launcher> {
     void error(HRESULT hr)
     {
         if (!window) return;
+        char diagnostic[96];
+        snprintf(diagnostic, sizeof(diagnostic), "result=failed hresult=0x%08lx",
+                 static_cast<unsigned long>(hr));
+        launcher_log("webview2", diagnostic);
         wchar_t detail[240];
         swprintf_s(detail, L"无法打开 SHUTTLE 启动器。请检查 Microsoft Edge WebView2 Runtime。\n\n0x%08lx",
                    static_cast<unsigned long>(hr));
