@@ -89,7 +89,12 @@ function installer(asset, tag, platform) {
   return {url, digest:asset.digest, size:asset.size};
 }
 
-function release(data, installed, platform) {
+function selectInstaller(assets, reuseInputs) {
+  const offline = item => item.url.includes('-Offline-Setup-');
+  return assets.find(item => offline(item) !== reuseInputs) || assets[0] || null;
+}
+
+function release(data, installed, platform, reuseInputs = false) {
   if (!data || data.draft !== false || data.prerelease !== false) return null;
   const remote = version(data.tag_name);
   const local = version(installed);
@@ -97,19 +102,37 @@ function release(data, installed, platform) {
   if (compareVersions(data.tag_name, installed) <= 0) return null;
   const asset = Array.isArray(data.assets)
     ? data.assets.map(value => installer(value, data.tag_name, platform)).filter(Boolean) : [];
-  const chosen = asset.find(value => value.url.includes('-Offline-Setup-')) || asset[0] || null;
+  const chosen = selectInstaller(asset, reuseInputs);
   return {tag:data.tag_name, notes:typeof data.body === 'string' ? data.body.slice(0, 12_000) : '', asset:chosen};
 }
 
 function manifestArtifact(artifact, tag, platform) {
   if (!artifact || artifact.platform !== platform || typeof tag !== 'string') return null;
-  if (typeof artifact.url !== 'string' || !/^https:\/\//.test(artifact.url) ||
+  if (typeof artifact.url !== 'string' ||
       !Number.isSafeInteger(artifact.size) || artifact.size <= 0 || artifact.size >= 2 ** 31 ||
       !validDigest(artifact.sha256)) return null;
+  let url;
+  try { url = new URL(artifact.url); } catch { return null; }
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash ||
+      !['github.com', 'release-assets.githubusercontent.com', 'down.pvz2shuttle.cn'].includes(url.hostname)) return null;
+  const filename = url.pathname.split('/').pop();
+  const expectedNames = platform === 'Windows-x64'
+    ? ['PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-x64.exe',
+       'PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-x64.exe']
+    : platform === 'Windows-arm64'
+      ? ['PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-arm64.exe',
+         'PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-arm64.exe']
+      : platform === 'macOS-x86_64'
+        ? ['PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg']
+        : platform === 'macOS-arm64'
+          ? ['PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-arm64.pkg'] : [];
+  if (!expectedNames.includes(filename)) return null;
+  if (url.hostname === 'github.com' &&
+      url.pathname !== `/MosesMuxiXie/pvz2-shuttle-native/releases/download/${tag}/${filename}`) return null;
   return {url:artifact.url, digest:artifact.sha256, size:artifact.size};
 }
 
-function releaseFromManifest(data, installed, platform, signatureVerified = false) {
+function releaseFromManifest(data, installed, platform, signatureVerified = false, reuseInputs = false) {
   if (!signatureVerified || !data || data.schema !== 1 || !signedManifest(data) || !Array.isArray(data.releases) || !version(installed)) return null;
   const candidates = data.releases.filter(item => item && typeof item.tag === 'string' &&
     item.game_version === '26.11.1' &&
@@ -119,7 +142,7 @@ function releaseFromManifest(data, installed, platform, signatureVerified = fals
   const candidate = candidates[0];
   if (!candidate) return null;
   const artifacts = candidate.artifacts.map(item => manifestArtifact(item, candidate.tag, platform)).filter(Boolean);
-  const asset = artifacts.find(item => item.url.includes('-Offline-Setup-')) || artifacts[0] || null;
+  const asset = selectInstaller(artifacts, reuseInputs);
   return {tag:candidate.tag, notes:typeof candidate.notes === 'string' ? candidate.notes.slice(0, 12_000) : '', asset};
 }
 

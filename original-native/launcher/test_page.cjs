@@ -37,6 +37,7 @@ const {canonicalManifestPayload} = require('./model.js');
     await send('manifest', {schema:1, signature:{algorithm:'ed25519',key_id:'r10-ed25519-20261215',value:'A'.repeat(86) + '=='},releases:[]});
     assert.equal((await sent()).at(-1).action, 'fallback-release');
     assert.equal(await page.locator('#download').isHidden(), true);
+    await send('release', null);
 
     const announcement = {live_notices:[{title_zh:'官方公告',body_zh:'<img src=x onerror=alert(1)>\n第二行'}]};
     await send('news', announcement, true);
@@ -87,6 +88,26 @@ const {canonicalManifestPayload} = require('./model.js');
     await send('download', false);
     assert.match(await page.locator('#update-status').textContent(), /失败/);
     assert.equal(await page.locator('#download').isEnabled(), true);
+    await send('download', 'disk-full');
+    assert.match(await page.locator('#update-status').textContent(), /DISK-001/);
+
+    const cachedName = 'PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg';
+    const cachedTag = 'original-native-26.11.1-r13';
+    const cachedUrl = `https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/${cachedTag}/${cachedName}`;
+    const cachedManifest = {schema:1, generated_at:123, releases:[{tag:cachedTag, game_version:'26.11.1', notes:'Cached update',
+      artifacts:[{platform:'macOS-x86_64',url:cachedUrl,size:42,sha256:digest}]}],
+      signature:{algorithm:'ed25519',key_id:'r10-ed25519-20261215',value:'A'.repeat(86) + '=='}};
+    await page.evaluate(() => { window.verifyReleaseManifestSignature = async () => true; });
+    await send('manifest', cachedManifest);
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), 'r10.verified-release-manifest.v1'),
+      JSON.stringify(cachedManifest));
+    await page.locator('#refresh').click();
+    assert.equal((await sent()).at(-1).action, 'refresh');
+    await send('manifest', null);
+    await send('release', null);
+    await send('checked', null);
+    await page.waitForFunction(() => document.getElementById('update-status').textContent.includes('已验证缓存'));
+    assert.equal(await page.locator('#download').isHidden(), false);
     assert.deepEqual(errors, []);
     console.log('Packaged launcher page passed: announcements, cache status, setup, saves, Play, and updater retry.');
   } finally {

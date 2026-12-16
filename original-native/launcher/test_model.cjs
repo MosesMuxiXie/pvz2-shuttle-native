@@ -36,6 +36,10 @@ test('only a newer stable release with a verified exact platform asset can be in
   assert.equal(release(decimalRelease, 'original-native-26.11.1-r9', 'macOS-x86_64').tag, decimalTag);
   assert.equal(release(decimalRelease, 'original-native-26.11.1-r9.1', 'macOS-x86_64').tag, decimalTag);
   assert.equal(release(decimalRelease, decimalTag, 'macOS-x86_64'), null);
+  for (const tag of ['original-native-26.11.1-r9.10', 'original-native-26.11.1-r10.1']) {
+    const candidateTag = {...decimalRelease, tag_name:tag};
+    assert.equal(release(candidateTag, 'original-native-26.11.1-r9.9', 'macOS-x86_64').tag, tag);
+  }
   assert.equal(release({...candidate, prerelease:true}, 'original-native-26.11.1-r4', 'macOS-x86_64'), null);
   assert.equal(release(candidate, 'original-native-26.11.1-r4', 'macOS-arm64').asset, null);
   assert.equal(installer({...candidate.assets[0], browser_download_url:url.replace('github.com','elsewhere.example')},tag,'macOS-x86_64'),null);
@@ -43,13 +47,15 @@ test('only a newer stable release with a verified exact platform asset can be in
 
 test('static release manifests require verification and use numeric platform-specific versions', () => {
   assert.equal(compareVersions('original-native-26.11.1-r9.10', 'original-native-26.11.1-r9.2'), 1);
+  const githubAsset = (releaseTag, name) =>
+    `https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/${releaseTag}/${name}`;
   const manifest = {schema:1, signature:{algorithm:'ed25519', key_id:'r10-ed25519-20261215', value:'A'.repeat(86) + '=='}, releases:[
     {tag:'original-native-26.11.1-r9.10', game_version:'26.11.1', notes:'Small update', artifacts:[
-      {platform:'Windows-x64', url:'https://example.invalid/win.exe', size:10, sha256:digest},
-      {platform:'macOS-x86_64', url:'https://example.invalid/mac.pkg', size:11, sha256:digest},
+      {platform:'Windows-x64', url:githubAsset('original-native-26.11.1-r9.10','PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-x64.exe'), size:10, sha256:digest},
+      {platform:'macOS-x86_64', url:githubAsset('original-native-26.11.1-r9.10','PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg'), size:11, sha256:digest},
     ]},
     {tag:'original-native-26.11.1-r10', game_version:'26.11.1', notes:'r10', artifacts:[
-      {platform:'macOS-x86_64', url:'https://example.invalid/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.pkg', size:12, sha256:digest},
+      {platform:'macOS-x86_64', url:githubAsset('original-native-26.11.1-r10','PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg'), size:12, sha256:digest},
     ]},
   ]};
   assert.equal(releaseFromManifest(manifest, 'original-native-26.11.1-r9.2', 'Windows-x64'), null);
@@ -58,6 +64,14 @@ test('static release manifests require verification and use numeric platform-spe
   assert.equal(releaseFromManifest(manifest, 'original-native-26.11.1-r9.2', 'macOS-x86_64', true).tag,
     'original-native-26.11.1-r10');
   assert.equal(releaseFromManifest(manifest, 'original-native-26.11.1-r10', 'Windows-x64', true), null);
+  const wrongArchitecture = {...manifest, releases:[{tag:'original-native-26.11.1-r10',game_version:'26.11.1',artifacts:[
+    {platform:'Windows-x64',url:githubAsset('original-native-26.11.1-r10','PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-arm64.exe'),size:12,sha256:digest},
+  ]}]};
+  assert.equal(releaseFromManifest(wrongArchitecture,'original-native-26.11.1-r9.2','Windows-x64',true),null);
+  const splitInstaller = {...manifest, releases:[{tag:'original-native-26.11.1-r10',game_version:'26.11.1',artifacts:[
+    {platform:'Windows-x64',url:githubAsset('original-native-26.11.1-r10','PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-x64.exe'),size:12,sha256:digest},
+  ]}]};
+  assert.equal(releaseFromManifest(splitInstaller,'original-native-26.11.1-r9.2','Windows-x64',true),null);
 });
 
 test('Ed25519 verification checks canonical manifest bytes and rejects tampering', async () => {
@@ -80,4 +94,26 @@ test('Windows chooses its all-in-one installer and rejects oversized or wrong-ar
   assert.equal(release(update, 'original-native-26.11.1-r5', 'Windows-x64').asset.url, offline.browser_download_url);
   assert.equal(release(update, 'original-native-26.11.1-r5', 'Windows-arm64').asset, null);
   assert.equal(installer({...offline, size:2 ** 31}, tag, 'Windows-x64'), null);
+});
+
+test('the updater selects an installer edition that matches the installed game inputs', () => {
+  const windowsUrl = name => 'https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/' + tag + '/' + name;
+  const onlineName = 'PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-x64.exe';
+  const offlineName = 'PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-x64.exe';
+  const completeName = 'PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-x64.exe';
+  const online = {...candidate.assets[0], name:onlineName, browser_download_url:windowsUrl(onlineName)};
+  const offline = {...candidate.assets[0], name:offlineName, browser_download_url:windowsUrl(offlineName)};
+  const complete = {...candidate.assets[0], name:completeName, browser_download_url:windowsUrl(completeName)};
+  const data = {...candidate, assets:[complete, offline, online]};
+  assert.equal(release(data, 'original-native-26.11.1-r4', 'Windows-x64', true).asset.url, online.browser_download_url);
+  assert.equal(release(data, 'original-native-26.11.1-r4', 'Windows-x64', false).asset.url, offline.browser_download_url);
+  assert.equal(installer(complete, tag, 'Windows-x64'), null);
+  const manifest = {schema:1, signature:{algorithm:'ed25519',key_id:'r10-ed25519-20261215',value:'A'.repeat(86) + '=='},
+    releases:[{tag,game_version:'26.11.1',artifacts:[
+      {platform:'Windows-x64',url:online.browser_download_url,size:100,sha256:digest},
+      {platform:'Windows-x64',url:offline.browser_download_url,size:100,sha256:digest},
+      {platform:'Windows-x64',url:windowsUrl('PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-x64.exe'),size:100,sha256:digest},
+    ]}]};
+  assert.equal(releaseFromManifest(manifest,'original-native-26.11.1-r4','Windows-x64',true,true).asset.url, online.browser_download_url);
+  assert.equal(releaseFromManifest(manifest,'original-native-26.11.1-r4','Windows-x64',true,false).asset.url, offline.browser_download_url);
 });

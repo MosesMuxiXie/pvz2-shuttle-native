@@ -266,6 +266,7 @@ std::wstring metadata(const std::wstring &url)
 
 std::wstring verified_installer(const std::wstring &url, const std::wstring &expected, uint64_t size,
                                const std::shared_ptr<std::atomic<bool>> &cancelled,
+                               const std::shared_ptr<std::atomic<DWORD>> &failure,
                                const std::function<void(uint64_t)> &progress)
 {
     wchar_t temp[MAX_PATH];
@@ -344,6 +345,23 @@ std::wstring verified_installer(const std::wstring &url, const std::wstring &exp
         existing = 0;
         prefix_valid = BCryptCreateHash(algorithm, &hash, nullptr, 0, nullptr, 0, 0) == 0;
     }
+    ULARGE_INTEGER free_bytes{};
+    if (!GetDiskFreeSpaceExW(temp, &free_bytes, nullptr, nullptr)) {
+        if (failure) failure->store(GetLastError());
+        if (hash) BCryptDestroyHash(hash);
+        if (algorithm) BCryptCloseAlgorithmProvider(algorithm, 0);
+        CloseHandle(output);
+        return {};
+    }
+    const uint64_t remaining = size - std::min<uint64_t>(existing, size);
+    constexpr uint64_t download_reserve = 32ull * 1024 * 1024;
+    if (free_bytes.QuadPart < remaining || free_bytes.QuadPart - remaining < download_reserve) {
+        if (failure) failure->store(ERROR_DISK_FULL);
+        if (hash) BCryptDestroyHash(hash);
+        if (algorithm) BCryptCloseAlgorithmProvider(algorithm, 0);
+        CloseHandle(output);
+        return {};
+    }
     if (prefix_valid && progress) progress(existing);
     uint64_t accepted = existing;
     bool first_chunk = true;
@@ -358,8 +376,23 @@ std::wstring verified_installer(const std::wstring &url, const std::wstring &exp
             }
             first_chunk = false;
             DWORD written = 0;
-            return WriteFile(output, data, count, &written, nullptr) && written == count &&
-                   BCryptHashData(hash, reinterpret_cast<PUCHAR>(data), count, 0) == 0;
+            if (!WriteFile(output, data, count, &written, nullptr)) {
+                const DWORD error = GetLastError();
+                if (failure) failure->store(error);
+                SetLastError(error);
+                return false;
+            }
+            if (written != count) {
+                if (failure) failure->store(ERROR_DISK_FULL);
+                SetLastError(ERROR_DISK_FULL);
+                return false;
+            }
+            if (BCryptHashData(hash, reinterpret_cast<PUCHAR>(data), count, 0) != 0) {
+                if (failure) failure->store(ERROR_INVALID_DATA);
+                SetLastError(ERROR_INVALID_DATA);
+                return false;
+            }
+            return true;
         }, progress) && BCryptFinishHash(hash, digest, sizeof(digest), 0) == 0;
     if (hash) BCryptDestroyHash(hash);
     if (algorithm) BCryptCloseAlgorithmProvider(algorithm, 0);
@@ -466,7 +499,8 @@ struct Launcher : std::enable_shared_from_this<Launcher> {
         downloading = true;
         download_cancel = std::make_shared<std::atomic<bool>>(false);
         const auto cancelled = download_cancel;
-        std::thread([out = queue, url, digest, size, cancelled] {
+        const auto failure = std::make_shared<std::atomic<DWORD>>(ERROR_SUCCESS);
+        std::thread([out = queue, url, digest, size, cancelled, failure] {
             auto last_report = std::chrono::steady_clock::time_point{};
             auto last_logged = std::chrono::steady_clock::time_point{};
             uint64_t last_logged_bytes = 0;
@@ -493,10 +527,15 @@ struct Launcher : std::enable_shared_from_this<Launcher> {
                 }
             };
             progress(0);
-            auto path = verified_installer(url, digest, size, cancelled, progress);
-            launcher_log_download_result(!path.empty() ? "verified" : cancelled->load() ? "cancelled_or_resumable" : "failed",
+            auto path = verified_installer(url, digest, size, cancelled, failure, progress);
+            const DWORD error = failure->load();
+            const bool disk_full = error == ERROR_DISK_FULL || error == ERROR_HANDLE_DISK_FULL;
+            if (disk_full) launcher_log("installer-download", "error_code=DISK-001 detail=temporary_space_insufficient");
+            launcher_log_download_result(!path.empty() ? "verified" : cancelled->load() ? "cancelled_or_resumable" :
+                                         disk_full ? "DISK-001" : "failed",
                                          path.empty() ? 0 : size);
             const std::wstring result = !path.empty() ? L"download\ntrue" :
+                disk_full ? L"download\n\"disk-full\"" :
                 cancelled->load() ? L"download\n\"cancelled\"" : L"download\nfalse";
             out->post({result, std::move(path)});
         }).detach();

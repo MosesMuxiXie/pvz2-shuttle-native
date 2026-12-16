@@ -16,6 +16,29 @@ let available;
 let checking = false;
 let downloading = false;
 let inputsReady = false;
+let downloadSample;
+let updateGeneration = 0;
+let liveUpdateReceived = false;
+let fallbackPending = false;
+const RELEASE_CACHE_KEY = 'r10.verified-release-manifest.v1';
+
+function cachedReleaseManifest() {
+  try {
+    const raw = localStorage.getItem(RELEASE_CACHE_KEY);
+    if (!raw || raw.length > 512 * 1024) return null;
+    const manifest = JSON.parse(raw);
+    return manifest?.schema === 1 && Array.isArray(manifest.releases) ? manifest : null;
+  } catch {
+    return null;
+  }
+}
+
+function cacheReleaseManifest(manifest) {
+  try {
+    const raw = JSON.stringify(manifest);
+    if (raw.length <= 512 * 1024) localStorage.setItem(RELEASE_CACHE_KEY, raw);
+  } catch {}
+}
 
 function selectTab(active, focus = false) {
   for (const tab of tabs) {
@@ -50,15 +73,18 @@ function status(text) {
   element('notice-status').textContent = text;
   element('update-status').textContent = text;
 }
-function check(open) {
+function check(open, automatic = false) {
   if (open) selectTab(element('tab-updates'), true);
-  if (!config || checking || downloading) return;
+  if (!config || checking || downloading || fallbackPending) return;
   checking = true;
-  status('正在检查 GitHub 更新…');
+  liveUpdateReceived = false;
+  updateGeneration++;
+  available = null;
+  status('正在检查桌面版更新…');
   element('retry').disabled = true;
   element('download').hidden = true;
   element('update-detail').hidden = true;
-  native('refresh');
+  native(windows && automatic ? 'refresh-auto' : 'refresh');
 }
 function choice(name) { return document.querySelector(`input[name="${name}"]:checked`).value; }
 onClick('see-update', () => selectTab(element('tab-updates'), true));
@@ -84,6 +110,7 @@ onClick('play', () => {
 onClick('download', () => {
   if (!available?.asset || downloading) return;
   downloading = true;
+  downloadSample = null;
   element('download').disabled = true;
   element('cancel-download').hidden = false;
   element('retry').disabled = true;
@@ -101,7 +128,7 @@ window.shuttleReceive = async function ({kind, data, cached = false}) {
     config = data;
     if (data.high === false) document.querySelector('input[name="quality"][value="标准"]').checked = true;
     element('installed-version').textContent = data.tag.replace('original-native-', '桌面版 ');
-    check(false);
+    check(false, true);
   } else if (kind === 'diagnostics') {
     element('diagnostics-status').textContent = data === true
       ? '已打开本地诊断摘要，仅含运行指标和错误代码。' : '无法导出或打开摘要，请查看诊断日志。';
@@ -125,25 +152,37 @@ window.shuttleReceive = async function ({kind, data, cached = false}) {
     if (feed.news) appendNotice('最新通知', feed.news);
     if (feed.notes) appendNotice('游戏版本说明', feed.notes);
   } else if (kind === 'manifest') {
-    const verified = await verifyReleaseManifestSignature(data);
+    const generation = updateGeneration;
+    const verified = data?.schema === 1 && Array.isArray(data.releases) &&
+      await verifyReleaseManifestSignature(data);
+    if (generation !== updateGeneration) return;
     if (!verified) {
       available = null;
-      status(data ? '更新清单签名无效，正在检查备用来源。' : '无法获取静态更新清单，可以继续游戏。');
+      status(cached ? '已忽略签名无效的本地缓存。' : '更新清单校验失败，正在检查备用来源。');
       element('update-detail').hidden = true;
       element('download').hidden = true;
-      if (data) native('fallback-release');
+      if (!cached) {
+        fallbackPending = true;
+        native('fallback-release');
+      }
       return;
     }
-    native('manifest-verified');
-    available = releaseFromManifest(data, config?.tag, config?.platform, true);
-    status(!data ? '无法获取静态更新清单，可以继续游戏。' : available ? `发现新版 ${available.tag.replace('original-native-', '')}` : '已是最新桌面版。');
+    if (!cached) {
+      liveUpdateReceived = true;
+      cacheReleaseManifest(data);
+      native('manifest-verified');
+    }
+    available = releaseFromManifest(data, config?.tag, config?.platform, true, inputsReady);
+    status((cached ? '已验证缓存 · ' : '') + (available ? `发现新版 ${available.tag.replace('original-native-', '')}` : '已是最新桌面版。'));
     const notes = element('update-detail');
     notes.hidden = !available;
     notes.textContent = available ? available.notes + (available.asset ? '' : '\n此版本暂无适用的安装包。') : '';
     element('download').hidden = !available?.asset;
     element('download').disabled = false;
   } else if (kind === 'release') {
-    available = release(data, config.tag, config.platform);
+    fallbackPending = false;
+    if (data) liveUpdateReceived = true;
+    available = release(data, config.tag, config.platform, inputsReady);
     status(!data ? '无法检查 GitHub 更新，可以继续游戏。' : available ? `发现新版 ${available.tag.replace('original-native-', '')}` : '已是最新桌面版。');
     const notes = element('update-detail');
     notes.hidden = !available;
@@ -153,14 +192,26 @@ window.shuttleReceive = async function ({kind, data, cached = false}) {
   } else if (kind === 'checked') {
     checking = false;
     element('retry').disabled = downloading;
+    if (!liveUpdateReceived) {
+      const cached = cachedReleaseManifest();
+      if (cached) void window.shuttleReceive({kind:'manifest', data:cached, cached:true});
+    }
   } else if (kind === 'progress') {
     const received = Number(data?.received), total = Number(data?.total);
-    if (Number.isSafeInteger(received) && Number.isSafeInteger(total) && received >= 0 && total > 0 && received <= total) {
+    if (downloading && total === available?.asset?.size && Number.isSafeInteger(received) && Number.isSafeInteger(total) && received >= 0 && total > 0 && received <= total) {
       const progress = element('download-progress');
       progress.max = total;
       progress.value = received;
       const percent = Math.floor(received * 100 / total);
-      element('download-progress-text').textContent = `${percent}% · ${(received / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(1)} MB`;
+      const now = performance.now();
+      if (!downloadSample || received < downloadSample.received) downloadSample = {received, now};
+      const elapsed = now - downloadSample.now;
+      if (elapsed >= 500) {
+        downloadSample = {received, now, rate:(received - downloadSample.received) * 1000 / elapsed};
+      }
+      const mib = bytes => (bytes / 1048576).toFixed(1);
+      const speed = downloadSample.rate == null ? '测速中' : `${mib(downloadSample.rate)} MiB/s`;
+      element('download-progress-text').textContent = `${percent}% · ${mib(received)} / ${mib(total)} MiB · 剩余 ${mib(total - received)} MiB · ${speed}`;
     }
   } else if (kind === 'download') {
     downloading = false;
@@ -170,6 +221,7 @@ window.shuttleReceive = async function ({kind, data, cached = false}) {
     element('retry').disabled = checking;
     element('download').disabled = false;
     if (data === 'cancelled') status('下载已取消，已保留可恢复的临时文件。');
+    else if (data === 'disk-full') status('DISK-001 · 临时目录空间不足。请释放空间后重试，现有安装已保留。');
     else if (data === 'preserve-failed') status('无法保留内置游戏数据。请检查磁盘空间后重试。');
     else status(data ? '安装包校验通过，已打开系统安装器。' : '下载或校验失败，请重试。');
   }
@@ -180,10 +232,11 @@ if (windows) windows.addEventListener('message', ({data}) => {
   const event = split < 0 ? data : data.slice(0, split);
   try {
     const payload = split < 0 ? null : JSON.parse(data.slice(split + 1));
-    window.shuttleReceive({kind:event === 'news-cached' ? 'news' : event, data:payload, cached:event === 'news-cached'});
+    window.shuttleReceive({kind:event.replace(/-cached$/, ''), data:payload, cached:event.endsWith('-cached')});
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
     if (event === 'release' || event === 'news') window.shuttleReceive({kind:event, data:null});
+    if (event === 'manifest' || event === 'manifest-cached') window.shuttleReceive({kind:'manifest', data:null, cached:event === 'manifest-cached'});
   }
 });
 native('ready');

@@ -2,13 +2,13 @@
 
 **[下载当前稳定版 26.11.1 安装包](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r9.2)** · Windows x64 / ARM64 · Apple Silicon / Intel Mac
 
-r10 仍是候选构建。可移植发行 AOT 尚未通过验证，四平台实机测试也未完成，不能宣称免翻译启动。正式 r10 发布前请继续使用上方稳定版，并查看 [r10 发布状态](RELEASE-r10.zh-CN.md)。
+r10 仍是候选构建，尚未进行正式发布。Windows x64 与 Intel Mac 的签名 cache-only AOT 已通过跨 runner 启动检查，Apple Silicon 与 Windows ARM64 候选安装也已通过托管 runner 检查。完整游戏流程和存档回归尚未验收，正式 r10 发布前请继续使用上方 r9.2 稳定版，并查看 [r10 发布状态](RELEASE-r10.zh-CN.md)。
 
 [English player guide](README.en.md) · [简体中文玩家指南](README.zh-CN.md) · [日本語プレイヤーガイド](README.ja.md)
 
 [四个平台的硬件与磁盘空间](README.zh-CN.md#硬件与磁盘空间) · [当前源码的战斗快捷键](README.zh-CN.md#操作)。下文实测记录中的按键对应当时的版本。
 
-当前版本目标为 SHUTTLE 26.11.1。Windows x64 宿主在本机把 APK 内的 ARM64 游戏代码及更新核心翻译为 x64，再通过 Win32、ANGLE、WinMM 和 WebView2 提供窗口、图形、音频与协议表单。安装后可从开始菜单启动，无需安装 Android 系统或模拟器。下方验收记录主要对应 26.10.1，26.11.1 已验证复兴时代第 2 夜，其他关卡的覆盖情况见下文。本目录构建原生启动诊断、Windows 窗口宿主和独立安装包。开发产物在 `build/bin`，存档和测试数据位于独立数据目录。
+当前公开稳定版为 SHUTTLE 26.11.1 r9.2。Windows x64 稳定版宿主在本机把 APK 内的 ARM64 游戏代码及更新核心翻译为 x64，再通过 Win32、ANGLE、WinMM 和 WebView2 提供窗口、图形、音频与协议表单。r10 候选版在 Windows x64 与 Intel Mac 使用签名的 cache-only AOT 模块。安装后可从开始菜单启动，无需安装 Android 系统或模拟器。下方验收记录主要对应 26.10.1，26.11.1 已验证复兴时代第 2 夜，其他关卡的覆盖情况见下文。本目录构建原生启动诊断、Windows 窗口宿主和独立安装包。开发产物在 `build/bin`，存档和测试数据位于独立数据目录。
 
 26.11.1 的 APK 报告 versionCode 460。开发版 9 的 Windows x64 Setup 在干净目录中仅接收 APK 和 460.9 OBB，安装目录没有独立核心。安装后的宿主从 APK 载入 460.11 核心，首次启动显示原版出生年月和协议表单。使用先前已提交协议的桌面配置，安装版从安卓 `ppshuttle.dat` 恢复进度，并逐字节备份原有桌面存档。在复兴时代第 2 夜用 `2` 选取豌豆射手，在第二行种植后阳光从 100 降到 25，`P` 打开原版暂停菜单。正常退出后，备份工具导出的文件与当前游戏存档逐字节相同。再次正常启动后，游戏读入已导入的进度并返回世界入口。完整的 CDN.26.11 关卡归档仍待取得。
 
@@ -52,7 +52,7 @@ Windows 11 x64 从开发版 9 升级后，使用开始菜单 **SHUTTLE Settings*
 
 | 平台 | 日志目录 |
 | --- | --- |
-| Windows x64 / ARM64 | 游戏安装目录，默认是 `%LOCALAPPDATA%\Programs\PvZ2SHUTTLE-OriginalNative`。自定义安装时打开 `ShuttleNative.exe` 所在目录。 |
+| Windows x64 / ARM64 | `%LOCALAPPDATA%\PvZ2SHUTTLE\OriginalNative\`。无法访问 LocalAppData 时使用临时目录。 |
 | Intel Mac / Apple 芯片 Mac | 在访达按 `⌘⇧G`，输入 `~/Library/Logs/PvZ2SHUTTLE-OriginalNative/`。报错时也可点「显示日志」。 |
 
 Windows 点击「开始游戏」后生成日志。如果旧日志被占用，查看 `shuttle-startup.fallback.log`。日志不会自动上传，分享前请检查用户名、文件路径和其他个人信息。
