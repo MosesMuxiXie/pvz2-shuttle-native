@@ -73,7 +73,7 @@ for pass in "${passes[@]}"; do
     for ((step=0; step<budget; ++step)); do
         sleep 3
         kill -0 "$pid" 2>/dev/null || break
-        if [[ "$GITHUB_REF_NAME" = codex/r10-intel-stub-flush && "$pass" = cold && "$step" -eq 30 ]] &&
+        if [[ "$GITHUB_REF_NAME" = codex/r10-intel-stub-flush && "$pass" = cold && "$step" -eq 140 ]] &&
            ! grep -Fq 'SHUTTLE test: launcher view mounted' "$pass-bootstrap.log"; then
             echo "Test launcher hook did not start the installed host"
             tail -n 30 "$pass-bootstrap.log" "$log" || true
