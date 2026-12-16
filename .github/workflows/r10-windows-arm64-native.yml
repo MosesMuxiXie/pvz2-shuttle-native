@@ -29,7 +29,7 @@ jobs:
         with:
           msystem: CLANG64
           update: true
-          install: base-devel cmake ninja unzip
+          install: base-devel cmake ninja unzip python
 
       - name: Build the r10 ARM64 host
         shell: msys2 {0}
