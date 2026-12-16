@@ -1,0 +1,170 @@
+--- a/runtime/win/x64/husk-tl-x64.c
++++ b/runtime/win/x64/husk-tl-x64.c
+@@ -245,7 +245,10 @@
+ {
+     const char *lib = NULL; const void *sa = NULL;
+     const char *sym = tl_ld_symbol_at((const void *)(uintptr_t)pc, &lib, &sa);
+-    atomic_store(&shuttle_guest_error, 1);
++    if (atomic_exchange(&shuttle_guest_error, 1)) {
++        c->pc = g_stop;
++        return;
++    }
+     tl_log_line("x64: undefined instruction %08x at %#llx (%s %s), lr %#llx", word, (unsigned long long)pc,
+                 lib ? lib : "?", sym ? sym : "?", (unsigned long long)c->x[30]);
+     c->pc = g_stop;
+@@ -253,11 +256,29 @@
+ 
+ /* IC IVAU: the guest wrote code in the 64-byte line at `addr` (libRFLib installing a hook): what was translated from it
+  * goes, and the next call compiles the line as it is now */
++/* The 460.11 core installs 200-byte callback slots and reports changes
++ * at cache-line granularity. Keep only lines in its verified slot arena.
++ * These addresses are relative to the loaded libraries, never host VAs. */
++enum { SHUTTLE_POOL = 0x520000, SHUTTLE_STRIDE = 200, SHUTTLE_SLOTS = 236 };
++static atomic_uchar shuttle_slot_seen[SHUTTLE_SLOTS];
++static uintptr_t shuttle_core_base, shuttle_game_base;
++static size_t shuttle_game_text_size;
++static bool shuttle_pool_mapped;
++static void shuttle_record_change(uint64_t address)
++{
++    uint64_t line = (address & ~UINT64_C(63)) - shuttle_core_base - SHUTTLE_POOL;
++    if (line >= SHUTTLE_STRIDE * SHUTTLE_SLOTS) return;
++    size_t slot = (line + SHUTTLE_STRIDE - 1) / SHUTTLE_STRIDE;
++    if (slot < SHUTTLE_SLOTS && slot * SHUTTLE_STRIDE - line < 64)
++        atomic_store(&shuttle_slot_seen[slot], 1);
++}
++
+ static atomic_ulong g_code_changes;
+ static void on_code_changed(CPU *c, uint64_t addr)
+ {
+     (void)c;
+     if (!g_mod) return;
++    shuttle_record_change(addr);
+     size_t n = snx_recompiled_invalidate(g_mod, addr & ~(uint64_t)63, 64, NULL, NULL);
+     unsigned long k = atomic_fetch_add(&g_code_changes, 1);
+     if (k < 8 || getenv("TL_X64_CODE_TRACE"))
+@@ -991,6 +1012,11 @@
+          * game reaches after the hooks are in) */
+         if (type != 1 /* PT_LOAD */ || (!(flags & 1) /* PF_X */ && (!(flags & 2) || strcmp(name, "libczProject.so")))) continue;
+         uint64_t a = (bias + vaddr) & ~(uint64_t)3, sz = (memsz + 3) & ~(uint64_t)3;
++        if (!strcmp(name, "libPVZ2.so") && !vaddr && (flags & 1))
++            shuttle_game_text_size = (size_t)memsz;
++        if (!strcmp(name, "libczProject.so") && (flags & 2) && vaddr <= SHUTTLE_POOL &&
++            memsz >= SHUTTLE_POOL - vaddr + SHUTTLE_SLOTS * SHUTTLE_STRIDE)
++            shuttle_pool_mapped = true;
+         R->r[R->n++] = (struct snx_code_range){ .address = a, .code = (const void *)(uintptr_t)a, .size = (size_t)sz };
+         tl_log_line("x64: code of %s: %#llx, %zu KiB", name, (unsigned long long)a, (size_t)(sz >> 10));
+     }
+@@ -1104,7 +1130,12 @@
+     const char *only = getenv("TL_X64_CACHE_ONLY");
+     const bool readonly_aot = shuttle_aot_verified_functions || (only && strcmp(only, "0"));
+     ranges R = { 0 };
++    shuttle_pool_mapped = false;
++    shuttle_game_text_size = 0;
+     tl_ld_iterate(add_lib, &R);
++    for (size_t i = 0; i < SHUTTLE_SLOTS; ++i) atomic_store(&shuttle_slot_seen[i], 0);
++    shuttle_game_base = (uintptr_t)tl_ld_lib_base(tl_ld_find_lib("libPVZ2.so"));
++    shuttle_core_base = (uintptr_t)tl_ld_lib_base(tl_ld_find_lib("libczProject.so"));
+     R.r[R.n++] = (struct snx_code_range){ .address = STUB_ADDR(0), .code = g_stubs, .size = STUB_PAGE };
+     uint64_t *hints = NULL;
+     size_t nh = tl_ld_function_starts(&hints);
+@@ -1224,6 +1255,86 @@
+     tl_log_line("x64: module ready, %zu functions (%s)", snx_recompiled_functions(g_mod),
+                 atomic_load(&g_progress_weight_total) ? "compiled" : "cached");
+     return true;
++}
++
++/* Indirect entries observed in the 26.11.1 offline profile. Some return to
++ * the middle of a block and are absent from the original descriptor. */
++static const uint32_t shuttle_profile_entries[] = {
++    0x1ae4e9c, 0x1ae4ea0, 0x1e57c60, 0x1e57c64, 0x1feef38, 0x1feef58,
++    0x1feef94, 0x1fef000, 0x1fef5bc, 0x1fef5dc, 0x1fef618, 0x1fef664,
++    0x1fef684, 0x1fef6e0, 0x1fef6fc, 0x1fef738, 0x1fef7d0, 0x1fefa30,
++    0x2074974, 0x2074998
++};
++
++static bool shuttle_check_profile(void)
++{
++    const size_t count = sizeof(shuttle_profile_entries) / sizeof(shuttle_profile_entries[0]);
++    if (!shuttle_game_base || !shuttle_core_base || !shuttle_pool_mapped || !shuttle_game_text_size) {
++        tl_log_line("AOT-003: unsupported game or core mapping for offline callbacks");
++        return false;
++    }
++    size_t resumes = 0;
++    for (size_t i = 0; i < SHUTTLE_SLOTS; ++i) {
++        uint64_t offset = SHUTTLE_POOL + i * SHUTTLE_STRIDE;
++        if (!atomic_load(&shuttle_slot_seen[i]) ||
++            !snx_recompiled_lookup(g_mod, shuttle_core_base + offset)) {
++            tl_log_line("AOT-003: libczProject.so callback slot=%zu offset=%#llx installed=%u",
++                        i, (unsigned long long)offset, (unsigned)atomic_load(&shuttle_slot_seen[i]));
++            return false;
++        }
++        /* A callback may return to a PC inside the original basic block.
++         * Follow direct AArch64 B targets back into the game text without
++         * executing the callback. Only inspect the installed 460.11 slot. */
++        for (size_t j = 0; j < SHUTTLE_STRIDE; j += 4) {
++            uint64_t pc = shuttle_core_base + offset + j;
++            uint32_t op;
++            memcpy(&op, (const void *)(uintptr_t)pc, sizeof op);
++            if ((op >> 26) != 5) continue;
++            int64_t words = (int64_t)(op & 0x03ffffff) - ((op & 0x02000000) ? 0x04000000 : 0);
++            uint64_t target = pc + words * 4;
++            if (target - shuttle_game_base >= shuttle_game_text_size) continue;
++            if (!snx_recompiled_lookup(g_mod, target)) {
++                tl_log_line("AOT-003: libPVZ2.so callback return slot=%zu offset=%#llx", i,
++                            (unsigned long long)(target - shuttle_game_base));
++                return false;
++            }
++            ++resumes;
++            break;
++        }
++        if (resumes != i + 1) {
++            tl_log_line("AOT-003: missing game return for callback slot=%zu", i);
++            return false;
++        }
++    }
++    tl_log_line("x64: AOT callback returns=%zu", resumes);
++    for (size_t i = 0; i < count; ++i) {
++        if (shuttle_profile_entries[i] >= shuttle_game_text_size ||
++            !snx_recompiled_lookup(g_mod, shuttle_game_base + shuttle_profile_entries[i])) {
++            tl_log_line("AOT-003: libPVZ2.so offline entry offset=%#x", shuttle_profile_entries[i]);
++            return false;
++        }
++    }
++    tl_log_line("x64: AOT offline callbacks=%u/%u profile_entries=%zu/%zu",
++                (unsigned)SHUTTLE_SLOTS, (unsigned)SHUTTLE_SLOTS, count, count);
++    return true;
++}
++
++/* Game callbacks can reach code which was invalidated by the core but
++ * never called during the first-run form. Resolve those entries before play. */
++bool shuttle_prepare_changed_code(void)
++{
++    extern unsigned shuttle_aot_verified_functions;
++    const char *only = getenv("TL_X64_CACHE_ONLY");
++    const char *build = getenv("SHUTTLE_BUILD_AOT");
++    const bool readonly = shuttle_aot_verified_functions || (only && strcmp(only, "0"));
++    if (!readonly && !(build && !strcmp(build, "1"))) return true;
++    size_t slots = 0, lookups = 0;
++    uint64_t failed = 0;
++    int result = snx_recompiled_prepare_changed(g_mod, &slots, &lookups, &failed);
++    tl_log_line("x64: AOT post-init mode=%s status=%s changed_slots=%zu lookups=%zu first_failure=%#llx",
++                readonly ? "cache-only" : "build", result ? "failed" : "ok", slots, lookups,
++                (unsigned long long)failed);
++    return result == 0 && shuttle_check_profile();
+ }
+ 
+ /* For the crash report: where this thread's guest was, when it faults inside translated code. */
+--- a/runtime/src/translation-layer-next/husk-tl-pvz2.c
++++ b/runtime/src/translation-layer-next/husk-tl-pvz2.c
+@@ -2854,6 +2854,11 @@
+         tl_log_line("shuttle: libczProject startup failed");
+         return shuttle_start_failed("update core initialization", "libczProject.so");
+     }
++#if defined(__x86_64__)
++    extern bool shuttle_prepare_changed_code(void);
++    if (!shuttle_prepare_changed_code())
++        return shuttle_start_failed("AOT-003", "post-init game code unavailable; repair the runtime components");
++#endif
+ #if defined(__aarch64__) && defined(_WIN32)
+     tl_xmem_flush(tl_xmem_base(), tl_xmem_used());
+ #endif

@@ -1,0 +1,42 @@
+--- a/src/common/cpu/recompiler/snx_recompiler.h
++++ b/src/common/cpu/recompiler/snx_recompiler.h
+@@ -172,6 +172,7 @@
+ /* The host function for guest address pc: the recompiled function (also for a pc inside one, at a leader), or the
+    one the module's JIT compiles for any other pc, waiting for it. NULL when pc can't be compiled */
+ SNX_RECOMPILER_API GuestFn snx_recompiled_lookup(struct snx_recompiled* m, uint64_t pc);
++SNX_RECOMPILER_API int snx_recompiled_prepare_changed(struct snx_recompiled* m, size_t* missing, size_t* resolved, uint64_t* first);
+ /* The recompiled function entered at pc (a leader), NULL for any other pc */
+ SNX_RECOMPILER_API GuestFn snx_recompiled_function(const struct snx_recompiled* m, uint64_t pc);
+ /* The guest function whose translated code is at host pc, for a sampler that sees where a thread runs: 1 with the
+--- a/src/common/cpu/recompiler/library.c
++++ b/src/common/cpu/recompiler/library.c
+@@ -1462,6 +1462,29 @@
+     return 1;
+ }
+ 
++/* Snapshot the empty descriptor slots after the core installed its hooks.
++   A single cache record can restore many leaders. Never execute guest code
++   here. module_code honours cache_only, including for a missing unit. */
++int snx_recompiled_prepare_changed(struct snx_recompiled* m, size_t* missing, size_t* resolved, uint64_t* first) {
++    *missing = *resolved = 0;
++    *first = 0;
++    if (!m || m->fallback || !m->dispatch) return -1;
++    for (size_t i = 0; i < m->entry_count; ++i) {
++        uint64_t pc = m->entry_addresses[i];
++        if (!snx_recompiled_function(m, pc)) ++*missing;
++    }
++    for (size_t i = 0; i < m->entry_count; ++i) {
++        uint64_t pc = m->entry_addresses[i];
++        if (snx_recompiled_function(m, pc)) continue;
++        if (!module_code(m, pc)) {
++            *first = pc;
++            return -1;
++        }
++        ++*resolved;
++    }
++    return 0;
++}
++
+ /* What the dispatch table holds for guest pc, and whether that function was retired by a code change: 1 with its host
+    address and 1 in *stale; 0 when the slot is empty (the next call compiles the code there) */
+ int snx_recompiled_function_state(const struct snx_recompiled* m, uint64_t pc, uint64_t* code, int* stale)

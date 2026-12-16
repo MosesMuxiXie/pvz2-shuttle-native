@@ -8,6 +8,7 @@ import shutil
 import sys
 from urllib.parse import unquote, urlparse
 
+from aot_contract import metadata, validate_post_init, validate_windows_host
 from r10_runtime import (
     R10Error,
     R10_RELEASE_TAG,
@@ -92,9 +93,15 @@ def main(argv: list[str] | None = None) -> int:
                 raise R10Error(f"missing release AOT manifest for {target}")
             checked = verify_aot_directory(
                 aot[target],
+                expected=dict(zip(("os", "arch"), target.split("-")), **metadata(target)),
                 strict=not args.allow_unverified,
                 signature_verifier=verifier,
             )
+            if not args.allow_unverified:
+                evidence = json.loads((aot[target].parent / checked["coverage"]["report_path"]).read_bytes())
+                validate_post_init(evidence.get("post_init"))
+                if target == "Windows-x64":
+                    validate_windows_host(evidence)
             report["aot"][target] = {
                 "manifest": str(aot[target]),
                 "release_tag": checked["release_tag"],

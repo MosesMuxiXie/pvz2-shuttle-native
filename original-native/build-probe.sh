@@ -26,14 +26,14 @@ r="$out/Reflourished-Darwin-$upstream/runtime"
 s="$out/ScarletNX-$scarlet"
 (cd "$r/.." && patch --batch --forward -p1 < "$here/shuttle-bionic.patch")
 (cd "$s" && patch --batch --forward -p1 < "$r/win/x64/scarletnx/scarletnx.patch")
-# Keep the cache-only API in the pinned recompiler source.  The current
-# runtime still fails closed before using it for release AOT, but every probe
-# and future static-loader build must compile against the same ABI.
+# The probe and the release host share the exact same recompiler ABI.
 (cd "$s" && patch --batch --forward -p1 < "$here/scarletnx-aot.patch")
 (cd "$s" && patch --batch --forward -p1 < "$here/scarletnx-readonly-jit-cache.patch")
 (cd "$s" && patch --batch --forward -p1 < "$here/scarletnx-portable-x64.patch")
 (cd "$s" && patch --batch --forward -p1 < "$here/scarletnx-descriptor-coverage.patch")
 (cd "$s" && patch --batch --forward -p1 < "$here/scarletnx-unit-diagnostics.patch")
+(cd "$s" && patch --batch --forward -p1 < "$here/scarletnx-post-init.patch")
+(cd "$s" && patch --batch --forward -p1 < "$here/scarletnx-portable-runtime.patch")
 cmake -S "$s" -B "$s/build/lib" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
     -DSNX_PORTABLE_AOT_TARGET=ON \

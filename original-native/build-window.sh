@@ -33,11 +33,15 @@ bash "$here/build-webp.sh" "$(pwd)" x64 clang
 clang -std=gnu11 -O2 -Wall -Wextra -Werror -include "$r/win/compat/win-compat.h" \
     -I"$r/src/translation-layer" -I"$(pwd)/libwebp-1.6.0/src" \
     -c "$here/windows-icon.c" -o "$(pwd)/bin/windows-icon.o"
-# Retain the upstream compiler/link flags and link only the game driver and platform services.
+# Keep paths in __FILE__ relative and isolate host objects from the debug probe.
+export SHUTTLE_SOURCE_ROOT="$(cygpath -m "$r")"
 sed -e 's|\$X/x64-starttest.c|$X/shuttle-window.c $X/consent-host.c $N/husk-tl-pvz2.c $N/husk-tl-pvz2-picker.c $N/husk-tl-opensles.c $H/husk-tl-audio-win.c $H/husk-tl-cdn-win.c $H/husk-tl-pvz2-level-win.c $T/husk-tl-sound.c $H/../tools/vendor/zstd/zstddeclib.c|' \
+    -e 's|OBJ="$OUT/obj"|OBJ="$OUT/obj-window"|' \
+    -e 's|-std=gnu11 -g -O1|-std=gnu11 -ffile-prefix-map=$SHUTTLE_SOURCE_ROOT=runtime -O1|' \
     -e 's|rfl-x64-starttest.exe|shuttle-window.exe|' "$r/win/x64/build-x64.sh" > build-window-local.sh
 bash "$here/build-textures.sh"
 python "$here/aot_contract.py" Windows-x64 --header "$(pwd)/bin/aot-format.h"
 clang -std=gnu11 -O2 -Wall -Wextra -Werror -I"$(pwd)/bin" -c "$here/shuttle-aot.c" -o "$(pwd)/bin/shuttle-aot.o"
 LDX="$(pwd)/bin/shuttle-aot.o $(pwd)/bin/astc-decode.o $(pwd)/bin/shuttle-astc.o $(pwd)/bin/windows-icon.o $(pwd)/webp-x64/libwebpdecoder.a -l:libcrypto.a -lcrypt32 -ladvapi32 -lgdi32 -lwinmm -lole32 -luuid -lwinhttp -lshell32 -lcomdlg32 -lpsapi" \
     bash build-window-local.sh "$r" "$s" "$(pwd)/zlib" "$(pwd)/bin" starttest
+llvm-strip --strip-debug "$(pwd)/bin/shuttle-window.exe"

@@ -12,7 +12,7 @@ from inputs import APK, GAME, SHUTTLE_CORE, check_file
 from r10_runtime import (
     R10Error, R10_RELEASE_TAG, X64_AOT_CPU_BASELINE, artifact_record,
     build_aot_manifest, canonical_json, verify_aot_directory,
-    verify_signature_with_command,
+    sha256_file, verify_signature_with_command,
 )
 
 ABI = "snx-abi-18"
@@ -36,7 +36,24 @@ def metadata(target):
                 cpu_baseline=X64_AOT_CPU_BASELINE)
 
 
-def validate_bundle(path, target):
+def validate_post_init(evidence):
+    if not isinstance(evidence, dict) or not all(
+            type(evidence.get(k)) is int and evidence[k] > 0
+            for k in ("changed_slots", "lookups", "callbacks", "returns", "profile_entries")) or \
+            evidence["lookups"] > evidence["changed_slots"] or evidence["callbacks"] != 236 or \
+            evidence["returns"] != 236 or evidence["profile_entries"] != 20:
+        raise R10Error("missing or incomplete post-init AOT coverage")
+
+
+def validate_windows_host(report, host=None):
+    digest = report.get("host_sha256")
+    if not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest):
+        raise R10Error("missing Windows AOT host digest")
+    if host is not None and sha256_file(host)[1] != digest:
+        raise R10Error("Windows host does not match the signed AOT coverage report")
+
+
+def validate_bundle(path, target, host=None):
     os_name, arch = target.split("-")
     checked = verify_aot_directory(path, strict=True, signature_verifier=verified_signature,
                                    expected=dict(os=os_name, arch=arch, **metadata(target)))
@@ -49,6 +66,10 @@ def validate_bundle(path, target):
         raise R10Error("AOT components do not match the r10 native loader")
     if checked["coverage"]["report_sha256"] != files[2]["sha256"]:
         raise R10Error("AOT report digest mismatch")
+    report = json.loads((path.parent / REPORT).read_bytes())
+    validate_post_init(report.get("post_init"))
+    if target == "Windows-x64":
+        validate_windows_host(report, host)
     if any((path.parent / f["path"]).is_symlink() for f in files):
         raise R10Error("AOT components must be regular files")
     expected = manifest_for(target, files, checked["coverage"]["functions_total"], checked["signature"])
@@ -57,13 +78,15 @@ def validate_bundle(path, target):
     return checked
 
 
-def stage_bundle(path, destination, target):
-    checked = validate_bundle(path, target)
+def stage_bundle(path, destination, target, host=None):
+    if target == "Windows-x64" and host is None:
+        raise R10Error("cannot stage a Windows AOT bundle without its host")
+    checked = validate_bundle(path, target, host)
     destination.mkdir(parents=True, exist_ok=False)
     for f in checked["components"]:
         shutil.copyfile(path.parent / f["path"], destination / f["path"])
     shutil.copyfile(path, destination / "manifest.json")
-    validate_bundle(destination / "manifest.json", target)
+    validate_bundle(destination / "manifest.json", target, host)
 
 
 def manifest_for(target, files, total, signature=None):
@@ -88,6 +111,19 @@ def native_format(target):
     return '#define AOT_FORMAT ' + json.dumps(raw) + '\n#define AOT_APK "' + APK[2] + '"\n'
 
 
+def post_init_from_log(log):
+    changed = re.findall(r"AOT post-init mode=cache-only status=ok changed_slots=(\d+) "
+                         r"lookups=(\d+) first_failure=0(?:x0)?\b", log)
+    returns = re.findall(r"AOT callback returns=(\d+)\b", log)
+    callbacks = re.findall(r"AOT offline callbacks=(\d+)/236 profile_entries=(\d+)/20\b", log)
+    if len(changed) != 1 or len(returns) != 1 or len(callbacks) != 1:
+        raise R10Error("expected exactly one cache-only post-init check")
+    result = dict(changed_slots=int(changed[0][0]), lookups=int(changed[0][1]),
+                  returns=int(returns[0]), callbacks=int(callbacks[0][0]), profile_entries=int(callbacks[0][1]))
+    validate_post_init(result)
+    return result
+
+
 def coverage_from_log(log, target):
     matches = re.findall(r"AOT descriptor coverage=(\d+)/(\d+)", log)
     if len(matches) != 1 or matches[0][0] != matches[0][1] or int(matches[0][0]) <= 65537:
@@ -99,19 +135,24 @@ def coverage_from_log(log, target):
     if target == "macOS-x86_64":
         markers.extend(["Intel core after ctor=40 ", "Intel core after ctor=254 ", "loaded cached module"])
     if any(m not in log for m in markers) or not re.search("AGE_GATE_SHOWN|NOTICE_SHOWN", log) or \
-            re.search(r"undefined instruction|cache-only mode: required|SHUTTLE fatal|\(compiled\)|\n[ \t]*\n[ \t]*\n", log, re.I):
+            re.search(r"undefined instruction|cache-only mode: required|AOT-00[123]|MEM-002|SHUTTLE fatal|"
+                      r"shuttle: startup failed|\(compiled\)|\n[ \t]*\n[ \t]*\n", log, re.I):
         raise R10Error("cache-only run did not pass startup checks")
     return count
 
 
-def prepare(target, apk, cache, log, out):
+def prepare(target, apk, cache, log, out, host=None):
     check_file(apk, *APK[1:])
     with ZipFile(apk) as archive:
         from inputs import check_stream
         for name, size, digest in [GAME, ("lib/arm64-v8a/libczProject.so", *SHUTTLE_CORE[1:])]:
             with archive.open(name) as stream:
                 check_stream(stream, name, archive.getinfo(name).file_size, size, digest)
-    count = coverage_from_log(log.read_text(encoding="utf-8", errors="replace"), target)
+    run = log.read_text(encoding="utf-8", errors="replace")
+    count = coverage_from_log(run, target)
+    post_init = post_init_from_log(run)
+    if target == "Windows-x64" and (host is None or not host.is_file()):
+        raise R10Error("Windows-x64 requires --host from the tested build")
     modules = [p for p in cache.iterdir() if re.fullmatch("[a-f0-9]{32}" + re.escape(TRANSLATORS[target][1]), p.name)]
     if len(modules) != 1 or not (cache / UNITS).is_file():
         raise R10Error("expected exactly one module and a unit cache")
@@ -124,7 +165,9 @@ def prepare(target, apk, cache, log, out):
         files.append(artifact_record(out / path.name, role))
     report = dict(schema=1, target=target, **metadata(target), functions_total=count, functions_aot=count,
                   dynamic_code_strategy="pre-generated", host_stubs=65535, jump_helpers=2,
-                  component_sha256={f["component"]: f["sha256"] for f in files})
+                  post_init=post_init, component_sha256={f["component"]: f["sha256"] for f in files})
+    if target == "Windows-x64":
+        report["host_sha256"] = sha256_file(host)[1]
     (out / REPORT).write_bytes(canonical_json(report))
     files.append(artifact_record(out / REPORT, "coverage-report"))
     (out / "unsigned.json").write_bytes(canonical_json(manifest_for(target, files, count)))
@@ -135,6 +178,7 @@ if __name__ == "__main__":
     parser.add_argument("target", choices=TRANSLATORS)
     parser.add_argument("--header", type=Path)
     parser.add_argument("--verify", type=Path)
+    parser.add_argument("--host", type=Path, help="tested Windows x64 shuttle-window.exe")
     for option in ("cache", "log", "apk", "out"):
         parser.add_argument("--" + option, type=Path)
     args = parser.parse_args()
@@ -142,10 +186,10 @@ if __name__ == "__main__":
         if args.header:
             args.header.write_text(native_format(args.target), encoding="ascii")
         elif args.verify:
-            validate_bundle(args.verify, args.target)
+            validate_bundle(args.verify, args.target, args.host)
             print("Signed module, unit cache, coverage report and target verified.")
         elif all((args.cache, args.log, args.apk, args.out)):
-            prepare(args.target, args.apk, args.cache, args.log, args.out)
+            prepare(args.target, args.apk, args.cache, args.log, args.out, args.host)
         else:
             parser.error("provide --header, --verify or --cache --log --apk --out")
     except (OSError, ValueError, KeyError) as error:

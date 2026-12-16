@@ -22,6 +22,7 @@ snapshot() {
         shasum -a 256 "$file"
     done)
 }
+if [[ "${R10_PORTABLE_MODE:-}" = generate ]]; then export SHUTTLE_BUILD_AOT=1; fi
 if [[ "${R10_PORTABLE_MODE:-}" = load ]]; then
     cp -R "$RUNNER_TEMP/seed/translated" "$data/"
     snapshot > before.sha256
@@ -108,6 +109,13 @@ for pass in "${passes[@]}"; do
         grep -m1 'libczProject.so JNI_OnLoad -> 65542' "$log"
         grep -m1 'Intel module arena' "$log"
         grep -m1 'AOT host stubs=65535/65535 jump helpers=2/2' "$log"
+        if [[ -n "${R10_PORTABLE_MODE:-}" ]]; then
+            mode=cache-only
+            if [[ "$R10_PORTABLE_MODE" = generate ]]; then mode=build; fi
+            grep -Em1 "AOT post-init mode=$mode status=ok changed_slots=[1-9][0-9]* lookups=[1-9][0-9]* first_failure=0" "$log"
+            grep -Em1 'AOT callback returns=236$' "$log"
+            grep -Em1 'AOT offline callbacks=236/236 profile_entries=20/20$' "$log"
+        fi
         if [[ "$pass" != cold || "${R10_PORTABLE_MODE:-}" = load ]]; then grep -m1 'loaded cached module' "$log"; fi
         if [[ "${R10_PORTABLE_MODE:-}" = signed ]]; then
             grep -m1 'stage=06-aot status=verified functions=171373' "$log"

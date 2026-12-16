@@ -152,6 +152,21 @@ int main(int argc, char **argv)
         fputs("modified function was not invalidated\n", stderr);
         return 1;
     }
+    size_t missing, resolved;
+    uint64_t first;
+    int prepared = snx_recompiled_prepare_changed(module, &missing, &resolved, &first);
+    if (!missing || state.traps || cpu.x[0] != 47 ||
+        (!strcmp(argv[2], "cache-miss") ? (!prepared || first != entry || resolved) :
+                                          (prepared || first || !resolved))) {
+        fprintf(stderr, "post-init check: rc=%d slots=%zu lookups=%zu first=%" PRIx64 "\n",
+                prepared, missing, resolved, first);
+        return 1;
+    }
+    if (!prepared && (snx_recompiled_prepare_changed(module, &missing, &resolved, &first) ||
+                      missing || resolved || first)) {
+        fputs("second post-init check should have no work\n", stderr);
+        return 1;
+    }
     state.traps = 0;
     cpu.x[0] = 0;
     cpu.x[30] = 0x2000;

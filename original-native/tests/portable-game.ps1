@@ -39,10 +39,11 @@ if ($consumer) {
     foreach ($item in (Get-ModuleFiles $Bundle)) { Copy-Item -LiteralPath $item.FullName -Destination $cache }
     $before = Get-Snapshot $cache
     $env:TL_X64_CACHE_ONLY = '1'
-} else { $env:TL_X64_CACHE_ONLY = '0' }
+} else { $env:TL_X64_CACHE_ONLY = '0'; $env:SHUTTLE_BUILD_AOT = '1' }
 Copy-Item -LiteralPath (Join-Path $Bundle $hostName) -Destination $Install -Force
 $env:TL_X64_OPT = '0'
 $env:TL_X64_JOBS = '5'
+$env:TL_PVZ2_CDN = 'offline'
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $Install 'webview-test'
 $stdout = Join-Path $Install "test-$Mode.stdout"
 $stderr = Join-Path $Install "test-$Mode.stderr"
@@ -56,24 +57,29 @@ try {
         $proc.Refresh()
         $log = [string](Get-Content -LiteralPath $stderr -Raw) + [string](Get-Content -LiteralPath $stdout -Raw)
         if ($proc.HasExited) { throw "Host exited $($proc.ExitCode) before completing observation." }
-        if ($log -match 'undefined instruction|cache-only mode: required|display startup failed|shuttle: startup failed|(?m)^[ \t]*\r?\n[ \t]*\r?\n') {
+        if ($log -match 'AOT-00[123]|MEM-002|undefined instruction|cache-only mode: required|display startup failed|shuttle: startup failed|CDN live |CDN cache updated|(?m)^[ \t]*\r?\n[ \t]*\r?\n') {
             throw "Rejected startup marker '$($Matches[0])'."
         }
         if ($null -eq $frame) {
             if ($log -match 'egl: swap #3,') {
                 $frame = $timer.Elapsed.TotalSeconds
                 $source = if ($consumer) { 'cached' } else { 'compiled' }
+                $path = if ($consumer) { 'cache-only' } else { 'build' }
                 $checks = @('shuttle: first frame presented', 'AOT host stubs=65535/65535 jump helpers=2/2',
+                    "AOT post-init mode=$path status=ok changed_slots=[1-9][0-9]* lookups=[1-9][0-9]* first_failure=0",
+                    'AOT callback returns=236\b', 'AOT offline callbacks=236/236 profile_entries=20/20\b',
                     'libczProject\.so\s+initialised \(255 constructors\)', 'libczProject\.so JNI_OnLoad -> 65542',
                     "module ready, [1-9][0-9]+ functions \($source\)")
                 if ($consumer) { $checks += 'cache-only mode enabled' }
                 foreach ($pattern in $checks) { if ($log -notmatch $pattern) { throw "Missing marker $pattern" } }
+                $log -split '\r?\n' | Where-Object { $_ -match 'x64: AOT (post-init|callback returns|offline callbacks)' }
                 "mode=$Mode third_frame_observed_s=$frame"
             } elseif ($timer.Elapsed.TotalSeconds -gt $limit) { throw 'Timed out before third frame.' }
         }
         if ($null -ne $frame -and $timer.Elapsed.TotalSeconds - $frame -ge $WatchSeconds) { break }
     }
     if ($log -notmatch 'AGE_GATE_SHOWN|NOTICE_SHOWN') { throw 'No first-run form event.' }
+    if ($log -notmatch 'CDN fallback \(forced offline\)') { throw 'No forced-offline CDN check.' }
     $diagnosticChecks = @(
         'SHUTTLE diagnostics-2 Windows session started',
         'environment=architecture:x64',

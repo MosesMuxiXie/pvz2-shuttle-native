@@ -131,7 +131,7 @@ def stage_payload(args, stage):
     if args.aot_manifest:
         if arm or args.release_tag != R10_RELEASE_TAG:
             raise R10Error("AOT components require the r10 x64 runtime")
-        stage_bundle(args.aot_manifest, stage / "game-data" / "aot", "Windows-x64")
+        stage_bundle(args.aot_manifest, stage / "game-data" / "aot", "Windows-x64", host)
         edition_flags.append("-DSHUTTLE_REQUIRE_AOT")
     elif not arm and (args.offline or args.host_only) and args.release_tag == R10_RELEASE_TAG:
         raise R10Error("r10 Windows x64 installers require --aot-manifest")

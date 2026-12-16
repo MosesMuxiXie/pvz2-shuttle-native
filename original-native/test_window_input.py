@@ -55,6 +55,8 @@ bool tl_x64_open(char *error, size_t capacity)
 bool tl_pvz2_start(const tl_ga_config *config) { (void)config; return true; }
 bool tl_pvz2_run(void) { return true; }
 const char *shuttle_startup_error(void) { return "fixture"; }
+static int guest_fault;
+int shuttle_guest_failed(void) { return guest_fault; }
 static unsigned progress = 300;
 static const char *frame = "";
 const char *shuttle_first_frame(void) { return frame; }
@@ -262,6 +264,11 @@ static int test_first_frame(int failed)
     WCHAR title[200];
     GetWindowTextW(window, title, 200);
     if (!wcsstr(title, L"50%")) return 90;
+    _putenv_s("SHUTTLE_AOT_DIR", "game-data/aot");
+    SendMessageW(window, WM_TIMER, 1, 0);
+    GetWindowTextW(window, title, 200);
+    _putenv_s("SHUTTLE_AOT_DIR", "");
+    if (wcsstr(title, L"50%") || !wcsstr(title, L"预编译")) return 95;
     progress = 600;
     SendMessageW(window, WM_TIMER, 1, 0);
     GetWindowTextW(window, title, 200);
@@ -270,10 +277,14 @@ static int test_first_frame(int failed)
     if (ready) return 91;
     frame = failed ? "eglInitialize" : "";
     SendMessageW(window, WM_TIMER, 1, 0);
-    if (!failed) return ready ? 0 : 92;
+    if (!failed) {
+        if (!ready) return 92;
+        guest_fault = 1;
+        SendMessageW(window, WM_TIMER, 1, 0);
+    }
     MSG msg;
     while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) {
-        if (msg.message == WM_QUIT) return !ready && msg.wParam ? 0 : 93;
+        if (msg.message == WM_QUIT) return (failed ? !ready : ready) && msg.wParam ? 0 : 93;
         DispatchMessageW(&msg);
     }
     return 94;

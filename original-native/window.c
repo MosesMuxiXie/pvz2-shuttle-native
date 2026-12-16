@@ -23,6 +23,9 @@
 void tl_win_install_crash_handler(void);
 void tl_audio_install(void);
 const char *shuttle_startup_error(void);
+#if defined(__x86_64__)
+int shuttle_guest_failed(void);
+#endif
 
 static tl_ga_config config;
 static HWND window;
@@ -214,7 +217,9 @@ static void update_startup(HWND hwnd)
         return;
     }
     if (worker_done && frame) {
+#if !defined(__x86_64__)
         KillTimer(hwnd, 1);
+#endif
         ready = 1;
         fprintf(stderr, "stage=15-window-ready status=ok elapsed_ms=%llu\n",
                 (unsigned long long)(GetTickCount64() - session_started));
@@ -233,7 +238,9 @@ static void update_startup(HWND hwnd)
     unsigned long long done, total;
     int running;
     tl_x64_progress(&done, &total, NULL, NULL, &running);
-    if (running && total && done >= total)
+    if (getenv("SHUTTLE_AOT_DIR") || (getenv("TL_X64_CACHE_ONLY") && strcmp(getenv("TL_X64_CACHE_ONLY"), "0")))
+        wcscpy(text, L"正在校验并加载预编译游戏代码…");
+    else if (running && total && done >= total)
         wcscpy(text, L"正在链接并加载游戏代码…");
     else if (running && total)
         swprintf(text, ARRAYSIZE(text), L"正在转换游戏代码  %u%%  ·  首次启动可能需要几分钟",
@@ -404,6 +411,16 @@ static LRESULT CALLBACK handle(HWND hwnd, UINT msg, WPARAM w, LPARAM l)
 {
     switch (msg) {
     case WM_TIMER:
+#if defined(__x86_64__)
+        if (w == 1 && ready && shuttle_guest_failed()) {
+            KillTimer(hwnd, 1);
+            fprintf(stderr, "stage=13-game-loop status=failed elapsed_ms=%llu detail=guest_fault_after_startup\n",
+                    (unsigned long long)(GetTickCount64() - session_started));
+            fflush(stderr);
+            PostQuitMessage(1);
+            return 0;
+        }
+#endif
         if (w == 1 && !ready) update_startup(hwnd);
         else if (w == 2) log_runtime_resources();
         return 0;

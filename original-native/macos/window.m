@@ -33,6 +33,9 @@
 
 void tl_audio_install(void);
 const char *shuttle_startup_error(void);
+#if defined(__x86_64__)
+int shuttle_guest_failed(void);
+#endif
 static NSString *diagnosticPath;
 static struct timespec diagnosticStarted;
 void tl_log_line(const char *format, ...);
@@ -537,6 +540,16 @@ static void fail(NSString *message)
 }
 - (void)checkStartup
 {
+#if defined(__x86_64__)
+    if (ready && shuttle_guest_failed()) {
+        [self.startupTimer invalidate];
+        ready = NO;
+        shuttle_diagnostic_event("13-game-loop", "failed", "guest_fault_after_startup");
+        fail(local(@"Game code stopped. Check the log and repair the installed components.",
+                   @"游戏代码运行异常，请检查日志并修复运行组件。"));
+        return;
+    }
+#endif
     if (!self.launching) return;
     const char *frame = shuttle_first_frame();
     if (frame && *frame) {
@@ -556,7 +569,9 @@ static void fail(NSString *message)
         if (frame)
             shuttle_diagnostic_event("15-window-ready", "ok",
                                      shuttle_consent_visible() ? "first_run_ui=visible" : "first_run_ui=not_visible");
+#if !defined(__x86_64__)
         [self.startupTimer invalidate];
+#endif
         self.launching = NO;
         if (self.pendingQuit) { [NSApp replyToApplicationShouldTerminate:YES]; return; }
         [self.loading removeFromSuperview];
@@ -570,7 +585,9 @@ static void fail(NSString *message)
     unsigned long long done, total;
     int running;
     tl_x64_progress(&done, &total, NULL, NULL, &running);
-    if (running && total && done >= total) {
+    if (getenv("SHUTTLE_AOT_DIR") || (getenv("TL_X64_CACHE_ONLY") && strcmp(getenv("TL_X64_CACHE_ONLY"), "0"))) {
+        status = local(@"Verifying and loading precompiled game code…", @"正在校验并加载预编译游戏代码…");
+    } else if (running && total && done >= total) {
         status = local(@"Linking and loading game code…", @"正在链接并加载游戏代码…");
     } else if (running) {
         NSString *percent = total ? [NSString stringWithFormat:@"  %u%%", (unsigned)(100.0 * done / total)] : @"";

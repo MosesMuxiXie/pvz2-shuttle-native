@@ -167,7 +167,9 @@ __declspec(dllexport) int __cdecl shuttle_launcher(const wchar_t *tag, int ready
 ''', encoding="utf-8")
         self.save = self.installed / "game-data/sdcard/Android/data/com.ea.game.pvz2_shu/files/No_Backup/pp.dat"
         self.previous = self.save.with_name("pp.before-import.dat")
-        self.log = self.installed / "shuttle-startup.log"
+        self.local_data = self.parent / "本地 用户数据"
+        self.local_data.mkdir()
+        self.log = self.local_data / "PvZ2SHUTTLE/OriginalNative/shuttle-startup.log"
         stub = self.parent / "host.c"
         stub.write_text(r'''
 #include <windows.h>
@@ -224,7 +226,8 @@ int main(int argc, char **argv)
             subprocess.run([clang, *args], check=True)
 
     def launch(self, *args, check=True):
-        return subprocess.run([self.exe, *args], cwd=self.parent, timeout=15, check=check)
+        env = dict(os.environ, LOCALAPPDATA=str(self.local_data))
+        return subprocess.run([self.exe, *args], cwd=self.parent, env=env, timeout=15, check=check)
 
     def write_current_save(self, contents):
         self.save.parent.mkdir(parents=True, exist_ok=True)
@@ -236,10 +239,12 @@ int main(int argc, char **argv)
         self.assertIn(b"session started", first)
         self.assertIn(b"release=original-native-26.11.1", first)
         self.assertIn(b"host exit code: 0", first)
+        self.assertFalse((self.installed / self.log.name).exists())
         self.launch()
         self.assertEqual(self.log.with_name("shuttle-startup.previous.log").read_bytes(), first)
 
     def test_busy_log_does_not_block_play_or_destroy_diagnostics(self):
+        self.log.parent.mkdir(parents=True)
         self.log.write_bytes(b"prior failure")
         with self.log.open("rb"):
             self.launch()
