@@ -2,14 +2,14 @@ PvZ 2 SHUTTLE 26.11.1
 Original Native for Windows
 
 Select the original SHUTTLE 26.11.1 APK and main.460 OBB
-when prompted. Setup updates 460.1 and 460.2 to 460.9 locally on a copy.
-It verifies both
-files without changing the originals. An upgrade can reuse the files already
+when prompted. Setup upgrades 460.1 and 460.2 to 460.9 locally on a copy.
+It verifies both files without changing the originals. An upgrade can reuse the files already
 in the selected installation directory.
 
-Launch the game from the Start menu. The first start translates the original
-game code and may take several minutes. The installation directory holds
-shuttle-startup.log and the writable game-data folder.
+Launch the game from the Start menu. The x64 edition verifies and loads
+precompiled game code. The ARM64 edition runs the game code directly.
+Game data stays in the installation folder. Startup logs are stored in
+%LOCALAPPDATA%\PvZ2SHUTTLE\OriginalNative\shuttle-startup.log.
 
 Setup installs the bundled WebView2 Runtime if Windows needs it for the
 original consent form. Uninstall keeps generated game configuration and saves.

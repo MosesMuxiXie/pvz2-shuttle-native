@@ -4,6 +4,7 @@
 #import <CommonCrypto/CommonDigest.h>
 #import <WebKit/WebKit.h>
 #import "diagnostics.h"
+#include "../diagnostic-summary.h"
 #include "husk-tl-internal.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,11 +25,25 @@ static BOOL matches(NSString *value, NSString *pattern)
         [value rangeOfString:pattern options:NSRegularExpressionSearch].location != NSNotFound;
 }
 
+static BOOL export_diagnostics(void)
+{
+    NSString *folder = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Logs/PvZ2SHUTTLE-OriginalNative"];
+    NSString *name = [NSString stringWithFormat:@"SHUTTLE-diagnostics-%@.txt", NSUUID.UUID.UUIDString];
+    NSURL *destination = [NSURL fileURLWithPath:[folder stringByAppendingPathComponent:name]];
+    FILE *in = fopen([folder stringByAppendingPathComponent:@"shuttle-startup.log"].fileSystemRepresentation, "rb");
+    if (!in) return NO;
+    FILE *out = fopen(destination.fileSystemRepresentation, "wbx");
+    if (!out) { fclose(in); return NO; }
+    BOOL ok = fputs("PvZ 2 SHUTTLE r10 - macOS\n", out) >= 0 && shuttle_summary_write(in, out) > 0;
+    fclose(in);
+    return !fclose(out) && ok && [NSWorkspace.sharedWorkspace openURL:destination];
+}
+
 static BOOL valid_asset(NSDictionary *asset)
 {
     NSString *address = asset[@"url"];
     NSString *pattern = [NSString stringWithFormat:
-        @"\\A%@original-native-([0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3})(?:-r[0-9]{1,5})?/PvZ2SHUTTLE-OriginalNative-Setup-\\1-%@\\.pkg\\z",
+        @"\\A%@original-native-([0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3})(?:-r[0-9]{1,5}(?:\\.[0-9]{1,3})?)?/PvZ2SHUTTLE-OriginalNative-Setup-\\1-%@\\.pkg\\z",
         [NSRegularExpression escapedPatternForString:assetRoot], platform];
     NSNumber *size = asset[@"size"];
     return matches(address, pattern) && matches(asset[@"digest"], @"\\Asha256:[0-9a-f]{64}\\z") &&
@@ -352,6 +367,8 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
         [self refresh];
     } else if ([action isEqual:@"saves"]) {
         self.saves();
+    } else if ([action isEqual:@"export-diagnostics"]) {
+        [self send:@"diagnostics" data:@(export_diagnostics()) cached:NO];
     } else if ([action isEqual:@"show-log"]) {
         NSURL *log = [NSURL fileURLWithPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Library/Logs/PvZ2SHUTTLE-OriginalNative/shuttle-startup.log"]];
         [NSWorkspace.sharedWorkspace openURL:log];

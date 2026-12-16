@@ -57,6 +57,8 @@ bool tl_pvz2_run(void) { return true; }
 const char *shuttle_startup_error(void) { return "fixture"; }
 static int guest_fault;
 int shuttle_guest_failed(void) { return guest_fault; }
+int shuttle_host_digest(char hex[65]) { (void)hex; return 0; }
+unsigned shuttle_verify_aot(const char *dir, const char *apk) { (void)dir; (void)apk; return 0; }
 static unsigned progress = 300;
 static const char *frame = "";
 const char *shuttle_first_frame(void) { return frame; }

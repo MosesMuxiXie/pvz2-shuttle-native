@@ -24,12 +24,21 @@
 #define IconFile "shuttle.ico"
 
 [Setup]
+#ifdef IsolatedTest
+AppId={{146CB8B7-DDB1-4D43-9231-35E9226BE899}
+Uninstallable=no
+CreateUninstallRegKey=no
+UsePreviousAppDir=no
+UsePreviousGroup=no
+DefaultDirName={tmp}\ShuttleInstallTest
+#else
 AppId={{40EF8BB9-694E-4481-B9D3-2C0F983AEDE8}
+DefaultDirName={localappdata}\Programs\PvZ2SHUTTLE-OriginalNative
+#endif
 AppName={#AppName}
 AppVersion={#PackageVersion}
 VersionInfoVersion={#GameVersion}
 InfoBeforeFile={#StageDir}\README.txt
-DefaultDirName={localappdata}\Programs\PvZ2SHUTTLE-OriginalNative
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 UninstallDisplayIcon={code:InstalledIcon}
@@ -75,10 +84,12 @@ Source: "{#StageDir}\shuttle-window.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#WebView2Setup}"; DestName: "{#WebView2SetupName}"; Flags: dontcopy nocompression
 
 [Icons]
+#ifndef IsolatedTest
 Name: "{group}\SHUTTLE Settings"; Filename: "{app}\ShuttleNative.exe"; Parameters: "--settings"; WorkingDir: "{app}"; IconFilename: "{code:InstalledIcon}"
 Name: "{group}\{#AppName}"; Filename: "{app}\ShuttleNative.exe"; WorkingDir: "{app}"; IconFilename: "{code:InstalledIcon}"
 Name: "{group}\SHUTTLE Save Management"; Filename: "{app}\ShuttleNative.exe"; Parameters: "--manage-saves"; WorkingDir: "{app}"; IconFilename: "{code:InstalledIcon}"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"; IconFilename: "{code:InstalledIcon}"
+#endif
 
 [Run]
 Filename: "{app}\ShuttleNative.exe"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent unchecked
@@ -201,6 +212,7 @@ begin
 #endif
 end;
 
+#ifndef IsolatedTest
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Folder: String;
@@ -220,6 +232,7 @@ begin
     RemoveDir(Folder);
   end;
 end;
+#endif
 
 #endif
 

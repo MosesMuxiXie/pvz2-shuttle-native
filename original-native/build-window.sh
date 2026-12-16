@@ -34,7 +34,9 @@ clang -std=gnu11 -O2 -Wall -Wextra -Werror -include "$r/win/compat/win-compat.h"
     -I"$r/src/translation-layer" -I"$(pwd)/libwebp-1.6.0/src" \
     -c "$here/windows-icon.c" -o "$(pwd)/bin/windows-icon.o"
 # Keep paths in __FILE__ relative and isolate host objects from the debug probe.
-export SHUTTLE_SOURCE_ROOT="$(cygpath -m "$r")"
+SHUTTLE_SOURCE_ROOT="$r"
+if command -v cygpath >/dev/null; then SHUTTLE_SOURCE_ROOT="$(cygpath -m "$r")"; fi
+export SHUTTLE_SOURCE_ROOT
 sed -e 's|\$X/x64-starttest.c|$X/shuttle-window.c $X/consent-host.c $N/husk-tl-pvz2.c $N/husk-tl-pvz2-picker.c $N/husk-tl-opensles.c $H/husk-tl-audio-win.c $H/husk-tl-cdn-win.c $H/husk-tl-pvz2-level-win.c $T/husk-tl-sound.c $H/../tools/vendor/zstd/zstddeclib.c|' \
     -e 's|OBJ="$OUT/obj"|OBJ="$OUT/obj-window"|' \
     -e 's|-std=gnu11 -g -O1|-std=gnu11 -ffile-prefix-map=$SHUTTLE_SOURCE_ROOT=runtime -O1|' \

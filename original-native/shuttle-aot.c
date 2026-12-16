@@ -47,10 +47,8 @@ static int regular(const char *path)
 #endif
 }
 
-static int measure(const char *path, char hex[65], unsigned long long *size)
+static int measure_stream(FILE *f, char hex[65], unsigned long long *size)
 {
-    if (!regular(path)) return 0;
-    FILE *f = fopen(path, "rb");
     if (!f) return 0;
     unsigned char buf[32768], digest[EVP_MAX_MD_SIZE];
     EVP_MD_CTX *ctx = EVP_MD_CTX_new();
@@ -69,6 +67,44 @@ static int measure(const char *path, char hex[65], unsigned long long *size)
     if (ok) for (unsigned i = 0; i < length; ++i) snprintf(hex + 2*i, 3, "%02x", digest[i]);
     return ok;
 }
+
+static int measure(const char *path, char hex[65], unsigned long long *size)
+{
+    return regular(path) && measure_stream(fopen(path, "rb"), hex, size);
+}
+
+#ifdef _WIN32
+/* Report only the digest. The executable may live under a personal directory. */
+int shuttle_host_digest(char hex[65])
+{
+    wchar_t path[32768];
+    DWORD n = GetModuleFileNameW(NULL, path, ARRAYSIZE(path));
+    unsigned long long size;
+    return n && n < ARRAYSIZE(path) && measure_stream(_wfopen(path, L"rb"), hex, &size);
+}
+
+static int matches_host(const char *path, const char verified_report[65])
+{
+    char report[8192], actual[65], digest[65];
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    size_t n = fread(report, 1, sizeof report, f);
+    int ok = feof(f) && !ferror(f);
+    fclose(f);
+    if (!ok || !n || n >= sizeof report || memchr(report, 0, n)) return 0;
+    report[n] = 0;
+    unsigned char bytes[EVP_MAX_MD_SIZE];
+    unsigned len = 0;
+    if (!EVP_Digest(report, n, bytes, &len, EVP_sha256(), NULL) || len != 32) return 0;
+    for (unsigned i = 0; i < len; ++i) snprintf(digest + 2*i, 3, "%02x", bytes[i]);
+    if (strcmp(digest, verified_report)) return 0;
+    const char prefix[] = "\"host_sha256\":\"";
+    const char *entry = strstr(report, prefix);
+    if (!entry || !shuttle_host_digest(actual)) return 0;
+    entry += sizeof prefix - 1;
+    return !strncmp(entry, actual, 64) && entry[64] == '"' && !strstr(entry + 65, prefix);
+}
+#endif
 
 static int join(char path[4096], const char *dir, const char *name)
 {
@@ -141,11 +177,28 @@ unsigned shuttle_verify_aot(const char *dir, const char *apk)
     unsigned long count = strtoul(total + sizeof number - 1, NULL, 10);
     if (count <= 65537 || count > 10000000 || !one_module(dir, module)) return 0;
     const char *names[] = {module, "library-jit.cache", "coverage-report.json"};
-    for (unsigned i = 0; i < 3; ++i)
-        if (!join(path, dir, names[i]) || !measure(path, hex[i], &size[i])) return 0;
-    if (!measure(apk, hex[3], &size[3]) || strcmp(hex[3], AOT_APK)) return 0;
+    for (unsigned i = 0; i < 3; ++i) {
+        if (!join(path, dir, names[i]) || !measure(path, hex[i], &size[i])) {
+            fprintf(stderr, "stage=06-aot status=failed detail=unreadable component=%s\n", names[i]);
+            return 0;
+        }
+    }
+    if (!measure(apk, hex[3], &size[3]) || strcmp(hex[3], AOT_APK)) {
+        fputs("stage=06-aot status=failed detail=apk_mismatch\n", stderr);
+        return 0;
+    }
     int len = snprintf(expected, sizeof expected, AOT_FORMAT, module, hex[0], size[0], hex[1], size[1],
                        hex[2], size[2], (unsigned)count, (unsigned)count, hex[2]);
-    if (len <= 0 || (size_t)len >= sizeof expected || n != (size_t)len || memcmp(expected, manifest, n)) return 0;
+    if (len <= 0 || (size_t)len >= sizeof expected || n != (size_t)len || memcmp(expected, manifest, n)) {
+        fputs("stage=06-aot status=failed detail=component_or_metadata_mismatch\n", stderr);
+        return 0;
+    }
+#ifdef _WIN32
+    if (!join(path, dir, "coverage-report.json") || !matches_host(path, hex[2])) {
+        fputs("stage=06-aot status=failed detail=host_mismatch\n", stderr);
+        return 0;
+    }
+    fputs("stage=06-aot status=ok detail=host_digest_verified\n", stderr);
+#endif
     return (unsigned)count;
 }

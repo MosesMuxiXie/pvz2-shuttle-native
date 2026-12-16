@@ -257,6 +257,8 @@ def argument_parser():
     parser.add_argument("--clang64", type=Path, help="MSYS2 clang64 directory (defaults to BUILD/msys/clang64)")
     parser.add_argument("--consent-dll", type=Path, help="consent DLL built for the selected architecture")
     parser.add_argument("--iscc", type=Path, help="path to ISCC.exe")
+    parser.add_argument("--isolated-test", action="store_true",
+                        help="build a test-only installer without shortcuts or uninstall registration")
     return parser
 
 
@@ -303,6 +305,9 @@ def installer_defines(args):
     for name, (_, size, digest) in (("Apk", APK), ("Obb", OBB)):
         defines[f"{name}Size"] = str(size)
         defines[f"{name}Digest"] = digest
+    if args.isolated_test:
+        defines["IsolatedTest"] = "1"
+        defines["OutputName"] = "TEST-" + output_name
     return defines
 
 
@@ -313,6 +318,8 @@ def main():
     args.consent_dll = args.consent_dll or consent_dir / "shuttle-consent.dll"
     args.clang64 = (args.clang64 or args.build / "msys" / "clang64").resolve()
     output = args.build / "installer"
+    if args.isolated_test:
+        output = output / "isolated"
     if args.split:
         output = output / ("volumes-" + args.arch)
     try:

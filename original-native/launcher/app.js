@@ -72,6 +72,7 @@ onClick('cancel-download', () => {
 });
 onClick('saves', () => native('saves'));
 onClick('show-log', () => native('show-log'));
+onClick('export-diagnostics', () => native('export-diagnostics'));
 onClick('import-inputs', () => {
   element('import-inputs').disabled = true;
   native('inputs');
@@ -101,6 +102,9 @@ window.shuttleReceive = async function ({kind, data, cached = false}) {
     if (data.high === false) document.querySelector('input[name="quality"][value="标准"]').checked = true;
     element('installed-version').textContent = data.tag.replace('original-native-', '桌面版 ');
     check(false);
+  } else if (kind === 'diagnostics') {
+    element('diagnostics-status').textContent = data === true
+      ? '已打开本地诊断摘要，仅含运行指标和错误代码。' : '无法导出或打开摘要，请查看诊断日志。';
   } else if (kind === 'inputs') {
     inputsReady = data.ready;
     element('data-status').textContent = inputsReady ? (data.bundled ? '随安装包提供 · 已就绪' : '已就绪') : '需要导入游戏数据';

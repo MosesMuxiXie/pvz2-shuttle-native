@@ -4,6 +4,7 @@ import hashlib
 from pathlib import Path
 import tempfile
 import unittest
+from zipfile import ZipFile
 from unittest.mock import patch
 
 from r10_runtime import (
@@ -217,9 +218,19 @@ class R10RuntimeTests(unittest.TestCase):
             root = Path(directory)
             log = root / "startup.log"
             log.write_text("Authorization: Bearer abc\nC:\\Users\\Alice\\game\n", encoding="utf-8")
-            archive = build_diagnostic_bundle(root / "diagnostics.zip", logs=[log], metadata={"path": r"C:\Users\Alice"})
+            log.write_text(log.read_text() + 'ConfigWriteString("UserID", "private-value")\n'
+                           'https://user:passwd@example.org/?code=private-value\n'
+                           'Authorization: Basic mycredential\n', encoding="utf-8")
+            save = root / "pp.dat"
+            save.write_bytes(b"private-save")
+            archive = build_diagnostic_bundle(root / "diagnostics.zip", logs=[log, save],
+                                              metadata={"path": r"C:\Users\Alice Brown\game", "token": "private-key"})
             self.assertTrue(archive.is_file())
-            self.assertEqual(archive.stat().st_size > 0, True)
+            with ZipFile(archive) as z:
+                self.assertCountEqual(z.namelist(), ["log-1.txt", "metadata.json"])
+                data = b"".join(z.read(name) for name in z.namelist())
+                for marker in (b"Alice", b"Brown", b"private-", b"passwd", b"mycredential"):
+                    self.assertNotIn(marker, data)
 
     def test_stage_logger_records_success_and_failure_without_blank_lines(self):
         with tempfile.TemporaryDirectory() as directory:

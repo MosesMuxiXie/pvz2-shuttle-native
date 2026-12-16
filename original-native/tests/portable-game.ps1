@@ -41,6 +41,7 @@ if ($consumer) {
     $env:TL_X64_CACHE_ONLY = '1'
 } else { $env:TL_X64_CACHE_ONLY = '0'; $env:SHUTTLE_BUILD_AOT = '1' }
 Copy-Item -LiteralPath (Join-Path $Bundle $hostName) -Destination $Install -Force
+$hostDigest = (Get-FileHash -LiteralPath (Join-Path $Install $hostName)).Hash.ToLowerInvariant()
 $env:TL_X64_OPT = '0'
 $env:TL_X64_JOBS = '5'
 $env:TL_PVZ2_CDN = 'offline'
@@ -82,6 +83,8 @@ try {
     if ($log -notmatch 'CDN fallback \(forced offline\)') { throw 'No forced-offline CDN check.' }
     $diagnosticChecks = @(
         'SHUTTLE diagnostics-2 Windows session started',
+        "environment=host_sha256:$hostDigest\b",
+        'fixed-size x64 surface, skipping guest resize scan',
         'environment=architecture:x64',
         'environment=cpu_features sse2=',
         'stage=02-environment status=ok',
@@ -93,6 +96,12 @@ try {
     )
     foreach ($pattern in $diagnosticChecks) {
         if ($log -notmatch $pattern) { throw "Missing startup diagnostic field '$pattern'." }
+    }
+    if ($log -match "the guest's app object was not found") { throw 'Unexpected resize scan.' }
+    "host_sha256=$hostDigest"
+    $log -split '\r?\n' | Where-Object {
+        $_ -match '^(?:stage=(?:02-environment|03-inputs|07-memory-runtime|08-translation-runtime|14-first-frame|15-window-ready) |AOT descriptor coverage=)' -or
+        $_ -match 'x64: (?:module ready|AOT host stubs|cache-only mode enabled)|libczProject\.so JNI_OnLoad ->|shuttle: first frame presented|egl: swap #3,|Event: AGE_GATE_SHOWN'
     }
     "mode=$Mode peak_working_set_bytes=$($proc.PeakWorkingSet64) observation_s=$WatchSeconds form=shown"
 } finally {

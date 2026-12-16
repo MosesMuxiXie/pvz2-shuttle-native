@@ -6,6 +6,7 @@
 #include <wrl.h>
 #include <WebView2.h>
 #include "../installer/diagnostics.h"
+#include "../diagnostic-summary.h"
 
 #include <algorithm>
 #include <atomic>
@@ -48,6 +49,29 @@ std::wstring launcher_log_path(const wchar_t *name)
     wchar_t path[MAX_PATH];
     if (!shuttle_diagnostic_log_path(path, ARRAYSIZE(path), name)) return name;
     return path;
+}
+
+bool export_diagnostics(HWND owner)
+{
+    wchar_t file[112];
+    swprintf_s(file, L"SHUTTLE-diagnostics-%lu-%llu.txt", GetCurrentProcessId(), GetTickCount64());
+    const auto destination = launcher_log_path(file);
+    FILE *out = nullptr;
+    if (destination == file || _wfopen_s(&out, destination.c_str(), L"wbx") || !out) return false;
+    int rows = 0;
+    bool ok = fputs("PvZ 2 SHUTTLE r10 - Windows\n", out) >= 0;
+    for (const auto name : {L"shuttle-startup.log", L"shuttle-startup.fallback.log", L"shuttle-launcher.log"}) {
+        FILE *in = nullptr;
+        if (_wfopen_s(&in, launcher_log_path(name).c_str(), L"rb") || !in) continue;
+        if (fprintf(out, "\n[%ls]\n", name) < 0) ok = false;
+        const int n = shuttle_summary_write(in, out);
+        fclose(in);
+        if (n < 0) ok = false;
+        rows += n;
+    }
+    if (fclose(out) || !ok || !rows) return false;
+    return reinterpret_cast<INT_PTR>(ShellExecuteW(owner, L"open", destination.c_str(), nullptr,
+                                                    nullptr, SW_SHOWNORMAL)) > 32;
 }
 
 void launcher_log(const char *event, const char *detail)
@@ -529,6 +553,11 @@ struct Launcher : std::enable_shared_from_this<Launcher> {
         }
         else if (command == L"cache-news") cache_notice();
         else if (command == L"saves") PostMessageW(window, open_saves, 0, 0);
+        else if (command == L"export-diagnostics") {
+            const bool ok = export_diagnostics(window);
+            launcher_log("diagnostics-export", ok ? "result=ok" : "result=failed");
+            send(ok ? L"diagnostics\ntrue" : L"diagnostics\nfalse");
+        }
         else if (command == L"show-log") {
             const auto startup_log = launcher_log_path(L"shuttle-startup.log");
             const auto launcher_log_file = launcher_log_path(L"shuttle-launcher.log");

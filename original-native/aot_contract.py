@@ -53,6 +53,15 @@ def validate_windows_host(report, host=None):
         raise R10Error("Windows host does not match the signed AOT coverage report")
 
 
+def tested_windows_host(log, host):
+    if host is None or not host.is_file():
+        raise R10Error("Windows-x64 requires --host from the tested build")
+    hashes = re.findall(r"^environment=host_sha256:([a-f0-9]{64})\r?$", log, re.M)
+    if hashes != [sha256_file(host)[1]]:
+        raise R10Error("host SHA-256 must match one tested Windows startup session")
+    return hashes[0]
+
+
 def validate_bundle(path, target, host=None):
     os_name, arch = target.split("-")
     checked = verify_aot_directory(path, strict=True, signature_verifier=verified_signature,
@@ -151,8 +160,7 @@ def prepare(target, apk, cache, log, out, host=None):
     run = log.read_text(encoding="utf-8", errors="replace")
     count = coverage_from_log(run, target)
     post_init = post_init_from_log(run)
-    if target == "Windows-x64" and (host is None or not host.is_file()):
-        raise R10Error("Windows-x64 requires --host from the tested build")
+    digest = tested_windows_host(run, host) if target == "Windows-x64" else None
     modules = [p for p in cache.iterdir() if re.fullmatch("[a-f0-9]{32}" + re.escape(TRANSLATORS[target][1]), p.name)]
     if len(modules) != 1 or not (cache / UNITS).is_file():
         raise R10Error("expected exactly one module and a unit cache")
@@ -167,7 +175,7 @@ def prepare(target, apk, cache, log, out, host=None):
                   dynamic_code_strategy="pre-generated", host_stubs=65535, jump_helpers=2,
                   post_init=post_init, component_sha256={f["component"]: f["sha256"] for f in files})
     if target == "Windows-x64":
-        report["host_sha256"] = sha256_file(host)[1]
+        report["host_sha256"] = digest
     (out / REPORT).write_bytes(canonical_json(report))
     files.append(artifact_record(out / REPORT, "coverage-report"))
     (out / "unsigned.json").write_bytes(canonical_json(manifest_for(target, files, count)))

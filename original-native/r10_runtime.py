@@ -488,20 +488,32 @@ def atomic_install_component(source: Path, destination: Path, *, expected_size: 
 
 
 def redact_sensitive(text: str) -> str:
-    text = re.sub(r"(?i)(authorization)\s*[:=]\s*(?:bearer\s+)?[^\s,;]+", r"\1=<redacted>", text)
+    text = re.sub(r"(?i)(authorization)\s*[:=]\s*(?:(?:bearer|basic)\s+)?[^\s,;]+", r"\1=<redacted>", text)
     text = re.sub(r"(?i)(proxy[-_ ]?(?:user|password|token)|cookie)\s*[:=]\s*[^\s,;]+", r"\1=<redacted>", text)
-    text = re.sub(r"(?i)(?:[A-Z]:\\Users\\|/Users/|/home/)([^\\/\s]+)", lambda match: match.group(0).replace(match.group(1), "<user>"), text)
+    text = re.sub(r"(?i)([A-Z]:[\\/]Users[\\/]|/Users/|/home/)[^\\/\r\n\"<>]+", r"\1<user>", text)
+    text = re.sub(r"(?i)\b(?:https?|socks5?)://[^\s\"<>]+", "<url>", text)
+    text = re.sub(r"(?i)\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b", "<id>", text)
+    text = re.sub(r'(?im)^.*(?:ConfigWriteString\(|setUserID:|player[_-]?id[:=]|user[_-]?id[:=]).*$', '<private>', text)
     return text
 
 
 def build_diagnostic_bundle(output: Path, *, logs: Iterable[Path], metadata: Mapping[str, Any]) -> Path:
     output.parent.mkdir(parents=True, exist_ok=True)
-    safe_metadata = json.loads(redact_sensitive(json.dumps(dict(metadata), ensure_ascii=False)))
+    def sanitize(value):
+        if isinstance(value, str):
+            return redact_sensitive(value)
+        if isinstance(value, dict):
+            return {key: "<redacted>" if re.search(r"(?i)password|cookie|token|authorization", key)
+                    else sanitize(item) for key, item in value.items()}
+        if isinstance(value, (tuple, list)):
+            return [sanitize(item) for item in value]
+        return value
+    safe_metadata = sanitize(dict(metadata))
     with tempfile.TemporaryDirectory(dir=output.parent, prefix="diagnostics-") as directory:
         root = Path(directory)
         (root / "metadata.json").write_bytes(canonical_json(safe_metadata))
         for index, log in enumerate(logs):
-            if not log.is_file():
+            if log.is_symlink() or not log.is_file() or log.suffix.lower() not in (".log", ".stderr", ".stdout"):
                 continue
             (root / f"log-{index + 1}.txt").write_text(redact_sensitive(log.read_text(encoding="utf-8", errors="replace")), encoding="utf-8")
         temporary = output.with_suffix(output.suffix + ".tmp")

@@ -4,7 +4,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from aot_contract import coverage_from_log, post_init_from_log, validate_post_init, validate_windows_host
+from aot_contract import (coverage_from_log, post_init_from_log, tested_windows_host,
+                          validate_post_init, validate_windows_host)
 from r10_runtime import R10Error
 
 
@@ -34,7 +35,14 @@ x64: AOT offline callbacks=236/236 profile_entries=20/20
             host.write_bytes(b"tested host")
             report = {"host_sha256": hashlib.sha256(host.read_bytes()).hexdigest()}
             validate_windows_host(report, host)
+            session = "environment=host_sha256:" + report["host_sha256"] + "\r\n"
+            self.assertEqual(tested_windows_host(session, host), report["host_sha256"])
+            for record in ("", session + session, "environment=host_sha256:unavailable"):
+                with self.assertRaises(R10Error):
+                    tested_windows_host(record, host)
             host.write_bytes(b"other host")
+            with self.assertRaises(R10Error):
+                tested_windows_host(session, host)
             for data in ({}, report):
                 with self.assertRaises(R10Error):
                     validate_windows_host(data, host)

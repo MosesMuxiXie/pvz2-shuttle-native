@@ -25,6 +25,8 @@ void tl_audio_install(void);
 const char *shuttle_startup_error(void);
 #if defined(__x86_64__)
 int shuttle_guest_failed(void);
+int shuttle_host_digest(char hex[65]);
+unsigned shuttle_verify_aot(const char *dir, const char *apk);
 #endif
 
 static tl_ga_config config;
@@ -576,6 +578,17 @@ static char *utf8_from_wide_argument(const WCHAR *argument)
 static int shuttle_window_run(int argc, char **argv)
 {
     if (argc == 2 && !strcmp(argv[1], "--write-app-icon")) return shuttle_write_app_icon();
+#if defined(__x86_64__)
+    if (argc == 2 && !strcmp(argv[1], "--verify-aot")) {
+        unsigned count = shuttle_verify_aot("game-data/aot", "shuttle.apk");
+        if (!count) {
+            fputs("AOT-002: signed AOT validation failed; repair the installed components\n", stderr);
+            return 1;
+        }
+        fprintf(stderr, "stage=06-aot status=verified functions=%u\n", count);
+        return 0;
+    }
+#endif
     if (argc != 5) {
         fprintf(stderr, "usage: shuttle-window <APK> <data dir> <EGL dll> <GLESv2 dll>\n");
         return 2;
@@ -587,14 +600,17 @@ static int shuttle_window_run(int argc, char **argv)
     session_started = GetTickCount64();
     fprintf(stderr, "SHUTTLE diagnostics-2 Windows session started tick_ms=%llu pid=%lu\n",
             (unsigned long long)session_started, (unsigned long)GetCurrentProcessId());
-    stage_begin("02-environment");
+    ULONGLONG environment_started = stage_begin("02-environment");
 #if defined(_M_ARM64) || defined(__aarch64__)
     const char *architecture = "arm64";
 #else
     const char *architecture = "x64";
+    char host_digest[65];
+    fprintf(stderr, "environment=host_sha256:%s\n",
+            shuttle_host_digest(host_digest) ? host_digest : "unavailable");
 #endif
     log_environment(architecture);
-    stage_end("02-environment", session_started, "ok", NULL);
+    stage_end("02-environment", environment_started, "ok", NULL);
     ULONGLONG started = stage_begin("07-memory-runtime");
     tl_win_install_crash_handler();
     const char *jni_trace = getenv("SHUTTLE_JNI_TRACE");

@@ -152,13 +152,13 @@
 @@ -6014,5 +6014,12 @@
      /* The guest's app object is looked for on a thread of its own: it takes a
       * moment, and the game must not stop for it. */
-+#if !(defined(__APPLE__) && defined(__x86_64__))
++#if !defined(__x86_64__) || (!defined(__APPLE__) && !defined(_WIN32))
      start_app_finder();
 +#else
-+    /* Intel SHUTTLE scales a fixed surface and sends touches in surface
++    /* Both x64 hosts scale a fixed surface and send touches in surface
 +     * coordinates. The upstream resize helper would scan the entire JIT
 +     * arena and all mapped files even though this host never requests it. */
-+    tl_log_line("shuttle: fixed-size Intel surface, skipping guest resize scan");
++    tl_log_line("shuttle: fixed-size x64 surface, skipping guest resize scan");
 +#endif
  
      nb_independent_setup();

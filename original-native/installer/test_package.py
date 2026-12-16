@@ -8,6 +8,13 @@ from installer import build_installer
 
 
 class InstallerEditionTests(unittest.TestCase):
+    def test_isolated_build_cannot_replace_the_public_package(self):
+        release = build_installer.installer_defines(build_installer.parse_args(["--host-only"]))
+        test = build_installer.installer_defines(build_installer.parse_args(["--host-only", "--isolated-test"]))
+        self.assertNotIn("IsolatedTest", release)
+        self.assertEqual(test["IsolatedTest"], "1")
+        self.assertEqual(test["OutputName"], "TEST-" + release["OutputName"])
+
     def test_desktop_release_identifiers(self):
         tag = build_installer.parse_args(["--host-only"]).release_tag
         self.assertEqual(tag, "original-native-26.11.1-r10")
