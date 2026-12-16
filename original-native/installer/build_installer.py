@@ -114,7 +114,8 @@ def stage_payload(args, stage):
     consent = stage / "shuttle-consent.dll"
     arm = args.arch == "arm64"
     binaries = build / ("win-arm64" if arm else "bin")
-    shutil.copyfile(binaries / host.name, host)
+    host_source = args.aot_host if args.aot_host else binaries / host.name
+    shutil.copyfile(host_source, host)
     shutil.copyfile(args.consent_dll, consent)
     if arm:
         toolchain = Path(os.getenv("LLVM_MINGW", binaries / "llvm-mingw-20261020-ucrt-x86_64"))
@@ -251,6 +252,8 @@ def argument_parser():
                         help="optional compatibility check for an external copy of the core already in the APK")
     parser.add_argument("--aot-manifest", type=Path,
                         help="verified r10 AOT manifest to embed in the package")
+    parser.add_argument("--aot-host", type=Path,
+                        help="Windows x64 host from the same cross-runner artifact as the signed AOT bundle")
     parser.add_argument("--clang64", type=Path, help="MSYS2 clang64 directory (defaults to BUILD/msys/clang64)")
     parser.add_argument("--consent-dll", type=Path, help="consent DLL built for the selected architecture")
     parser.add_argument("--iscc", type=Path, help="path to ISCC.exe")
@@ -266,6 +269,10 @@ def parse_args(argv=None):
         parser.error("--bundle-webview2 requires --offline")
     if args.split and not args.bundle_webview2:
         parser.error("--split requires --offline --bundle-webview2")
+    if args.aot_manifest and not args.aot_host:
+        parser.error("r10 Windows x64 AOT installers require --aot-host from the same build artifact")
+    if args.aot_host and not args.aot_manifest:
+        parser.error("--aot-host requires its matching signed --aot-manifest")
     if args.upgrade_obb and not args.host_only:
         parser.error("--upgrade-obb requires --host-only")
     if args.host_only:

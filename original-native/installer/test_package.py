@@ -72,7 +72,11 @@ class InstallerEditionTests(unittest.TestCase):
     def test_invalid_offline_combinations_are_rejected(self):
         for argv in (["--offline"], ["--offline", "original.apk"],
                      ["--offline", "--host-only"], ["--host-only", "--bundle-webview2"],
-                     ["--bundle-webview2", "original.apk", "original.obb"]):
+                     ["--bundle-webview2", "original.apk", "original.obb"],
+                     ["--offline", "--arch", "x64", "--aot-manifest", "manifest.json",
+                      "original.apk", "original.obb"],
+                     ["--offline", "--arch", "x64", "--aot-host", "host.exe",
+                      "original.apk", "original.obb"]):
             with self.subTest(argv=argv), redirect_stderr(StringIO()), self.assertRaises(SystemExit) as exc:
                 build_installer.parse_args(argv)
             self.assertEqual(exc.exception.code, 2)
@@ -85,3 +89,11 @@ class InstallerEditionTests(unittest.TestCase):
                     build_installer.parse_args(["--host-only", *argv])
                 self.assertEqual(exc.exception.code, 2)
                 self.assertIn("--host-only does not accept original game files", stderr.getvalue())
+
+    def test_aot_package_requires_the_host_built_with_its_manifest(self):
+        with redirect_stderr(StringIO()) as error, self.assertRaises(SystemExit) as exc:
+            build_installer.parse_args([
+                "--offline", "--aot-manifest", "manifest.json", "original.apk", "original.obb",
+            ])
+        self.assertEqual(exc.exception.code, 2)
+        self.assertIn("--aot-host from the same build artifact", error.getvalue())
