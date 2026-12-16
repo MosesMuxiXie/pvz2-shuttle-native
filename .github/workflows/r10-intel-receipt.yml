@@ -1,0 +1,78 @@
+name: Verify Intel AOT component digests
+
+on:
+  workflow_dispatch:
+    inputs:
+      producer:
+        description: Successful macOS installer run with a portable Intel test
+        required: true
+        type: string
+  push:
+    branches: [codex/r10-intel-stub-flush]
+    paths: ['.github/workflows/r10-intel-receipt.yml']
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  verify:
+    if: github.ref_name == 'codex/r10-intel-stub-flush'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check producer, independent loader and artifact digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCER: ${{ inputs.producer }}
+          PREVIOUS: ${{ github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # On first deployment, check the build immediately preceding this workflow.
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            PRODUCER=$(gh run list -R "$GITHUB_REPOSITORY" -w macos-arm64.yml --commit "$PREVIOUS" \
+              -b "$GITHUB_REF_NAME" --status success --json databaseId --jq '.[0].databaseId // empty')
+            if [[ -z "$PRODUCER" ]]; then echo "No successful previous build to inspect"; exit 0; fi
+          fi
+          [[ "$PRODUCER" =~ ^[0-9]+$ ]]
+          gh run view "$PRODUCER" -R "$GITHUB_REPOSITORY" --json headBranch,headSha,workflowName,conclusion,jobs > run.json
+          jq -e --arg branch "$GITHUB_REF_NAME" '
+            .headBranch == $branch and .workflowName == "Build macOS installers" and .conclusion == "success"
+            and ([.jobs[] | select(.conclusion == "success") | .name] | contains(["intel-calls","portable-intel"]))' run.json
+          base="repos/$GITHUB_REPOSITORY/actions"
+          gh api "$base/runs/$PRODUCER/artifacts" | jq -e '
+            [.artifacts[] | select(.name == "r10-intel-test-module" and .expired == false)]
+            | if length == 1 then .[0] else error("Expected one active Intel artifact") end' > artifact.json
+          id=$(jq -er .id artifact.json)
+          digest=$(jq -er .digest artifact.json)
+          [[ "$id" =~ ^[0-9]+$ && "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          gh api "$base/artifacts/$id/zip" > module.zip
+          echo "${digest#sha256:}  module.zip" | sha256sum -c -
+          echo "producer=$PRODUCER commit=$(jq -r .headSha run.json) artifact=$id $digest"
+      - name: Hash both cache files without unpacking or executing the test host
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, re, tarfile, zipfile
+          components = {}
+          prefix = None
+          with zipfile.ZipFile("module.zip") as z:
+              if z.namelist() != ["r10-intel.tar"] or z.infolist()[0].file_size > 2**31:
+                  raise ValueError("Unexpected Intel transfer archive")
+              with z.open("r10-intel.tar") as stream, tarfile.open(fileobj=stream, mode="r|") as tar:
+                  for member in tar:
+                      match = re.fullmatch(r"(seed/translated/r10-460\.11-[^/]+)/([a-f0-9]{32}\.intel-macos\.objs|library-jit\.cache)", member.name)
+                      if not match:
+                          continue
+                      name = match[2]
+                      role = "units" if name == "library-jit.cache" else "module"
+                      if prefix not in (None, match[1]) or role in components or not member.isfile() or not 0 < member.size < 2**30:
+                          raise ValueError("Ambiguous Intel cache input")
+                      prefix = match[1]
+                      with tar.extractfile(member) as source:
+                          sha = hashlib.sha256()
+                          for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                              sha.update(chunk)
+                      components[role] = dict(component=role, path=name, size=member.size, sha256=sha.hexdigest())
+          print("Intel AOT components=" + json.dumps([components["module"], components["units"]], sort_keys=True))
+          PY
