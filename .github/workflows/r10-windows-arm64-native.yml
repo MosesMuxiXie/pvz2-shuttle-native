@@ -1,4 +1,4 @@
-name: Test r10 Windows ARM64 native startup
+name: Test r10 Windows ARM64 offline installation
 
 on:
   push:
@@ -8,6 +8,9 @@ on:
       - 'original-native/build-window-arm64.sh'
       - 'original-native/apply-window-overlays.py'
       - 'original-native/shuttle-*.patch'
+      - 'original-native/inputs.py'
+      - 'original-native/installer/**'
+      - 'original-native/consent-ui/**'
       - 'original-native/tests/arm64-native-startup.ps1'
       - 'original-native/tests/install-r9.ps1'
   workflow_dispatch:
@@ -16,51 +19,97 @@ permissions:
   contents: read
 
 jobs:
-  build-arm64-host:
+  build-offline-installer:
     runs-on: windows-2025
-    timeout-minutes: 55
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Install the x64 cross-build tools
+      - name: Install x64 cross-build tools
         uses: msys2/setup-msys2@v2
         with:
           msystem: CLANG64
           update: true
           install: base-devel cmake ninja unzip python
 
-      - name: Build the r10 ARM64 host
+      - name: Install checksum-verified reference game files
+        shell: pwsh
+        run: |
+          $install = Join-Path $env:RUNNER_TEMP 'r10 ARM64 package sources'
+          ./original-native/tests/install-r9.ps1 -Install $install
+          $setup = Join-Path $env:RUNNER_TEMP 'r9-input.exe'
+          if (Test-Path -LiteralPath $setup) { Remove-Item -LiteralPath $setup }
+
+      - name: Build the native ARM64 game host
         shell: msys2 {0}
         run: |
           set -euo pipefail
           export SHUTTLE_BUILD_DIR="$(cygpath -u "$RUNNER_TEMP")/r10-arm64-build"
+          echo "R10_CLANG64_PATH=$(cygpath -w /clang64)" >> "$(cygpath -u "$GITHUB_ENV")"
           bash original-native/build-window-arm64.sh
 
-      - name: Transfer the test host for one day
+      - name: Install the pinned Inno Setup compiler
+        shell: pwsh
+        run: choco install innosetup --version 6.7.3 --exact --yes --no-progress
+
+      - name: Fetch pinned offline installer dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dependencies = Join-Path $env:RUNNER_TEMP 'r10-arm64-build/installer-deps'
+          New-Item -ItemType Directory -Force -Path $dependencies | Out-Null
+          $downloads = @(
+            @('https://github.com/mmozeiko/build-angle/releases/download/2026-11-08/angle-arm64-2026-11-08.zip', 'angle-arm64-2026-11-08.zip'),
+            @('https://raw.githubusercontent.com/google/angle/97d96dab705cf5b856885d42d736e2cd1881a63e/LICENSE', 'LICENSE-ANGLE.txt'),
+            @('https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/e4520f90-90ec-4ba5-b0a9-aa2505e1053a/MicrosoftEdgeWebView2RuntimeInstallerARM64.exe', 'MicrosoftEdgeWebView2RuntimeInstallerARM64.exe')
+          )
+          foreach ($download in $downloads) {
+            $destination = Join-Path $dependencies $download[1]
+            curl.exe --fail --location --retry 3 --silent --show-error --output $destination $download[0]
+            if ($LASTEXITCODE -ne 0) { throw "Dependency download failed: $($download[1])" }
+          }
+
+      - name: Build the ARM64 consent interface
+        shell: pwsh
+        run: ./original-native/consent-ui/build.ps1 -Architecture arm64 -OutputDirectory "$env:RUNNER_TEMP\r10-arm64-build\win-arm64\consent"
+
+      - name: Package and split the complete offline installer
+        working-directory: original-native
+        shell: pwsh
+        run: |
+          $source = Join-Path $env:RUNNER_TEMP 'r10 ARM64 package sources'
+          $obb = Join-Path $source 'game-data/sdcard/Android/obb/com.ea.game.pvz2_shu/main.460.com.ea.game.pvz2_shu.obb'
+          $apk = Join-Path $source 'shuttle.apk'
+          $build = Join-Path $env:RUNNER_TEMP 'r10-arm64-build'
+          python -m installer.build_installer --offline --bundle-webview2 --split --arch arm64 --build $build --clang64 $env:R10_CLANG64_PATH $apk $obb
+          if ($LASTEXITCODE) { throw 'The complete ARM64 offline installer build failed.' }
+
+      - name: Retain the install candidate for one day
         uses: actions/upload-artifact@v4
         with:
-          name: r10-windows-arm64-native-host
-          path: ${{ runner.temp }}/r10-arm64-build/win-arm64/shuttle-window.exe
+          name: r10-windows-arm64-offline-candidate
+          path: ${{ runner.temp }}/r10-arm64-build/installer/volumes-arm64/*
           retention-days: 1
+          compression-level: 0
           if-no-files-found: error
 
-  arm64-native-startup:
-    needs: build-arm64-host
+  install-on-arm64:
+    needs: build-offline-installer
     runs-on: windows-11-arm
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Receive the test host built on a different machine
+      - name: Receive the split ARM64 offline package
         uses: actions/download-artifact@v4
         with:
-          name: r10-windows-arm64-native-host
-          path: ${{ runner.temp }}/r10-arm64-native-host
+          name: r10-windows-arm64-offline-candidate
+          path: ${{ runner.temp }}/r10-windows-arm64-offline-candidate
 
-      - name: Install verified game data and test the native ARM64 host
+      - name: Install and start the offline package on native ARM64
         shell: pwsh
-        run: ./original-native/tests/arm64-native-startup.ps1 -Install "$env:RUNNER_TEMP\r10 ARM64 native startup" -HostPath "$env:RUNNER_TEMP\r10-arm64-native-host\shuttle-window.exe"
+        run: ./original-native/tests/arm64-native-startup.ps1 -Install "$env:RUNNER_TEMP\r10 ARM64 offline install" -OfflineInstallerDirectory "$env:RUNNER_TEMP\r10-windows-arm64-offline-candidate"
