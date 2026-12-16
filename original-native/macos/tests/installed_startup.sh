@@ -98,7 +98,13 @@ for pass in "${passes[@]}"; do
     grep -Em1 'stage=03-inputs status=(ready|missing) duration_ms=[0-9]+' "$log"
     grep -Em1 'stage=07-memory-runtime status=ok duration_ms=[0-9]+' "$log"
     grep -Em1 'stage=14-first-frame status=ok elapsed_ms=[0-9]+' "$log"
-    if [[ "$(uname -m)" = arm64 ]]; then grep -m1 'stage=08-translation-runtime status=not-applicable native_arm64' "$log"; fi
+    if [[ "$(uname -m)" = arm64 ]]; then
+        grep -Em1 '^stage=08-translation-runtime status=not-applicable elapsed_ms=[0-9]+ detail=native_arm64$' "$log" || {
+            echo 'Missing native ARM64 translation diagnostic'
+            grep -F 'stage=08-translation-runtime ' "$log" || true
+            exit 1
+        }
+    fi
     if [[ "$pass" != cold ]]; then cmp prior.log "${log%.log}.previous.log"; fi
     if [[ "$(uname -m)" = x86_64 ]]; then
         grep -m1 'SHUTTLE translation settings:' "$log"
