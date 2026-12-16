@@ -16,9 +16,9 @@ permissions:
   contents: read
 
 jobs:
-  arm64-native-startup:
-    runs-on: windows-11-arm
-    timeout-minutes: 70
+  build-arm64-host:
+    runs-on: windows-2025
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,6 +38,29 @@ jobs:
           export SHUTTLE_BUILD_DIR="$(cygpath -u "$RUNNER_TEMP")/r10-arm64-build"
           bash original-native/build-window-arm64.sh
 
+      - name: Transfer the test host for one day
+        uses: actions/upload-artifact@v4
+        with:
+          name: r10-windows-arm64-native-host
+          path: ${{ runner.temp }}/r10-arm64-build/win-arm64/shuttle-window.exe
+          retention-days: 1
+          if-no-files-found: error
+
+  arm64-native-startup:
+    needs: build-arm64-host
+    runs-on: windows-11-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Receive the test host built on a different machine
+        uses: actions/download-artifact@v4
+        with:
+          name: r10-windows-arm64-native-host
+          path: ${{ runner.temp }}/r10-arm64-native-host
+
       - name: Install verified game data and test the native ARM64 host
         shell: pwsh
-        run: ./original-native/tests/arm64-native-startup.ps1 -Install "$env:RUNNER_TEMP\r10 ARM64 native startup" -HostPath "$env:RUNNER_TEMP\r10-arm64-build\win-arm64\shuttle-window.exe"
+        run: ./original-native/tests/arm64-native-startup.ps1 -Install "$env:RUNNER_TEMP\r10 ARM64 native startup" -HostPath "$env:RUNNER_TEMP\r10-arm64-native-host\shuttle-window.exe"
