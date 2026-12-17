@@ -8,7 +8,9 @@ Apple M 系列芯片选 macOS arm64 安装包（macOS 14 起）。Intel 处理�
 
 Intel Mac 在 ANGLE 无法创建 Metal 显示时，会自动尝试 OpenGL。t1 内置经过签名校验的预编译游戏代码，首次启动无需完整转换。
 
-使用 Mac 标准包时，直接选择解压后的 26.11.1 APK 和 main.460 OBB。r8 按 SHA-256 识别版本，在本机将 460.1 和 460.2 的副本更新到 460.9。内置包无需选文件。校验未通过时可重选文件。[官方版本对照](../installer/README.md)
+标准版还支持 460.1 和 460.2 的 OBB。应用会在本机将副本更新到 460.9，校验未通过时可重选文件。[官方版本对照](../installer/README.md)
+
+Apple Silicon 完整离线版直接打开 `.pkg`。Intel Mac 完整离线版请将同名的 `.dmg` 和 `.002.dmgpart` 放在同一文件夹，保留原文件名。打开 `.dmg` 后，运行里面的 `.pkg`。
 
 Apple Silicon 与 Intel 包均通过标准和完整离线包的安装、首帧启动与详细日志检查。Intel 包含 171,373/171,373 函数覆盖的签名 AOT 模块。此次未进行 Mac 关卡游玩验收。应用使用临时签名，安装包未经 Apple Developer ID 签名和公证。[构建与安装记录](https://github.com/MosesMuxiXie/pvz2-shuttle-native/actions/workflows/macos-arm64.yml)
 
@@ -16,7 +18,7 @@ Apple Silicon 与 Intel 包均通过标准和完整离线包的安装、首帧�
 
 ## 启动诊断
 
-r9 在本机记录机型、系统构建号、内存、翻译参数和致命信号现场。Intel 版还记录更新核心各构造函数的进入与返回，以及第 40 号构造函数的初始化标记和指针校验结果。首次校验失败时请按提示重启一次，程序会改用独立缓存。校验再次失败时保留两份日志。无需清空游戏数据。
+t1 在本机记录机型、系统构建号、内存、启动阶段耗时和错误信息。Intel 版还会校验预编译组件并记录更新核心初始化结果。如果提示预编译组件缺失或校验失败，请保留两份日志，核对安装包的 SHA-256，重新安装对应架构的完整程序。无需清空游戏数据。
 
 在访达按 `⌘⇧G`，输入 `~/Library/Logs/PvZ2SHUTTLE-OriginalNative/`。`shuttle-startup.log` 记录本次启动，`shuttle-startup.previous.log` 保留上一次。启动失败时可点「显示日志」。日志只写入本机，分享前请检查路径中的用户名。
 

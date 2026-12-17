@@ -8,7 +8,7 @@
 
 两种 Windows 版本均需 64 位处理器和支持 Direct3D 11 的图形驱动。下载前建议 x64 预留 8 GB 磁盘空间、配备 16 GB 内存，ARM64 预留 6 GB 磁盘空间、配备 8 GB 内存。详见[空间估算](../README.zh-CN.md#硬件与磁盘空间)和[战斗快捷键](../README.zh-CN.md#操作)。
 
-默认安装目录是 `%LOCALAPPDATA%\Programs\PvZ2SHUTTLE-OriginalNative`。安装器以当前用户权限运行。缺少兼容的 WebView2 Runtime 时，GitHub 内置版从微软自动下载并安装运行时。完整离线包和标准版自带运行时。
+默认安装目录是 `%LOCALAPPDATA%\Programs\PvZ2SHUTTLE-OriginalNative`。安装器以当前用户权限运行。t1 标准版和完整离线版均附带 WebView2 Runtime 安装程序，缺少兼容版本时自动安装。完整离线版请将同一架构的 `.exe`、`-1.bin` 和 `-2.bin` 放在同一目录，保留文件名，再运行 `.exe`。
 
 从开始菜单或 Windows「已安装的应用」卸载。卸载会移除程序、安装器复制的原版文件和运行缓存。游戏配置和存档留在安装目录的 `game-data` 下。重装时选择同一目录即可复用。
 
@@ -18,7 +18,7 @@ Windows x64 和 ARM64 都把日志写入 `%LOCALAPPDATA%\PvZ2SHUTTLE\OriginalNat
 
 ### 如果安装器提示 main.460 OBB 版本不匹配
 
-r8 标准版可直接选择解压的 460.1、460.2 或 460.9。前两版长度相同，文件名也可能相同。安装器按 SHA-256 匹配，在临时目录分块更新副本，校验为 460.9 后再安装。内置版已含 460.9。升级前请备份存档。
+t1 标准版可直接选择解压的 460.1、460.2 或 460.9。前两版长度相同，文件名也可能相同。安装器按 SHA-256 匹配，在临时目录分块更新副本，校验为 460.9 后再安装。完整离线版已含 460.9。升级前请备份存档。
 
 2026 年 12 月 13 日对照 [SHUTTLE 官方更新清单](https://down.pvz2shuttle.cn/manifest.json) 与三份完整文件。官网列出 MD5，桌面版使用下表实测的 SHA-256。
 
@@ -54,7 +54,7 @@ Get-FileHash .\shuttle-460.9.obb -Algorithm SHA256
 
 ```powershell
 ./consent-ui/build.ps1
-python -m installer.build_installer --host-only --arch x64
+python -m installer.build_installer --host-only --arch x64 --aot-manifest path/to/manifest.json --aot-host path/to/shuttle-window.exe
 ```
 
 ## 构建 Windows ARM64
@@ -74,13 +74,13 @@ python -m installer.build_installer --host-only --arch arm64
 
 公开安装包输出到 `build/installer/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-<架构>.exe`。自动化部署可传入 `/SHUTTLEAPK="路径"` 和 `/SHUTTLEOBB="路径"`。
 
-制作正式素材内置版时，添加 `--offline`，并以固定版本 APK 和 OBB 作为位置参数。将 [微软 Evergreen 引导程序](https://go.microsoft.com/fwlink/p/?LinkId=2124703) 保存为 `build/installer-deps/MicrosoftEdgeWebview2Setup.exe`，构建脚本会校验文件哈希。
+制作 t1 完整离线版时，使用 `--offline --bundle-webview2 --split`，并以固定版本 APK 和 OBB 作为位置参数。分卷输出目录为 `build/installer/volumes-<架构>`，内有安装程序、数据分卷和 SHA-256 校验表。x64 还需要下方的签名 AOT 参数。
 
 ```powershell
-python -m installer.build_installer --offline --arch x64 shuttle.apk main.460.com.ea.game.pvz2_shu.obb
+python -m installer.build_installer --offline --bundle-webview2 --split --arch arm64 shuttle.apk main.460.com.ea.game.pvz2_shu.obb
 ```
 
-ARM64 使用 `--arch arm64`。`--release-tag` 可指定对应的 GitHub 正式标签。加上 `--bundle-webview2` 可以编译带完整运行时的离线安装包。该包大于 GitHub 单附件的 2 GiB 上限。不加 `--offline` 时，有素材的位置参数命令仍生成联调包。
+`--release-tag` 可指定对应的 GitHub 正式标签。完整离线包总大小超过 GitHub 单附件的 2 GiB 上限，请保留所有分卷。不加 `--offline` 时，有素材的位置参数命令仍生成联调包。
 
 ```powershell
 python -m installer.build_installer 'D:\path\PvZ 2 SHUTTLE v26.11.1.apk' 'D:\path\main.460.com.ea.game.pvz2_shu.obb'
@@ -93,4 +93,4 @@ python -m unittest -v test_inputs installer.test_installer installer.test_packag
 
 签名 AOT 清单和 Windows 宿主必须来自同一跨机构建产物。构建脚本要求同时传入它们，避免把一个构建的宿主与另一个构建生成的预编译单元混用。ARM64 保留原有命令，不传 AOT 参数。
 
-    python -m installer.build_installer --offline --bundle-webview2 --arch x64 --aot-manifest path/to/manifest.json --aot-host path/to/shuttle-window.exe shuttle.apk main.460.com.ea.game.pvz2_shu.obb
+    python -m installer.build_installer --offline --bundle-webview2 --split --arch x64 --aot-manifest path/to/manifest.json --aot-host path/to/shuttle-window.exe shuttle.apk main.460.com.ea.game.pvz2_shu.obb
