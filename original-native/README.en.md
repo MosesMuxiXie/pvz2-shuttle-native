@@ -21,7 +21,7 @@ t1 is the current release. Windows x64 and Intel Mac packages include signature-
 
 On Windows, open **Settings → System → About** and check **System type**. On a Mac, open ** → About This Mac** and check the chip or processor.
 
-For a complete Windows offline installer, keep the `.exe` and all numbered `.bin` volumes together. If a Mac offline package is split, download the `.dmg` and every matching `.dmgpart` volume. Verify them with the included `SHA256SUMS.txt`. Standard installers require your original APK and OBB.
+For a complete Windows offline installer, keep the `.exe` and all numbered `.bin` volumes together. If a Mac offline package is split, download the `.dmg` and every matching `.dmgpart` volume. Verify them with the matching `SHA256SUMS-macOS-arm64.txt` or `SHA256SUMS-macOS-x86_64.txt` attachment. Standard installers require your original APK and OBB.
 
 ## Hardware and storage
 

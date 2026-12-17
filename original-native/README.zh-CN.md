@@ -21,7 +21,7 @@
 
 Windows 用户可在「设置 → 系统 → 关于」查看「系统类型」。Mac 用户可在「 → 关于本机」查看芯片或处理器。
 
-Windows 完整离线包的 `.exe` 与所有编号 `.bin` 分卷必须下载到同一目录。Mac 完整离线包如包含分卷，请一并下载同名 `.dmg` 和全部 `.dmgpart`，并按附件中的 `SHA256SUMS.txt` 校验。标准版需要你提供原始 APK 和 OBB。
+Windows 完整离线包的 `.exe` 与所有编号 `.bin` 分卷必须下载到同一目录。Mac 完整离线包如包含分卷，请一并下载同名 `.dmg` 和全部 `.dmgpart`，并按对应架构附件中的 `SHA256SUMS-macOS-arm64.txt` 或 `SHA256SUMS-macOS-x86_64.txt` 校验。标准版需要你提供原始 APK 和 OBB。
 
 ## 硬件与磁盘空间
 

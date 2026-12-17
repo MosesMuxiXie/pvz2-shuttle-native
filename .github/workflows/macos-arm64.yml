@@ -29,6 +29,10 @@ on:
         type: boolean
         description: Test release-mode binaries without test hooks on the r10 branch
         default: false
+      publish_assets:
+        type: boolean
+        description: Upload the verified t1 macOS packages to the existing draft release
+        default: false
   push:
     branches: [port/original-native, codex/r10-intel-stub-flush]
     paths:
@@ -429,3 +433,111 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
+  publish-macos-assets:
+    if: >-
+      ${{ inputs.publish_assets && !cancelled() &&
+          github.ref_name == 'codex/r10-intel-stub-flush' && needs.offline.result == 'success' }}
+    needs: [offline]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Receive the tested standard and offline packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: PvZ2SHUTTLE-macOS-*
+          path: ${{ runner.temp }}/t1-assets/standard
+          merge-multiple: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: PvZ2SHUTTLE-Offline-macOS-*
+          path: ${{ runner.temp }}/t1-assets/offline
+          merge-multiple: false
+      - name: Validate and upload the macOS release assets to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=original-native-26.11.1-t1
+          is_draft="$(gh release view "$tag" --json isDraft --jq .isDraft)"
+          test "$is_draft" = true
+          root="$RUNNER_TEMP/t1-assets"
+          dist="$RUNNER_TEMP/t1-release-assets"
+          receipt="$RUNNER_TEMP/t1-macos-release-receipt.json"
+          mkdir -p "$dist"
+          for arch in arm64 x86_64; do
+            standard="$root/standard/PvZ2SHUTTLE-macOS-$arch"
+            offline="$root/offline/PvZ2SHUTTLE-Offline-macOS-$arch"
+            test -d "$standard" && test -d "$offline"
+            mapfile -t packages < <(find "$standard" -maxdepth 1 -type f -name "PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-$arch.pkg")
+            test "${#packages[@]}" -eq 1
+            cp "${packages[0]}" "$dist/"
+            test -s "$offline/SHA256SUMS.txt"
+            (cd "$offline" && shasum -a 256 -c SHA256SUMS.txt)
+            python3 - "$offline" <<'PY'
+          import pathlib
+          import sys
+
+          root = pathlib.Path(sys.argv[1])
+          listed = set()
+          for line in (root / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines():
+              digest, name = line.split(maxsplit=1)
+              if len(digest) != 64 or pathlib.PurePath(name.lstrip("* ")).name != name.lstrip("* "):
+                  raise SystemExit("invalid offline checksum entry")
+              listed.add(name.lstrip("* "))
+          actual = {path.name for path in root.iterdir() if path.is_file() and path.name != "SHA256SUMS.txt"}
+          if listed != actual or not actual:
+              raise SystemExit("offline files and checksum entries differ")
+          PY
+            cp "$offline/SHA256SUMS.txt" "$dist/SHA256SUMS-macOS-$arch.txt"
+            while IFS= read -r -d '' file; do
+              name="$(basename "$file")"
+              if [[ "$name" != SHA256SUMS.txt ]]; then
+                cp "$file" "$dist/"
+              fi
+            done < <(find "$offline" -maxdepth 1 -type f -print0)
+          done
+          test "$(find "$dist" -maxdepth 1 -type f -name '*.pkg' | wc -l | tr -d ' ')" -eq 2
+          mapfile -t assets < <(find "$dist" -maxdepth 1 -type f | sort)
+          test "${#assets[@]}" -ge 4
+          duplicates="$(find "$dist" -maxdepth 1 -type f -printf '%f\n' | sort | uniq -d)"
+          test -z "$duplicates"
+          for file in "${assets[@]}"; do
+            bytes="$(stat -c %s "$file")"
+            test "$bytes" -gt 0 && test "$bytes" -lt 2147483648
+          done
+          python3 - "$dist" "$receipt" <<'PY'
+          import hashlib
+          import json
+          import pathlib
+          import sys
+
+          root = pathlib.Path(sys.argv[1])
+          records = []
+          for path in sorted(root.iterdir()):
+              hasher = hashlib.sha256()
+              with path.open("rb") as stream:
+                  for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                      hasher.update(chunk)
+              digest = hasher.hexdigest()
+              name = path.name
+              arch = "arm64" if "macOS-arm64" in name else "x86_64"
+              records.append({"filename": name, "platform": f"macOS-{arch}",
+                              "size": path.stat().st_size, "sha256": digest})
+          pathlib.Path(sys.argv[2]).write_text(
+              json.dumps({"release_tag": "original-native-26.11.1-t1", "assets": records},
+                         ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          gh release upload "$tag" "${assets[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t1-macos-release-receipt
+          path: ${{ runner.temp }}/t1-macos-release-receipt.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Record published draft assets
+        run: echo 'Validated macOS packages were uploaded to the t1 draft release. The release remains a draft.' >> "$GITHUB_STEP_SUMMARY"
