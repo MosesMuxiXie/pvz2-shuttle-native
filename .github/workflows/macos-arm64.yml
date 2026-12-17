@@ -72,6 +72,21 @@ jobs:
           export SHUTTLE_TEST_APP="$RUNNER_TEMP/seed/Probe.app"
           codesign --verify --deep --strict "$SHUTTLE_TEST_APP"
           R10_PORTABLE_MODE=load R10_ARENA_CHECKS=1 bash macos/tests/installed_startup.sh
+          cache=("$RUNNER_TEMP/seed/translated"/r10-460.11-*)
+          test "${#cache[@]}" = 1
+          python3 -m aot_contract macOS-x86_64 \
+            --cache "${cache[0]}" \
+            --log "$HOME/Library/Logs/PvZ2SHUTTLE-OriginalNative/shuttle-startup.log" \
+            --apk "$PWD/build/release-inputs/shuttle.apk" \
+            --out "$RUNNER_TEMP/r10-intel-aot"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r10-intel-aot-metadata
+          path: |
+            ${{ runner.temp }}/r10-intel-aot/unsigned.json
+            ${{ runner.temp }}/r10-intel-aot/coverage-report.json
+          retention-days: 1
+          if-no-files-found: error
   intel-calls:
     if: ${{ !inputs.arm_only }}
     permissions:
@@ -240,20 +255,6 @@ jobs:
       - name: Test Android checked reads
         working-directory: original-native
         run: python3 -m unittest test_darwin_stdio test_darwin_audio test_startup_report
-      - name: Snapshot the generated Intel module before startup mutates its cache
-        if: github.ref_name == 'codex/r10-intel-stub-flush' && !inputs.aot_run
-        shell: bash
-        run: |
-          set -euo pipefail
-          data="$HOME/Library/Application Support/PvZ2SHUTTLE-OriginalNative"
-          snapshot="$RUNNER_TEMP/r10-aot-snapshot"
-          mkdir -p "$snapshot"
-          objects=("$data"/translated/r10-460.11-*/*.intel-macos.objs)
-          test "${#objects[@]}" = 1
-          cache="$(dirname "${objects[0]}")"
-          test -s "${objects[0]}"
-          test -s "$cache/library-jit.cache"
-          cp "${objects[0]}" "$cache/library-jit.cache" "$snapshot/"
       - name: Check installed cold and cached game startup
         if: inputs.startup || inputs.offline || inputs.candidate || github.ref_name == 'codex/r10-intel-stub-flush'
         working-directory: original-native
@@ -276,19 +277,29 @@ jobs:
           cp -R "$src"/Resources/{Launcher.html,licenses,GameInputs.plist} "$out/Resources/"
           codesign --force --sign - "$seed/Probe.app"
           codesign --verify --deep --strict "$seed/Probe.app"
-          objects=("$RUNNER_TEMP"/r10-aot-snapshot/*.intel-macos.objs)
+          objects=("$data"/translated/r10-460.11-*/*.intel-macos.objs)
           test "${#objects[@]}" = 1
           test -s "${objects[0]}"
-          test -s "$RUNNER_TEMP/r10-aot-snapshot/library-jit.cache"
-          dest="$seed/translated/r10-460.11-snapshot"
+          cache="$(dirname "${objects[0]}")"
+          test -s "$cache/library-jit.cache"
+          dest="$seed/translated/$(basename "$cache")"
           mkdir -p "$dest"
-          cp "${objects[0]}" "$RUNNER_TEMP/r10-aot-snapshot/library-jit.cache" "$dest/"
+          cp "${objects[0]}" "$cache/library-jit.cache" "$dest/"
           tar cf "$RUNNER_TEMP/r10-intel.tar" -C "$RUNNER_TEMP" seed
       - uses: actions/upload-artifact@v4
         if: github.ref_name == 'codex/r10-intel-stub-flush' && !inputs.aot_run
         with:
           name: r10-intel-test-module
           path: ${{ runner.temp }}/r10-intel.tar
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: github.ref_name == 'codex/r10-intel-stub-flush' && !inputs.aot_run
+        with:
+          name: r10-intel-aot-metadata
+          path: |
+            ${{ runner.temp }}/r10-intel-aot/unsigned.json
+            ${{ runner.temp }}/r10-intel-aot/coverage-report.json
           retention-days: 1
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
@@ -499,9 +510,10 @@ jobs:
           listed = set()
           for line in (root / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines():
               digest, name = line.split(maxsplit=1)
-              if len(digest) != 64 or pathlib.PurePath(name.lstrip("* ")).name != name.lstrip("* "):
+              name = name.lstrip("* ").removeprefix("./")
+              if len(digest) != 64 or pathlib.PurePath(name).name != name:
                   raise SystemExit("invalid offline checksum entry")
-              listed.add(name.lstrip("* "))
+              listed.add(name)
           actual = {path.name for path in root.iterdir() if path.is_file() and path.name != "SHA256SUMS.txt"}
           if listed != actual or not actual:
               raise SystemExit("offline files and checksum entries differ")
