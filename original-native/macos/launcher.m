@@ -358,6 +358,7 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
     NSString *action = data[@"action"];
     if ([action isEqual:@"ready"] && !self.ready) {
         self.ready = YES;
+        shuttle_diagnostic_event("04-launcher", "ready", "source=launcher-ui");
         NSString *tag = NSBundle.mainBundle.infoDictionary[@"ShuttleReleaseTag"];
         [self send:@"config" data:@{@"tag":tag ?: @"original-native-26.11.1-r10", @"platform":platform} cached:NO];
         shuttle_launcher_set_inputs(self, self.apk);
@@ -390,6 +391,7 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
         }];
     } else if ([action isEqual:@"play"] && self.apk && [data[@"fps"] isKindOfClass:NSNumber.class] &&
                [data[@"high"] isKindOfClass:NSNumber.class]) {
+        shuttle_diagnostic_event("04-launcher", "play-accepted", "source=launcher-ui");
         [self startWithHighResolution:[data[@"high"] boolValue] fps:[data[@"fps"] integerValue]];
     } else if ([action isEqual:@"download"]) {
         [self download:data];
@@ -448,6 +450,8 @@ void shuttle_launcher_set_inputs(NSView *view, NSURL *apk)
     if (!launcher.ready) return;
     BOOL bundled = ![NSBundle.mainBundle.infoDictionary[@"ShuttlePublicBuild"] boolValue];
     [launcher send:@"inputs" data:@{@"ready":@(apk != nil), @"bundled":@(bundled)} cached:NO];
+    shuttle_diagnostic_event("04-launcher", apk ? "inputs-ready" : "inputs-missing",
+                             bundled ? "source=bundled" : "source=installed");
     if (!apk) return;
     __weak ShuttleLauncher *owner = launcher;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{

@@ -354,6 +354,18 @@ int wmain(int argc, wchar_t **argv) {
             time.sleep(.05)
         self.assertTrue(marker.exists(), "updater was not able to replace the launcher")
         self.assertFalse(self.log.exists(), "update selection must not start the game")
+        # ShellExecuteEx is asynchronous. The helper may create its marker just
+        # before Windows releases the image mapping, so wait for its file handle
+        # to close before TemporaryDirectory removes the executable.
+        deadline = time.monotonic() + 6
+        while True:
+            try:
+                helper.unlink()
+                break
+            except PermissionError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(.05)
 
     def test_only_completed_updaters_are_cleaned_on_next_launch(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -49,7 +49,11 @@ else
     page="$app/Contents/Resources/Launcher.html"
     chmod u+w "$page"
     grep -Fq 'inputsReady = data.ready;' "$page"
-    sed -i '' "s/inputsReady = data.ready;/inputsReady = data.ready; if (inputsReady) setTimeout(() => element('play').click(), 300);/" "$page"
+    sed -i '' "s/inputsReady = data.ready;/inputsReady = data.ready; if (inputsReady) setTimeout(() => window.webkit.messageHandlers.launcher.postMessage({action:'play', high:false, fps:30}), 300);/" "$page"
+    grep -Fq "if (inputsReady) setTimeout(() => window.webkit.messageHandlers.launcher.postMessage({action:'play', high:false, fps:30}), 300);" "$page" || {
+        echo 'The disposable launcher did not receive the Play automation.'
+        exit 1
+    }
     codesign --force --sign - "$app"
     codesign --verify --deep --strict "$app"
     echo 'Only the disposable copy clicks Play. Installed files are unchanged.'
@@ -86,6 +90,12 @@ for pass in "${passes[@]}"; do
         sleep 3
         kill -0 "$pid" 2>/dev/null || break
         [[ -s "$log" ]] || continue
+        if grep -Fq 'stage=04-launcher status=inputs-ready' "$log" &&
+           ! grep -Fq 'stage=04-launcher status=play-accepted' "$log" && (( step >= 5 )); then
+            echo 'The disposable launcher did not deliver the automated Play action.'
+            tail -n 30 "$log"
+            exit 1
+        fi
         if [[ "$pass" != cold ]] && cmp -s "$log" prior.log; then continue; fi
         if grep -Eq 'egl: swap #3,|SHUTTLE fatal|startup failed|translation failed' "$log"; then break; fi
     done
@@ -95,6 +105,7 @@ for pass in "${passes[@]}"; do
         tail -n 30 "$pass-bootstrap.log" "$log" || true
         exit 1
     fi
+    grep -Fq 'stage=04-launcher status=play-accepted' "$log"
     grep -m1 'release=original-native-26.11.1-r10 .*build=261214' "$log"
     grep -m1 "architecture=$(uname -m)" "$log"
     grep -m1 'SHUTTLE diagnostics-2 session started' "$log"
