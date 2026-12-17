@@ -71,7 +71,7 @@ jobs:
           tar xf "$RUNNER_TEMP/r10-intel.tar" -C "$RUNNER_TEMP"
           export SHUTTLE_TEST_APP="$RUNNER_TEMP/seed/Probe.app"
           codesign --verify --deep --strict "$SHUTTLE_TEST_APP"
-          R10_PORTABLE_MODE=load R10_ARENA_CHECKS=1 bash macos/tests/installed_startup.sh
+          TL_PVZ2_CDN=offline R10_PORTABLE_MODE=load R10_ARENA_CHECKS=1 bash macos/tests/installed_startup.sh
           cache=("$RUNNER_TEMP/seed/translated"/r10-460.11-*)
           test "${#cache[@]}" = 1
           python3 -m aot_contract macOS-x86_64 \
@@ -291,15 +291,6 @@ jobs:
         with:
           name: r10-intel-test-module
           path: ${{ runner.temp }}/r10-intel.tar
-          retention-days: 1
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: github.ref_name == 'codex/r10-intel-stub-flush' && !inputs.aot_run
-        with:
-          name: r10-intel-aot-metadata
-          path: |
-            ${{ runner.temp }}/r10-intel-aot/unsigned.json
-            ${{ runner.temp }}/r10-intel-aot/coverage-report.json
           retention-days: 1
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
