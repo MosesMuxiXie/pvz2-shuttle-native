@@ -240,6 +240,20 @@ jobs:
       - name: Test Android checked reads
         working-directory: original-native
         run: python3 -m unittest test_darwin_stdio test_darwin_audio test_startup_report
+      - name: Snapshot the generated Intel module before startup mutates its cache
+        if: github.ref_name == 'codex/r10-intel-stub-flush' && !inputs.aot_run
+        shell: bash
+        run: |
+          set -euo pipefail
+          data="$HOME/Library/Application Support/PvZ2SHUTTLE-OriginalNative"
+          snapshot="$RUNNER_TEMP/r10-aot-snapshot"
+          mkdir -p "$snapshot"
+          objects=("$data"/translated/r10-460.11-*/*.intel-macos.objs)
+          test "${#objects[@]}" = 1
+          cache="$(dirname "${objects[0]}")"
+          test -s "${objects[0]}"
+          test -s "$cache/library-jit.cache"
+          cp "${objects[0]}" "$cache/library-jit.cache" "$snapshot/"
       - name: Check installed cold and cached game startup
         if: inputs.startup || inputs.offline || inputs.candidate || github.ref_name == 'codex/r10-intel-stub-flush'
         working-directory: original-native
@@ -262,14 +276,13 @@ jobs:
           cp -R "$src"/Resources/{Launcher.html,licenses,GameInputs.plist} "$out/Resources/"
           codesign --force --sign - "$seed/Probe.app"
           codesign --verify --deep --strict "$seed/Probe.app"
-          objects=("$data"/translated/r10-460.11-*/*.intel-macos.objs)
+          objects=("$RUNNER_TEMP"/r10-aot-snapshot/*.intel-macos.objs)
           test "${#objects[@]}" = 1
-          cache="$(dirname "${objects[0]}")"
           test -s "${objects[0]}"
-          test -s "$cache/library-jit.cache"
-          dest="$seed/translated/$(basename "$cache")"
+          test -s "$RUNNER_TEMP/r10-aot-snapshot/library-jit.cache"
+          dest="$seed/translated/r10-460.11-snapshot"
           mkdir -p "$dest"
-          cp "${objects[0]}" "$cache/library-jit.cache" "$dest/"
+          cp "${objects[0]}" "$RUNNER_TEMP/r10-aot-snapshot/library-jit.cache" "$dest/"
           tar cf "$RUNNER_TEMP/r10-intel.tar" -C "$RUNNER_TEMP" seed
       - uses: actions/upload-artifact@v4
         if: github.ref_name == 'codex/r10-intel-stub-flush' && !inputs.aot_run
