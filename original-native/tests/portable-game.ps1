@@ -68,7 +68,7 @@ try {
                 $path = if ($consumer) { 'cache-only' } else { 'build' }
                 $checks = @('shuttle: first frame presented', 'AOT host stubs=65535/65535 jump helpers=2/2',
                     "AOT post-init mode=$path status=ok changed_slots=[1-9][0-9]* lookups=[1-9][0-9]* first_failure=0",
-                    'AOT callback returns=236\b', 'AOT offline callbacks=236/236 profile_entries=20/20\b',
+                    'AOT callback returns=236\b', 'AOT offline callbacks=236/236 profile_entries=256/256\b',
                     'libczProject\.so\s+initialised \(255 constructors\)', 'libczProject\.so JNI_OnLoad -> 65542',
                     "module ready, [1-9][0-9]+ functions \($source\)")
                 if ($consumer) { $checks += 'cache-only mode enabled' }

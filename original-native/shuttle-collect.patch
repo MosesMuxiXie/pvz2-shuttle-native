@@ -1,0 +1,224 @@
+--- a/runtime/src/translation-layer-next/husk-tl-pvz2.c
++++ b/runtime/src/translation-layer-next/husk-tl-pvz2.c
+@@ -3559,38 +3559,6 @@
+     return 0;
+ }
+ 
+-/* Board::GetCollectingSun (aa35e4) uses the guest's snapshot iterator over
+- * pool 0x48, then resolves each managed reference. Use that same iterator,
+- * including its destructor: it keeps the pool stable across callbacks.
+- *
+- * CollectableSun (vtable 0x2395208), real CollectableCoin (0x23bb9b8),
+- * CollectableGem (0x2399d48), CollectablePlantfood (0x24250b8) and
+- * CollectableSprout (0x24d5ce0) all use the same Collectable layout and the
+- * same base pointer-down path: 64f804 -> vtable+0x198 (64f998). The latter
+- * emits the native collect request; Board::OnCollectableClicked (a9c5cc)
+- * chooses the counter and flight, and a9d838 awards its value on arrival. The
+- * gem's, plant food's and sprout's vtable slots from +0x20 to +0x1b8 match
+- * the sun's except +0x188 and +0x1a8, which every one of the five classes
+- * overrides with its own; +0x198 is 64f998 in all five. Their own classes
+- * only add their value/type members. The sprout is the lawn drop that "You found a sprout!"
+- * sends to the Zen Garden, and the game counts it like the sun: its
+- * collected-listener at 0x83d35c adds one to a sprout counter at +0xd8.
+- * Never write sun/currency/plant-food counters or object state. Exact vtables
+- * exclude rewards, fake coins and other interactive objects:
+- * CollectableCoinFake is 0x23bbc18 and is not accepted. */
+-#define GUEST_COLLECTABLE_ITERATOR 0x11beef0
+-#define GUEST_ITERATOR_HAS_NEXT    0x14ea3cc
+-#define GUEST_ITERATOR_REFERENCE   0x14ea364
+-#define GUEST_ITERATOR_NEXT        0x14ea3b0
+-#define GUEST_ITERATOR_DESTROY     0x14ea1fc
+-#define GUEST_COLLECT_REQUEST      0x64f998
+-#define GUEST_SUN_VALUE            0x75a96c
+-#define GUEST_SUN_VTABLE           0x2395208
+-#define GUEST_COIN_VTABLE          0x23bb9b8
+-#define GUEST_GEM_VTABLE           0x2399d48
+-#define GUEST_PLANTFOOD_VTABLE     0x24250b8
+-#define GUEST_SPROUT_VTABLE        0x24d5ce0
+-
+ static uint64_t guest_collectable_from_ref(uint64_t registry, uint64_t *ref, bool *ok)
+ {
+     uint64_t resolved = 0, item = 0;
+@@ -3613,76 +3581,130 @@
+     return *ok ? item : 0;
+ }
+ 
++/* SHUTTLE 26.11.1 only. Use its own snapshot iterator (Board::GetCollectingSun,
++ * 0x12dc108) and the request used by pointer dispatch (0xe1b108). Never write
++ * an item, counter, or save. All calls run on the game thread after draw. */
++enum {
++    DROP_POOL = 0x46,
++    DROP_ITERATOR = 0x1b574c8, DROP_HAS_NEXT = 0x1e7a080,
++    DROP_REFERENCE = 0x1e7a03c, DROP_NEXT = 0x1e7a064, DROP_DESTROY = 0x1e79f40,
++    DROP_REGISTRY = 0x1e7a8b8, DROP_RESOLVE = 0x1e80178, DROP_IS_NULL = 0x1e6baf0,
++    DROP_TYPE = 0x1e6ba20, DROP_FIND_POOL = 0x1e7f9c4, DROP_ITEM = 0x1e7d1b8,
++    DROP_RELEASE = 0x1e6b9fc, DROP_REQUEST = 0xe1b2a8, DROP_SUN_VALUE = 0xf839e0
++};
++
++static const char *shuttle_collect_board(uintptr_t rw, uintptr_t rx, uint64_t *board)
++{
++    static const unsigned char id[] = {
++        0xbc,0xc7,0x2b,0xa9,0x02,0x16,0x8d,0xfa,0x93,0x0c,
++        0x3e,0x5f,0x21,0xad,0x11,0x52,0x49,0xa7,0x60,0x46
++    };
++    unsigned char actual[sizeof id];
++    uint64_t app, vt, manager, modal, pauses, count, handler;
++    int32_t state;
++    if (atomic_load(&P.paused) || atomic_load(&P.in_background) ||
++        tl_pvz2_keyboard_showing()) return "inactive";
++    if (!rw || !rx || !guest_read(rw + 0x2e0, actual, sizeof actual) ||
++        memcmp(actual, id, sizeof id)) return "unrecognized game image";
++    if (!guest_read(rw + 0x28ebd20, &app, sizeof app) || !app ||
++        !guest_read(app + 0x808, board, sizeof *board) || !*board) return "no board";
++    if (!guest_read(*board, &vt, sizeof vt) || vt != rw + 0x26dade0 ||
++        !guest_read(*board + 0xe0, &state, sizeof state) || state != 5) return "not playing";
++    /* AnyPaused (0x1029638) tests the registry's count. The widget manager's
++     * base modal at +0xe0 owns input until the dialog has been dismissed. */
++    if (!guest_read(*board + 0x6c0, &pauses, sizeof pauses) || !pauses ||
++        !guest_read(pauses + 0x18, &count, sizeof count) || count) return "paused";
++    if (!guest_read(*board + 0x20, &manager, sizeof manager) || !manager ||
++        !guest_read(manager + 0xe0, &modal, sizeof modal) || modal) return "modal";
++    if (!guest_read(rw + 0x26af978 + 0x1a8, &handler, sizeof handler) ||
++        handler != rx + DROP_REQUEST) return "unexpected collect handler";
++    return NULL;
++}
++
++static uint64_t shuttle_resolve_drop(uint8_t *code, uint64_t registry, uint64_t *ref, bool *ok)
++{
++    uint64_t resolved = 0, item = 0;
++    bool released = false;
++    guest_call_x8(code + DROP_RESOLVE, registry, (uintptr_t)ref, &resolved, ok);
++    if (!*ok) return 0;
++    uint64_t empty = guest_call2(code + DROP_IS_NULL, (uintptr_t)&resolved, 0, ok);
++    if (*ok && !empty) {
++        uint64_t type = guest_call2(code + DROP_TYPE, (uintptr_t)&resolved, 0, ok);
++        uint64_t pool = *ok ? guest_call2(code + DROP_FIND_POOL, registry, type, ok) : 0;
++        if (*ok && pool) item = guest_call2(code + DROP_ITEM, pool, (uintptr_t)&resolved, ok);
++    }
++    guest_call2(code + DROP_RELEASE, (uintptr_t)&resolved, 0, &released);
++    *ok = *ok && released;
++    return *ok ? item : 0;
++}
++
+ static void guest_collect_sun(void)
+ {
+-    uint64_t board = guest_live_shortcut_board("the collect shortcut");
+-    if (!board) return;
+-    static const uint64_t needed[] = {
+-        GUEST_COLLECTABLE_ITERATOR, GUEST_ITERATOR_HAS_NEXT, GUEST_ITERATOR_REFERENCE,
+-        GUEST_ITERATOR_NEXT, GUEST_ITERATOR_DESTROY, GUEST_COLLECT_REQUEST, GUEST_SUN_VALUE,
+-        GUEST_UI_REGISTRY, GUEST_UI_REF_RESOLVE, GUEST_UI_REF_IS_NULL, GUEST_UI_REF_TYPE,
+-        GUEST_UI_POOL, GUEST_UI_POOL_ITEM, GUEST_UI_REF_RELEASE
+-    };
+-    for (size_t i = 0; i < sizeof needed / sizeof *needed; i++) {
+-        if (!guest_code(needed[i])) {
+-            tl_log_line("pvz2: the collect shortcut: ignored: a native collect handler is unavailable");
+-            return;
+-        }
+-    }
+-    uint64_t sun_vtable = (uint64_t)(uintptr_t)tl_aot_guest_data_ptr_any(GUEST_SUN_VTABLE);
+-    uint64_t coin_vtable = (uint64_t)(uintptr_t)tl_aot_guest_data_ptr_any(GUEST_COIN_VTABLE);
+-    uint64_t gem_vtable = (uint64_t)(uintptr_t)tl_aot_guest_data_ptr_any(GUEST_GEM_VTABLE);
+-    uint64_t plantfood_vtable = (uint64_t)(uintptr_t)tl_aot_guest_data_ptr_any(GUEST_PLANTFOOD_VTABLE);
+-    uint64_t sprout_vtable = (uint64_t)(uintptr_t)tl_aot_guest_data_ptr_any(GUEST_SPROUT_VTABLE);
+-    if (!sun_vtable || !coin_vtable || !gem_vtable || !plantfood_vtable || !sprout_vtable) return;
++    tl_lib *game = tl_ld_find_lib("libPVZ2.so");
++    uintptr_t rw = (uintptr_t)tl_ld_lib_writable(game);
++    uint8_t *code = tl_ld_lib_base(game);
++    uint64_t board = 0;
++    const char *reason = shuttle_collect_board(rw, (uintptr_t)code, &board);
++    if (reason) {
++        tl_log_line("shuttle: collect ignored: %s", reason);
++        return;
++    }
++    /* Exact class allowlist. Exclude fake coins, sun bombs, tools and rewards. */
++    const uint64_t sun_vtable = rw + 0x26af978, coin_vtable = rw + 0x26ce8f8;
++    const uint64_t gem_vtable = rw + 0x26b4188, plantfood_vtable = rw + 0x273a1f8;
++    const uint64_t sprout_vtable = rw + 0x2816e88;
+     bool ok = false;
+-    uint64_t registry = guest_call2(guest_code(GUEST_UI_REGISTRY), 0, 0, &ok);
+-    if (!ok || !registry) return;
+-    uint64_t pool = guest_call2(guest_code(GUEST_UI_POOL), registry, 0x48, &ok);
+-    if (!ok || !pool) return;
++    uint64_t registry = guest_call2(code + DROP_REGISTRY, 0, 0, &ok);
++    if (!ok || !registry || !guest_call2(code + DROP_FIND_POOL, registry, DROP_POOL, &ok) || !ok) {
++        tl_log_line("shuttle: collect ignored: pool unavailable");
++        return;
++    }
+     uint64_t iterator[4] __attribute__((aligned(16))) = { 0 };
+-    guest_call_x8(guest_code(GUEST_COLLECTABLE_ITERATOR), 0, 0x48, iterator, &ok);
+-    if (!ok) return;
++    guest_call_x8(code + DROP_ITERATOR, 0, DROP_POOL, iterator, &ok);
++    if (!ok) {
++        tl_log_line("shuttle: collect ignored: iterator unavailable");
++        return;
++    }
+     int suns = 0, coins = 0, gems = 0, plantfood = 0, sprouts = 0, value = 0, seen = 0;
+     int32_t sun_before = 0;
+-    guest_read_bytes(board + 0x184, &sun_before, sizeof sun_before);
++    guest_read(board + 0x17c, &sun_before, sizeof sun_before);
+     while (ok && seen < 4096) {
+-        uint64_t more = guest_call2(guest_code(GUEST_ITERATOR_HAS_NEXT),
++        uint64_t more = guest_call2(code + DROP_HAS_NEXT,
+                                     (uint64_t)(uintptr_t)iterator, 0, &ok);
+         if (!ok || !more) break;
+         seen++;
+         uint64_t ref = 0;
+-        guest_call_x8(guest_code(GUEST_ITERATOR_REFERENCE),
++        guest_call_x8(code + DROP_REFERENCE,
+                       (uint64_t)(uintptr_t)iterator, 0, &ref, &ok);
+         if (!ok) break;
+-        uint64_t item = guest_collectable_from_ref(registry, &ref, &ok);
++        uint64_t item = shuttle_resolve_drop(code, registry, &ref, &ok);
+         bool release_ok = false;
+-        guest_call2(guest_code(GUEST_UI_REF_RELEASE), (uint64_t)(uintptr_t)&ref, 0, &release_ok);
++        guest_call2(code + DROP_RELEASE, (uint64_t)(uintptr_t)&ref, 0, &release_ok);
+         ok = ok && release_ok;
+         if (!ok) break;
+         if (item) {
+             uint64_t vtable = 0;
+             uint32_t flags = 0;
+             int32_t state = -1;
+-            if (!guest_read_bytes(item, &vtable, sizeof vtable) ||
+-                !guest_read_bytes(item + 0x88, &flags, sizeof flags) ||
+-                !guest_read_bytes(item + 0x90, &state, sizeof state)) {
++            if (!guest_read(item, &vtable, sizeof vtable) ||
++                !guest_read(item + 0x88, &flags, sizeof flags) ||
++                !guest_read(item + 0x90, &state, sizeof state)) {
+                 ok = false;
+                 break;
+             }
+             /* Pointer dispatch refuses disabled objects (80); the board's
+              * collect callback refuses 40. State 1 is already collecting;
+-             * flag 10 marks a retired object. Repeated Space cannot award twice. */
++             * flag 10 marks a retired object. Repeated A cannot award twice. */
+             bool accepted = vtable == sun_vtable || vtable == coin_vtable ||
+                             vtable == gem_vtable || vtable == plantfood_vtable ||
+                             vtable == sprout_vtable;
+             if (accepted && !(flags & 0xd0) && state != 1) {
+                 int amount = 0;
+                 if (vtable == sun_vtable) {
+-                    amount = (int)guest_call2(guest_code(GUEST_SUN_VALUE), item, 0, &ok);
++                    amount = (int)guest_call2(code + DROP_SUN_VALUE, item, 0, &ok);
+                     if (!ok) break;
+                 }
+-                guest_call2(guest_code(GUEST_COLLECT_REQUEST), item, 0, &ok);
++                guest_call2(code + DROP_REQUEST, item, 0, &ok);
+                 if (!ok) break;
+                 /* The callback may retire the object; never dereference it again. */
+                 if (vtable == sun_vtable) { suns++; value += amount; }
+@@ -3692,11 +3714,11 @@
+                 else sprouts++;
+             }
+         }
+-        guest_call2(guest_code(GUEST_ITERATOR_NEXT), (uint64_t)(uintptr_t)iterator, 0, &ok);
++        guest_call2(code + DROP_NEXT, (uint64_t)(uintptr_t)iterator, 0, &ok);
+     }
+     bool destroy_ok = false;
+-    guest_call2(guest_code(GUEST_ITERATOR_DESTROY), (uint64_t)(uintptr_t)iterator, 0, &destroy_ok);
+-    tl_log_line("pvz2: the collect shortcut: sun before=%d; requested %d sun(s), value=%d, %d coin(s), %d gem(s), %d plant food, %d sprout(s), scanned=%d%s",
++    guest_call2(code + DROP_DESTROY, (uint64_t)(uintptr_t)iterator, 0, &destroy_ok);
++    tl_log_line("shuttle: collect: sun before=%d; requested %d sun(s), value=%d, %d coin(s), %d gem(s), %d plant food, %d sprout(s), scanned=%d%s",
+                 sun_before, suns, value, coins, gems, plantfood, sprouts, seen,
+                 ok && destroy_ok && seen < 4096 ? " (the native flight awards on arrival)" : " (stopped: native state unavailable)");
+ }

@@ -6,6 +6,8 @@
 
 static const int width = 1280, height = 720;
 static BOOL ready = YES;
+static int collections;
+static void tl_pvz2_request_collect_sun(void) { ++collections; }
 
 @interface InputProbe : NSObject
 @property BOOL mouseHeld;
@@ -55,11 +57,22 @@ int main(void) {
             [probe keyUp:key(code, NSEventTypeKeyUp, NO, 0)];
             assert(probe.touches == 2 && !probe.shortcutKey);
         }
+        probe.touches = 0;
+        assert([probe shortcut:key(kVK_ANSI_A, NSEventTypeKeyDown, NO, 0)]);
+        assert([probe shortcut:key(kVK_ANSI_A, NSEventTypeKeyDown, YES, 0)]);
+        [probe keyUp:key(kVK_ANSI_A, NSEventTypeKeyUp, NO, 0)];
+        assert(collections == 1 && !probe.touches && !probe.shortcutKey);
+        assert(![probe shortcut:key(kVK_ANSI_A, NSEventTypeKeyDown, NO, NSEventModifierFlagCommand)]);
+        probe.mouseHeld = YES;
+        assert(![probe shortcut:key(kVK_ANSI_A, NSEventTypeKeyDown, NO, 0)]);
+        probe.mouseHeld = NO;
         assert(![probe shortcut:key(kVK_ANSI_Q, NSEventTypeKeyDown, NO, NSEventModifierFlagCommand)]);
         assert(![probe shortcut:key(kVK_ANSI_P, NSEventTypeKeyDown, NO, 0)]);
         probe.isKeyWindow = NO;
         assert(![probe shortcut:key(kVK_Space, NSEventTypeKeyDown, NO, 0)]);
-        puts("Passed 16 battle shortcut press/release cases, repeat, modifier and focus checks.");
+        assert(![probe shortcut:key(kVK_ANSI_A, NSEventTypeKeyDown, NO, 0)]);
+        assert(collections == 1 && !probe.touches);
+        puts("Passed 16 taps, collect, repeat, modifier and focus checks.");
     }
     return 0;
 }

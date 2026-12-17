@@ -41,7 +41,7 @@ def validate_post_init(evidence):
             type(evidence.get(k)) is int and evidence[k] > 0
             for k in ("changed_slots", "lookups", "callbacks", "returns", "profile_entries")) or \
             evidence["lookups"] > evidence["changed_slots"] or evidence["callbacks"] != 236 or \
-            evidence["returns"] != 236 or evidence["profile_entries"] != 20:
+            evidence["returns"] != 236 or evidence["profile_entries"] != 256:
         raise R10Error("missing or incomplete post-init AOT coverage")
 
 
@@ -124,7 +124,7 @@ def post_init_from_log(log):
     changed = re.findall(r"AOT post-init mode=cache-only status=ok changed_slots=(\d+) "
                          r"lookups=(\d+) first_failure=0(?:x0)?\b", log)
     returns = re.findall(r"AOT callback returns=(\d+)\b", log)
-    callbacks = re.findall(r"AOT offline callbacks=(\d+)/236 profile_entries=(\d+)/20\b", log)
+    callbacks = re.findall(r"AOT offline callbacks=(\d+)/236 profile_entries=(\d+)/256\b", log)
     if len(changed) != 1 or len(returns) != 1 or len(callbacks) != 1:
         raise R10Error("expected exactly one cache-only post-init check")
     result = dict(changed_slots=int(changed[0][0]), lookups=int(changed[0][1]),

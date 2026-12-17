@@ -1,6 +1,7 @@
 """Release evidence for code changed by the 460.11 core."""
 import hashlib
 from pathlib import Path
+import re
 import tempfile
 import unittest
 
@@ -12,16 +13,31 @@ from r10_runtime import R10Error
 class PostInitTests(unittest.TestCase):
     log = """x64: AOT post-init mode=cache-only status=ok changed_slots=36818 lookups=2540 first_failure=0
 x64: AOT callback returns=236
-x64: AOT offline callbacks=236/236 profile_entries=20/20
+x64: AOT offline callbacks=236/236 profile_entries=256/256
 """
+
+    def test_title_battle_and_collect_entries_are_prewarmed(self):
+        root = Path(__file__).parent
+        patch = (root / "shuttle-post-init.patch").read_text(encoding="utf-8")
+        table = patch.split("shuttle_profile_entries[] = {", 1)[1].split("+};", 1)[0]
+        entries = [int(x, 16) for x in re.findall(r"0x[0-9a-f]+", table)]
+        self.assertEqual(entries, sorted(set(entries)))
+        self.assertEqual(len(entries), post_init_from_log(self.log)["profile_entries"])
+        self.assertTrue(all(0xd71000 <= p < 0x2694180 and p % 4 == 0 for p in entries))
+        self.assertIn(0x120db10, entries)
+        patch = (root / "shuttle-collect.patch").read_text(encoding="utf-8")
+        calls = re.findall(r"DROP_(?!POOL\b)[A-Z_]+ = (0x[0-9a-f]+)", patch)
+        self.assertEqual(len(calls), 14)
+        self.assertTrue({int(x, 16) for x in calls}.issubset(entries))
 
     def test_offline_checks_use_one_cache_only_run(self):
         self.assertEqual(post_init_from_log(self.log), dict(
-            changed_slots=36818, lookups=2540, callbacks=236, returns=236, profile_entries=20))
+            changed_slots=36818, lookups=2540, callbacks=236, returns=236, profile_entries=256))
         for malformed in ("", self.log * 2, self.log.replace("cache-only", "build"),
                           self.log.replace("returns=236", "returns=235"),
                           self.log.replace("236/236", "235/236"),
-                          self.log.replace("20/20", "19/20"), self.log.replace("failure=0", "failure=0x1"),
+                          self.log.replace("256/256", "20/20"), self.log.replace("256/256", "255/256"),
+                          self.log.replace("failure=0", "failure=0x1"),
                           self.log.replace("36818", "0"), self.log.replace("2540", "40000")):
             with self.subTest(log=malformed), self.assertRaises(R10Error):
                 post_init_from_log(malformed)

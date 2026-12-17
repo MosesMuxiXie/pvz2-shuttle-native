@@ -390,6 +390,10 @@ static int shortcut_tap(HWND hwnd, WPARAM key, LPARAM flags)
         GetFocus() != hwnd || tl_pvz2_keyboard_showing() ||
         GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_SHIFT) < 0 ||
         GetKeyState(VK_MENU) < 0) return 0;
+    if (key == 'A') {
+        if (!(flags & (1L << 30))) tl_pvz2_request_collect_sun();
+        return 1;
+    }
     POINT point;
     if (key == VK_RETURN) {
         RECT client;

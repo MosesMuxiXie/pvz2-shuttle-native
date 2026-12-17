@@ -114,7 +114,7 @@ for pass in "${passes[@]}"; do
             if [[ "$R10_PORTABLE_MODE" = generate ]]; then mode=build; fi
             grep -Em1 "AOT post-init mode=$mode status=ok changed_slots=[1-9][0-9]* lookups=[1-9][0-9]* first_failure=0" "$log"
             grep -Em1 'AOT callback returns=236$' "$log"
-            grep -Em1 'AOT offline callbacks=236/236 profile_entries=20/20$' "$log"
+            grep -Em1 'AOT offline callbacks=236/236 profile_entries=256/256$' "$log"
         fi
         if [[ "$pass" != cold || "${R10_PORTABLE_MODE:-}" = load ]]; then grep -m1 'loaded cached module' "$log"; fi
         if [[ "${R10_PORTABLE_MODE:-}" = signed ]]; then

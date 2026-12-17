@@ -62,6 +62,7 @@ The Mac packages are unsigned and unnotarized. The apps carry ad-hoc signatures.
 | --- | --- |
 | `1` `2` `3` `4` | Card slots 1–4, top to bottom |
 | `Q` `W` `E` `R` | Card slots 5–8, top to bottom |
+| `A` | Collect available sun, coins, gems, Plant Food and sprouts in battle (r10) |
 | `F` | Select Plant Food |
 | `D` | Select the shovel |
 | `V` | Toggle fast forward |
@@ -69,7 +70,7 @@ The Mac packages are unsigned and unnotarized. The apps carry ad-hoc signatures.
 | `Enter` | Tap at the pointer |
 | `Esc` | Android Back |
 
-These shortcuts apply from r8 onward. Numpad `1–8` also selects slots. Shortcuts tap fixed positions, so use them when the corresponding buttons are visible. Choose **Resume** in the pause menu to continue.
+Press A once per collection. It has no effect during a pause or text entry. Other shortcuts are available from r8 onward. Numpad `1–8` also selects slots. Card and tool shortcuts tap fixed positions, so use them when the corresponding buttons are visible. Choose **Resume** in the pause menu to continue.
 
 ## Startup diagnostics
 

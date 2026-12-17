@@ -32,6 +32,7 @@ static int key_count;
 static int keycodes[8];
 static int key_downs[8];
 static int escape_count;
+static int collect_count;
 static int dismissed_count;
 static int touch_count;
 static int touch_phases[8];
@@ -102,6 +103,7 @@ void tl_pvz2_key(int keycode, int down)
 int tl_pvz2_keyboard_showing(void) { return keyboard_up; }
 void tl_pvz2_keyboard_dismissed(void) { dismissed_count++; keyboard_up = 0; }
 void tl_pvz2_request_escape(void) { escape_count++; }
+void tl_pvz2_request_collect_sun(void) { collect_count++; }
 void tl_pvz2_lifecycle_background(void) { background_count++; }
 void tl_pvz2_lifecycle_foreground(void) { foreground_count++; }
 
@@ -223,17 +225,29 @@ static int test_battle_keys(void)
             touch_x[1] != taps[i].x || touch_y[1] != taps[i].y) return 100 + (int)i;
     }
     touch_count = 0;
+    SendMessageW(window, WM_KEYDOWN, 'A', 1);
+    SendMessageW(window, WM_KEYDOWN, 'A', 1L << 30);
+    SendMessageW(window, WM_KEYUP, 'A', 1);
+    if (collect_count != 1 || touch_count || touch_key || touch_down) return 62;
+    SendMessageW(window, WM_KEYDOWN, 'D', 1);
+    SendMessageW(window, WM_KEYDOWN, 'A', 1);
+    SendMessageW(window, WM_KEYUP, 'A', 1);
+    if (collect_count != 1 || touch_key != 'D' || !touch_down) return 63;
+    SendMessageW(window, WM_KEYUP, 'D', 1);
+    touch_count = 0;
     SendMessageW(window, WM_KEYDOWN, '1', 1L << 30);
     SendMessageW(window, WM_KEYDOWN, '5', 1);
     SendMessageW(window, WM_KEYDOWN, 'S', 1);
     SendMessageW(window, WM_KEYDOWN, 'P', 1);
     keyboard_up = 1;
+    SendMessageW(window, WM_KEYDOWN, 'A', 1);
     SendMessageW(window, WM_KEYDOWN, 'Q', 1);
     SendMessageW(window, WM_KEYDOWN, VK_SPACE, 1);
     keyboard_up = 0;
     SendMessageW(window, WM_ACTIVATEAPP, FALSE, 0);
+    SendMessageW(window, WM_KEYDOWN, 'A', 1);
     SendMessageW(window, WM_KEYDOWN, 'D', 1);
-    return touch_count == 0 ? 0 : 61;
+    return touch_count == 0 && collect_count == 1 ? 0 : 61;
 }
 
 static int test_enter_at_pointer(void)
