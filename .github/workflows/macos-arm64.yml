@@ -257,7 +257,15 @@ jobs:
           AOT_METADATA: ${{ inputs.aot_metadata }}
         run: |
           python3 -m macos.tests.restore_aot "$RUNNER_TEMP/r10-intel.tar" "$RUNNER_TEMP/aot"
+          (cd "$RUNNER_TEMP/aot" && shasum -a 256 manifest.json library-jit.cache *.intel-macos.objs coverage-report.json)
           echo "R10_AOT_DIR=$RUNNER_TEMP/aot" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        if: inputs.candidate && inputs.publish_assets && inputs.aot_run
+        with:
+          name: t1-intel-verified-units
+          path: ${{ runner.temp }}/aot/library-jit.cache
+          retention-days: 1
+          if-no-files-found: error
       - name: Package and install the Intel application
         env:
           R10_PROBE: ${{ github.ref_name == 'codex/r10-intel-stub-flush' && !inputs.aot_run && '1' || '0' }}
@@ -460,7 +468,8 @@ jobs:
           retention-days: 1
   publish-macos-assets:
     if: >-
-      ${{ inputs.publish_assets && !cancelled() &&
+      ${{ inputs.publish_assets && inputs.candidate && inputs.startup && inputs.offline &&
+          !inputs.arm_only && !inputs.intel_only && !cancelled() &&
           github.ref_name == 'codex/r10-intel-stub-flush' && needs.offline.result == 'success' }}
     needs: [offline]
     runs-on: ubuntu-latest
@@ -531,7 +540,8 @@ jobs:
               fi
             done < <(find "$offline" -maxdepth 1 -type f -print0)
           done
-          test "$(find "$dist" -maxdepth 1 -type f -name '*.pkg' | wc -l | tr -d ' ')" -eq 2
+          # A complete offline package can also be a single .pkg.
+          test "$(find "$dist" -maxdepth 1 -type f -name 'PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-*.pkg' | wc -l)" -eq 2
           mapfile -t assets < <(find "$dist" -maxdepth 1 -type f | sort)
           test "${#assets[@]}" -ge 4
           duplicates="$(find "$dist" -maxdepth 1 -type f -printf '%f\n' | sort | uniq -d)"
@@ -559,7 +569,8 @@ jobs:
               records.append({"filename": name, "platform": f"macOS-{arch}",
                               "size": path.stat().st_size, "sha256": digest})
           pathlib.Path(sys.argv[2]).write_text(
-              json.dumps({"release_tag": "original-native-26.11.1-t1", "assets": records},
+              json.dumps({"release_tag": "original-native-26.11.1-t1", "assets": records,
+                          "run_id": "${{ github.run_id }}", "commit": "${{ github.sha }}"},
                          ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           PY
           gh release upload "$tag" "${assets[@]}"
