@@ -25,6 +25,10 @@ on:
       aot_metadata:
         type: string
         description: Public signed AOT manifest and coverage report (JSON)
+      candidate:
+        type: boolean
+        description: Test release-mode binaries without test hooks on the r10 branch
+        default: false
   push:
     branches: [port/original-native, codex/r10-intel-stub-flush]
     paths:
@@ -36,6 +40,9 @@ on:
 
 permissions:
   contents: read
+
+env:
+  R10_CANDIDATE: ${{ inputs.candidate && '1' || '0' }}
 
 jobs:
   portable-intel:
@@ -70,13 +77,14 @@ jobs:
     timeout-minutes: 55
     steps:
       - name: Guard Intel AOT inputs
-        if: inputs.aot_run
+        if: inputs.aot_run || inputs.candidate
         env:
           AOT_RUN: ${{ inputs.aot_run }}
           AOT_METADATA: ${{ inputs.aot_metadata }}
         run: |
           test -n "$AOT_METADATA"
           [[ "$AOT_RUN" =~ ^[0-9]+$ ]]
+          test "$GITHUB_REF_NAME" = codex/r10-intel-stub-flush
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -131,14 +139,14 @@ jobs:
           (cd ScarletNX-* && patch --batch --forward -p1 < ../../macos/scarletnx-intel-jit.patch && patch --batch --forward -p1 < ../../macos/scarletnx-intel-module.patch && patch --batch --forward -p1 < ../../scarletnx-aot.patch && patch --batch --forward -p1 < ../../scarletnx-readonly-jit-cache.patch && patch --batch --forward -p1 < ../../scarletnx-portable-x64.patch && patch --batch --forward -p1 < ../../scarletnx-descriptor-coverage.patch && patch --batch --forward -p1 < ../../scarletnx-unit-diagnostics.patch && patch --batch --forward -p1 < ../../scarletnx-post-init.patch && patch --batch --forward -p1 < ../../scarletnx-portable-runtime.patch && patch --batch --forward -p1 < ../../macos/scarletnx-intel-pages.patch)
           cd ..
           # ScarletNX needs upstream Clang to emit ELF objects with the Darwin ABI.
-          if [[ "$GITHUB_REF_NAME" = codex/r10-intel-stub-flush ]]; then
+          if [[ "$GITHUB_REF_NAME" = codex/r10-intel-stub-flush && "$R10_CANDIDATE" != 1 ]]; then
             export CFLAGS="-DSHUTTLE_ARENA_TESTING=1"
             export SHUTTLE_TEST_AUTOPLAY=1
           fi
           CC="$llvm_bin/clang" CXX="$llvm_bin/clang++" \
             python3 macos/build_host.py --arch x86_64 --sdk "$(xcrun --sdk macosx --show-sdk-path)" \
               --clang "$(xcrun -f clang)" --lld "$(xcrun -f ld)"
-          if [[ "$GITHUB_REF_NAME" = codex/r10-intel-stub-flush ]]; then
+          if [[ "$GITHUB_REF_NAME" = codex/r10-intel-stub-flush && "$R10_CANDIDATE" != 1 ]]; then
             strings build/macos-x86_64/ShuttleNative | grep -F 'SHUTTLE test: launcher view mounted, starting installed host' >/dev/null
           fi
           test "$(lipo -archs build/macos-x86_64/ShuttleNative)" = x86_64
@@ -180,7 +188,7 @@ jobs:
               grep -Fq 'Intel module: anonymous code RX, rodata R' <<< "$output"
             done
           )
-          if [[ "$GITHUB_REF_NAME" = codex/r10-intel-stub-flush ]]; then
+          if [[ "$GITHUB_REF_NAME" = codex/r10-intel-stub-flush && "$R10_CANDIDATE" != 1 ]]; then
             probe=build/macos-x86_64/link/test_game_module
             cache="$RUNNER_TEMP/module-cache"
             for failure in ANON SEAL; do
@@ -229,11 +237,11 @@ jobs:
         working-directory: original-native
         run: python3 -m unittest test_darwin_stdio test_darwin_audio test_startup_report
       - name: Check installed cold and cached game startup
-        if: inputs.startup || inputs.offline || github.ref_name == 'codex/r10-intel-stub-flush'
+        if: inputs.startup || inputs.offline || inputs.candidate || github.ref_name == 'codex/r10-intel-stub-flush'
         working-directory: original-native
         env:
           R10_PORTABLE_MODE: ${{ inputs.aot_run && 'signed' || 'generate' }}
-          R10_ARENA_CHECKS: ${{ inputs.aot_run && !inputs.offline && '1' || '0' }}
+          R10_ARENA_CHECKS: ${{ inputs.aot_run && !inputs.offline && !inputs.candidate && '1' || '0' }}
           TL_PVZ2_CDN: ${{ inputs.offline && 'offline' || '' }}
         run: bash macos/tests/installed_startup.sh
       - name: Stage only the Intel test host and the two generated code files
@@ -332,7 +340,7 @@ jobs:
       - name: Compile, package and verify the public application
         shell: bash
         env:
-          SHUTTLE_TEST_AUTOPLAY: ${{ github.ref_name == 'codex/r10-intel-stub-flush' && '1' || '' }}
+          SHUTTLE_TEST_AUTOPLAY: ${{ github.ref_name == 'codex/r10-intel-stub-flush' && !inputs.candidate && '1' || '' }}
         run: |
           set -euo pipefail
           python macos/build_host.py --sdk "$(xcrun --sdk macosx --show-sdk-path)" --clang "$(xcrun -f clang)" --lld "$(xcrun -f ld)"
@@ -367,7 +375,7 @@ jobs:
         working-directory: original-native
         run: python3 -m unittest test_darwin_stdio test_darwin_audio test_startup_report
       - name: Check installed cold and cached game startup
-        if: inputs.startup || inputs.offline || github.ref_name == 'codex/r10-intel-stub-flush'
+        if: inputs.startup || inputs.offline || inputs.candidate || github.ref_name == 'codex/r10-intel-stub-flush'
         working-directory: original-native
         env:
           TL_PVZ2_CDN: ${{ inputs.offline && 'offline' || '' }}
@@ -412,7 +420,7 @@ jobs:
         env:
           TL_PVZ2_CDN: offline
           R10_PORTABLE_MODE: ${{ matrix.arch == 'x86_64' && 'signed' || '' }}
-          R10_ARENA_CHECKS: ${{ matrix.arch == 'x86_64' && '1' || '0' }}
+          R10_ARENA_CHECKS: ${{ matrix.arch == 'x86_64' && !inputs.candidate && '1' || '0' }}
         run: bash original-native/macos/tests/installed_startup.sh
       - uses: actions/upload-artifact@v4
         with:

@@ -32,9 +32,18 @@ fi
 
 # Test builds run directly from the installed bundle with the native Play path.
 # Other branches have no test hook. Automate only a disposable copy there.
-if [[ "$GITHUB_REF_NAME" = codex/r10-intel-stub-flush ]]; then
+if [[ "$GITHUB_REF_NAME" = codex/r10-intel-stub-flush && "${R10_CANDIDATE:-0}" != 1 ]]; then
     export SHUTTLE_TEST_AUTOPLAY=1
 else
+    installed="$app"
+    host="$installed/Contents/MacOS/ShuttleNative"
+    if LC_ALL=C grep -aEq 'SHUTTLE test: launcher view mounted|SHUTTLE_TEST_(MODULE_RX|UNITS_RX|ANON|SEAL)_FAIL' "$host"; then
+        echo 'Release host contains a test hook'
+        exit 1
+    fi
+    shasum -a 256 "$host" "$installed/Contents/Resources/Launcher.html" > installed.sha256
+    echo "Release host verified without test hooks. Installed size in KiB:"
+    du -sk "$installed"
     cp -R "$app" Test.app
     app="$PWD/Test.app"
     page="$app/Contents/Resources/Launcher.html"
@@ -42,6 +51,8 @@ else
     grep -Fq 'inputsReady = data.ready;' "$page"
     sed -i '' "s/inputsReady = data.ready;/inputsReady = data.ready; if (inputsReady) setTimeout(() => element('play').click(), 300);/" "$page"
     codesign --force --sign - "$app"
+    codesign --verify --deep --strict "$app"
+    echo 'Only the disposable copy clicks Play. Installed files are unchanged.'
 fi
 if [[ "${R10_PORTABLE_MODE:-}" = signed ]]; then
     aot="$app/Contents/Resources/aot"
@@ -161,6 +172,7 @@ for pass in "${passes[@]}"; do
         grep -m1 'Intel units: sealed first code pages RX' "$log"
     fi
     echo "$pass reached the first-run form with visible window content"
+    ps -o rss= -p "$pid" | awk -v pass="$pass" '{print "process sample pass=" pass " rss_kib=" $1}'
     if [[ -n "${R10_PORTABLE_MODE:-}" && "$pass" = cold ]]; then
         for ((i=0; i<61; ++i)); do
             sleep 5
@@ -194,3 +206,7 @@ for pass in "${passes[@]}"; do
         echo "Signed installed AOT unchanged after $pass"
     fi
 done
+if [[ -f installed.sha256 ]]; then
+    shasum -a 256 -c installed.sha256
+    codesign --verify --deep --strict "$installed"
+fi
