@@ -142,12 +142,8 @@ class R10RuntimeTests(unittest.TestCase):
             self.assertEqual(verify_aot_directory(root / "manifest.json", strict=True,
                                                   signature_verifier=verifier)["release_tag"], manifest["release_tag"])
             component.unlink()
-            self.assertEqual(verify_aot_directory(root / "manifest.json", strict=True,
-                                                  signature_verifier=verifier, verify_components=False)["release_tag"],
-                             manifest["release_tag"])
-            with self.assertRaisesRegex(R10Error, "require strict"):
-                verify_aot_directory(root / "manifest.json", strict=False,
-                                     signature_verifier=verifier, verify_components=False)
+            with self.assertRaisesRegex(R10Error, "missing AOT component"):
+                verify_aot_directory(root / "manifest.json", strict=True, signature_verifier=verifier)
             component.write_bytes(b"aot")
             self.assertEqual(len(manifest_digest(manifest)), 64)
 

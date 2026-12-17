@@ -9,6 +9,7 @@ import sys
 from urllib.parse import unquote, urlparse
 
 from aot_contract import metadata, validate_post_init, validate_windows_host
+from build_release_manifest import read_package_receipt
 from r10_runtime import (
     R10Error,
     RELEASE_TAG,
@@ -28,8 +29,6 @@ def arguments() -> argparse.ArgumentParser:
     parser.add_argument("--release-manifest", type=Path, required=True)
     parser.add_argument("--aot", action="append", default=[], metavar="TARGET=MANIFEST",
                         help="AOT manifest for Windows-x64 and macOS-x86_64")
-    parser.add_argument("--aot-receipt", action="append", default=[], metavar="TARGET=MANIFEST=RUN_ID",
-                        help="Signed AOT metadata tested by a successful GitHub Actions package run")
     parser.add_argument("--package", action="append", default=[], metavar="TARGET=FILE",
                         help="Final package path for each supported target")
     parser.add_argument("--package-receipt", action="append", default=[], metavar="TARGET=JSON",
@@ -56,52 +55,16 @@ def pairs(values: list[str]) -> dict[str, Path]:
 
 def validate_remote_package_receipt(target: str, receipt_path: Path, artifact: dict) -> dict:
     """Match a saved GitHub Release asset API record to the signed manifest."""
-    try:
-        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise R10Error(f"cannot read GitHub asset receipt for {target}: {exc}") from exc
-    if not isinstance(receipt, dict):
-        raise R10Error(f"GitHub asset receipt for {target} must be an object")
-    expected_name = unquote(Path(urlparse(artifact["url"]).path).name)
-    if receipt.get("name") != expected_name:
-        raise R10Error(f"GitHub asset receipt filename does not match package for {target}")
-    if type(receipt.get("size")) is not int or receipt["size"] <= 0 or receipt["size"] >= 2**31:
-        raise R10Error(f"GitHub asset receipt size is invalid for {target}")
-    digest = receipt.get("digest")
-    if (not isinstance(digest, str) or digest != artifact["sha256"] or
-            not digest.startswith("sha256:") or len(digest) != 71 or digest != digest.lower() or
-            any(c not in "0123456789abcdef" for c in digest[7:])):
-        raise R10Error(f"GitHub asset receipt SHA-256 does not match package for {target}")
-    if receipt["size"] != artifact["size"]:
-        raise R10Error(f"GitHub asset receipt size does not match package for {target}")
-    if receipt.get("browser_download_url") != artifact["url"]:
-        raise R10Error(f"GitHub asset receipt download URL does not match package for {target}")
-    if receipt.get("state", "uploaded") != "uploaded":
-        raise R10Error(f"GitHub asset is not fully uploaded for {target}")
-    asset_id = receipt.get("id")
-    if type(asset_id) is not int or asset_id <= 0:
-        raise R10Error(f"GitHub asset receipt is missing its asset ID for {target}")
+    receipt = read_package_receipt(target, receipt_path, artifact["url"])
+    if receipt["size"] != artifact["size"] or receipt["digest"] != artifact["sha256"]:
+        raise R10Error(f"GitHub asset size or digest does not match signed metadata for {target}")
     return {
         "receipt": str(receipt_path),
-        "asset_id": asset_id,
+        "asset_id": receipt["id"],
         "size": receipt["size"],
-        "sha256": digest.removeprefix("sha256:"),
+        "sha256": receipt["digest"].removeprefix("sha256:"),
         "verification": "GitHub Release asset API digest and size",
     }
-
-
-def aot_receipts(values: list[str]) -> dict[str, tuple[Path, int]]:
-    result = {}
-    for value in values:
-        target, separator, remainder = value.partition("=")
-        manifest, separator2, run_id_text = remainder.rpartition("=")
-        if (not separator or not separator2 or target not in AOT_TARGETS or not manifest or
-                not run_id_text.isdecimal() or int(run_id_text) <= 0):
-            raise R10Error(f"invalid AOT receipt mapping: {value!r}")
-        if target in result:
-            raise R10Error(f"duplicate AOT receipt target: {target}")
-        result[target] = (Path(manifest), int(run_id_text))
-    return result
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -155,26 +118,20 @@ def main(argv: list[str] | None = None) -> int:
                 target, receipt_path, artifact_by_target[target]
             )
         aot = pairs(args.aot)
-        remote_aot = aot_receipts(args.aot_receipt)
-        unexpected_aot = (aot.keys() | remote_aot.keys()) - AOT_TARGETS
-        if unexpected_aot:
-            raise R10Error(f"unexpected AOT targets: {', '.join(sorted(unexpected_aot))}")
-        overlap = aot.keys() & remote_aot.keys()
-        if overlap:
-            raise R10Error(f"AOT manifest supplied both locally and by receipt: {', '.join(sorted(overlap))}")
-        for target in ("Windows-x64", "macOS-x86_64"):
-            if target not in aot and target not in remote_aot:
+        if aot.keys() - AOT_TARGETS:
+            raise R10Error("AOT is supported only on Windows x64 and Intel Mac")
+        for target in sorted(AOT_TARGETS):
+            if target not in aot:
                 raise R10Error(f"missing release AOT manifest for {target}")
-            manifest_path = aot[target] if target in aot else remote_aot[target][0]
+            manifest_path = aot[target]
             checked = verify_aot_directory(
                 manifest_path,
                 expected=dict(zip(("os", "arch"), target.split("-")), **metadata(target)),
                 strict=not args.allow_unverified,
                 signature_verifier=verifier,
-                verify_components=target not in remote_aot,
             )
             if not args.allow_unverified:
-                evidence = json.loads((aot[target].parent / checked["coverage"]["report_path"]).read_bytes())
+                evidence = json.loads((manifest_path.parent / checked["coverage"]["report_path"]).read_bytes())
                 validate_post_init(evidence.get("post_init"))
                 if target == "Windows-x64":
                     validate_windows_host(evidence)
@@ -183,9 +140,6 @@ def main(argv: list[str] | None = None) -> int:
                 "release_tag": checked["release_tag"],
                 "coverage": checked["coverage"],
             }
-            if target in remote_aot:
-                report["aot"][target]["actions_run_id"] = remote_aot[target][1]
-                report["aot"][target]["component_verification"] = "GitHub Actions package run"
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(args.report)
@@ -194,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
         report["errors"].append(str(exc))
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        parser.exit(1, f"r10 release gate failed: {exc}\n")
+        parser.exit(1, f"t1 release gate failed: {exc}\n")
 
 
 if __name__ == "__main__":
