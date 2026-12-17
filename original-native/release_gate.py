@@ -11,7 +11,7 @@ from urllib.parse import unquote, urlparse
 from aot_contract import metadata, validate_post_init, validate_windows_host
 from r10_runtime import (
     R10Error,
-    R10_RELEASE_TAG,
+    RELEASE_TAG,
     SUPPORTED_TARGETS,
     sha256_file,
     validate_release_manifest,
@@ -70,9 +70,9 @@ def main(argv: list[str] | None = None) -> int:
         missing = sorted(SUPPORTED_TARGETS - packages.keys())
         if missing:
             raise R10Error(f"missing final packages: {', '.join(missing)}")
-        matching_releases = [item for item in manifest["releases"] if item.get("tag") == R10_RELEASE_TAG]
+        matching_releases = [item for item in manifest["releases"] if item.get("tag") == RELEASE_TAG]
         if len(matching_releases) != 1:
-            raise R10Error(f"release manifest must contain exactly one {R10_RELEASE_TAG} entry")
+            raise R10Error(f"release manifest must contain exactly one {RELEASE_TAG} entry")
         artifacts = matching_releases[0]["artifacts"]
         artifact_targets = [item.get("platform") for item in artifacts]
         if set(artifact_targets) != SUPPORTED_TARGETS or len(artifact_targets) != len(SUPPORTED_TARGETS):

@@ -11,7 +11,7 @@
 
 static NSString *const newsURL = @"https://down.pvz2shuttle.cn/manifest.json";
 static NSString *const launcherOrigin = @"https://shuttle-launcher.example/";
-static NSString *const releaseManifestURL = @"https://down.pvz2shuttle.cn/desktop-release-manifest.json";
+static NSString *const releaseManifestURL = @"https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/latest/download/desktop-release-manifest.json";
 static NSString *const releaseURL = @"https://api.github.com/repos/MosesMuxiXie/pvz2-shuttle-native/releases/latest";
 static NSString *const assetRoot = @"https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/";
 #if defined(__x86_64__)
@@ -35,7 +35,7 @@ static BOOL export_diagnostics(void)
     if (!in) return NO;
     FILE *out = fopen(destination.fileSystemRepresentation, "wbx");
     if (!out) { fclose(in); return NO; }
-    BOOL ok = fputs("PvZ 2 SHUTTLE r10 - macOS\n", out) >= 0 && shuttle_summary_write(in, out) > 0;
+    BOOL ok = fputs("PvZ 2 SHUTTLE t1 - macOS\n", out) >= 0 && shuttle_summary_write(in, out) > 0;
     fclose(in);
     return !fclose(out) && ok && [NSWorkspace.sharedWorkspace openURL:destination];
 }
@@ -44,7 +44,7 @@ static BOOL valid_asset(NSDictionary *asset)
 {
     NSString *address = asset[@"url"];
     NSString *pattern = [NSString stringWithFormat:
-        @"\\A%@original-native-([0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3})(?:-r[0-9]{1,5}(?:\\.[0-9]{1,3})?)?/PvZ2SHUTTLE-OriginalNative-Setup-\\1-%@\\.pkg\\z",
+        @"\\A%@original-native-([0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3})(?:-[rt][0-9]{1,5}(?:\\.[0-9]{1,3})?)?/PvZ2SHUTTLE-OriginalNative-Setup-\\1-%@\\.pkg\\z",
         [NSRegularExpression escapedPatternForString:assetRoot], platform];
     NSNumber *size = asset[@"size"];
     return matches(address, pattern) && matches(asset[@"digest"], @"\\Asha256:[0-9a-f]{64}\\z") &&
@@ -185,15 +185,16 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
 - (void)fetch:(NSString *)address completion:(void (^)(NSDictionary *, NSData *))completion
 {
     NSURL *url = [NSURL URLWithString:address];
-    const char *stageName = [url.host isEqualToString:@"down.pvz2shuttle.cn"]
-        ? ([url.path isEqualToString:@"/manifest.json"] ? "16-update-news" : "17-release-manifest")
-        : "18-release-api";
+    const char *stageName = [url isEqual:[NSURL URLWithString:newsURL]] ? "16-update-news" :
+        [url isEqual:[NSURL URLWithString:releaseManifestURL]] ? "17-release-manifest" : "18-release-api";
     uint64_t stageStarted = shuttle_diagnostic_stage_begin(stageName);
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
     [request setValue:@"PvZ2SHUTTLE-Desktop" forHTTPHeaderField:@"User-Agent"];
     [[self.metadataSession downloadTaskWithRequest:request completionHandler:^(NSURL *file, NSURLResponse *response, NSError *error) {
         NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
-        NSData *bytes = !error && http.statusCode == 200 && [http.URL isEqual:url] ? bounded_data(file, 512 * 1024) : nil;
+        BOOL trustedResponse = [http.URL isEqual:url] ||
+            ([url.host isEqualToString:@"github.com"] && [http.URL.host isEqualToString:@"release-assets.githubusercontent.com"]);
+        NSData *bytes = !error && http.statusCode == 200 && trustedResponse ? bounded_data(file, 512 * 1024) : nil;
         NSDictionary *value = dictionary_from_data(bytes);
         char detail[160];
         snprintf(detail, sizeof(detail), "http_status=%ld bytes=%llu error_code=%ld json_valid=%s",
@@ -374,7 +375,7 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
         self.ready = YES;
         shuttle_diagnostic_event("04-launcher", "ready", "source=launcher-ui");
         NSString *tag = NSBundle.mainBundle.infoDictionary[@"ShuttleReleaseTag"];
-        [self send:@"config" data:@{@"tag":tag ?: @"original-native-26.11.1-r10", @"platform":platform} cached:NO];
+        [self send:@"config" data:@{@"tag":tag ?: @"original-native-26.11.1-t1", @"platform":platform} cached:NO];
         shuttle_launcher_set_inputs(self, self.apk);
     } else if ([action isEqual:@"inputs"] && !self.apk) {
         self.selectInputs();

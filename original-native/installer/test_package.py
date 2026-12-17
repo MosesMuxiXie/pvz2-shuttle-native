@@ -10,7 +10,7 @@ from installer import build_installer
 
 
 class InstallerEditionTests(unittest.TestCase):
-    def test_outdated_launcher_cannot_enter_r10_package(self):
+    def test_outdated_launcher_cannot_enter_t1_package(self):
         with tempfile.TemporaryDirectory() as work:
             dll = Path(work) / "shuttle-consent.dll"
             with self.assertRaisesRegex(ValueError, "Missing launcher DLL"):
@@ -31,14 +31,23 @@ class InstallerEditionTests(unittest.TestCase):
 
     def test_desktop_release_identifiers(self):
         tag = build_installer.parse_args(["--host-only"]).release_tag
-        self.assertEqual(tag, "original-native-26.11.1-r10")
+        self.assertEqual(tag, "original-native-26.11.1-t1")
         self.assertEqual(build_installer.parse_args([
             "--host-only", "--release-tag", "original-native-26.11.1-r9.2"
         ]).release_tag, "original-native-26.11.1-r9.2")
         self.assertIn(tag, (build_installer.ROOT / "installer/launch.c").read_text(encoding="utf-8"))
-        self.assertIn("original-native-26.11.1-r10", (build_installer.ROOT / "macos/launcher.m").read_text(encoding="utf-8"))
-        self.assertIn("R10_RELEASE_TAG", (build_installer.ROOT / "macos/package.py").read_text(encoding="utf-8"))
-        self.assertIn("original-native-26.11.1-r10", (build_installer.ROOT / "macos/tests/package_offline.sh").read_text(encoding="utf-8"))
+        self.assertIn("original-native-26.11.1-t1", (build_installer.ROOT / "macos/launcher.m").read_text(encoding="utf-8"))
+        self.assertIn("RELEASE_TAG", (build_installer.ROOT / "macos/package.py").read_text(encoding="utf-8"))
+        self.assertIn("original-native-26.11.1-t1", (build_installer.ROOT / "macos/tests/package_offline.sh").read_text(encoding="utf-8"))
+
+    def test_signed_release_manifest_uses_stable_latest_release_asset(self):
+        windows_launcher = (build_installer.ROOT / "consent-ui/shuttle-launcher.cpp").read_text(encoding="utf-8")
+        mac_launcher = (build_installer.ROOT / "macos/launcher.m").read_text(encoding="utf-8")
+        latest_asset = "releases/latest/download/desktop-release-manifest.json"
+        self.assertIn(latest_asset, windows_launcher)
+        self.assertIn(latest_asset, mac_launcher)
+        self.assertIn("url == release_manifest_url", windows_launcher)
+        self.assertIn("release-assets.githubusercontent.com", mac_launcher)
 
     def test_public_build_accepts_no_original_game_files(self):
         args = build_installer.parse_args(["--host-only", "--arch", "arm64"])

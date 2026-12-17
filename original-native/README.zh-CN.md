@@ -2,24 +2,26 @@
 
 [English](README.en.md) · **简体中文** · [日本語](README.ja.md)
 
-内置版安装包已包含 26.11.1 APK 和 460.9 OBB。 [查看所有安装包](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r9.2)
+内置版安装包已包含 26.11.1 APK 和 460.9 OBB。 [下载 26.11.1 t1 的全部安装包](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-t1)
 
 原作 [《植物大战僵尸 2》](https://www.ea.com/games/plants-vs-zombies/plants-vs-zombies-2) 由 PopCap Games 开发、EA 发行 · [SHUTTLE](https://www.pvz2shuttle.cn/#follow-us-developers) 制作者为李子、华人天下游和明非的小樱花（CZ）· [桌面移植与各组件作者](CREDITS.md)
 
-> r10 仍是候选构建。可移植发行 AOT 尚未通过验证，四平台实机测试也未完成，不能宣称免翻译启动。下载链接仍指向已发布的 r9.2。详见 [r10 发布状态](RELEASE-r10.zh-CN.md)。
+> t1 为正式版。Windows x64 和 Intel Mac 包含经过签名校验的预编译代码，可免去首次启动时完整翻译游戏代码。Windows ARM64 和 Apple Silicon 原生运行。Windows 离线游玩、完整关卡结算和重启读档已实机确认。其他平台通过安装与启动日志验收，不代表完成了关卡实玩测试。
 
 ![古埃及第 5 天实战，第一行已种下向日葵](screenshots/egypt-day-5.jpg)
 
 ## 下载安装包
 
-| 你的电脑 | 安装包 |
-| --- | --- |
-| Windows 10 / 11 · Intel 或 AMD 64 位处理器 | [Windows-x64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r9/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-x64.exe) |
-| Windows 10 / 11 · ARM64 处理器，如骁龙 | [Windows-arm64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r9/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-arm64.exe) |
-| Apple M 系列芯片的 Mac · macOS 14 或更高版本 | [macOS-arm64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r9/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg) |
-| Intel 处理器的 Mac · macOS 15 或更高版本 | [macOS-x86_64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r9.2/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.pkg) |
+| 你的电脑 | 标准版 | 完整离线版 |
+| --- | --- | --- |
+| Windows 10 / 11 · Intel 或 AMD x64 | [Windows x64 标准版](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-x64.exe) | [Windows x64 完整离线版](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-x64.exe) |
+| Windows 10 / 11 · ARM64，例如骁龙 | [Windows ARM64 标准版](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-arm64.exe) | [Windows ARM64 完整离线版](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-arm64.exe) |
+| Apple M 系列芯片的 Mac · macOS 14 或更高版本 | [在 t1 Release 页面选择 Apple Silicon 标准 `.pkg`](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-t1) | [在 t1 Release 页面下载 Apple Silicon 完整离线包](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-t1) |
+| Intel 处理器的 Mac · macOS 15 或更高版本 | [在 t1 Release 页面选择 Intel 标准 `.pkg`](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-t1) | [在 t1 Release 页面下载 Intel 完整离线包及全部分卷](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-t1) |
 
 Windows 用户可在「设置 → 系统 → 关于」查看「系统类型」。Mac 用户可在「 → 关于本机」查看芯片或处理器。
+
+Windows 完整离线包的 `.exe` 与所有编号 `.bin` 分卷必须下载到同一目录。Mac 完整离线包如包含分卷，请一并下载同名 `.dmg` 和全部 `.dmgpart`，并按附件中的 `SHA256SUMS.txt` 校验。标准版需要你提供原始 APK 和 OBB。
 
 ## 硬件与磁盘空间
 
@@ -33,13 +35,13 @@ Windows 用户可在「设置 → 系统 → 关于」查看「系统类型」�
 请选择与处理器架构匹配的安装包，显卡和驱动需支持表中的图形接口。没有 32 位版本。内存和磁盘空间按首次安装估算，最低内存和显存尚未实测确定。
 
 - 内置安装包约 2.2 GB，安装后的 APK 和 OBB 合计约 2.15 GB。表中已计入这两部分、程序、临时文件和缓存。标准版会保留所选原文件，并另存一份游戏数据。
-- Windows x64 和 Intel Mac 首次启动要翻译代码。Windows x64 一次实测安装目录占 2.85 GB，其中翻译缓存约 0.50 GB。Intel Mac 还需在系统盘为临时文件和交换空间留出余量。两个 ARM64 版本直接运行游戏代码。
+- Windows x64 和 Intel Mac 使用包内签名预编译代码，首次启动无需完整翻译游戏代码。Intel Mac 仍需为系统临时文件和交换空间留出余量。Windows ARM64 和 Apple Silicon 直接运行游戏代码。
 
 ## 安装与启动
 
 安装完成后，从 Windows「开始」菜单或 Mac「应用程序」打开 **PvZ 2 SHUTTLE**。在启动器选择画质和帧率，再点「开始游戏」。启动器也提供存档管理、官方公告和 GitHub 更新检查。
 
-Intel Mac 和 Windows x64 电脑首次启动需要转换游戏代码，可能耗时数分钟。进度百分比变化时请保持窗口打开。以后启动会复用本地缓存。
+Windows x64 和 Intel Mac 使用已校验的预编译代码启动，不需在首次启动时完整转换游戏代码。Apple Silicon 和 Windows ARM64 直接运行原生游戏代码。
 
 如果 Windows 缺少兼容的 WebView2 Runtime，安装程序会自动从微软下载并安装。下方视频演示标准安装流程。
 
@@ -62,7 +64,7 @@ Mac 应用采用临时签名。安装包未经开发者签名和 Apple 公证。
 
 r8 会把启动阶段、系统架构、错误和运行输出写到本机。遇到问题请先保留 `shuttle-startup.log`。如果已经重试过一次，查看同目录的 `shuttle-startup.previous.log`。
 
-Intel Mac 的 r9.2 修复了 guest stub 页写入后的指令缓存刷新，并通过 Intel 冷启动、缓存启动和离线安装启动测试。r9.2 本次为 Intel 启动修复版本。首次启动仍会在本机翻译游戏代码，尚未降低最低配置要求。从 r9 升级时，旧启动器可能无法识别 r9.2，请直接下载上方的 macOS x86_64 安装包。
+Windows x64 完整关卡流程、结算和重启读档已确认通过。Windows ARM64 与两种 Mac 架构完成了发行包安装、启动和详细日志检查。本轮没有安排 8 GB 设备测试，也没有降低公开硬件建议。
 
 | 平台 | 日志目录 |
 | --- | --- |
@@ -86,7 +88,7 @@ Windows 用户先退出游戏，再从开始菜单打开 **SHUTTLE Save Manageme
 | --- | --- |
 | `1` `2` `3` `4` | 从上到下选择第 1–4 个卡槽 |
 | `Q` `W` `E` `R` | 从上到下选择第 5–8 个卡槽 |
-| `A` | 战斗中一键收集可拾取的阳光、金币、宝石、叶绿素和幼苗（r10 新增） |
+| `A` | 战斗中一键收集可拾取的阳光、金币、宝石、叶绿素和幼苗（t1 新增） |
 | `F` | 选择叶绿素 |
 | `D` | 选择铲子 |
 | `V` | 切换加速 |

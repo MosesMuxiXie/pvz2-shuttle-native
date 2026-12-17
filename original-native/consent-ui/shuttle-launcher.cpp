@@ -35,7 +35,7 @@ constexpr wchar_t notice_temp[] = L"game-data\\config\\official-notices.tmp";
 constexpr wchar_t hostname[] = L"shuttle-launcher.example";
 constexpr wchar_t origin[] = L"https://shuttle-launcher.example/index.html";
 constexpr wchar_t news_url[] = L"https://down.pvz2shuttle.cn/manifest.json";
-constexpr wchar_t release_manifest_url[] = L"https://down.pvz2shuttle.cn/desktop-release-manifest.json";
+constexpr wchar_t release_manifest_url[] = L"https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/latest/download/desktop-release-manifest.json";
 constexpr wchar_t repo[] = L"MosesMuxiXie/pvz2-shuttle-native";
 #if defined(_M_ARM64)
 constexpr wchar_t platform[] = L"Windows-arm64";
@@ -60,7 +60,7 @@ bool export_diagnostics(HWND owner)
     FILE *out = nullptr;
     if (destination == file || _wfopen_s(&out, destination.c_str(), L"wbx") || !out) return false;
     int rows = 0;
-    bool ok = fputs("PvZ 2 SHUTTLE r10 - Windows\n", out) >= 0;
+    bool ok = fputs("PvZ 2 SHUTTLE t1 - Windows\n", out) >= 0;
     for (const auto name : {L"shuttle-startup.log", L"shuttle-startup.fallback.log", L"shuttle-launcher.log"}) {
         FILE *in = nullptr;
         if (_wfopen_s(&in, launcher_log_path(name).c_str(), L"rb") || !in) continue;
@@ -227,7 +227,7 @@ bool fetch(const std::wstring &url, uint64_t maximum, bool asset, uint64_t range
         if (!WinHttpQueryHeaders(request.handle, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
                                  nullptr, &status, &status_size, nullptr)) { trace.capture_error(); return false; }
         trace.status = status;
-        if (asset && !redirect && (status == 302 || status == 307)) {
+        if ((asset || url == release_manifest_url) && !redirect && (status == 302 || status == 307)) {
             wchar_t location[8192];
             DWORD length = sizeof(location);
             if (!WinHttpQueryHeaders(request.handle, WINHTTP_QUERY_LOCATION, nullptr, location, &length, nullptr)) { trace.capture_error(); return false; }

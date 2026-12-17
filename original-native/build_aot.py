@@ -13,7 +13,7 @@ import shutil
 import sys
 
 from inputs import APK, GAME, SHUTTLE_CORE, check_file
-from r10_runtime import R10Error, R10_RELEASE_TAG, artifact_record, build_aot_manifest, canonical_json, sha256_file
+from r10_runtime import R10Error, RELEASE_TAG, artifact_record, build_aot_manifest, canonical_json, sha256_file
 
 
 X64_AOT_CPU_BASELINE = "x86-64+cx16"
@@ -40,7 +40,7 @@ def arguments() -> argparse.ArgumentParser:
     parser.add_argument("--coverage-report", type=Path, required=True,
                         help="translator-generated JSON report binding function coverage and component hashes")
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--release-tag", default=R10_RELEASE_TAG)
+    parser.add_argument("--release-tag", default=RELEASE_TAG)
     parser.add_argument("--signature", type=Path, help="JSON signature object created by the release signer")
     return parser
 

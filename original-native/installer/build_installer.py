@@ -12,7 +12,7 @@ from zipfile import ZipFile
 
 from launcher_page import launcher_page
 from inputs import APK, OBB, LEGACY_OBBS, SHUTTLE_CORE, check_file, verify, write_obb_delta
-from r10_runtime import R10_RELEASE_TAG, R10Error
+from r10_runtime import RELEASE_TAG, R10Error
 from aot_contract import stage_bundle
 
 
@@ -129,12 +129,12 @@ def stage_payload(args, stage):
                     "-o", resource], check=True)
     edition_flags = [] if args.host_only or args.offline else ["-DSHUTTLE_DEVELOPMENT_BUILD"]
     if args.aot_manifest:
-        if arm or args.release_tag != R10_RELEASE_TAG:
-            raise R10Error("AOT components require the r10 x64 runtime")
+        if arm or args.release_tag != RELEASE_TAG:
+            raise R10Error("AOT components require the t1 x64 runtime")
         stage_bundle(args.aot_manifest, stage / "game-data" / "aot", "Windows-x64", host)
         edition_flags.append("-DSHUTTLE_REQUIRE_AOT")
-    elif not arm and (args.offline or args.host_only) and args.release_tag == R10_RELEASE_TAG:
-        raise R10Error("r10 Windows x64 installers require --aot-manifest")
+    elif not arm and (args.offline or args.host_only) and args.release_tag == RELEASE_TAG:
+        raise R10Error("t1 Windows x64 installers require --aot-manifest")
     edition_flags.append(f'-DSHUTTLE_RELEASE_TAG=L"{args.release_tag}"')
     if not args.host_only:
         edition_flags.append("-DSHUTTLE_BUNDLED_GAME_DATA")
@@ -244,14 +244,14 @@ def argument_parser():
                         help="with --offline, embed the full runtime for air-gapped installation (larger than GitHub's asset limit)")
     parser.add_argument("--split", action="store_true",
                         help="create an offline setup executable with matching data volumes")
-    parser.add_argument("--release-tag", default=R10_RELEASE_TAG)
+    parser.add_argument("--release-tag", default=RELEASE_TAG)
     parser.add_argument("--upgrade-obb", type=Path, help="verified 460.9 input for the host-only import delta")
     parser.add_argument("--arch", choices=("x64", "arm64"), default="x64")
     parser.add_argument("--build", type=Path, default=Path(os.getenv("SHUTTLE_BUILD_DIR", ROOT / "build")))
     parser.add_argument("--core", type=Path,
                         help="optional compatibility check for an external copy of the core already in the APK")
     parser.add_argument("--aot-manifest", type=Path,
-                        help="verified r10 AOT manifest to embed in the package")
+                        help="verified signed AOT manifest to embed in the package")
     parser.add_argument("--aot-host", type=Path,
                         help="Windows x64 host from the same cross-runner artifact as the signed AOT bundle")
     parser.add_argument("--clang64", type=Path, help="MSYS2 clang64 directory (defaults to BUILD/msys/clang64)")
@@ -265,14 +265,14 @@ def argument_parser():
 def parse_args(argv=None):
     parser = argument_parser()
     args = parser.parse_args(argv)
-    if not re.fullmatch(r"original-native-26\.11\.1(?:-r[0-9]{1,5}(?:\.[0-9]+)?)?", args.release_tag):
+    if not re.fullmatch(r"original-native-26\.11\.1(?:-[rt][0-9]{1,5}(?:\.[0-9]+)?)?", args.release_tag):
         parser.error("--release-tag must match the packaged game version")
     if args.bundle_webview2 and not args.offline:
         parser.error("--bundle-webview2 requires --offline")
     if args.split and not args.bundle_webview2:
         parser.error("--split requires --offline --bundle-webview2")
     if args.aot_manifest and not args.aot_host:
-        parser.error("r10 Windows x64 AOT installers require --aot-host from the same build artifact")
+        parser.error("t1 Windows x64 AOT installers require --aot-host from the same build artifact")
     if args.aot_host and not args.aot_manifest:
         parser.error("--aot-host requires its matching signed --aot-manifest")
     if args.upgrade_obb and not args.host_only:
@@ -348,7 +348,7 @@ def main():
     if args.split:
         output = output / ("volumes-" + args.arch)
     try:
-        if args.release_tag == R10_RELEASE_TAG and (args.offline or args.host_only):
+        if args.release_tag == RELEASE_TAG and (args.offline or args.host_only):
             check_launcher_build(args.consent_dll)
         if args.core:
             check_file(args.core, *SHUTTLE_CORE[1:])

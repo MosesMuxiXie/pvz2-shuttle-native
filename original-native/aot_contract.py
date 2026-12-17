@@ -10,7 +10,7 @@ from zipfile import ZipFile
 
 from inputs import APK, GAME, SHUTTLE_CORE, check_file
 from r10_runtime import (
-    R10Error, R10_RELEASE_TAG, X64_AOT_CPU_BASELINE, artifact_record,
+    R10Error, RELEASE_TAG, X64_AOT_CPU_BASELINE, artifact_record,
     build_aot_manifest, canonical_json, verify_aot_directory,
     sha256_file, verify_signature_with_command,
 )
@@ -30,7 +30,7 @@ def verified_signature(payload, signature):
 
 
 def metadata(target):
-    return dict(release_tag=R10_RELEASE_TAG, game_version="26.11.1", apk_sha256=APK[2],
+    return dict(release_tag=RELEASE_TAG, game_version="26.11.1", apk_sha256=APK[2],
                 game_library_sha256=GAME[2], core_sha256=SHUTTLE_CORE[2],
                 translator_version=TRANSLATORS[target][0], host_abi=ABI,
                 cpu_baseline=X64_AOT_CPU_BASELINE)

@@ -75,6 +75,8 @@ class R10RuntimeTests(unittest.TestCase):
     def test_release_versions_are_numeric(self):
         self.assertGreater(compare_release_versions("original-native-26.11.1-r9.10", "original-native-26.11.1-r9.2"), 0)
         self.assertGreater(compare_release_versions("original-native-26.11.1-r10", "original-native-26.11.1-r9.10"), 0)
+        self.assertGreater(compare_release_versions("original-native-26.11.1-t1", "original-native-26.11.1-r10"), 0)
+        self.assertGreater(compare_release_versions("original-native-26.11.1-t2", "original-native-26.11.1-t1"), 0)
         self.assertLess(compare_release_versions("original-native-26.11.1-r9", "original-native-26.11.1-r9.1"), 0)
 
     def test_aot_manifest_binds_inputs_and_component_hashes(self):
@@ -97,7 +99,7 @@ class R10RuntimeTests(unittest.TestCase):
             }
             coverage_report = {
                 "schema": 1,
-                "release_tag": "original-native-26.11.1-r10",
+                "release_tag": "original-native-26.11.1-t1",
                 "game_version": "26.11.1",
                 "target": "Windows-x64",
                 "apk_sha256": apk_hash,
@@ -115,7 +117,7 @@ class R10RuntimeTests(unittest.TestCase):
             report_hash = hashlib.sha256(report_path.read_bytes()).hexdigest()
             report_record = artifact_record(report_path, "coverage-report")
             manifest = build_aot_manifest(
-                release_tag="original-native-26.11.1-r10",
+                release_tag="original-native-26.11.1-t1",
                 game_version="26.11.1",
                 apk_sha256=apk_hash,
                 game_library_sha256=game_hash,

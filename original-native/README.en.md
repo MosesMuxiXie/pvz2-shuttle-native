@@ -2,7 +2,9 @@
 
 **English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
-The all-in-one installers include the 26.11.1 APK and 460.9 OBB. [All downloads](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r9.2)
+The all-in-one installers include the 26.11.1 APK and 460.9 OBB. [Download all SHUTTLE 26.11.1 t1 packages](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-t1)
+
+t1 is the current release. Windows x64 and Intel Mac packages include signature-verified precompiled game code, avoiding full translation on first launch. Windows ARM64 and Apple silicon run the game code natively. Windows offline gameplay, level completion and save loading after restart were confirmed in a real play session. Other platforms passed installation and startup-log checks. Those checks do not claim full level play testing.
 
 [Plants vs. Zombies 2](https://www.ea.com/games/plants-vs-zombies/plants-vs-zombies-2) by PopCap Games, published by EA · [SHUTTLE](https://www.pvz2shuttle.cn/#follow-us-developers) by Plum, Hua Ren Tian Xia You and CZ · [Desktop port and component authors](CREDITS.md)
 
@@ -10,14 +12,16 @@ The all-in-one installers include the 26.11.1 APK and 460.9 OBB. [All downloads]
 
 ## Download
 
-| Your computer | Installer |
-| --- | --- |
-| Windows 10 or 11 · Intel or AMD 64-bit processor | [Windows-x64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r9/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-x64.exe) |
-| Windows 10 or 11 · ARM64 processor, such as Snapdragon | [Windows-arm64.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r9/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-arm64.exe) |
-| Mac with an Apple M-series chip · macOS 14 or later | [macOS-arm64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r9/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg) |
-| Mac with an Intel processor · macOS 15 or later | [macOS-x86_64.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-r9.2/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.pkg) |
+| Your computer | Standard package | Complete offline package |
+| --- | --- | --- |
+| Windows 10/11 · Intel or AMD x64 | [Windows x64 standard](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-x64.exe) | [Windows x64 complete offline](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-x64.exe) |
+| Windows 10/11 · ARM64, such as Snapdragon | [Windows ARM64 standard](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-arm64.exe) | [Windows ARM64 complete offline](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-arm64.exe) |
+| Mac with an Apple M-series chip · macOS 14+ | [Select the Apple silicon standard `.pkg` on the t1 Release page](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-t1) | [Download the Apple silicon complete offline package](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-t1) |
+| Mac with an Intel processor · macOS 15+ | [Select the Intel standard `.pkg` on the t1 Release page](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-t1) | [Download the Intel complete offline package and every volume](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-t1) |
 
 On Windows, open **Settings → System → About** and check **System type**. On a Mac, open ** → About This Mac** and check the chip or processor.
+
+For a complete Windows offline installer, keep the `.exe` and all numbered `.bin` volumes together. If a Mac offline package is split, download the `.dmg` and every matching `.dmgpart` volume. Verify them with the included `SHA256SUMS.txt`. Standard installers require your original APK and OBB.
 
 ## Hardware and storage
 
@@ -31,13 +35,13 @@ On Windows, open **Settings → System → About** and check **System type**. On
 Use the installer for your CPU and a driver that supports the listed graphics backend. There is no 32-bit build. RAM and disk figures are planning estimates for a fresh install. Minimum RAM and VRAM have not been established.
 
 - Allow about 2.2 GB for the bundled download and 2.15 GB for the APK and OBB in the installed game. The table includes both, the app, temporary files and cache. Standard installers keep the selected originals and install a separate copy.
-- Windows x64 and Intel Macs translate code on first launch. One Windows x64 install used 2.85 GB including 0.50 GB of translation cache. Intel Macs also need room on the system volume for temporary files and swap. Both ARM64 builds run the game code directly.
+- Windows x64 and Intel Mac packages include signature-verified precompiled code, avoiding full game-code translation on first launch. Intel Macs still need room on the system volume for temporary files and swap. Windows ARM64 and Apple silicon run the game code directly.
 
 ## Install and play
 
 Open **PvZ 2 SHUTTLE** from Start on Windows or Applications on Mac. Choose the resolution and frame-rate limit, then start the game. The launcher also provides save management, official game notices, and GitHub update checks.
 
-On Intel Macs and Windows x64 PCs, the first launch translates the game code and can take several minutes. Keep the window open while the percentage advances. Later launches reuse the local cache.
+Windows x64 and Intel Mac use verified precompiled code and do not need a full game-code translation on first launch. Apple silicon and Windows ARM64 run native game code.
 
 If Windows lacks a compatible WebView2 Runtime, Setup downloads it from Microsoft automatically. The video covers the standard installation method.
 
@@ -60,7 +64,7 @@ The Mac packages are unsigned and unnotarized. The apps carry ad-hoc signatures.
 
 Builds with diagnostics record startup stages, architecture, errors and runtime output locally. Keep `shuttle-startup.log` after a failure. If you have already retried once, check `shuttle-startup.previous.log` in the same folder.
 
-On Intel Macs, r9.2 flushes the instruction cache after writing the guest stub page. Intel cold, cached, and offline-installed startup checks passed. This is an Intel startup fix. The first launch still translates game code locally, and minimum requirements have not been lowered. The r9 launcher may not recognize the dotted r9.2 revision, so download the Intel installer above directly when upgrading.
+Windows x64 level completion, game settlement and save loading after restart were confirmed by the user. Windows ARM64 and both Mac architectures passed release-package installation, startup and detailed-log checks. No 8 GB device test was included, and the published hardware guidance has not been lowered.
 
 | Platform | Log folder |
 | --- | --- |
@@ -84,7 +88,7 @@ Choose **Restore Save** and select `pp.dat`, `ppshuttle.dat` or `pp.dat.bak`. Th
 | --- | --- |
 | `1` `2` `3` `4` | Card slots 1–4, top to bottom |
 | `Q` `W` `E` `R` | Card slots 5–8, top to bottom |
-| `A` | Collect available sun, coins, gems, Plant Food and sprouts in battle (r10) |
+| `A` | Collect available sun, coins, gems, Plant Food and sprouts in battle (added in t1) |
 | `F` | Select Plant Food |
 | `D` | Select the shovel |
 | `V` | Toggle fast forward |

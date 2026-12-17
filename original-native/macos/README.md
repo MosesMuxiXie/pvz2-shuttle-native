@@ -2,15 +2,15 @@
 
 ## 安装
 
-Apple M 系列芯片选 `macOS-arm64.pkg`（macOS 14 起）。Intel 处理器选 `macOS-x86_64.pkg`（macOS 15 起）。[下载 26.11.1](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-r9.2)
+Apple M 系列芯片选 macOS arm64 安装包（macOS 14 起）。Intel 处理器选 macOS x86_64 安装包（macOS 15 起）。[下载 SHUTTLE 26.11.1 t1](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-t1)
 
 安装后从「应用程序」打开 **PvZ 2 SHUTTLE**。内置版可直接启动。标准版首次安装时在「游戏数据」中选择 26.11.1 APK 和解压出的 main.460 OBB。应用会核对 SHA-256，并在 `~/Library/Application Support/PvZ2SHUTTLE-OriginalNative` 保存副本和游戏进度。导入素材约需 2.2 GB 空间。
 
-Intel Mac 在 ANGLE 无法创建 Metal 显示时，会自动尝试 OpenGL。首次点击「开始游戏」后要转换游戏代码，可能需要几分钟。进度变化时请保持窗口打开，后续启动会复用本地缓存。
+Intel Mac 在 ANGLE 无法创建 Metal 显示时，会自动尝试 OpenGL。t1 内置经过签名校验的预编译游戏代码，首次启动无需完整转换。
 
 使用 Mac 标准包时，直接选择解压后的 26.11.1 APK 和 main.460 OBB。r8 按 SHA-256 识别版本，在本机将 460.1 和 460.2 的副本更新到 460.9。内置包无需选文件。校验未通过时可重选文件。[官方版本对照](../installer/README.md)
 
-两种架构均在 macOS 15 构建机完成安装、签名和架构检查。Intel 版还验证了合成 ARM64 代码的首次翻译及缓存重载。Mac 实际关卡游玩仍待验证。应用使用临时签名，安装包未经开发者签名和公证。[构建与安装记录](https://github.com/MosesMuxiXie/pvz2-shuttle-native/actions/workflows/macos-arm64.yml)
+Apple Silicon 与 Intel 包均通过标准和完整离线包的安装、首帧启动与详细日志检查。Intel 包含 171,373/171,373 函数覆盖的签名 AOT 模块。此次未进行 Mac 关卡游玩验收。应用使用临时签名，安装包未经 Apple Developer ID 签名和公证。[构建与安装记录](https://github.com/MosesMuxiXie/pvz2-shuttle-native/actions/workflows/macos-arm64.yml)
 
 下载内置包前，建议 Apple 芯片 Mac 预留 6 GB 磁盘空间、配备 8 GB 内存，Intel Mac 预留 10 GB 磁盘空间、配备 16 GB 内存。两者均需 64 位处理器和可用的图形驱动，Apple 芯片版使用 Metal。上述容量是建议值，详见[四个平台的硬件与空间说明](../README.zh-CN.md#硬件与磁盘空间)。
 
@@ -34,7 +34,7 @@ Intel Mac 一次冷启动和三次缓存重启、Apple 芯片 Mac 首次启动�
 
 在应用菜单打开 **存档管理**，确认重启后可恢复安卓 `pp.dat`、`ppshuttle.dat` 或 `.bak` 备份，也可以把当前存档导出为 `pp.dat`。恢复成功后保留上一份存档为 `pp.before-import.dat`，随后启动游戏加载导入的进度。
 
-战斗中，`1` `2` `3` `4` 选前四个卡槽，`Q` `W` `E` `R` 选第 5–8 个卡槽。小键盘 `1–8` 也可选卡。`F` 选叶绿素，`D` 选铲子，`V` 切换加速，空格打开暂停菜单，回车点击光标位置，`Esc` 对应安卓返回。按钮可见时使用，暂停后点「继续」。这些键位从 r8 起生效。r10 新增 `A`，每按一次收集场上可拾取的阳光、金币、宝石、叶绿素和幼苗。暂停和文字输入时无效。
+战斗中，`1` `2` `3` `4` 选前四个卡槽，`Q` `W` `E` `R` 选第 5–8 个卡槽。小键盘 `1–8` 也可选卡。`F` 选叶绿素，`D` 选铲子，`V` 切换加速，空格打开暂停菜单，回车点击光标位置，`Esc` 对应安卓返回。按钮可见时使用，暂停后点「继续」。这些键位从 r8 起生效。t1 新增 `A`，每按一次收集场上可拾取的阳光、金币、宝石、叶绿素和幼苗。暂停和文字输入时无效。
 
 按 `Control-Command-F`，或从菜单栏选择「窗口 → 进入全屏」，即可让游戏铺满整个屏幕。再次按快捷键或移动到屏幕顶部打开菜单栏可退出全屏。
 

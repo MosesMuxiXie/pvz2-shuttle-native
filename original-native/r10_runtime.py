@@ -26,7 +26,7 @@ import zipfile
 
 
 R10_GAME_VERSION = "26.11.1"
-R10_RELEASE_TAG = "original-native-26.11.1-r10"
+RELEASE_TAG = "original-native-26.11.1-t1"
 R10_SCHEMA = 1
 SUPPORTED_TARGETS = frozenset({
     "Windows-x64", "Windows-arm64", "macOS-x86_64", "macOS-arm64",
@@ -41,7 +41,7 @@ REQUIRED_AOT_FIELDS = (
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 TAG = re.compile(
     r"^original-native-(\d{1,3})\.(\d{1,3})\.(\d{1,3})"
-    r"(?:-r(\d{1,5})(?:\.(\d{1,3}))?)?$"
+    r"(?:-([rt])(\d{1,5})(?:\.(\d{1,3}))?)?$"
 )
 
 
@@ -53,11 +53,13 @@ def canonical_json(value: Any) -> bytes:
     return (json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
 
 
-def parse_release_version(tag: str) -> tuple[int, int, int, int, int]:
+def parse_release_version(tag: str) -> tuple[int, int, int, int, int, int]:
     match = TAG.fullmatch(tag)
     if not match:
         raise R10Error(f"invalid release tag: {tag!r}")
-    return tuple(int(value or 0) for value in match.groups())  # type: ignore[return-value]
+    channel = {None: 0, "r": 1, "t": 2}[match.group(4)]
+    return (int(match.group(1)), int(match.group(2)), int(match.group(3)), channel,
+            int(match.group(5) or 0), int(match.group(6) or 0))
 
 
 def compare_release_versions(left: str, right: str) -> int:
@@ -626,7 +628,7 @@ class StartupStageLogger:
 
 
 __all__ = [
-    "R10Error", "R10_GAME_VERSION", "R10_RELEASE_TAG", "SUPPORTED_TARGETS",
+    "R10Error", "R10_GAME_VERSION", "RELEASE_TAG", "SUPPORTED_TARGETS",
     "atomic_install_component", "artifact_record", "available_space", "build_aot_manifest",
     "build_diagnostic_bundle", "build_release_manifest", "canonical_json", "compare_release_versions",
     "download_resumable", "manifest_digest", "parse_release_version", "redact_sensitive", "require_space",

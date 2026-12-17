@@ -110,7 +110,7 @@ for pass in "${passes[@]}"; do
             grep -Fm1 "stage=04-launcher status=$event " "$log"
         done
     fi
-    grep -m1 'release=original-native-26.11.1-r10 .*build=261214' "$log"
+    grep -m1 'release=original-native-26.11.1-t1 .*build=261214' "$log"
     grep -m1 "architecture=$(uname -m)" "$log"
     grep -m1 'SHUTTLE diagnostics-2 session started' "$log"
     grep -Em1 'environment=processors:[0-9]+ active_processors:[0-9]+ page_size:[0-9]+ physical_memory_mib:[0-9]+' "$log"

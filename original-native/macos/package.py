@@ -13,7 +13,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 from launcher_page import launcher_page
 from inputs import APK, OBB, LEGACY_OBBS, check_file, verify, write_obb_delta
-from r10_runtime import R10_RELEASE_TAG, R10Error
+from r10_runtime import RELEASE_TAG, R10Error
 from aot_contract import stage_bundle
 from macos.build_host import REVISION
 from macos.bundle_intel import relocate
@@ -138,7 +138,7 @@ def main():
     parser.add_argument("--signer", help="rcodesign executable (defaults to native codesign)")
     parser.add_argument("--translation-probe", action="store_true",
                         help="build the Intel CI development host used to generate AOT files")
-    parser.add_argument("--aot", type=Path, help="verified r10 AOT directory containing manifest.json")
+    parser.add_argument("--aot", type=Path, help="verified t1 AOT directory containing manifest.json")
     args = parser.parse_args()
     if args.public and (args.apk or args.obb):
         parser.error("the public archive must be built without game file arguments")
@@ -154,7 +154,7 @@ def main():
     if args.aot and args.arch != "x86_64":
         raise R10Error("native ARM64 applications do not use x64 AOT components")
     if args.arch == "x86_64" and not args.aot and not args.translation_probe:
-        raise R10Error("r10 Intel packages require --aot")
+        raise R10Error("t1 Intel packages require --aot")
     suffix, size, digest = GRAPHICS[args.arch]
     graphics = build / f"macos-toolchain/electron-v38.0.0-darwin-{suffix}.zip"
     check_file(graphics, size, digest)
@@ -182,7 +182,7 @@ def main():
             CFBundleExecutable="ShuttleNative", CFBundleIdentifier="org.pvz2shuttle.originalnative",
             CFBundleName="PvZ 2 SHUTTLE", CFBundleShortVersionString="26.11.1", CFBundleVersion="261214",
             CFBundlePackageType="APPL", LSMinimumSystemVersion="14.0", NSHighResolutionCapable=True,
-            ShuttlePublicBuild=args.public, ShuttleAOT=bool(args.aot), ShuttleReleaseTag=R10_RELEASE_TAG)))
+            ShuttlePublicBuild=args.public, ShuttleAOT=bool(args.aot), ShuttleReleaseTag=RELEASE_TAG)))
         (resources / "GameInputs.plist").write_bytes(plistlib.dumps(GAME_INPUT_MANIFEST))
         (resources / "Launcher.html").write_text(launcher_page(), encoding="utf-8")
         notices = resources / "licenses"

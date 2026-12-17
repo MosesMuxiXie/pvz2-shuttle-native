@@ -34,7 +34,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          if ($env:RELEASE_TAG -notmatch '^original-native-26\.11\.1-r[0-9]{1,5}(\.[0-9]+)?$') {
+          if ($env:RELEASE_TAG -notmatch '^original-native-26\.11\.1-[rt][0-9]{1,5}(\.[0-9]+)?$') {
             throw 'Expected an Original Native 26.11.1 release tag.'
           }
           $name = "PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-Windows-$env:TARGET_ARCH.exe"
@@ -112,7 +112,9 @@ jobs:
               Get-Content $stdout,$stderr -Tail 24
               throw 'No third frame'
             }
-            if ([int]($env:RELEASE_TAG -split '-r')[-1] -ge 6 -and !(Select-String -Path $stdout,$stderr -Pattern 'shuttle: first frame presented')) { throw 'Missing first-frame confirmation' }
+            $requiresFirstFrame = $env:RELEASE_TAG -match '-t[0-9]+'
+            if ($env:RELEASE_TAG -match '-r([0-9]+)') { $requiresFirstFrame = $requiresFirstFrame -or [int]$Matches[1] -ge 6 }
+            if ($requiresFirstFrame -and !(Select-String -Path $stdout,$stderr -Pattern 'shuttle: first frame presented')) { throw 'Missing first-frame confirmation' }
             Start-Sleep -Seconds 15
             if ($p.HasExited) { throw "Game stopped after startup with exit code $($p.ExitCode)." }
           } finally {

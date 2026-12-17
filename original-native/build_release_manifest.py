@@ -6,12 +6,12 @@ import json
 from pathlib import Path
 import sys
 
-from r10_runtime import R10Error, R10_RELEASE_TAG, build_release_manifest, canonical_json, sha256_file, validate_release_manifest
+from r10_runtime import R10Error, RELEASE_TAG, build_release_manifest, canonical_json, sha256_file, validate_release_manifest
 
 
 def arguments() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tag", default=R10_RELEASE_TAG)
+    parser.add_argument("--tag", default=RELEASE_TAG)
     parser.add_argument("--notes", default="")
     parser.add_argument("--artifact", action="append", default=[], metavar="TARGET=FILE=URL")
     parser.add_argument("--signature", type=Path, help="JSON signature object produced by the offline signer")
