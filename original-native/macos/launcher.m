@@ -10,6 +10,7 @@
 #include <stdlib.h>
 
 static NSString *const newsURL = @"https://down.pvz2shuttle.cn/manifest.json";
+static NSString *const launcherOrigin = @"https://shuttle-launcher.example/";
 static NSString *const releaseManifestURL = @"https://down.pvz2shuttle.cn/desktop-release-manifest.json";
 static NSString *const releaseURL = @"https://api.github.com/repos/MosesMuxiXie/pvz2-shuttle-native/releases/latest";
 static NSString *const assetRoot = @"https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/";
@@ -126,6 +127,7 @@ static BOOL verify_download(NSURL *file, NSNumber *size, NSString *expected)
 @property (strong) NSDictionary *latestManifest;
 @property NSUInteger pendingChecks;
 @property BOOL ready;
+@property BOOL awaitingInitialPage;
 @property BOOL downloading;
 @property BOOL latestManifestVerified;
 @property BOOL closing;
@@ -353,9 +355,21 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
 
 - (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message
 {
-    if (self.closing || !message.frameInfo.mainFrame || ![message.body isKindOfClass:NSDictionary.class]) return;
+    if (self.closing) return;
+    if (!message.frameInfo.mainFrame) {
+        shuttle_diagnostic_event("04-launcher", "message-rejected", "reason=subframe");
+        return;
+    }
+    if (![message.body isKindOfClass:NSDictionary.class]) {
+        shuttle_diagnostic_event("04-launcher", "message-rejected", "reason=invalid-body");
+        return;
+    }
     NSDictionary *data = message.body;
     NSString *action = data[@"action"];
+    if (![action isKindOfClass:NSString.class]) {
+        shuttle_diagnostic_event("04-launcher", "message-rejected", "reason=invalid-action");
+        return;
+    }
     if ([action isEqual:@"ready"] && !self.ready) {
         self.ready = YES;
         shuttle_diagnostic_event("04-launcher", "ready", "source=launcher-ui");
@@ -401,8 +415,40 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
 - (void)webView:(WKWebView *)view decidePolicyForNavigationAction:(WKNavigationAction *)action
     decisionHandler:(void (^)(WKNavigationActionPolicy))decision
 {
-    decision([action.request.URL.absoluteString isEqual:@"about:blank"] && action.targetFrame.mainFrame
-        ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
+    // loadHTMLString can report its synthetic base URL instead of about:blank.
+    // The bridge belongs only to the initial, in-memory main document.
+    NSString *address = action.request.URL.absoluteString;
+    BOOL allowed = self.awaitingInitialPage && view == self.web && action.targetFrame.mainFrame &&
+        action.navigationType == WKNavigationTypeOther &&
+        ([address isEqualToString:launcherOrigin] || [address isEqualToString:@"about:blank"]);
+    if (allowed) self.awaitingInitialPage = NO;
+    shuttle_diagnostic_event("04-launcher", allowed ? "navigation-allowed" : "navigation-rejected",
+        [address isEqualToString:launcherOrigin] ? "document=launcher" :
+        [address isEqualToString:@"about:blank"] ? "document=blank" : "document=other");
+    decision(allowed ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
+}
+
+- (void)webView:(WKWebView *)view didFinishNavigation:(WKNavigation *)navigation
+{
+    self.awaitingInitialPage = NO;
+    shuttle_diagnostic_event("04-launcher", "loaded", self.ready ? "bridge=ready" : "bridge=pending");
+}
+
+- (void)webView:(WKWebView *)view didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error
+{
+    shuttle_diagnostic_event("04-launcher", "load-failed",
+        [[NSString stringWithFormat:@"error_code=%ld", (long)error.code] UTF8String]);
+}
+
+- (void)webView:(WKWebView *)view didFailNavigation:(WKNavigation *)navigation withError:(NSError *)error
+{
+    shuttle_diagnostic_event("04-launcher", "navigation-failed",
+        [[NSString stringWithFormat:@"error_code=%ld", (long)error.code] UTF8String]);
+}
+
+- (void)webViewWebContentProcessDidTerminate:(WKWebView *)view
+{
+    shuttle_diagnostic_event("04-launcher", "web-process-exited", NULL);
 }
 @end
 
@@ -432,7 +478,8 @@ NSView *shuttle_launcher_view(NSURL *apk, NSURL *data, void (^play)(BOOL, NSInte
     launcher.web.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     launcher.web.navigationDelegate = launcher;
     [launcher addSubview:launcher.web];
-    [launcher.web loadHTMLString:page baseURL:[NSURL URLWithString:@"https://shuttle-launcher.example/"]];
+    launcher.awaitingInitialPage = YES;
+    [launcher.web loadHTMLString:page baseURL:[NSURL URLWithString:launcherOrigin]];
     fprintf(stderr, "stage=03-inputs status=%s\n", apk ? "ready" : "missing");
 #if defined(SHUTTLE_TEST_AUTOPLAY)
     if (apk) dispatch_async(dispatch_get_main_queue(), ^{

@@ -49,8 +49,8 @@ else
     page="$app/Contents/Resources/Launcher.html"
     chmod u+w "$page"
     grep -Fq 'inputsReady = data.ready;' "$page"
-    sed -i '' "s/inputsReady = data.ready;/inputsReady = data.ready; if (inputsReady) setTimeout(() => window.webkit.messageHandlers.launcher.postMessage({action:'play', high:false, fps:30}), 300);/" "$page"
-    grep -Fq "if (inputsReady) setTimeout(() => window.webkit.messageHandlers.launcher.postMessage({action:'play', high:false, fps:30}), 300);" "$page" || {
+    sed -i '' "s/inputsReady = data.ready;/inputsReady = data.ready; if (inputsReady) setTimeout(() => element('play').click(), 300);/" "$page"
+    grep -Fq "if (inputsReady) setTimeout(() => element('play').click(), 300);" "$page" || {
         echo 'The disposable launcher did not receive the Play automation.'
         exit 1
     }
@@ -90,13 +90,13 @@ for pass in "${passes[@]}"; do
         sleep 3
         kill -0 "$pid" 2>/dev/null || break
         [[ -s "$log" ]] || continue
-        if grep -Fq 'stage=04-launcher status=inputs-ready' "$log" &&
-           ! grep -Fq 'stage=04-launcher status=play-accepted' "$log" && (( step >= 5 )); then
-            echo 'The disposable launcher did not deliver the automated Play action.'
-            tail -n 30 "$log"
+        if [[ "$pass" != cold ]] && cmp -s "$log" prior.log; then continue; fi
+        if [[ -f installed.sha256 ]] && (( step >= 19 )) &&
+           ! grep -Fq 'stage=04-launcher status=play-accepted' "$log"; then
+            echo 'The launcher did not accept Play within 60 seconds.'
+            grep -E '^stage=0[1-5]-' "$log" || true
             exit 1
         fi
-        if [[ "$pass" != cold ]] && cmp -s "$log" prior.log; then continue; fi
         if grep -Eq 'egl: swap #3,|SHUTTLE fatal|startup failed|translation failed' "$log"; then break; fi
     done
     grep -E 'first frame|egl: display|egl: swap|display startup|translation failed' "$log" || true
@@ -105,7 +105,11 @@ for pass in "${passes[@]}"; do
         tail -n 30 "$pass-bootstrap.log" "$log" || true
         exit 1
     fi
-    grep -Fq 'stage=04-launcher status=play-accepted' "$log"
+    if [[ -f installed.sha256 ]]; then
+        for event in navigation-allowed ready inputs-ready play-accepted; do
+            grep -Fm1 "stage=04-launcher status=$event " "$log"
+        done
+    fi
     grep -m1 'release=original-native-26.11.1-r10 .*build=261214' "$log"
     grep -m1 "architecture=$(uname -m)" "$log"
     grep -m1 'SHUTTLE diagnostics-2 session started' "$log"
