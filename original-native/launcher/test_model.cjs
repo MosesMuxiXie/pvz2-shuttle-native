@@ -68,6 +68,10 @@ test('static release manifests require verification and use numeric platform-spe
     {platform:'Windows-x64',url:githubAsset('original-native-26.11.1-r10','PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-arm64.exe'),size:12,sha256:digest},
   ]}]};
   assert.equal(releaseFromManifest(wrongArchitecture,'original-native-26.11.1-r9.2','Windows-x64',true),null);
+  const nonstandardPort = {...manifest, releases:[{tag:'original-native-26.11.1-r10',game_version:'26.11.1',artifacts:[
+    {platform:'Windows-x64',url:githubAsset('original-native-26.11.1-r10','PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-x64.exe').replace('github.com/','github.com:444/'),size:12,sha256:digest},
+  ]}]};
+  assert.equal(releaseFromManifest(nonstandardPort,'original-native-26.11.1-r9.2','Windows-x64',true),null);
   const splitInstaller = {...manifest, releases:[{tag:'original-native-26.11.1-r10',game_version:'26.11.1',artifacts:[
     {platform:'Windows-x64',url:githubAsset('original-native-26.11.1-r10','PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-x64.exe'),size:12,sha256:digest},
   ]}]};

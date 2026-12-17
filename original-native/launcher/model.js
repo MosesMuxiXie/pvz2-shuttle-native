@@ -113,7 +113,7 @@ function manifestArtifact(artifact, tag, platform) {
       !validDigest(artifact.sha256)) return null;
   let url;
   try { url = new URL(artifact.url); } catch { return null; }
-  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash ||
+  if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search || url.hash ||
       !['github.com', 'release-assets.githubusercontent.com', 'down.pvz2shuttle.cn'].includes(url.hostname)) return null;
   const filename = url.pathname.split('/').pop();
   const expectedNames = platform === 'Windows-x64'

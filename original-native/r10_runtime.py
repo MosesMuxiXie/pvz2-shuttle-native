@@ -19,6 +19,7 @@ import subprocess
 import tempfile
 import time
 from typing import Any, Callable, Iterable, Mapping
+from urllib.parse import urlsplit
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 import zipfile
@@ -308,30 +309,66 @@ def build_release_manifest(
 def validate_release_manifest(manifest: Mapping[str, Any], *, platform: str | None = None) -> None:
     if manifest.get("schema") != R10_SCHEMA or not isinstance(manifest.get("releases"), list):
         raise R10Error("invalid static release manifest")
+    seen_tags: set[str] = set()
     for release in manifest["releases"]:
         if not isinstance(release, Mapping):
             raise R10Error("release entry must be an object")
         tag = release.get("tag")
         if not isinstance(tag, str):
             raise R10Error("release entry is missing tag")
-        parse_release_version(tag)
+        version = parse_release_version(tag)
+        if version[:3] != (26, 11, 1):
+            raise R10Error(f"release {tag} does not target game version 26.11.1")
+        if tag in seen_tags:
+            raise R10Error(f"duplicate release entry: {tag}")
+        seen_tags.add(tag)
         if release.get("game_version") != R10_GAME_VERSION:
             raise R10Error(f"release {tag} has an unsupported game version")
         artifacts = release.get("artifacts")
         if not isinstance(artifacts, list) or not artifacts:
             raise R10Error(f"release {tag} has no artifacts")
+        seen_platforms: set[str] = set()
         for artifact in artifacts:
             if not isinstance(artifact, Mapping):
                 raise R10Error("release artifact must be an object")
             if artifact.get("platform") not in SUPPORTED_TARGETS:
                 raise R10Error(f"unsupported release platform in {tag}")
+            target = artifact["platform"]
+            if target in seen_platforms:
+                raise R10Error(f"duplicate release platform in {tag}: {target}")
+            seen_platforms.add(target)
             if platform and artifact["platform"] != platform:
                 continue
-            if not isinstance(artifact.get("url"), str) or not artifact["url"].startswith(("https://", "file://")):
+            value = artifact.get("url")
+            if not isinstance(value, str):
                 raise R10Error(f"invalid release URL in {tag}")
-            if not isinstance(artifact.get("size"), int) or artifact["size"] <= 0:
+            try:
+                parsed = urlsplit(value)
+                port = parsed.port
+            except ValueError as exc:
+                raise R10Error(f"invalid release URL in {tag}") from exc
+            if (parsed.scheme != "https" or parsed.username or parsed.password or port not in (None, 443) or
+                    parsed.query or parsed.fragment or
+                    parsed.hostname not in {"github.com", "down.pvz2shuttle.cn"}):
+                raise R10Error(f"untrusted release URL in {tag}")
+            extension = ".pkg" if target.startswith("macOS-") else ".exe"
+            filename = f"PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-{target}{extension}"
+            names = {filename}
+            if target.startswith("Windows-"):
+                names.add(filename.replace("-Setup-", "-Offline-Setup-", 1))
+            if Path(parsed.path).name not in names:
+                raise R10Error(f"invalid release asset filename for {target} in {tag}")
+            if parsed.hostname == "github.com" and parsed.path != (
+                    f"/MosesMuxiXie/pvz2-shuttle-native/releases/download/{tag}/{Path(parsed.path).name}"):
+                raise R10Error(f"release URL does not match tag for {target} in {tag}")
+            if type(artifact.get("size")) is not int or not 0 < artifact["size"] < 2**31:
                 raise R10Error(f"invalid release size in {tag}")
-            _digest(artifact.get("sha256"), f"release {tag} artifact sha256")
+            digest = artifact.get("sha256")
+            if (not isinstance(digest, str) or
+                    not HEX64.fullmatch(digest.removeprefix("sha256:")) or digest != digest.lower()):
+                raise R10Error(f"invalid release {tag} artifact sha256")
+            if not digest.startswith("sha256:"):
+                raise R10Error(f"release {tag} artifact sha256 must use sha256:<hex>")
 
 
 def validate_release_signature(

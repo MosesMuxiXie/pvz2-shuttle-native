@@ -12,7 +12,7 @@
         "type": "object",
         "required": ["tag", "game_version", "artifacts"],
         "properties": {
-          "tag": {"type": "string", "pattern": "^original-native-"},
+          "tag": {"type": "string", "pattern": "^original-native-26\\.11\\.1(?:-r[0-9]{1,5}(?:\\.[0-9]{1,3})?)?$"},
           "game_version": {"const": "26.11.1"},
           "notes": {"type": "string"},
           "artifacts": {
@@ -23,7 +23,7 @@
               "properties": {
                 "platform": {"enum": ["Windows-x64", "Windows-arm64", "macOS-x86_64", "macOS-arm64"]},
                 "url": {"type": "string", "pattern": "^https://"},
-                "size": {"type": "integer", "minimum": 1},
+                "size": {"type": "integer", "minimum": 1, "maximum": 2147483647},
                 "sha256": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
               }
             }

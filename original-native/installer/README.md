@@ -4,7 +4,7 @@
 
 1. 为 Windows 10 或 11 选择 x64 或 ARM64 安装包。
 2. 内置版会自动安装 APK 和 OBB。使用标准版时，在安装向导选择原版 26.11.1 APK、`main.460.com.ea.game.pvz2_shu.obb`，460.11 核心已包含在 APK 中。安装器校验每个文件的 SHA-256，再复制到安装目录。升级时选择同一个安装目录，可留空以复用原版文件。
-3. 从开始菜单打开 **PvZ 2 SHUTTLE Original Native**，在启动器选择画质和帧率上限，再点「开始游戏」。启动器也提供存档管理、官方公告和 GitHub 更新检查。r10 x64 AOT 版直接加载签名预编译代码，缺少组件或校验失败时会阻止启动并提示修复。开发构建可能在首次启动时翻译代码并等待数分钟。日志位于安装目录的 `shuttle-startup.log`。
+3. 从开始菜单打开 **PvZ 2 SHUTTLE Original Native**，在启动器选择画质和帧率上限，再点「开始游戏」。启动器也提供存档管理、官方公告和 GitHub 更新检查。r10 x64 AOT 版直接加载签名预编译代码，缺少组件或校验失败时会阻止启动并提示修复。开发构建可能在首次启动时翻译代码并等待数分钟。Windows 诊断日志位于 `%LOCALAPPDATA%\PvZ2SHUTTLE\OriginalNative\shuttle-startup.log`。
 
 两种 Windows 版本均需 64 位处理器和支持 Direct3D 11 的图形驱动。下载前建议 x64 预留 8 GB 磁盘空间、配备 16 GB 内存，ARM64 预留 6 GB 磁盘空间、配备 8 GB 内存。详见[空间估算](../README.zh-CN.md#硬件与磁盘空间)和[战斗快捷键](../README.zh-CN.md#操作)。
 
@@ -14,7 +14,7 @@
 
 ### 启动诊断
 
-Windows x64 和 ARM64 都把 `shuttle-startup.log` 写在 `ShuttleNative.exe` 旁边。启动下一次游戏时，原日志保留为 `shuttle-startup.previous.log`。文件被占用时查看 `shuttle-startup.fallback.log`。分享前请检查路径和其他个人信息。
+Windows x64 和 ARM64 都把日志写入 `%LOCALAPPDATA%\PvZ2SHUTTLE\OriginalNative\`。启动下一次游戏时，原日志保留为 `shuttle-startup.previous.log`。文件被占用时查看 `shuttle-startup.fallback.log`。分享前请检查路径和其他个人信息。
 
 ### 如果安装器提示 main.460 OBB 版本不匹配
 

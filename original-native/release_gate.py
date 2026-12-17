@@ -77,12 +77,13 @@ def main(argv: list[str] | None = None) -> int:
         artifact_targets = [item.get("platform") for item in artifacts]
         if set(artifact_targets) != SUPPORTED_TARGETS or len(artifact_targets) != len(SUPPORTED_TARGETS):
             raise R10Error("release manifest must contain exactly one artifact for each supported platform")
+        artifact_by_target = {item["platform"]: item for item in artifacts}
         for target, path in packages.items():
             if not path.is_file() or path.stat().st_size == 0:
                 raise R10Error(f"missing or empty package for {target}: {path}")
-            artifact = next(item for item in artifacts if item["platform"] == target)
+            artifact = artifact_by_target[target]
             size, digest = sha256_file(path)
-            if artifact["size"] != size or artifact["sha256"].removeprefix("sha256:").lower() != digest:
+            if artifact["size"] != size or artifact["sha256"] != f"sha256:{digest}":
                 raise R10Error(f"release manifest size or SHA-256 does not match package for {target}")
             if unquote(Path(urlparse(artifact["url"]).path).name) != path.name:
                 raise R10Error(f"release URL filename does not match package for {target}")
