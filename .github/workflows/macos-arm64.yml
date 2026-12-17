@@ -22,6 +22,9 @@ on:
       aot_run:
         type: string
         description: Test a signed Intel module from this one-day producer run
+      portable_run:
+        type: string
+        description: Validate an unsigned Intel test module produced by this run ID
       aot_metadata:
         type: string
         description: Public signed AOT manifest and coverage report (JSON)
@@ -50,8 +53,13 @@ env:
 
 jobs:
   portable-intel:
-    if: github.ref_name == 'codex/r10-intel-stub-flush' && !inputs.aot_run && !inputs.arm_only
+    if: >-
+      ${{ !cancelled() && github.ref_name == 'codex/r10-intel-stub-flush' && !inputs.arm_only &&
+          ((!inputs.aot_run && needs.intel-calls.result == 'success') || inputs.portable_run) }}
     needs: intel-calls
+    permissions:
+      contents: read
+      actions: read
     runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
@@ -62,6 +70,8 @@ jobs:
         with:
           name: r10-intel-test-module
           path: ${{ runner.temp }}
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.portable_run || github.run_id }}
       - name: Load the transferred module on a second Intel runner
         working-directory: original-native
         shell: bash
@@ -88,7 +98,7 @@ jobs:
           retention-days: 1
           if-no-files-found: error
   intel-calls:
-    if: ${{ !inputs.arm_only }}
+    if: ${{ !inputs.arm_only && !inputs.portable_run }}
     permissions:
       contents: read
       actions: read
