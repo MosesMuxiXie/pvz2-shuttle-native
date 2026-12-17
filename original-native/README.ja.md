@@ -21,7 +21,7 @@ t1 は現在の正式版です。Windows x64 と Intel Mac のパッケージに
 
 Windows では「設定 → システム → バージョン情報」の「システムの種類」を確認してください。Mac では「 → この Mac について」でチップまたはプロセッサを確認できます。
 
-Windows の完全オフライン版では `.exe` と番号付き `.bin` をすべて同じフォルダに置いてください。Mac で分割されている場合は同名の `.dmg` とすべての `.dmgpart` をダウンロードし、対応する `SHA256SUMS-macOS-arm64.txt` または `SHA256SUMS-macOS-x86_64.txt` の添付ファイルで確認します。標準版には元の APK と OBB が必要です。
+Windows の完全オフライン版では `.exe` と番号付き `.bin` をすべて同じフォルダに置いてください。`SHA256SUMS-Windows-x64.txt` または `SHA256SUMS-Windows-arm64.txt` で確認できます。Mac で分割されている場合は同名の `.dmg` とすべての `.dmgpart` をダウンロードし、対応する `SHA256SUMS-macOS-arm64.txt` または `SHA256SUMS-macOS-x86_64.txt` の添付ファイルで確認します。標準版には元の APK と OBB が必要です。標準インストーラーのハッシュは署名済み更新マニフェストにも記録されています。
 
 ## ハードウェアと空き容量
 

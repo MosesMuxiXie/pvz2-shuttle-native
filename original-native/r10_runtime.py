@@ -242,7 +242,14 @@ def verify_aot_directory(
     expected: Mapping[str, str] | None = None,
     strict: bool = False,
     signature_verifier: Callable[[bytes, Mapping[str, Any]], bool] | None = None,
+    verify_components: bool = True,
 ) -> dict[str, Any]:
+    """Verify a signed AOT bundle, optionally using remote component evidence.
+
+    Disabling local component reads is restricted to strict release validation.
+    Callers must tie that mode to a successful build or packaging run that tested
+    the exact components named by the signed manifest.
+    """
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
@@ -250,14 +257,17 @@ def verify_aot_directory(
     if not isinstance(manifest, Mapping):
         raise R10Error("AOT manifest must be a JSON object")
     validate_aot_manifest(manifest, expected=expected, strict=strict, signature_verifier=signature_verifier)
+    if not verify_components and not strict:
+        raise R10Error("AOT component receipts require strict manifest and coverage validation")
     root = manifest_path.parent
-    for component in manifest["components"]:
-        path = root / _safe_relative(component["path"])
-        if not path.is_file():
-            raise R10Error(f"missing AOT component file: {path}")
-        size, digest = sha256_file(path)
-        if size != component["size"] or digest != component["sha256"].removeprefix("sha256:").lower():
-            raise R10Error(f"AOT component integrity failure: {component['component']}")
+    if verify_components:
+        for component in manifest["components"]:
+            path = root / _safe_relative(component["path"])
+            if not path.is_file():
+                raise R10Error(f"missing AOT component file: {path}")
+            size, digest = sha256_file(path)
+            if size != component["size"] or digest != component["sha256"].removeprefix("sha256:").lower():
+                raise R10Error(f"AOT component integrity failure: {component['component']}")
     if strict:
         coverage = manifest["coverage"]
         report_path = root / _safe_relative(coverage["report_path"])

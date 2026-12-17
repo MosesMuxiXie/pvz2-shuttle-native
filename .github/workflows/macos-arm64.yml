@@ -503,7 +503,7 @@ jobs:
             cp "${packages[0]}" "$dist/"
             test -s "$offline/SHA256SUMS.txt"
             (cd "$offline" && shasum -a 256 -c SHA256SUMS.txt)
-            python3 - "$offline" <<'PY'
+          python3 - "$offline" <<'PY'
           import pathlib
           import sys
 
@@ -515,9 +515,13 @@ jobs:
               if len(digest) != 64 or pathlib.PurePath(name).name != name:
                   raise SystemExit("invalid offline checksum entry")
               listed.add(name)
-          actual = {path.name for path in root.iterdir() if path.is_file() and path.name != "SHA256SUMS.txt"}
+          actual = {path.name for path in root.iterdir()
+                    if path.is_file() and path.name != "SHA256SUMS.txt"}
           if listed != actual or not actual:
-              raise SystemExit("offline files and checksum entries differ")
+              raise SystemExit(
+                  "offline files and checksum entries differ: "
+                  f"listed={sorted(listed)!r} actual={sorted(actual)!r}"
+              )
           PY
             cp "$offline/SHA256SUMS.txt" "$dist/SHA256SUMS-macOS-$arch.txt"
             while IFS= read -r -d '' file; do

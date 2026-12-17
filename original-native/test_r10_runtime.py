@@ -141,6 +141,14 @@ class R10RuntimeTests(unittest.TestCase):
             verifier = lambda payload, signature: payload and signature["key_id"] == "test"
             self.assertEqual(verify_aot_directory(root / "manifest.json", strict=True,
                                                   signature_verifier=verifier)["release_tag"], manifest["release_tag"])
+            component.unlink()
+            self.assertEqual(verify_aot_directory(root / "manifest.json", strict=True,
+                                                  signature_verifier=verifier, verify_components=False)["release_tag"],
+                             manifest["release_tag"])
+            with self.assertRaisesRegex(R10Error, "require strict"):
+                verify_aot_directory(root / "manifest.json", strict=False,
+                                     signature_verifier=verifier, verify_components=False)
+            component.write_bytes(b"aot")
             self.assertEqual(len(manifest_digest(manifest)), 64)
 
             empty_coverage = copy.deepcopy(manifest)
