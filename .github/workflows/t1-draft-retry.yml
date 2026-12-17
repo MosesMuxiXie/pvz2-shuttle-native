@@ -1,0 +1,83 @@
+name: Verify and complete the t1 draft from tested macOS media
+on:
+  push:
+    branches: [codex/t1-macos-draft-retry]
+    paths: ['.github/workflows/t1-draft-retry.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  receipt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify the source and draft
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/releases/486310534" | jq -e '.draft and .tag_name=="original-native-26.11.1-t1"' >/dev/null
+          gh api "repos/$GH_REPO/actions/runs/50077047899" | jq -e '.head_sha=="795a038a8131f15b1bad2d6136a26db0acc51238"' >/dev/null
+          gh api "repos/$GH_REPO/actions/runs/50077047899/jobs" | jq -e '[.jobs[]|select((.name=="build" or .name=="intel-calls" or (.name|startswith("offline ("))) and .conclusion=="success")]|length==4' >/dev/null
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50077047899
+          pattern: PvZ2SHUTTLE-macOS-*
+          path: standard
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50077047899
+          pattern: PvZ2SHUTTLE-Offline-macOS-*
+          path: offline
+      - name: Verify all media and fill only the missing Intel image
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, subprocess, time
+          P=pathlib.Path
+          tag='original-native-26.11.1-t1'
+          repo=os.environ['GH_REPO']
+          def draft():
+              d=json.loads(subprocess.check_output(['gh','api',f'repos/{repo}/releases/486310534']))
+              assert d['draft'] and d['tag_name']==tag and not d['prerelease']
+              return {a['name']:a for a in d['assets']}
+          def digest(p):
+              with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+          records=[]
+          for arch in ('arm64','x86_64'):
+              t=f'macOS-{arch}'
+              a=P(f'standard/PvZ2SHUTTLE-{t}/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-{t}.pkg')
+              off=P(f'offline/PvZ2SHUTTLE-Offline-{t}')
+              sums=off/'SHA256SUMS.txt'
+              names={s.split()[1].removeprefix('./'):s.split()[0] for s in sums.read_text().splitlines()}
+              assert set(names)=={p.name for p in off.iterdir() if p.name!='SHA256SUMS.txt'}
+              for p in [a,sums,*[off/n for n in names]]:
+                  name=p.name if p!=sums else f'SHA256SUMS-{t}.txt'
+                  sha=digest(p)
+                  if p.name in names:assert names[p.name]==sha
+                  assert t in name and 0<p.stat().st_size<2**31
+                  records.append(dict(filename=name,size=p.stat().st_size,platform=t,sha256=sha))
+                  if name=='PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.dmg':
+                      assert sha=='f00133b8d763aa836a868991df53746097bb9495208989e25488149f9e435c57'
+                      for i in range(3):
+                          if name in draft():break
+                          try:
+                              subprocess.run(['gh','release','upload',tag,str(p)],timeout=360)
+                          except subprocess.TimeoutExpired:
+                              print('Transfer timed out. Checking the draft before retrying.')
+                          time.sleep(5)
+          assets=draft()
+          assert len(records)==7
+          for r in records:
+              a=assets[r['filename']]
+              assert a['state']=='uploaded' and a['size']==r['size'] and a['digest']=='sha256:'+r['sha256'],r
+          P('t1-macos-release-receipt.json').write_text(json.dumps(dict(assets=records,release_tag=tag,run_id='50077047899',commit='795a038a8131f15b1bad2d6136a26db0acc51238',receipt_run=os.environ['GITHUB_RUN_ID']),indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t1-macos-release-receipt
+          path: t1-macos-release-receipt.json
+          if-no-files-found: error
+          retention-days: 1
