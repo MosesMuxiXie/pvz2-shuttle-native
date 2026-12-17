@@ -6,6 +6,7 @@
 #include <wrl.h>
 #include <WebView2.h>
 #include "../installer/diagnostics.h"
+#include "../installer/update-path.h"
 #include "../diagnostic-summary.h"
 
 #include <algorithm>
@@ -272,9 +273,11 @@ std::wstring verified_installer(const std::wstring &url, const std::wstring &exp
     wchar_t temp[MAX_PATH];
     const DWORD length = GetTempPathW(MAX_PATH, temp);
     if (!length || length >= MAX_PATH) return {};
-    const std::wstring prefix = std::wstring(temp) + L"Shuttle-" + expected;
-    const std::wstring part = prefix + L".part";
-    const std::wstring path = prefix + L".exe";
+    wchar_t completed[MAX_PATH];
+    if (!shuttle_update_directory(completed, MAX_PATH, TRUE)) return {};
+    const std::wstring part = std::wstring(temp) + L"Shuttle-" + expected + L".part";
+    const std::wstring path = std::wstring(completed) + L"\\Shuttle-" + expected + L".exe";
+    if (path.size() >= MAX_PATH) return {};
     HANDLE output = CreateFileW(part.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr,
                                 OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (output == INVALID_HANDLE_VALUE) return {};

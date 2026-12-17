@@ -1,6 +1,8 @@
 from contextlib import redirect_stderr
 from io import StringIO
 from pathlib import Path
+import os
+import tempfile
 import unittest
 
 from inputs import APK, OBB
@@ -8,6 +10,18 @@ from installer import build_installer
 
 
 class InstallerEditionTests(unittest.TestCase):
+    def test_outdated_launcher_cannot_enter_r10_package(self):
+        with tempfile.TemporaryDirectory() as work:
+            dll = Path(work) / "shuttle-consent.dll"
+            with self.assertRaisesRegex(ValueError, "Missing launcher DLL"):
+                build_installer.check_launcher_build(dll)
+            dll.write_bytes(b"fixture")
+            os.utime(dll, (1, 1))
+            with self.assertRaisesRegex(ValueError, "older than its inputs"):
+                build_installer.check_launcher_build(dll)
+            dll.touch()
+            build_installer.check_launcher_build(dll)
+
     def test_isolated_build_cannot_replace_the_public_package(self):
         release = build_installer.installer_defines(build_installer.parse_args(["--host-only"]))
         test = build_installer.installer_defines(build_installer.parse_args(["--host-only", "--isolated-test"]))

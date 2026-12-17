@@ -5,6 +5,7 @@ import shutil
 import struct
 import subprocess
 import tempfile
+import time
 import unittest
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -13,6 +14,84 @@ INSTALLER = Path(__file__).resolve().parent
 BUILD = Path(os.environ.get("SHUTTLE_BUILD_DIR", INSTALLER.parent / "build")).resolve()
 CLANG_BIN = Path(os.environ.get("SHUTTLE_CLANG64", BUILD / "msys" / "clang64")) / "bin"
 HOST = BUILD / "bin" / "shuttle-window.exe"
+
+
+@unittest.skipUnless(os.name == "nt" and (CLANG_BIN / "clang.exe").exists(),
+                     "requires the Windows installer toolchain")
+class UpgradeRollbackTests(unittest.TestCase):
+    def test_locked_last_file_rolls_back_replacements_then_allows_retry(self):
+        from installer.build_installer import (
+            OBB, OBB_DIRECTORY, find_iscc, installer_defines, parse_args, write_recovery_list,
+        )
+
+        with tempfile.TemporaryDirectory(dir=BUILD) as temp:
+            root = Path(temp)
+            stage, dest = root / "payload", root / "升级 目标"
+            files = ("README.txt", "ShuttleNative.exe", "launcher-ui/index.html",
+                     "game-data/aot/library-jit.cache", "shuttle.apk", str(OBB_DIRECTORY / OBB[0]))
+            for name in files:
+                for folder, version in ((stage, b"new"), (dest, b"previous")):
+                    path = folder / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(version)
+            host = dest / "shuttle-window.exe"
+            host.write_bytes(b"old host")
+            save = dest / "game-data/sdcard/Android/data/com.ea.game.pvz2_shu/files/No_Backup/pp.dat"
+            save.parent.mkdir(parents=True)
+            save.write_bytes(b"local save")
+            settings = dest / "game-data/config/launcher.ini"
+            settings.parent.mkdir()
+            settings.write_bytes(b"local settings")
+            # A real, inert executable for --write-app-icon. Do not fetch any runtime.
+            subprocess.run([CLANG_BIN / "clang.exe", "-x", "c", "-", "-o", stage / host.name],
+                           input=b"int main(void) {return 0;}", check=True)
+            flags = installer_defines(parse_args(["--offline", "--bundle-webview2", "--isolated-test",
+                                                   "sample.apk", "sample.obb"]))
+            flags.update(StageDir=stage, WebView2Setup=stage / host.name)
+            write_recovery_list(stage)
+            subprocess.run([find_iscc(), "/Q", *(f"/D{k}={v}" for k, v in flags.items()),
+                            f"/O{root}", INSTALLER / "setup.iss"], check=True)
+            log = root / "setup.log"
+            setup = [root / (flags["OutputName"] + ".exe"), "/VERYSILENT", "/NORESTART",
+                     "/NOCLOSEAPPLICATIONS", "/SUPPRESSMSGBOXES", "/SP-", f"/DIR={dest}", f"/LOG={log}"]
+
+            def snapshot():
+                return {p.relative_to(dest): p.read_bytes() for p in dest.rglob("*") if p.is_file()}
+
+            before = snapshot()
+            # Simulate a process killed after renaming one file and replacing another.
+            pending = dest / ".shuttle-upgrade.pending"
+            previous = dest / "README.txt.shuttle-previous"
+            (dest / "README.txt").rename(previous)
+            dll = dest / "ShuttleNative.exe"
+            dll.rename(dest / "ShuttleNative.exe.shuttle-previous")
+            dll.write_bytes(b"partial")
+            pending.write_bytes(b"SHUTTLE upgrade v1")
+            # A locked backup must leave the journal intact for a subsequent retry.
+            with previous.open("rb"):
+                self.assertNotEqual(subprocess.run(setup, timeout=90).returncode, 0)
+            self.assertTrue(pending.exists())
+            self.assertTrue(previous.exists())
+            with host.open("rb"):
+                result = subprocess.run(setup, timeout=90)
+            self.assertNotEqual(result.returncode, 0)
+            evidence = log.read_text(encoding="utf-8-sig", errors="replace")
+            self.assertIn("update-recovery restored=README.txt", evidence)
+            self.assertIn("UPDATE-001", evidence)
+            self.assertIn(f"update-result=aborted restored={len(files)} failed=0", evidence)
+            self.assertEqual(snapshot(), before)
+            pending.with_suffix(".complete").write_bytes(b"SHUTTLE upgrade v1")
+            previous.write_bytes(b"stale")
+            subprocess.run(setup, check=True, timeout=90)
+            self.assertIn("update-recovery cleaned=README.txt", log.read_text(encoding="utf-8-sig", errors="replace"))
+            self.assertIn("update-result=committed", log.read_text(encoding="utf-8-sig", errors="replace"))
+            after = snapshot()
+            self.assertEqual(set(after), set(before))
+            for name in files:
+                self.assertEqual(after[Path(name)], b"new")
+            self.assertEqual(host.read_bytes(), (stage / host.name).read_bytes())
+            self.assertEqual(save.read_bytes(), b"local save")
+            self.assertEqual(settings.read_bytes(), b"local settings")
 
 
 class RuntimeDependencyTests(unittest.TestCase):
@@ -151,7 +230,8 @@ class LauncherTests(unittest.TestCase):
         (self.installed / "game-data/sdcard/Android/obb/com.ea.game.pvz2_shu/main.460.com.ea.game.pvz2_shu.obb").touch()
         self.choice = self.installed / "launcher-choice.txt"
         launcher_stub = self.parent / "launcher-stub.c"
-        launcher_stub.write_text(r'''#include <stdio.h>
+        launcher_stub.write_text(r'''#include <windows.h>
+#include <stdio.h>
 #include <wchar.h>
 __declspec(dllexport) int __cdecl shuttle_launcher(const wchar_t *tag, int ready, int bundled,
  int *high, int *fps, wchar_t *path, size_t capacity, void (__cdecl *saves)(void)) {
@@ -162,6 +242,10 @@ __declspec(dllexport) int __cdecl shuttle_launcher(const wchar_t *tag, int ready
     int play = 0;
     if (fscanf(file, "%d %d %d", &play, high, fps) != 3) play = 0;
     fclose(file);
+    if (play == 2) {
+        DWORD length = GetEnvironmentVariableW(L"TEST_UPDATE_EXE", path, (DWORD)capacity);
+        if (!length || length >= capacity) return 0;
+    }
     return play;
 }
 ''', encoding="utf-8")
@@ -225,13 +309,71 @@ int main(int argc, char **argv)
         ):
             subprocess.run([clang, *args], check=True)
 
-    def launch(self, *args, check=True):
-        env = dict(os.environ, LOCALAPPDATA=str(self.local_data))
+    def launch(self, *args, check=True, **extra_env):
+        temp = str(extra_env.get("TEMP", self.parent))
+        env = dict(os.environ, LOCALAPPDATA=str(self.local_data), TMP=temp, TEMP=temp)
+        env.update(extra_env)
         return subprocess.run([self.exe, *args], cwd=self.parent, env=env, timeout=15, check=check)
 
     def write_current_save(self, contents):
         self.save.parent.mkdir(parents=True, exist_ok=True)
         self.save.write_bytes(contents)
+
+    def test_update_handoff_releases_the_running_launcher(self):
+        # As in production the updater lives in TEMP, outside the installed tree.
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        helper = Path(temp.name) / ("Shuttle-" + "a" * 64 + ".exe")
+        subprocess.run([CLANG_BIN / "clang.exe", "-municode", "-mwindows", "-x", "c", "-", "-o", helper],
+                       check=True, input=br'''
+#include <windows.h>
+#include <wchar.h>
+int wmain(int argc, wchar_t **argv) {
+    if (argc != 2 || wcsncmp(argv[1], L"/LOG=", 5)) return 1;
+    for (int n = 0; n < 100; ++n) {
+        HANDLE file = CreateFileW(L"ShuttleNative.exe", GENERIC_WRITE, 0, NULL,
+                                  OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (file != INVALID_HANDLE_VALUE) {
+            CloseHandle(file);
+            HANDLE log = CreateFileW(argv[1]+5, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+            if (log == INVALID_HANDLE_VALUE) return 2;
+            CloseHandle(log);
+            return 0;
+        }
+        Sleep(50);
+    }
+    return 3;
+}
+''')
+        self.choice.write_text("2 0 30", encoding="ascii")
+        self.launch(TEST_UPDATE_EXE=str(helper), TEMP=temp.name)
+        marker = self.log.with_name("shuttle-setup.log")
+        for _ in range(120):
+            if marker.exists():
+                break
+            time.sleep(.05)
+        self.assertTrue(marker.exists(), "updater was not able to replace the launcher")
+        self.assertFalse(self.log.exists(), "update selection must not start the game")
+
+    def test_only_completed_updaters_are_cleaned_on_next_launch(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp) / "PvZ2SHUTTLE-Updates"
+            folder.mkdir()
+            name = "Shuttle-" + "0a" * 32
+            setup = folder / (name + ".exe")
+            retained = (folder / "Shuttle-unrelated.exe", folder / (name + ".part"),
+                        Path(temp) / (name + ".part"), Path(temp) / setup.name,
+                        folder / ("Shuttle-" + "g" * 64 + ".exe"))
+            for path in (setup, *retained):
+                path.write_bytes(b"fixture")
+            self.choice.write_text("0 0 30", encoding="ascii")
+            with setup.open("rb"):
+                self.launch(TEMP=temp)
+                self.assertTrue(setup.exists())
+            self.launch(TEMP=temp)
+            self.assertFalse(setup.exists())
+            for path in retained:
+                self.assertEqual(path.read_bytes(), b"fixture")
 
     def test_startup_report_preserves_previous_session(self):
         self.launch()

@@ -63,24 +63,26 @@ DiskSliceSize=1900000000
 SlicesPerDisk=1
 #endif
 CloseApplications=yes
+SetupMutex=Local\ShuttleOriginalNativeSetup-40EF8BB9-694E-4481-B9D3-2C0F983AEDE8
 AppMutex=Local\ShuttleOriginalNative26-40EF8BB9-694E-4481-B9D3-2C0F983AEDE8
 
 [Files]
 #if HostOnly == "1"
 Source: "{#StageDir}\..\upgrade-obb.exe"; Flags: dontcopy
 Source: "{#StageDir}\..\obb-460.9.delta"; Flags: dontcopy
-Source: "{code:OriginalFile|0}"; DestDir: "{app}"; DestName: "shuttle.apk"; ExternalSize: {#ApkSize}; Hash: "{#ApkDigest}"; Check: CopyOriginalFile(0); Flags: external ignoreversion
-Source: "{code:OriginalFile|1}"; DestDir: "{app}\{#ObbFolder}"; DestName: "{#ObbName}"; ExternalSize: {#ObbSize}; Hash: "{#ObbDigest}"; Check: CopyOriginalFile(1); Flags: external ignoreversion
+Source: "{code:OriginalFile|0}"; DestDir: "{app}"; DestName: "shuttle.apk"; ExternalSize: {#ApkSize}; Hash: "{#ApkDigest}"; Check: CopyOriginalFile(0); Flags: external ignoreversion; BeforeInstall: PreserveDestination
+Source: "{code:OriginalFile|1}"; DestDir: "{app}\{#ObbFolder}"; DestName: "{#ObbName}"; ExternalSize: {#ObbSize}; Hash: "{#ObbDigest}"; Check: CopyOriginalFile(1); Flags: external ignoreversion; BeforeInstall: PreserveDestination
 #endif
-Source: "{#StageDir}\*"; DestDir: "{app}"; Excludes: "*.obb,shuttle-window.exe"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#StageDir}\*"; DestDir: "{app}"; Excludes: "*.obb,shuttle.apk,shuttle-window.exe"; Flags: ignoreversion recursesubdirs createallsubdirs; BeforeInstall: PreserveDestination
 #if HostOnly == "0"
+Source: "{#StageDir}\shuttle.apk"; DestDir: "{app}"; Flags: ignoreversion; Check: NeedBundledInput(0); BeforeInstall: PreserveDestination
   #if WebView2Bootstrap == "1"
-Source: "{#StageDir}\{#ObbFolder}\{#ObbName}"; DestDir: "{app}\{#ObbFolder}"; Flags: ignoreversion
+Source: "{#StageDir}\{#ObbFolder}\{#ObbName}"; DestDir: "{app}\{#ObbFolder}"; Flags: ignoreversion; Check: NeedBundledInput(1); BeforeInstall: PreserveDestination
   #else
-Source: "{#StageDir}\{#ObbFolder}\{#ObbName}"; DestDir: "{app}\{#ObbFolder}"; Flags: ignoreversion nocompression
+Source: "{#StageDir}\{#ObbFolder}\{#ObbName}"; DestDir: "{app}\{#ObbFolder}"; Flags: ignoreversion nocompression; Check: NeedBundledInput(1); BeforeInstall: PreserveDestination
   #endif
 #endif
-Source: "{#StageDir}\shuttle-window.exe"; DestDir: "{app}"; Flags: ignoreversion; AfterInstall: GenerateAppIcon
+Source: "{#StageDir}\shuttle-window.exe"; DestDir: "{app}"; Flags: ignoreversion; BeforeInstall: PreserveDestination; AfterInstall: GenerateAppIcon
 Source: "{#WebView2Setup}"; DestName: "{#WebView2SetupName}"; Flags: dontcopy nocompression
 
 [Icons]
@@ -115,12 +117,136 @@ const
   SmallHeight = 50;
   LargeWidth = 11;
   LargeHeight = 12;
+  RollbackSuffix = '.shuttle-previous';
+  JournalHeader = 'SHUTTLE upgrade v1';
+
+var
+  Originals, Backups: TArrayOfString;
+  InstallCommitted: Boolean;
+  PendingPath, CommittedPath: String;
+  RecoveryPending, RecoveryCommitted, RecoveryFailed: Boolean;
+
+function ReplaceOriginal(Backup, Destination: String; Flags: Cardinal): Boolean;
+  external 'MoveFileExW@kernel32.dll stdcall';
+
+procedure RecoverFile(RelativeName: String);
+var
+  Destination, Backup: String;
+begin
+  Destination := AddBackslash(ExpandConstant('{app}')) + RelativeName;
+  Backup := Destination + RollbackSuffix;
+  if not FileExists(Backup) then Exit;
+  if RecoveryPending then begin
+    if ReplaceOriginal(Backup, Destination, 9) then begin
+      Log('update-recovery restored=' + RelativeName);
+      Exit;
+    end;
+  end else if RecoveryCommitted then begin
+    if DeleteFile(Backup) then begin
+      Log('update-recovery cleaned=' + RelativeName);
+      Exit;
+    end;
+  end;
+  Log('UPDATE-002 recovery=blocked file=' + RelativeName);
+  RecoveryFailed := True;
+end;
+
+function RecoverInterruptedSetup: String;
+var
+  Marker: String;
+  Header: AnsiString;
+begin
+  Result := 'UPDATE-002  Could not recover the previous installation. Close the game and retry setup.';
+  PendingPath := ExpandConstant('{app}\.shuttle-upgrade.pending');
+  CommittedPath := ExpandConstant('{app}\.shuttle-upgrade.complete');
+  RecoveryPending := FileExists(PendingPath);
+  RecoveryCommitted := FileExists(CommittedPath);
+  if RecoveryPending and RecoveryCommitted then Exit;
+  if RecoveryPending then Marker := PendingPath else Marker := CommittedPath;
+  if RecoveryPending or RecoveryCommitted then begin
+    if not LoadStringFromFile(Marker, Header) then Exit;
+    if String(Header) <> JournalHeader then Exit;
+  end;
+  RecoveryFailed := False;
+  #include StageDir + "\..\recover-files.iss"
+  if RecoveryFailed then Exit;
+  if (RecoveryPending or RecoveryCommitted) and not DeleteFile(Marker) then Exit;
+  Result := '';
+end;
+
+{ Inno removes new files on cancellation but does not restore overwritten ones.
+  Keep the old file on the same volume until ssPostInstall. Only package
+  destinations are journalled. Never enumerate player files or directories. }
+procedure PreserveFile(Destination: String);
+var
+  Backup: String;
+  Index: Integer;
+begin
+  if not FileExists(Destination) then Exit;
+  Index := GetArrayLength(Originals);
+  Backup := Destination + RollbackSuffix;
+  if FileExists(Backup) or DirExists(Backup) then
+    RaiseException('UPDATE-001  A previous installation backup already exists.');
+  if Index = 0 then begin
+    if FileExists(PendingPath) or not SaveStringToFile(PendingPath, JournalHeader, False) then
+      RaiseException('UPDATE-001  Could not record the start of the upgrade.');
+  end;
+  SetArrayLength(Originals, Index + 1);
+  SetArrayLength(Backups, Index + 1);
+  Originals[Index] := Destination;
+  if not ReplaceOriginal(Destination, Backup, 8) then
+    RaiseException('UPDATE-001  Close the game and any programs using ' +
+      ExtractFileName(Destination) + ', then retry the installation.');
+  Backups[Index] := Backup;
+  Log('update-backup index=' + IntToStr(Index) + ' file=' + ExtractFileName(Destination));
+end;
+
+procedure PreserveDestination;
+begin
+  PreserveFile(ExpandConstant(CurrentFileName));
+end;
+
+procedure DeinitializeSetup;
+var
+  Index, Restored, Failed: Integer;
+begin
+  if GetArrayLength(Originals) = 0 then Exit;
+  Restored := 0;
+  Failed := 0;
+  for Index := GetArrayLength(Originals) - 1 downto 0 do begin
+    if Backups[Index] = '' then Continue;
+    if InstallCommitted then begin
+      if not DeleteFile(Backups[Index]) then begin
+        Failed := Failed + 1;
+        Log('update-backup cleanup=pending path=' + Backups[Index]);
+      end;
+    end else if ReplaceOriginal(Backups[Index], Originals[Index], 9) then
+      Restored := Restored + 1
+    else begin
+      Failed := Failed + 1;
+      Log('UPDATE-002 rollback=failed backup=' + Backups[Index] +
+        ' win32=' + IntToStr(DLLGetLastError));
+    end;
+  end;
+  if InstallCommitted then
+    Log('update-result=committed files=' + IntToStr(GetArrayLength(Originals)))
+  else
+    Log('update-result=aborted restored=' + IntToStr(Restored) + ' failed=' + IntToStr(Failed));
+  if Failed = 0 then begin
+    if InstallCommitted then DeleteFile(CommittedPath) else DeleteFile(PendingPath);
+  end else if not InstallCommitted then
+    SuppressibleMsgBox('UPDATE-002  Setup could not restore all files. Keep the .shuttle-previous files and retry installation.',
+      mbError, MB_OK, IDOK);
+end;
 
 #if HostOnly == "1"
 var
   OriginalPage: TInputFileWizardPage;
   InputPath: array[0..1] of String;
   CopyInput: array[0..1] of Boolean;
+#else
+var
+  ReuseInput: array[0..1] of Boolean;
 #endif
 #if HostOnly == "1" || Offline == "1"
 var
@@ -155,6 +281,7 @@ var
   Status: Integer;
   Filename: String;
 begin
+  PreserveFile(ExpandConstant('{app}\{#IconFile}'));
   if not Exec(ExpandConstant('{app}\shuttle-window.exe'), '--write-app-icon',
     ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Status) then
     Log('Could not start the icon generator. Windows error ' + IntToStr(Status) + '.')
@@ -170,7 +297,6 @@ begin
   InitializeBitmapImageFromIcon(WizardForm.WizardSmallBitmapImage, Filename, clNone, [48, 64, 96, 128, 192]);
 end;
 
-#if HostOnly == "1"
 function InstalledFile(Index: Integer): String;
 begin
   case Index of
@@ -179,6 +305,7 @@ begin
   end;
 end;
 
+#if HostOnly == "1"
 function OriginalFile(Param: String): String;
 var
   Index: Integer;
@@ -193,6 +320,26 @@ begin
   Result := CopyInput[Index];
 end;
 
+#else
+function NeedBundledInput(Index: Integer): Boolean;
+begin
+  Result := not ReuseInput[Index];
+end;
+
+function MatchesInput(Index: Integer; Expected: String): Boolean;
+var
+  Name: String;
+begin
+  Result := False;
+  Name := InstalledFile(Index);
+  if not FileExists(Name) then Exit;
+  try
+    Result := CompareText(GetSHA256OfFile(Name), Expected) = 0;
+  except
+    Log('update-input verification=unavailable file=' + ExtractFileName(Name));
+  end;
+  if Result then Log('update-input reuse=verified file=' + ExtractFileName(Name));
+end;
 #endif
 
 #if HostOnly == "1" || Offline == "1"
@@ -212,13 +359,20 @@ begin
 #endif
 end;
 
-#ifndef IsolatedTest
+#endif
+
 procedure CurStepChanged(CurStep: TSetupStep);
+#if !defined(IsolatedTest) && (HostOnly == "1" || Offline == "1")
 var
   Folder: String;
+#endif
 begin
   if CurStep <> ssPostInstall then Exit;
+  if (GetArrayLength(Originals) > 0) and not ReplaceOriginal(PendingPath, CommittedPath, 8) then
+    RaiseException('UPDATE-002  Could not commit the upgrade. Retry setup.');
+  InstallCommitted := True;
 
+#if !defined(IsolatedTest) && (HostOnly == "1" || Offline == "1")
   { Remove the obsolete shortcuts once the release shortcuts have been installed. }
   if MigratedGroup then
     Folder := ExpandConstant('{autoprograms}\{#DevelopmentAppName}')
@@ -231,10 +385,8 @@ begin
     DeleteFile(Folder + '\SHUTTLE Save Management.lnk');
     RemoveDir(Folder);
   end;
+#endif
 end;
-#endif
-
-#endif
 
 #if HostOnly == "1"
 function SelectedFile(Index: Integer): String;
@@ -308,8 +460,10 @@ var
   Error: String;
 begin
   Result := True;
-  if CurPageID <> OriginalPage.ID then Exit;
-  Error := CheckOriginalFiles;
+  { Silent installs still verify both inputs in PrepareToInstall. }
+  if WizardSilent or (CurPageID <> OriginalPage.ID) then Exit;
+  Error := RecoverInterruptedSetup;
+  if Error = '' then Error := CheckOriginalFiles;
   Result := Error = '';
   if not Result then begin
     Log(Error);
@@ -367,10 +521,14 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   FreeBytes, TotalBytes: Int64;
 begin
-  Result := '';
+  Result := RecoverInterruptedSetup;
+  if Result <> '' then Exit;
 #if HostOnly == "1"
   Result := CheckOriginalFiles;
   if Result <> '' then Exit;
+#else
+  ReuseInput[0] := MatchesInput(0, '{#ApkDigest}');
+  ReuseInput[1] := MatchesInput(1, '{#ObbDigest}');
 #endif
   if not GetSpaceOnDisk64(ExpandConstant('{tmp}'), FreeBytes, TotalBytes) or
      (FreeBytes < 402653184) then begin

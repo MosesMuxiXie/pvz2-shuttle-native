@@ -311,6 +311,31 @@ def installer_defines(args):
     return defines
 
 
+def write_recovery_list(stage):
+    """Compile the permitted repair targets into setup, never read paths from disk."""
+    names = {path.relative_to(stage).as_posix() for path in stage.rglob("*") if path.is_file()}
+    names.update(("shuttle.ico", "shuttle.apk", (OBB_DIRECTORY / OBB[0]).as_posix()))
+    lines = []
+    for name in sorted(names):
+        relative = name.replace("/", "\\").replace("'", "''")
+        lines.append(f"  RecoverFile('{relative}');")
+    (stage.parent / "recover-files.iss").write_text("\n".join(lines) + "\n", encoding="utf-8-sig")
+
+
+def check_launcher_build(dll, sources=CONSENT_BUILD):
+    """Keep a previous local build from silently shipping an older updater."""
+    if not dll.is_file():
+        raise ValueError(f"Missing launcher DLL: {dll}. Run consent-ui/build.ps1 for this architecture.")
+    inputs = [sources / name for name in (
+        "shuttle-launcher.cpp", "shuttle-consent.cpp", "shuttle-consent.h",
+        "desktop-input.js.h", "build.ps1")]
+    inputs.extend([INSTALLER / "diagnostics.h", INSTALLER / "update-path.h",
+                   ROOT / "diagnostic-summary.h"])
+    built = dll.stat().st_mtime_ns
+    if any(source.stat().st_mtime_ns > built for source in inputs):
+        raise ValueError("Launcher DLL is older than its inputs. Rebuild with consent-ui/build.ps1.")
+
+
 def main():
     args = parse_args()
     args.build = args.build.resolve()
@@ -323,6 +348,8 @@ def main():
     if args.split:
         output = output / ("volumes-" + args.arch)
     try:
+        if args.release_tag == R10_RELEASE_TAG and (args.offline or args.host_only):
+            check_launcher_build(args.consent_dll)
         if args.core:
             check_file(args.core, *SHUTTLE_CORE[1:])
         iscc = args.iscc or find_iscc()
@@ -341,6 +368,7 @@ def main():
             stage = work / "payload"
             stage.mkdir()
             stage_payload(args, stage)
+            write_recovery_list(stage)
             defines.update(StageDir=stage, WebView2Setup=webview2)
             subprocess.run([iscc, "/Qp", *(f"/D{key}={value}" for key, value in defines.items()),
                             f"/O{work}", INSTALLER / "setup.iss"],

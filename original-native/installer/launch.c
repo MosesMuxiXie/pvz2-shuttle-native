@@ -11,6 +11,7 @@
 #include "saves.h"
 #include "settings.h"
 #include "diagnostics.h"
+#include "update-path.h"
 
 #ifdef SHUTTLE_DEVELOPMENT_BUILD
 #define APP_TITLE L"PvZ 2 SHUTTLE Original Native (Development)"
@@ -299,6 +300,27 @@ static BOOL file_exists(const wchar_t *path)
     return flags != INVALID_FILE_ATTRIBUTES && !(flags & FILE_ATTRIBUTE_DIRECTORY);
 }
 
+static void cleanup_completed_updates(void)
+{
+    wchar_t dir[MAX_PATH], path[MAX_PATH];
+    if (!shuttle_update_directory(dir, ARRAYSIZE(dir), FALSE) ||
+        wcslen(dir) + 1 + 8 + 64 + 4 >= ARRAYSIZE(path)) return;
+    swprintf(path, ARRAYSIZE(path), L"%ls\\Shuttle-*.exe", dir);
+    WIN32_FIND_DATAW entry;
+    HANDLE search = FindFirstFileW(path, &entry);
+    if (search == INVALID_HANDLE_VALUE) return;
+    do {
+        const wchar_t *name = entry.cFileName;
+        if ((entry.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) ||
+            wcsncmp(name, L"Shuttle-", 8) || wcsspn(name + 8, L"0123456789abcdef") != 64 ||
+            wcscmp(name + 72, L".exe")) continue;
+        swprintf(path, ARRAYSIZE(path), L"%ls\\%ls", dir, name);
+        /* A running setup may still hold the file. Retry on the next launch. */
+        DeleteFileW(path);
+    } while (FindNextFileW(search, &entry));
+    FindClose(search);
+}
+
 static int run_launcher(int argc, wchar_t **argv, wchar_t *update_path, size_t path_capacity)
 {
     enum action action = START_GAME;
@@ -350,6 +372,7 @@ static int run_launcher(int argc, wchar_t **argv, wchar_t *update_path, size_t p
     DWORD error = shuttle_graphics_settings(SETTINGS_APPLY);
     if (error) return show_error(L"Could not apply game graphics settings.", error);
     if (action == START_GAME) {
+        cleanup_completed_updates();
         apply_low_memory_default();
         /* Keep the DLL loaded for any in-flight background operations. */
         HMODULE dll = LoadLibraryExW(L"shuttle-consent.dll", NULL,
@@ -404,17 +427,18 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, 
     if (mutex) CloseHandle(mutex);
     LocalFree(argv);
     if (*update_path) {
-        SHELLEXECUTEINFOW setup = {.cbSize = sizeof(setup), .fMask = SEE_MASK_NOCLOSEPROCESS,
-                                   .lpVerb = L"open", .lpFile = update_path, .nShow = SW_SHOWNORMAL};
+        /* Setup replaces this very executable. Waiting for it here keeps the
+           launcher and its DLL mapped throughout the upgrade. */
+        wchar_t log_path[MAX_PATH], parameters[MAX_PATH + 16];
+        const BOOL have_log = shuttle_diagnostic_log_path(log_path, ARRAYSIZE(log_path), L"shuttle-setup.log");
+        if (have_log) swprintf(parameters, ARRAYSIZE(parameters), L"/LOG=\"%ls\"", log_path);
+        SHELLEXECUTEINFOW setup = {.cbSize = sizeof(setup), .fMask = SEE_MASK_NOASYNC,
+                                   .lpVerb = L"open", .lpFile = update_path, .nShow = SW_SHOWNORMAL,
+                                   .lpParameters = have_log ? parameters : NULL};
         if (!ShellExecuteExW(&setup)) {
             const DWORD error = GetLastError();
             DeleteFileW(update_path);
             return show_error(L"Could not open the verified installer.", error);
-        }
-        if (setup.hProcess) {
-            WaitForSingleObject(setup.hProcess, INFINITE);
-            CloseHandle(setup.hProcess);
-            DeleteFileW(update_path);
         }
     }
     return result;
