@@ -103,6 +103,15 @@ jobs:
           $digest = (Get-FileHash -LiteralPath $standard -Algorithm SHA256).Hash.ToLowerInvariant()
           "ARM64 standard artifact name=$($file.Name) bytes=$($file.Length) sha256=$digest"
 
+      - name: Retain the standard ARM64 installer for one day
+        uses: actions/upload-artifact@v4
+        with:
+          name: r10-windows-arm64-standard-candidate
+          path: ${{ runner.temp }}/r10-arm64-build/installer/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-arm64.exe
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
       - name: Package and split the complete offline installer
         working-directory: original-native
         shell: pwsh
