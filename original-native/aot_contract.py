@@ -9,7 +9,9 @@ import shutil
 from zipfile import ZipFile
 
 from inputs import APK, GAME, SHUTTLE_CORE, check_file
+from indirect_coverage import verify_outputs
 from r10_runtime import (
+    validate_indirect,
     R10Error, RELEASE_TAG, X64_AOT_CPU_BASELINE, artifact_record,
     build_aot_manifest, canonical_json, verify_aot_directory,
     sha256_file, verify_signature_with_command,
@@ -144,9 +146,24 @@ def coverage_from_log(log, target):
     if target == "macOS-x86_64":
         markers.extend(["Intel core after ctor=40 ", "Intel core after ctor=254 ", "loaded cached module"])
     if any(m not in log for m in markers) or not re.search("AGE_GATE_SHOWN|NOTICE_SHOWN", log) or \
-            re.search(r"undefined instruction|cache-only mode: required|AOT-00[123]|MEM-002|SHUTTLE fatal|"
+            re.search(r"undefined instruction|cache-only mode: required|AOT-00[123]|MEM-002|SHUTTLE fatal|guest.fault|"
                       r"shuttle: startup failed|\(compiled\)|\n[ \t]*\n[ \t]*\n", log, re.I):
         raise R10Error("cache-only run did not pass startup checks")
+    return count
+
+
+def intel_build_coverage(log):
+    matches = re.findall(r"AOT descriptor coverage=(\d+)/(\d+)", log)
+    if len(matches) != 1 or matches[0][0] != matches[0][1] or int(matches[0][0]) <= 65537:
+        raise R10Error("incomplete Intel compiler descriptor evidence")
+    count = int(matches[0][0])
+    markers = ["Intel AOT build-only initialization complete", "cache-only mode enabled",
+               "AOT host stubs=65535/65535 jump helpers=2/2", f"module ready, {count} functions (cached)",
+               "libczProject.so JNI_OnLoad -> 65542", "loaded cached module",
+               "Intel core after ctor=40 ", "Intel core after ctor=254 "]
+    if any(m not in log for m in markers) or re.search(
+            r"undefined instruction|AOT-00[123]|cache-only mode: required|MEM-002|fatal|guest.fault|\(compiled\)", log, re.I):
+        raise R10Error("invalid Intel compiler evidence")
     return count
 
 
@@ -158,7 +175,7 @@ def prepare(target, apk, cache, log, out, host=None):
             with archive.open(name) as stream:
                 check_stream(stream, name, archive.getinfo(name).file_size, size, digest)
     run = log.read_text(encoding="utf-8", errors="replace")
-    count = coverage_from_log(run, target)
+    count = intel_build_coverage(run) if target == "macOS-x86_64" else coverage_from_log(run, target)
     post_init = post_init_from_log(run)
     digest = tested_windows_host(run, host) if target == "Windows-x64" else None
     modules = [p for p in cache.iterdir() if re.fullmatch("[a-f0-9]{32}" + re.escape(TRANSLATORS[target][1]), p.name)]
@@ -176,6 +193,8 @@ def prepare(target, apk, cache, log, out, host=None):
                   post_init=post_init, component_sha256={f["component"]: f["sha256"] for f in files})
     if target == "Windows-x64":
         report["host_sha256"] = digest
+    report["indirect"] = verify_outputs(apk, run, out / modules[0].name, out / UNITS, out.parent / (out.name + "-evidence"))
+    validate_indirect(report["indirect"])
     (out / REPORT).write_bytes(canonical_json(report))
     files.append(artifact_record(out / REPORT, "coverage-report"))
     (out / "unsigned.json").write_bytes(canonical_json(manifest_for(target, files, count)))

@@ -85,6 +85,8 @@ def main(argv: list[str] | None = None) -> int:
         }
         if any(report.get(key) != value for key, value in expected_report.items()):
             raise R10Error("coverage report does not match the selected target or build inputs")
+        from r10_runtime import validate_indirect
+        validate_indirect(report.get("indirect"))
         coverage_total = report.get("functions_total")
         coverage_aot = report.get("functions_aot")
         strategy = report.get("dynamic_code_strategy")

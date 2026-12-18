@@ -236,6 +236,17 @@ def validate_aot_manifest(
                 raise R10Error(f"AOT manifest {field} does not match the installed input")
 
 
+def validate_indirect(evidence):
+    if not isinstance(evidence, dict) or any(
+        type(evidence.get(k)) is not int or evidence[k] != expected
+        for k, expected in (("priority", 51), ("total", 9941), ("static", 9941), ("post_init", 9941))
+    ) or any(not isinstance(evidence.get(k), str) or not re.fullmatch("[a-f0-9]{64}", evidence[k])
+             for k in ("targets_sha256", "detail_sha256")):
+        raise R10Error("incomplete indirect AOT coverage")
+    if evidence["targets_sha256"] != "de85d295f4b42957e34a5ad5b0b70a6fa80c2d40c43ee549d9d247867bb8add0":
+        raise R10Error("unexpected indirect target list for 26.11.1")
+
+
 def verify_aot_directory(
     manifest_path: Path,
     *,
@@ -285,6 +296,8 @@ def verify_aot_directory(
         }
         if not isinstance(report, Mapping) or any(report.get(key) != value for key, value in expected_report.items()):
             raise R10Error("release AOT coverage report does not match the manifest")
+        if manifest["release_tag"] == RELEASE_TAG:
+            validate_indirect(report.get("indirect"))
         reported_components = report.get("component_sha256")
         actual_components = {
             item["component"]: item["sha256"].removeprefix("sha256:").lower()

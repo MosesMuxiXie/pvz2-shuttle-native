@@ -120,6 +120,7 @@ def main(argv: list[str] | None = None) -> int:
         aot = pairs(args.aot)
         if aot.keys() - AOT_TARGETS:
             raise R10Error("AOT is supported only on Windows x64 and Intel Mac")
+        target_digest = None
         for target in sorted(AOT_TARGETS):
             if target not in aot:
                 raise R10Error(f"missing release AOT manifest for {target}")
@@ -133,6 +134,11 @@ def main(argv: list[str] | None = None) -> int:
             if not args.allow_unverified:
                 evidence = json.loads((manifest_path.parent / checked["coverage"]["report_path"]).read_bytes())
                 validate_post_init(evidence.get("post_init"))
+                digest = evidence["indirect"]["targets_sha256"]
+                if target_digest and target_digest != digest:
+                    raise R10Error("x64 target lists disagree")
+                target_digest = digest
+                report.setdefault("indirect", {})[target] = evidence["indirect"]
                 if target == "Windows-x64":
                     validate_windows_host(evidence)
             report["aot"][target] = {
