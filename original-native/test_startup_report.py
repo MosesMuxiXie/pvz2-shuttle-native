@@ -10,6 +10,25 @@ ROOT = Path(__file__).resolve().parent
 BUILD = Path(os.environ.get("SHUTTLE_BUILD_DIR", ROOT / "build"))
 
 class StartupReportTests(unittest.TestCase):
+    def test_mac_session_reports_frame_history_after_failure(self):
+        source = (ROOT / "macos/window.m").read_text(encoding="utf8")
+        self.assertEqual(source.count("self.firstFrameLogged = YES;"), 1)
+        self.assertNotIn("self.firstFrameLogged = NO;", source)
+        self.assertIn('self.firstFrameLogged ? "game_had_reached_first_frame=true" : '
+                      '"game_had_reached_first_frame=false"', source)
+        self.assertIn('"13-game-loop", "failed", "guest_fault_after_startup"', source)
+        self.assertIn('"14-first-frame", "failed", frame', source)
+        self.assertIn('"14-first-frame", "ok", NULL', source)
+        fixtures = [
+            ("14-first-frame failed", False, True),
+            ("14-first-frame ok\n13-game-loop failed guest_fault_after_startup", True, True),
+            ("14-first-frame ok\n15-window-ready ok", True, False),
+        ]
+        for events, presented, failed in fixtures:
+            with self.subTest(events=events):
+                self.assertEqual("14-first-frame ok" in events.splitlines(), presented)
+                self.assertEqual("failed" in events, failed)
+
     def test_preserves_translator_failure_and_bounds_message(self):
         driver = next(BUILD.glob("Reflourished-Darwin-*/runtime/src/translation-layer-next/husk-tl-pvz2.c"), None)
         clang = shutil.which("clang") or BUILD / "msys/clang64/bin/clang.exe"

@@ -1,15 +1,105 @@
 import json
 import os
 from pathlib import Path
+import struct
 import unittest
 
 from aot_contract import intel_build_coverage
-from aot_indirect_targets import Image, analyze, canonical, header, sha256, targets, writes
-from indirect_coverage import unit_entries
+from aot_indirect_targets import Image, analyze, bound, canonical, header, sha256, targets, writes
+from indirect_coverage import pe_entries, unit_entries
 from r10_runtime import R10Error, validate_indirect
 
 
+def descriptor_pe(layout):
+    """Build a tiny PE whose export uses one pinned ABI-18 thunk layout."""
+    image = bytearray(0x1600)
+    pe = 0x80
+    optional = pe + 24
+    section_table = optional + 240
+    struct.pack_into("<I", image, 0x3c, pe)
+    image[pe:pe+4] = b"PE\0\0"
+    struct.pack_into("<HHIIIHH", image, pe+4, 0x8664, 3, 0, 0, 0, 240, 0x2022)
+    struct.pack_into("<H", image, optional, 0x20b)
+    struct.pack_into("<Q", image, optional+24, 0x180000000)
+    struct.pack_into("<I", image, optional+56, 0x4000)
+    struct.pack_into("<I", image, optional+60, 0x400)
+    struct.pack_into("<I", image, optional+108, 16)
+    struct.pack_into("<II", image, optional+112, 0x2000, 0x80)
+    sections = [
+        (b".text", 0x1000, 0x200, 0x400, 0x200, 0x60000020),
+        (b".rdata", 0x2000, 0x1000, 0x600, 0x1000, 0x40000040),
+        (b".bss", 0x3000, 0x1000, 0, 0, 0xc0000080),
+    ]
+    for i, (name, rva, virtual_size, raw, raw_size, flags) in enumerate(sections):
+        struct.pack_into("<8sIIIIIIHHI", image, section_table+40*i,
+                         name, virtual_size, rva, raw_size, raw, 0, 0, 0, 0, flags)
+
+    # Export table and its three small arrays live in .rdata.
+    export_file = 0x600
+    struct.pack_into("<IIHHIIIIIII", image, export_file, 0, 0, 0, 0, 0, 0, 1, 1,
+                     0x2040, 0x2050, 0x2060)
+    struct.pack_into("<I", image, 0x640, 0x1100)
+    struct.pack_into("<I", image, 0x650, 0x2070)
+    struct.pack_into("<H", image, 0x660, 0)
+    image[0x670:0x670+15] = b"snx_lib_module\0"
+
+    code = bytearray(b"\xcc" * 82)
+    pc = 0x1100
+
+    def rel32(displacement_offset, next_offset, target):
+        struct.pack_into("<i", code, displacement_offset, target - (pc + next_offset))
+
+    if layout == "legacy":
+        code[0:2] = b"\xc7\x05"
+        rel32(2, 10, 0x3000)
+        struct.pack_into("<I", code, 6, 18)
+        code[10:13] = b"\x48\xc7\x05"
+        rel32(13, 21, 0x3008)
+        struct.pack_into("<I", code, 17, 4)
+        code[21:24] = code[35:38] = b"\x48\x8d\x05"
+        rel32(24, 28, 0x2100)
+        rel32(38, 42, 0x2120)
+    elif layout == "llvm-bss":
+        code[0:2] = b"\xc7\x05"
+        rel32(2, 10, 0x3000)
+        struct.pack_into("<I", code, 6, 18)
+        code[10:13] = b"\x48\x8d\x05"
+        rel32(13, 17, 0x3000)
+        code[17:20] = b"\x48\xc7\x05"
+        rel32(20, 28, 0x3008)
+        struct.pack_into("<I", code, 24, 4)
+        code[28:31] = b"\x48\x8d\x0d"
+        rel32(31, 35, 0x2100)
+        code[35:38] = b"\x48\x89\x0d"
+        rel32(38, 42, 0x3010)
+        code[42:45] = b"\x48\x8d\x0d"
+        rel32(45, 49, 0x2120)
+        code[49:52] = b"\x48\x89\x0d"
+        rel32(52, 56, 0x3018)
+        code[56:59] = b"\x48\xc7\x05"
+        rel32(59, 67, 0x3020)
+        code[67:70] = b"\x48\x8d\x0d"
+        rel32(70, 74, 0x2140)
+        code[74:77] = b"\x48\x89\x0d"
+        rel32(77, 81, 0x3028)
+        code[81] = 0xc3
+    else:
+        raise ValueError(layout)
+    image[0x500:0x500+len(code)] = code
+
+    for i, target in enumerate((0x100, 0x104, 0x108, 0x10c)):
+        struct.pack_into("<Q", image, 0x700 + i*8, target)
+        struct.pack_into("<Q", image, 0x720 + i*8, 0x180001100 + i*4)
+    return image
+
+
 class IndirectTests(unittest.TestCase):
+    def test_pe_descriptor_supports_both_abi18_layouts(self):
+        expected = [0x100, 0x104, 0x108, 0x10c]
+        for layout in ("legacy", "llvm-bss"):
+            with self.subTest(layout=layout):
+                self.assertEqual(list(pe_entries(descriptor_pe(layout))), expected)
+
     def test_signed_table_is_read_only_and_target_must_be_code(self):
         image = Image.__new__(Image)
         image.start, image.end = 0x100, 0x120
@@ -24,6 +114,33 @@ class IndirectTests(unittest.TestCase):
                      (0x204, 1, 1, 0x100, 0), (0x204, 1, 0, 0x100, 0)]:
             with self.assertRaises(ValueError):
                 image.read_targets(*args)
+        image.loads = [(0x200, 0x208, 0, 6)]
+        with self.assertRaisesRegex(ValueError, "writable"):
+            image.read_targets(0x204, 1, 2, 0x100, 2)
+        self.assertEqual(image.read_targets(0x200, 8, 1, 0, 0), [0x104])
+
+    def test_unbounded_and_clobbered_index(self):
+        image = Image.__new__(Image)
+        image.start, image.end = 0, 12
+        image.words = [0xd503201f, 0xd503201f, 0xd503201f]
+        with self.assertRaisesRegex(ValueError, "unproven"):
+            bound(image, 12, 8, 0, {})
+        image.words[0] = 0x12000908  # AND W8,W8,#7
+        self.assertEqual(bound(image, 12, 8, 0, {}), (8, "mask"))
+        image.words[1] = 0x91000108
+        with self.assertRaisesRegex(ValueError, "unproven"):
+            bound(image, 12, 8, 0, {})
+
+    def test_t2_report_rejects_stale_tables_and_changed_counts(self):
+        good = dict(total=9949, static=9949, post_init=9949, priority=51, detail_sha256="a"*64,
+                    targets_sha256="d37ce1f2b44cf885fd02810bc71eb00e204d85a4760f0b0e6dc90f137b57602a")
+        validate_indirect(good)
+        for field in good:
+            bad = {**good, field: 9948 if isinstance(good[field], int) else "bad"}
+            with self.subTest(field=field), self.assertRaises(R10Error):
+                validate_indirect(bad)
+        with self.assertRaises(R10Error):
+            validate_indirect(dict(good, targets_sha256="0"*64))
 
     def test_register_lifetime(self):
         self.assertTrue(writes(0x91000108, 8))
@@ -53,4 +170,9 @@ class IndirectTests(unittest.TestCase):
         for pc, n in [(0x244d610, 319), (0x244d658, 320), (0x24887b4, 261), (0x20aed38, 5)]:
             self.assertEqual(len(by_pc[pc]), n)
         self.assertEqual([i for i, x in enumerate(by_pc[0x200fd64]) if x == 0x200fd68], [0, 149])
+        self.assertEqual(by_pc[0x1e0e5f0], [0x1e0e5f4, 0x1e0e654, 0x1e0e61c, 0x1e0e638,
+                                            0x1e0e600, 0x1e0e670, 0x1e0e68c, 0x1e0e6bc])
+        self.assertFalse(any(row["branch"] == 0x1e0e5f0 for row in modules["libPVZ2.so"]["unresolved"]))
+        self.assertEqual(count, 9949)
+        self.assertEqual(digest, "d37ce1f2b44cf885fd02810bc71eb00e204d85a4760f0b0e6dc90f137b57602a")
         self.assertEqual(len(targets(modules["libc++_shared.so"])), 576)

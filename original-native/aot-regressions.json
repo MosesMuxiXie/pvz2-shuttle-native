@@ -1,5 +1,30 @@
 {
   "apk_sha256": "003f08210bbe737ffa5315dda2d5b8aed836aa59ebd52ada0dfa5c9dcedc716a",
+  "runtime_dispatches": [
+    {
+      "module": "libPVZ2.so",
+      "module_sha256": "3529dd6cdd3a3b92187cc8584c42903106f20083a43f6d6311713f43a4cff944",
+      "branch": "0x1e0e5f0",
+      "table": "0x890f8c",
+      "width": 1,
+      "count": 8,
+      "anchor": "0x1e0e5f4",
+      "shift": 2,
+      "fault": "0x1e0e5f4",
+      "table_bytes": "00180a11031f2632",
+      "targets": [
+        "0x1e0e5f4",
+        "0x1e0e654",
+        "0x1e0e61c",
+        "0x1e0e638",
+        "0x1e0e600",
+        "0x1e0e670",
+        "0x1e0e68c",
+        "0x1e0e6bc"
+      ],
+      "scenario": "Egypt expansion stage"
+    }
+  ],
   "tables": [
     {
       "module": "libPVZ2.so",

@@ -46,13 +46,39 @@ def pe_entries(data):
     require(count == 1 and view(u32(view(names, 4), 0), 15) == b"snx_lib_module\0", "descriptor export")
     index = struct.unpack("<H", view(ordinals, 2))[0]
     pc = u32(view(functions + 4 * index, 4), 0)
-    code = view(pc, 50)
-    # Pinned LLVM 23 descriptor stores ABI, count and two RIP-relative pointers.
-    require(code[:2] == b"\xc7\x05" and u32(code, 6) == 18 and code[10:13] == b"\x48\xc7\x05"
-            and code[21:24] == code[35:38] == b"\x48\x8d\x05", "unknown descriptor format")
-    n = u32(code, 17)
-    addresses = view(pc + 28 + struct.unpack_from("<i", code, 24)[0], n*8)
-    pointers = view(pc + 42 + struct.unpack_from("<i", code, 38)[0], n*8)
+    code = view(pc, 82)
+    # Older LLVM emits the descriptor's count and pointers directly from the
+    # export thunk. Newer LLVM first materializes the same ABI-18 descriptor
+    # in .bss. Read its count and array addresses from the thunk because .bss
+    # has no file-backed bytes.
+    if (code[:2] == b"\xc7\x05" and u32(code, 6) == 18 and code[10:13] == b"\x48\xc7\x05"
+            and code[21:24] == code[35:38] == b"\x48\x8d\x05"):
+        n = u32(code, 17)
+        address_rva = pc + 28 + struct.unpack_from("<i", code, 24)[0]
+        function_rva = pc + 42 + struct.unpack_from("<i", code, 38)[0]
+    elif (code[:2] == b"\xc7\x05" and u32(code, 6) == 18 and code[10:13] == b"\x48\x8d\x05"
+          and code[17:20] == b"\x48\xc7\x05" and code[28:31] == b"\x48\x8d\x0d"
+          and code[35:38] == b"\x48\x89\x0d" and code[42:45] == b"\x48\x8d\x0d"
+          and code[49:52] == b"\x48\x89\x0d" and code[56:59] == b"\x48\xc7\x05"
+          and code[67:70] == b"\x48\x8d\x0d" and code[74:77] == b"\x48\x89\x0d" and code[81] == 0xc3):
+        descriptor = pc + 10 + struct.unpack_from("<i", code, 2)[0]
+        returned = pc + 17 + struct.unpack_from("<i", code, 13)[0]
+        count_field = pc + 28 + struct.unpack_from("<i", code, 20)[0]
+        address_field = pc + 42 + struct.unpack_from("<i", code, 38)[0]
+        function_field = pc + 56 + struct.unpack_from("<i", code, 52)[0]
+        zero_field = pc + 67 + struct.unpack_from("<i", code, 59)[0]
+        extra_field = pc + 81 + struct.unpack_from("<i", code, 77)[0]
+        require((returned, count_field, address_field, function_field, zero_field, extra_field) ==
+                (descriptor, descriptor + 8, descriptor + 16, descriptor + 24,
+                 descriptor + 32, descriptor + 40), "invalid ABI-18 descriptor fields")
+        n = struct.unpack_from("<I", code, 24)[0]
+        address_rva = pc + 35 + struct.unpack_from("<i", code, 31)[0]
+        function_rva = pc + 49 + struct.unpack_from("<i", code, 45)[0]
+    else:
+        raise R10Error("indirect AOT: unknown descriptor format")
+    require(0 < n <= 2_000_000, "invalid descriptor count")
+    addresses = view(address_rva, n*8)
+    pointers = view(function_rva, n*8)
     image = u64(data, opt + 24)
     text, = [(image + base, image + base + length) for name, length, base, _, _ in ranges if name.rstrip(b"\0") == b".text"]
     require(all(text[0] <= pc < text[1] for pc in memoryview(pointers).cast("Q")), "missing compiled function")

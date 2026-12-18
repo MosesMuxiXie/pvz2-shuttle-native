@@ -80,10 +80,33 @@ jobs:
           bash macos/tests/release_inputs.sh "$PWD/build/release-inputs"
           tar xf "$RUNNER_TEMP/r10-intel.tar" -C "$RUNNER_TEMP"
           bash macos/tests/compile_intel.sh verify
+      - name: Prepare public Intel AOT metadata from cache-only evidence
+        working-directory: original-native
+        shell: bash
+        run: |
+          set -euo pipefail
+          cache="$(find "$RUNNER_TEMP/seed/data/translated" -mindepth 1 -maxdepth 1 -type d -name 'r10-460.11-*' -print -quit)"
+          test -n "$cache"
+          python3 aot_contract.py macOS-x86_64 \
+            --cache "$cache" --log "$RUNNER_TEMP/compile.log" \
+            --apk "$PWD/build/release-inputs/shuttle.apk" \
+            --out "$RUNNER_TEMP/intel-aot"
+          metadata="$RUNNER_TEMP/intel-aot-metadata"
+          mkdir "$metadata"
+          cp "$RUNNER_TEMP/intel-aot/unsigned.json" "$metadata/unsigned-manifest.json"
+          cp "$RUNNER_TEMP/intel-aot/coverage-report.json" "$metadata/coverage-report.json"
+          cp "$RUNNER_TEMP/intel-aot-evidence/indirect-coverage-report.json" "$metadata/"
+          cp "$RUNNER_TEMP/intel-aot-evidence/indirect-targets.json" "$metadata/"
       - uses: actions/upload-artifact@v4
         with:
           name: t2-intel-aot-evidence
           path: ${{ runner.temp }}/evidence.txt
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t2-intel-aot-metadata
+          path: ${{ runner.temp }}/intel-aot-metadata/*
           retention-days: 1
           if-no-files-found: error
 

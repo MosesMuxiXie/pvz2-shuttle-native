@@ -80,6 +80,10 @@ class Image:
     def read_targets(self, table, width, count, anchor, shift):
         if width not in (1, 2, 4, 8) or not (1 <= count <= 4096) or table % width:
             raise ValueError("invalid table dimensions")
+        # Relocation slots can live in RELRO. Plain deltas must be immutable.
+        if width != 8 and any(flags & 2 and lo < table + count * width and table < hi
+                              for lo, hi, _, flags in self.loads):
+            raise ValueError("writable relative table")
         data = self.view(table, width * count)
         targets = []
         for i in range(count):
@@ -327,13 +331,58 @@ def validate_samples(modules):
         raise ValueError(f"incorrect switch regression map: {diff}")
 
 
+def apply_runtime_dispatch(module, data, record):
+    """Add a pinned table whose missing target was observed in cache-only gameplay."""
+    if module["sha256"] != record["module_sha256"] or sha256(data).hexdigest() != record["module_sha256"]:
+        raise ValueError("runtime dispatch fixture is for another library")
+    image = Image(data)
+    branch = int(record["branch"], 16)
+    table = int(record["table"], 16)
+    anchor = int(record["anchor"], 16)
+    fault = int(record["fault"], 16)
+    lower = image.starts[bisect_right(image.starts, branch) - 1]
+    if image.word(branch) & 0xfffffc1f != 0xd61f0000:
+        raise ValueError("runtime dispatch fixture no longer points at BR")
+    load, reg, actual_table, width, actual_anchor, shift = shape(image, branch, lower)
+    expected_shape = (table, record["width"], anchor, record["shift"])
+    if (actual_table, width, actual_anchor, shift) != expected_shape:
+        raise ValueError("runtime dispatch fixture no longer matches the table shape")
+    table_data = image.view(table, record["count"] * width)
+    if table_data.hex() != record["table_bytes"]:
+        raise ValueError("runtime dispatch table bytes changed")
+    actual = image.read_targets(table, width, record["count"], anchor, shift)
+    expected = [int(value, 16) for value in record["targets"]]
+    if actual != expected or fault not in actual:
+        raise ValueError("runtime dispatch targets do not match the pinned regression")
+
+    present = [row for row in module["tables"] if row["branch"] == branch]
+    if present:
+        if len(present) != 1 or present[0]["targets"] != actual:
+            raise ValueError("runtime dispatch conflicts with the static scan")
+        return
+    unresolved = [row for row in module["unresolved"] if row["branch"] == branch]
+    if len(unresolved) != 1 or unresolved[0]["reason"] != "unproven index limit":
+        raise ValueError("runtime dispatch is not the expected unresolved branch")
+    module["unresolved"].remove(unresolved[0])
+    module["tables"].append(dict(branch=branch, table=table, width=width, anchor=anchor, shift=shift,
+                                 proof="pinned-runtime-regression", targets=actual))
+    module["tables"].sort(key=lambda row: row["branch"])
+
+
 def analyze(apk):
     check_file(apk, *APK[1:])
     with ZipFile(apk) as archive:
-        modules = {name: scan(archive.read(f"lib/arm64-v8a/{name}")) for name in MODULES}
+        images = {name: archive.read(f"lib/arm64-v8a/{name}") for name in MODULES}
+        modules = {name: scan(data) for name, data in images.items()}
     if modules[MODULES[0]]["sha256"] != GAME[2] or modules[MODULES[1]]["sha256"] != SHUTTLE_CORE[2]:
         raise ValueError("library identity mismatch")
     validate_samples(modules)
+    reference = json.loads(FIXTURE.read_bytes())
+    for record in reference.get("runtime_dispatches", []):
+        module = record.get("module")
+        if module not in modules:
+            raise ValueError("runtime dispatch fixture names an unknown library")
+        apply_runtime_dispatch(modules[module], images[module], record)
     return dict(apk_sha256=APK[2], modules=modules)
 
 

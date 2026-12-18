@@ -88,6 +88,21 @@ jobs:
         shell: pwsh
         run: ./original-native/consent-ui/build.ps1 -Architecture arm64 -OutputDirectory "$env:RUNNER_TEMP\r10-arm64-build\win-arm64\consent"
 
+      - name: Build the standard ARM64 installer and record its digest
+        working-directory: original-native
+        shell: pwsh
+        run: |
+          $source = Join-Path $env:RUNNER_TEMP 'r10 ARM64 package sources'
+          $obb = Join-Path $source 'game-data/sdcard/Android/obb/com.ea.game.pvz2_shu/main.460.com.ea.game.pvz2_shu.obb'
+          $build = Join-Path $env:RUNNER_TEMP 'r10-arm64-build'
+          python -m installer.build_installer --host-only --arch arm64 --build $build --clang64 $env:R10_CLANG64_PATH --upgrade-obb $obb
+          if ($LASTEXITCODE) { throw 'The standard ARM64 installer build failed.' }
+          $standard = Join-Path $build 'installer/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-arm64.exe'
+          if (!(Test-Path -LiteralPath $standard -PathType Leaf)) { throw 'The standard ARM64 installer is missing.' }
+          $file = Get-Item -LiteralPath $standard
+          $digest = (Get-FileHash -LiteralPath $standard -Algorithm SHA256).Hash.ToLowerInvariant()
+          "ARM64 standard artifact name=$($file.Name) bytes=$($file.Length) sha256=$digest"
+
       - name: Package and split the complete offline installer
         working-directory: original-native
         shell: pwsh
@@ -98,6 +113,11 @@ jobs:
           $build = Join-Path $env:RUNNER_TEMP 'r10-arm64-build'
           python -m installer.build_installer --offline --bundle-webview2 --split --arch arm64 --build $build --clang64 $env:R10_CLANG64_PATH $apk $obb
           if ($LASTEXITCODE) { throw 'The complete ARM64 offline installer build failed.' }
+          $volumes = Join-Path $build 'installer/volumes-arm64'
+          foreach ($file in Get-ChildItem -LiteralPath $volumes -File | Where-Object Name -ne 'SHA256SUMS.txt') {
+            $digest = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "ARM64 offline artifact name=$($file.Name) bytes=$($file.Length) sha256=$digest"
+          }
 
       - name: Retain the install candidate for one day
         uses: actions/upload-artifact@v4
