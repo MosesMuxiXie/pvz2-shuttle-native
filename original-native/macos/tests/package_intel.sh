@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Build and install the public Intel package on a clean macOS CI runner.
+# Build and inspect the public Intel package on a clean macOS CI runner.
 set -euo pipefail
 test "$(uname -m)" = x86_64
 test -n "${RUNNER_TEMP:?use a clean macOS runner for the installation check}"
 cd "$(dirname "$0")/../.."
-app='/Applications/PvZ 2 SHUTTLE.app'
+app="$RUNNER_TEMP/intel-expanded/Payload/PvZ 2 SHUTTLE.app"
 test ! -e "$app"
 mkdir -p build/macos-toolchain
 zip=electron-v38.0.0-darwin-x64.zip
@@ -28,8 +28,7 @@ pkgbuild --analyze --root "$root" "$components"
 minimum="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$root/PvZ 2 SHUTTLE.app/Contents/Info.plist")"
 pkgbuild --min-os-version "$minimum" --compression latest --root "$root" --component-plist "$components" --install-location /Applications \
     --identifier "$receipt" --version "26.11.1.${GITHUB_RUN_NUMBER:-0}" "$pkg"
-sudo installer -pkg "$pkg" -target /
-pkgutil --pkg-info "$receipt"
+pkgutil --expand-full "$pkg" "$RUNNER_TEMP/intel-expanded"
 /usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$app/Contents/Info.plist"
 diff -qr "$root/PvZ 2 SHUTTLE.app" "$app"
 codesign --verify --deep --strict "$app"

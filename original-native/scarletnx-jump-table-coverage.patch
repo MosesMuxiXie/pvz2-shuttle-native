@@ -1,0 +1,77 @@
+--- a/src/common/cpu/recompiler/snx_recompiler.h
++++ b/src/common/cpu/recompiler/snx_recompiler.h
+@@ -93,6 +93,8 @@
+ SNX_RECOMPILER_API void snx_recompiler_set_live_code(struct snx_recompiler* r, int enabled);
+ /* Route calls between recompiled functions through CPU.disp so code invalidation can retire callees safely */
+ SNX_RECOMPILER_API void snx_recompiler_set_hook_direct_calls(struct snx_recompiler* r, int enabled);
++/* Caller-owned indirect leaders for the next ranges analysis. */
++SNX_RECOMPILER_API void snx_recompiler_set_indirect(struct snx_recompiler* r, const uint64_t* pcs, size_t n, const char* digest);
+ /* Progress lines on stdout, as the scarletnx command prints them; off by default */
+ SNX_RECOMPILER_API void snx_recompiler_set_verbose(struct snx_recompiler* r, int verbose);
+ /* A folder the generated code's text (LLVM IR as .ll) is saved in, for inspection; NULL (the
+--- a/src/common/cpu/recompiler/codegen.h
++++ b/src/common/cpu/recompiler/codegen.h
+@@ -64,6 +64,7 @@
+ int snx_codegen_routed(const SnxCodegen* codegen, SnxU64 address);
+ /* the function that starts at address, or else one that has a leader there: what GuestFn(c, address) enters. NULL when
+    none has */
++void snx_codegen_mark_indirect(SnxCodegen* codegen, SnxU64 pc);
+ const SnxFunction* snx_codegen_entry(const SnxCodegen* codegen, SnxU64 address);
+ 
+ #endif
+--- a/src/common/cpu/recompiler/codegen.c
++++ b/src/common/cpu/recompiler/codegen.c
+@@ -915,6 +915,12 @@
+     return -1;
+ }
+ 
++/* Mark only blocks already owned by this translation. The embedding host
++   prepares any remaining code through its normal, versioned unit cache. */
++void snx_codegen_mark_indirect(SnxCodegen* codegen, SnxU64 pc) {
++    mark_entry(codegen, pc);
++}
++
+ const SnxFunction* snx_codegen_entry(const SnxCodegen* codegen, SnxU64 address) {
+     const SnxFunction* f = snx_codegen_function(codegen, address);
+     for (size_t i = 0; !f && i < codegen->function_count; ++i) {
+--- a/src/common/cpu/recompiler/library.c
++++ b/src/common/cpu/recompiler/library.c
+@@ -76,6 +76,9 @@
+ typedef const Descriptor* (*DescriptorFn)(void);
+ 
+ struct snx_recompiler {
++    const uint64_t* indirect;
++    size_t indirect_count;
++    const char* indirect_digest;
+     char opt;
+     SnxU64 features; /* the guest's A64 features (a64_decoder.h): a SNX_A64_TARGET_* */
+     unsigned jobs;
+@@ -244,6 +247,12 @@
+ void snx_recompiler_set_live_code(struct snx_recompiler* r, int enabled) {
+     if (r) r->live_code = enabled != 0;
+ }
++void snx_recompiler_set_indirect(struct snx_recompiler* r, const uint64_t* pcs, size_t n, const char* digest) {
++    r->indirect = pcs;
++    r->indirect_count = n;
++    r->indirect_digest = digest;
++}
++
+ void snx_recompiler_set_hook_direct_calls(struct snx_recompiler* r, int enabled) {
+     if (r) r->hook_direct_calls = enabled != 0;
+ }
+@@ -798,6 +807,7 @@
+     key_u64(&k, snx_a64_decoder_hash()); /* what each word decodes to: the decoder and the guest's features */
+     key_u64(&k, r->features);
+     key_u64(&k, (uint64_t)codegen->hook_direct_calls);
++    if (r->indirect_digest) key_bytes(&k, r->indirect_digest, strlen(r->indirect_digest));
+     char* cpu = snx_ir_host_cpu_name();
+     char* features = snx_ir_host_features();
+     key_bytes(&k, cpu, strlen(cpu) + 1);
+@@ -1324,6 +1334,7 @@
+         free(m);
+         return NULL;
+     }
++    for (size_t i = 0; i < r->indirect_count; ++i) snx_codegen_mark_indirect(&codegen, r->indirect[i]);
+     profile_mark("codegen", &t);
+     codegen.hook_direct_calls = r->hook_direct_calls;
+     free(views);

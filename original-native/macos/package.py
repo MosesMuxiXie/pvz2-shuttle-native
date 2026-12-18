@@ -138,7 +138,7 @@ def main():
     parser.add_argument("--signer", help="rcodesign executable (defaults to native codesign)")
     parser.add_argument("--translation-probe", action="store_true",
                         help="build the Intel CI development host used to generate AOT files")
-    parser.add_argument("--aot", type=Path, help="verified t1 AOT directory containing manifest.json")
+    parser.add_argument("--aot", type=Path, help="verified t2 AOT directory containing manifest.json")
     args = parser.parse_args()
     if args.public and (args.apk or args.obb):
         parser.error("the public archive must be built without game file arguments")
@@ -154,7 +154,7 @@ def main():
     if args.aot and args.arch != "x86_64":
         raise R10Error("native ARM64 applications do not use x64 AOT components")
     if args.arch == "x86_64" and not args.aot and not args.translation_probe:
-        raise R10Error("t1 Intel packages require --aot")
+        raise R10Error("t2 Intel packages require --aot")
     suffix, size, digest = GRAPHICS[args.arch]
     graphics = build / f"macos-toolchain/electron-v38.0.0-darwin-{suffix}.zip"
     check_file(graphics, size, digest)

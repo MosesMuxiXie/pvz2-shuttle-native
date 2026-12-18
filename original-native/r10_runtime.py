@@ -26,7 +26,7 @@ import zipfile
 
 
 R10_GAME_VERSION = "26.11.1"
-RELEASE_TAG = "original-native-26.11.1-t1"
+RELEASE_TAG = "original-native-26.11.1-t2"
 R10_SCHEMA = 1
 SUPPORTED_TARGETS = frozenset({
     "Windows-x64", "Windows-arm64", "macOS-x86_64", "macOS-arm64",

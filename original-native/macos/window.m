@@ -741,7 +741,7 @@ static void fail(NSString *message)
 {
     [self.telemetryTimer invalidate];
     fprintf(stderr, "SHUTTLE session ending; ready=%d launching=%d\n", ready, self.launching);
-    shuttle_diagnostic_event("20-session", "ended", ready ? "game_had_reached_first_frame=true" : "game_had_reached_first_frame=false");
+    shuttle_diagnostic_event("20-session", "ended", self.firstFrameLogged ? "game_had_reached_first_frame=true" : "game_had_reached_first_frame=false");
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)app { return YES; }
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)app
@@ -756,6 +756,39 @@ static void fail(NSString *message)
 }
 @end
 
+#ifdef SHUTTLE_AOT_PRODUCER
+/* CI-only Intel compiler process. No NSApplication, UI loop or game launch. */
+int main(int argc, char **argv)
+{
+    if (argc != 3) return 2;
+    @autoreleasepool {
+        NSURL *fw = NSBundle.mainBundle.privateFrameworksURL;
+        tl_ga_config config = {
+            .apk_path = argv[1], .data_dir = argv[2], .package_name = "com.ea.game.pvz2_shu",
+            .width = width, .height = height,
+            .angle_egl = [fw URLByAppendingPathComponent:@"libEGL.dylib"].fileSystemRepresentation,
+            .angle_gles = [fw URLByAppendingPathComponent:@"libGLESv2.dylib"].fileSystemRepresentation
+        };
+        char reason[768] = "";
+        setenv("TL_X64_OPT", "0", 1);
+        setenv("TL_X64_JOBS", "3", 1);
+        setenv("TL_PVZ2_CDN", "offline", 1);
+        if (!tl_xmem_open((size_t)1536 << 20, reason, sizeof reason) ||
+            !tl_x64_open(reason, sizeof reason)) {
+            fprintf(stderr, "Intel AOT runtime failed: %s\n", reason);
+            return 1;
+        }
+        tl_audio_install();
+        if (!tl_pvz2_start(&config)) {
+            fprintf(stderr, "Intel AOT initialization failed: %s\n", shuttle_startup_error());
+            return 1;
+        }
+        fprintf(stderr, "Intel AOT build-only initialization complete\n");
+        fflush(NULL);
+        return 0;
+    }
+}
+#else
 int main(void)
 {
     @autoreleasepool {
@@ -768,3 +801,4 @@ int main(void)
     }
     return 0;
 }
+#endif

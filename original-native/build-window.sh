@@ -10,6 +10,11 @@ if ! grep -q '^SNX_PORTABLE_AOT_TARGET:BOOL=ON$' "$s/build/lib/CMakeCache.txt"; 
     exit 1
 fi
 python "$here/apply-window-overlays.py" "$r/.."
+python "$here/aot_indirect_targets.py" --apk "${SHUTTLE_APK:-$PWD/shuttle.apk}" --out "$PWD"
+if ! cmp -s shuttle-indirect.h "$r/win/x64/shuttle-indirect.h"; then
+    cp shuttle-indirect.h "$r/win/x64/"
+    touch "$r/win/x64/husk-tl-x64.c"
+fi
 same_file() {
     PYTHONUTF8=1 python - "$1" "$2" <<'PY'
 from pathlib import Path

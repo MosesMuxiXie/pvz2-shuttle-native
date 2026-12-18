@@ -17,7 +17,7 @@ class RemoteReleaseReceiptTests(unittest.TestCase):
         self.name = "PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-arm64.pkg"
         self.url = (
             "https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/"
-            f"original-native-26.11.1-t1/{self.name}"
+            f"original-native-26.11.1-t2/{self.name}"
         )
         self.digest = "sha256:" + "a" * 64
         self.record = {
@@ -49,7 +49,7 @@ class RemoteReleaseReceiptTests(unittest.TestCase):
         self.assertEqual(result["sha256"], "a" * 64)
 
     def test_published_receipt_checks_optional_parent_metadata(self):
-        tag = "original-native-26.11.1-t1"
+        tag = "original-native-26.11.1-t2"
         page = "https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/" + tag
         self.record.update(draft=False, tag_name=tag, html_url=page)
         self.write_receipt()
@@ -87,7 +87,7 @@ class RemoteReleaseReceiptTests(unittest.TestCase):
         self.write_receipt()
 
     def test_draft_uses_final_url_only_for_matching_release_and_asset(self):
-        tag = "original-native-26.11.1-t1"
+        tag = "original-native-26.11.1-t2"
         page = "https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/untagged-abc123"
         self.record.update(draft=True, tag_name=tag, html_url=page,
                            browser_download_url=self.url.replace(tag, "untagged-abc123"))

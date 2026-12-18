@@ -1,8 +1,8 @@
-name: Test r10 Windows ARM64 offline installation
+name: Test t2 Windows ARM64 offline installation
 
 on:
   push:
-    branches: [codex/r10-intel-stub-flush]
+    branches: [codex/t2]
     paths:
       - '.github/workflows/r10-windows-arm64-native.yml'
       - 'original-native/build-window-arm64.sh'

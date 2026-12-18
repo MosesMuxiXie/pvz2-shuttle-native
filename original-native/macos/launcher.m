@@ -35,7 +35,7 @@ static BOOL export_diagnostics(void)
     if (!in) return NO;
     FILE *out = fopen(destination.fileSystemRepresentation, "wbx");
     if (!out) { fclose(in); return NO; }
-    BOOL ok = fputs("PvZ 2 SHUTTLE t1 - macOS\n", out) >= 0 && shuttle_summary_write(in, out) > 0;
+    BOOL ok = fputs("PvZ 2 SHUTTLE t2 - macOS\n", out) >= 0 && shuttle_summary_write(in, out) > 0;
     fclose(in);
     return !fclose(out) && ok && [NSWorkspace.sharedWorkspace openURL:destination];
 }
@@ -375,7 +375,7 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
         self.ready = YES;
         shuttle_diagnostic_event("04-launcher", "ready", "source=launcher-ui");
         NSString *tag = NSBundle.mainBundle.infoDictionary[@"ShuttleReleaseTag"];
-        [self send:@"config" data:@{@"tag":tag ?: @"original-native-26.11.1-t1", @"platform":platform} cached:NO];
+        [self send:@"config" data:@{@"tag":tag ?: @"original-native-26.11.1-t2", @"platform":platform} cached:NO];
         shuttle_launcher_set_inputs(self, self.apk);
     } else if ([action isEqual:@"inputs"] && !self.apk) {
         self.selectInputs();

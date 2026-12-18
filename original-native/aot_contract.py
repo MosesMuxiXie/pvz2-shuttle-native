@@ -17,8 +17,8 @@ from r10_runtime import (
 
 ABI = "snx-abi-18"
 TRANSLATORS = {
-    "Windows-x64": ("scarletnx-f5c2fa84-llvm23.1.5-r10", ".dll"),
-    "macOS-x86_64": ("scarletnx-f5c2fa84-llvm22.1.8-r10", ".intel-macos.objs"),
+    "Windows-x64": ("scarletnx-f5c2fa84-llvm23.1.5-t2", ".dll"),
+    "macOS-x86_64": ("scarletnx-f5c2fa84-llvm22.1.8-t2", ".intel-macos.objs"),
 }
 UNITS = "library-jit.cache"
 REPORT = "coverage-report.json"

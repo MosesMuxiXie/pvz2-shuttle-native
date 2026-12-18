@@ -1,0 +1,77 @@
+--- a/runtime/win/x64/husk-tl-x64.c
++++ b/runtime/win/x64/husk-tl-x64.c
+@@ -264,6 +264,26 @@
+ static uintptr_t shuttle_core_base, shuttle_game_base;
+ static size_t shuttle_game_text_size;
+ static bool shuttle_pool_mapped;
++#include "shuttle-indirect.h"
++#define SHUTTLE_TABLE_COUNT(a) (sizeof(a) / sizeof((a)[0]))
++static uint64_t shuttle_indirect_pcs[SHUTTLE_TABLE_COUNT(shuttle_indirect)];
++static bool shuttle_map_indirect(void)
++{
++    uintptr_t bases[SHUTTLE_TABLE_COUNT(shuttle_module_names)];
++    for (size_t i = 0; i < SHUTTLE_TABLE_COUNT(bases); ++i) {
++        tl_lib *lib = tl_ld_find_lib(shuttle_module_names[i]);
++        if (!lib || !(bases[i] = (uintptr_t)tl_ld_lib_base(lib))) return false;
++        tl_log_line("x64: AOT image %s base=%#llx", shuttle_module_names[i], (unsigned long long)bases[i]);
++    }
++    for (size_t i = 0; i < SHUTTLE_TABLE_COUNT(shuttle_indirect); ++i) {
++        uintptr_t base = bases[shuttle_indirect[i].index];
++        uint32_t offset = shuttle_indirect[i].offset;
++        if ((offset & 3) || offset > UINTPTR_MAX - base) return false;
++        shuttle_indirect_pcs[i] = base + offset;
++    }
++    return true;
++}
++
+ static void shuttle_record_change(uint64_t address)
+ {
+     uint64_t line = (address & ~UINT64_C(63)) - shuttle_core_base - SHUTTLE_POOL;
+@@ -1209,6 +1229,14 @@
+     ULONGLONG t0 = GetTickCount64();
+ #endif
+ 
++    if (!shuttle_map_indirect()) {
++        free(hints);
++        atomic_store(&g_progress_running, 0);
++        snprintf(err, errlen, "AOT-003: cannot resolve the switch entry libraries");
++        return false;
++    }
++    snx_recompiler_set_indirect(g_rec, shuttle_indirect_pcs, SHUTTLE_TABLE_COUNT(shuttle_indirect),
++                                SHUTTLE_INDIRECT_SHA256);
+     g_mod = snx_recompile_ranges(g_rec, R.r, R.n, hints, nh);
+     free(hints);
+     if (!g_mod) {
+@@ -1373,7 +1401,19 @@
+     tl_log_line("x64: AOT post-init mode=%s status=%s changed_slots=%zu lookups=%zu first_failure=%#llx",
+                 readonly ? "cache-only" : "build", result ? "failed" : "ok", slots, lookups,
+                 (unsigned long long)failed);
+-    return result == 0 && shuttle_check_profile();
++    if (result || !shuttle_check_profile()) return false;
++    const size_t total = SHUTTLE_TABLE_COUNT(shuttle_indirect);
++    for (size_t i = 0; i < total; ++i) {
++        if (!snx_recompiled_lookup(g_mod, shuttle_indirect_pcs[i])) {
++            tl_log_line("AOT-003: post-init %s br=%#x offset=%#x",
++                        shuttle_module_names[shuttle_indirect[i].index],
++                        shuttle_indirect[i].branch, shuttle_indirect[i].offset);
++            return false;
++        }
++    }
++    tl_log_line("x64: AOT indirect mode=%s covered=%zu/%zu sha256=%s",
++                readonly ? "cache-only" : "build", total, total, SHUTTLE_INDIRECT_SHA256);
++    return true;
+ }
+ 
+ /* For the crash report: where this thread's guest was, when it faults inside translated code. */
+--- a/runtime/src/translation-layer-next/husk-tl-pvz2.c
++++ b/runtime/src/translation-layer-next/husk-tl-pvz2.c
+@@ -2858,6 +2858,9 @@
+     extern bool shuttle_prepare_changed_code(void);
+     if (!shuttle_prepare_changed_code())
+         return shuttle_start_failed("AOT-003", "post-init game code unavailable; repair the runtime components");
++#ifdef SHUTTLE_AOT_PRODUCER
++    return true;
++#endif
+ #endif
+ #if defined(__aarch64__) && defined(_WIN32)
+     tl_xmem_flush(tl_xmem_base(), tl_xmem_used());

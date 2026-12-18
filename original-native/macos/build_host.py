@@ -56,6 +56,10 @@ def main():
         print("SHUTTLE test autoplay hook enabled")
     if args.arch == "x86_64":
         x64 = runtime / "win/x64"
+        if os.getenv("SHUTTLE_AOT_PRODUCER") == "1":
+            flags.append("-DSHUTTLE_AOT_PRODUCER=1")
+        apk = os.getenv("SHUTTLE_APK", build / "release-inputs/shuttle.apk")
+        subprocess.run([sys.executable, ROOT / "aot_indirect_targets.py", "--apk", apk, "--out", out], check=True)
         crypto = Path(subprocess.check_output(["brew", "--prefix", "openssl@3"], text=True).strip())
         subprocess.run([sys.executable, ROOT / "aot_contract.py", "macOS-x86_64", "--header",
                         out / "aot-format.h"], check=True)

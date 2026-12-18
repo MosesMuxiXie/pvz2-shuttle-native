@@ -130,11 +130,11 @@ def stage_payload(args, stage):
     edition_flags = [] if args.host_only or args.offline else ["-DSHUTTLE_DEVELOPMENT_BUILD"]
     if args.aot_manifest:
         if arm or args.release_tag != RELEASE_TAG:
-            raise R10Error("AOT components require the t1 x64 runtime")
+            raise R10Error("AOT components require the t2 x64 runtime")
         stage_bundle(args.aot_manifest, stage / "game-data" / "aot", "Windows-x64", host)
         edition_flags.append("-DSHUTTLE_REQUIRE_AOT")
     elif not arm and (args.offline or args.host_only) and args.release_tag == RELEASE_TAG:
-        raise R10Error("t1 Windows x64 installers require --aot-manifest")
+        raise R10Error("t2 Windows x64 installers require --aot-manifest")
     edition_flags.append(f'-DSHUTTLE_RELEASE_TAG=L"{args.release_tag}"')
     if not args.host_only:
         edition_flags.append("-DSHUTTLE_BUNDLED_GAME_DATA")
@@ -272,7 +272,7 @@ def parse_args(argv=None):
     if args.split and not args.bundle_webview2:
         parser.error("--split requires --offline --bundle-webview2")
     if args.aot_manifest and not args.aot_host:
-        parser.error("t1 Windows x64 AOT installers require --aot-host from the same build artifact")
+        parser.error("t2 Windows x64 AOT installers require --aot-host from the same build artifact")
     if args.aot_host and not args.aot_manifest:
         parser.error("--aot-host requires its matching signed --aot-manifest")
     if args.upgrade_obb and not args.host_only:
