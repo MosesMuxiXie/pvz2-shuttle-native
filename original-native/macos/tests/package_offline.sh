@@ -53,9 +53,10 @@ else
 fi
 for file in "$media"/*; do
     stat -f 'Offline volume %N bytes=%z' "$file"
+    test -s "$file"
     test "$(stat -f %z "$file")" -lt 2147483648
 done
-(cd "$media" && shasum -a 256 ./* > SHA256SUMS.txt && shasum -a 256 -c SHA256SUMS.txt)
+(cd "$media" && shasum -a 256 ./* > SHA256SUMS.txt && shasum -a 256 -c SHA256SUMS.txt && cat SHA256SUMS.txt)
 pkgutil --expand-full "$install_pkg" "$RUNNER_TEMP/offline-expanded"
 codesign --verify --deep --strict "$app"
 test "$(lipo -archs "$app/Contents/MacOS/ShuttleNative")" = "$arch"

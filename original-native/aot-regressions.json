@@ -23,6 +23,26 @@
         "0x1e0e6bc"
       ],
       "scenario": "Egypt expansion stage"
+    },
+    {
+      "module": "libPVZ2.so",
+      "module_sha256": "3529dd6cdd3a3b92187cc8584c42903106f20083a43f6d6311713f43a4cff944",
+      "branch": "0xe1fdf8",
+      "table": "0x861948",
+      "width": 1,
+      "count": 5,
+      "anchor": "0xe1fdfc",
+      "shift": 2,
+      "fault": "0xe1fdfc",
+      "table_bytes": "00160c1107",
+      "targets": [
+        "0xe1fdfc",
+        "0xe1fe54",
+        "0xe1fe2c",
+        "0xe1fe40",
+        "0xe1fe18"
+      ],
+      "scenario": "Egypt Expand - Night 8, mid-battle"
     }
   ],
   "tables": [

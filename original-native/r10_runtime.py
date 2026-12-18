@@ -239,11 +239,11 @@ def validate_aot_manifest(
 def validate_indirect(evidence):
     if not isinstance(evidence, dict) or any(
         type(evidence.get(k)) is not int or evidence[k] != expected
-        for k, expected in (("priority", 51), ("total", 9949), ("static", 9949), ("post_init", 9949))
+        for k, expected in (("priority", 51), ("total", 9954), ("static", 9954), ("post_init", 9954))
     ) or any(not isinstance(evidence.get(k), str) or not re.fullmatch("[a-f0-9]{64}", evidence[k])
              for k in ("targets_sha256", "detail_sha256")):
         raise R10Error("incomplete indirect AOT coverage")
-    if evidence["targets_sha256"] != "d37ce1f2b44cf885fd02810bc71eb00e204d85a4760f0b0e6dc90f137b57602a":
+    if evidence["targets_sha256"] != "08f2890cc85d06cf78b203eab32629ab20117b1725863de6faf879e5ae8abb75":
         raise R10Error("unexpected indirect target list for 26.11.1")
 
 

@@ -132,9 +132,12 @@ class IndirectTests(unittest.TestCase):
             bound(image, 12, 8, 0, {})
 
     def test_t2_report_rejects_stale_tables_and_changed_counts(self):
-        good = dict(total=9949, static=9949, post_init=9949, priority=51, detail_sha256="a"*64,
-                    targets_sha256="d37ce1f2b44cf885fd02810bc71eb00e204d85a4760f0b0e6dc90f137b57602a")
+        good = dict(total=9954, static=9954, post_init=9954, priority=51, detail_sha256="a"*64,
+                    targets_sha256="08f2890cc85d06cf78b203eab32629ab20117b1725863de6faf879e5ae8abb75")
         validate_indirect(good)
+        with self.assertRaises(R10Error):
+            validate_indirect(dict(good, total=9949, static=9949, post_init=9949,
+                                   targets_sha256="d37ce1f2b44cf885fd02810bc71eb00e204d85a4760f0b0e6dc90f137b57602a"))
         for field in good:
             bad = {**good, field: 9948 if isinstance(good[field], int) else "bad"}
             with self.subTest(field=field), self.assertRaises(R10Error):
@@ -172,7 +175,9 @@ class IndirectTests(unittest.TestCase):
         self.assertEqual([i for i, x in enumerate(by_pc[0x200fd64]) if x == 0x200fd68], [0, 149])
         self.assertEqual(by_pc[0x1e0e5f0], [0x1e0e5f4, 0x1e0e654, 0x1e0e61c, 0x1e0e638,
                                             0x1e0e600, 0x1e0e670, 0x1e0e68c, 0x1e0e6bc])
-        self.assertFalse(any(row["branch"] == 0x1e0e5f0 for row in modules["libPVZ2.so"]["unresolved"]))
-        self.assertEqual(count, 9949)
-        self.assertEqual(digest, "d37ce1f2b44cf885fd02810bc71eb00e204d85a4760f0b0e6dc90f137b57602a")
+        self.assertEqual(by_pc[0xe1fdf8], [0xe1fdfc, 0xe1fe54, 0xe1fe2c, 0xe1fe40, 0xe1fe18])
+        self.assertFalse(any(row["branch"] in (0x1e0e5f0, 0xe1fdf8)
+                             for row in modules["libPVZ2.so"]["unresolved"]))
+        self.assertEqual(count, 9954)
+        self.assertEqual(digest, "08f2890cc85d06cf78b203eab32629ab20117b1725863de6faf879e5ae8abb75")
         self.assertEqual(len(targets(modules["libc++_shared.so"])), 576)
