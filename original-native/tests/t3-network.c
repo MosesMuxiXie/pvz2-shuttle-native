@@ -48,6 +48,16 @@ static BOOL send_request(void)
 #define WinHttpQueryHeaders(h,k,n,b,s,i) query(k,b,s)
 #define WinHttpReadData(h,b,n,r) read_block(b,n,r)
 #define WinHttpCloseHandle(...) ((void)0)
+static unsigned deny_rename;
+static BOOL rename_cache(const char *from, const char *to, DWORD flags)
+{
+    if (deny_rename) {
+        SetLastError(--deny_rename ? ERROR_SHARING_VIOLATION : ERROR_ACCESS_DENIED);
+        return FALSE;
+    }
+    return MoveFileExA(from, to, flags);
+}
+#define MoveFileExA rename_cache
 #include "husk-tl-cdn-win.c"
 
 void tl_log_line(const char *fmt, ...) { (void)fmt; }
@@ -101,6 +111,17 @@ int main(void)
     mismatch = 1;
     fetch(200, newer, good, "NET-002 cache-hit ");
     mismatch = 0;
+    deny_rename = 2;
+    fetch(200, newer, newer, "live ");
+    assert(!deny_rename);
+    fetch(500, "", newer, "NET-001 cache-hit ");
+    HANDLE reader = CreateFileA("test-main.cdn_config.json.26.11", GENERIC_READ,
+                                FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    assert(reader != INVALID_HANDLE_VALUE);
+    fetch(200, good, good, "live cache-write-failed ");
+    CloseHandle(reader);
+    fetch(500, "", newer, "NET-001 cache-hit ");
+    fetch(200, good, good, "live ");
     for (int i = 0; i < 10; ++i) {
         _putenv_s("TL_PVZ2_CDN", "offline");
         fetch(200, newer, good, "offline cache-hit ");

@@ -285,7 +285,7 @@
  
      /* The Date has to be the server's own, in the Mac client's format. Ask
       * for the raw headers and parse them, which is what the Mac's dictionary
-@@ -231,25 +222,29 @@
+@@ -231,25 +222,39 @@
          if (!got) break;
          len += got;
      }
@@ -315,7 +315,17 @@
 -        if (!f || !MoveFileExA(tmp, cache, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
 +        bool saved = f && fwrite(body, 1, len, f) == len;
 +        if (f && fclose(f)) saved = false;
-+        if (!saved || !MoveFileExA(tmp, cache, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
++        /* Windows can briefly deny a rename while a reader holds the file.
++         * Retry only sharing/access conflicts, always keeping the old cache. */
++        bool replaced = false;
++        for (unsigned attempt = 0; saved && attempt <= 5; ++attempt) {
++            replaced = MoveFileExA(tmp, cache, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
++            if (replaced || attempt == 5) break;
++            DWORD error = GetLastError();
++            if (error != ERROR_SHARING_VIOLATION && error != ERROR_ACCESS_DENIED) break;
++            Sleep(10u << attempt);
++        }
++        if (!replaced) {
              DeleteFileA(tmp);
 -            tl_log_line("pvz2: CDN cache write failed for %s", cache);
 -        } else {
@@ -324,7 +334,7 @@
          }
      }
      headers *h = calloc(1, sizeof(*h));
-@@ -257,7 +252,6 @@
+@@ -257,7 +262,6 @@
      header_add(h, "date", date);
      header_add(h, "content-length", length);
      header_add(h, "content-type", ctype[0] ? ctype : "application/x-tar");
@@ -332,7 +342,7 @@
      result = make_response(body, len, (int)status, h);
  done:
      if (request) WinHttpCloseHandle(request);
-@@ -266,40 +260,54 @@
+@@ -266,40 +270,54 @@
      return result;
  }
  
@@ -400,7 +410,7 @@
  }
  
  char *tl_cdn_header(const tl_cdn_response *r, const char *key)
-@@ -317,6 +325,12 @@
+@@ -317,6 +335,12 @@
  
  void tl_cdn_stage(const char *bundled_path, const char *cache_path)
  {
