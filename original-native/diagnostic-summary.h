@@ -19,7 +19,11 @@ static int shuttle_summary_field(const char *start, size_t size)
         "sse2", "ssse3", "sse4_1", "sse4_2", "avx", "avx2", "cx16",
         "mode", "changed_slots", "lookups", "first_failure", "callbacks",
         "returns", "profile_entries", "coverage", "stubs", "helpers",
-        "received_bytes", "total_bytes", "rate_bytes_per_second", "win32_error"
+        "received_bytes", "total_bytes", "rate_bytes_per_second", "win32_error",
+        "rss_mib", "peak_mib", "available_mib", "heap_mib", "allocation_failures",
+        "textures", "texture_mib", "uploads", "frames", "fps", "frame_ms",
+        "low_memory", "decode_budget_mib", "aot_loaded", "monitor_exit", "http", "bytes",
+        "largest_texture_mib", "same_size_reuploads"
     };
     size_t split = strcspn(start, "=:");
     if (split >= size || size - split < 2 || size - split > 48) return 0;
@@ -55,7 +59,8 @@ static int shuttle_summary_write(FILE *input, FILE *output)
         static const char *const codes[] = {
             "AOT-001", "AOT-002", "AOT-003", "CORE-001", "CORE-040", "CORE-254",
             "INPUT-001", "INPUT-002", "MEM-001", "MEM-002", "DISK-001", "NET-001",
-            "GPU-001", "LOG-001", "undefined instruction", "SHUTTLE fatal"
+            "GPU-001", "GPU-002", "CPU-001", "CPU-002", "SYS-001", "SYS-002",
+            "NET-002", "LOG-001", "undefined instruction", "SHUTTLE fatal"
         };
         for (size_t k = 0; k < sizeof(codes) / sizeof(codes[0]); ++k) {
             if (strstr(p, codes[k])) {
@@ -64,7 +69,11 @@ static int shuttle_summary_write(FILE *input, FILE *output)
                 break;
             }
         }
-        if (strncmp(p, "stage=", 6) && strncmp(p, "environment=", 12) &&
+        size_t stamp = strspn(p, "0123456789");
+        if (stamp && !strncmp(p + stamp, " pid=", 5)) {
+            p += stamp + 5;
+            p += strspn(p, "0123456789");
+        } else if (strncmp(p, "stage=", 6) && strncmp(p, "environment=", 12) &&
             strncmp(p, "telemetry=runtime ", 18) && strncmp(p, "AOT ", 4) &&
             strncmp(p, "time=", 5) && strncmp(p, "event=", 6)) continue;
         if (!strncmp(p, "environment=", 12)) p += 12;

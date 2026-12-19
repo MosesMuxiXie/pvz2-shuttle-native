@@ -30,7 +30,7 @@
   * connected device (TL_PVZ2_NET overrides it). */
 +/* Transport availability and live content are separate. Never treat a
 + * cached answer as a successful connection. Retry on the next guest request. */
-+static bool shuttle_live;
++static atomic_bool shuttle_live;
 +static void nb_queue(const char *action, jobj *extras);
  static void J_http_network_status(tl_jcall *c)
  {
@@ -51,7 +51,7 @@
 +        if (http_active(obj, token)) {
 +            char address[512] = "";
 +            http_info(obj, address, sizeof address, NULL);
-+            if (tl_cdn_allowed_url(address) && !strncmp(strchr(address + 8, '/') ?: "", "/main.tar.26.11", 15)) {
++            if (tl_cdn_allowed_url(address) && strchr(address + 8, '/') && !strcmp(strchr(address + 8, '/'), "/main.tar.26.11")) {
 +                bool live = r && !r->cached;
 +                if (live != shuttle_live) {
 +                    shuttle_live = live;
@@ -384,7 +384,7 @@
  {
 -    (void)method; (void)body; (void)length;
 +    (void)body;
-+    if (length || strcasecmp(method, "GET") || !tl_cdn_allowed_url(url)) {
++    if (length || strcasecmp(method, "GET") || !tl_cdn_allowed_url(url) || !shuttle_resource(url)) {
 +        shuttle_network(token, NULL, "unsupported-request", NULL, NULL, 0, 0);
 +        completion(token, NULL); return;
 +    }
@@ -400,6 +400,19 @@
  }
  
  char *tl_cdn_header(const tl_cdn_response *r, const char *key)
+@@ -317,6 +325,12 @@
+ 
+ void tl_cdn_stage(const char *bundled_path, const char *cache_path)
+ {
++    unsigned char *archive = NULL;
++    size_t n = 0;
++    if (!read_file(bundled_path, &archive, &n)) return;
++    bool ok = shuttle_tar(archive, n);
++    free(archive);
++    if (!ok) return;
+     if (GetFileAttributesA(cache_path) != INVALID_FILE_ATTRIBUTES) { tl_log_line("pvz2: CDN cache kept local copy %s", cache_path); return; }
+     if (CopyFileA(bundled_path, cache_path, TRUE)) tl_log_line("pvz2: CDN cache staged bundled copy %s", cache_path);
+     else tl_log_line("pvz2: CDN cache: no bundled copy at %s", bundled_path);
 --- a/runtime/src/translation-layer-next/husk-tl-cdn.m
 +++ b/runtime/src/translation-layer-next/husk-tl-cdn.m
 @@ -2,6 +2,7 @@
@@ -536,7 +549,7 @@
          fetch.url = @(url);
 -        fetch.cache = cache_path && [[[NSURL URLWithString:fetch.url] path] isEqualToString:@"/main.tar.26.11"] ? @(cache_path) : nil;
 +        const char *name = shuttle_resource(url);
-+        if (length || strcasecmp(method, "GET")) {
++        if (length || strcasecmp(method, "GET") || !name) {
 +            shuttle_network(token, NULL, "unsupported-request", NULL, NULL, 0, 0);
 +            completion(token, NULL); return;
 +        }

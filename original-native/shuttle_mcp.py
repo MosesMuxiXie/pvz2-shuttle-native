@@ -121,6 +121,7 @@ class Session:
         self.log = self.frames / "startup.log"
         self.last = self.receipt = None
         self.cursor = 0
+        self._log_tick = self._log_state = None
         self.began = time.monotonic()
         name = "Shuttle-" + uuid.uuid4().hex
         self.desktop = ws.CreateDesktop(name, 0, wc.GENERIC_ALL, None)
@@ -152,13 +153,19 @@ class Session:
             thread.Close()
 
     def status(self, consume=False):
-        text = self.log.read_text(encoding="utf8", errors="replace")
-        fault = FAULT.search(text)
+        # An input drag rechecks the window at each step. Scan an unchanged
+        # multi-MiB log only once, but always observe process termination.
+        stat = self.log.stat()
+        tick = (stat.st_size, stat.st_mtime_ns)
+        if tick != getattr(self, "_log_tick", None):
+            text = self.log.read_text(encoding="utf8", errors="replace")
+            self._log_state = (text, FAULT.search(text), "AGE_GATE_SHOWN" in text or "NOTICE_SHOWN" in text,
+                               "its save is loaded" in text, "first frame presented" in text)
+            self._log_tick = tick
+        text, fault, blocked, loaded, first_frame = self._log_state
         exited = we.WaitForSingleObject(self.process, 0) != wc.WAIT_TIMEOUT
-        blocked = "AGE_GATE_SHOWN" in text or "NOTICE_SHOWN" in text
-        loaded = "its save is loaded" in text
         phase = ("failed" if fault else "exited" if exited else "declaration" if blocked else
-                 "loaded" if loaded else "frame" if "first frame presented" in text else "starting")
+                 "loaded" if loaded else "frame" if first_frame else "starting")
         events = EVENTS.findall(text[self.cursor:])
         if consume:
             self.cursor = len(text)

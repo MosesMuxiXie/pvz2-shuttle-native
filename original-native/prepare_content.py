@@ -23,8 +23,18 @@ def prepare(driver):
             target.parent.mkdir(exist_ok=True)
             with src.extractfile("yyjson-0.13.0/" + name) as member:
                 target.write_bytes(member.read())
-    for header in ("shuttle-session.h", "shuttle-content.h"):
-        shutil.copyfile(Path(__file__).with_name(header), driver / header)
+    for header, consumers in {
+        "shuttle-session.h": [driver / "husk-tl-egl.c", driver.parents[1] / "win/tl-win-compat.c"],
+        "shuttle-content.h": [driver.parents[1] / "win/husk-tl-cdn-win.c"],
+    }.items():
+        source = Path(__file__).with_name(header)
+        target = driver / header
+        if not target.is_file() or source.read_bytes() != target.read_bytes():
+            shutil.copyfile(source, target)
+            # Upstream's incremental Windows build watches .c timestamps only.
+            for consumer in consumers:
+                if consumer.exists():
+                    consumer.touch()
 
 
 if __name__ == "__main__":

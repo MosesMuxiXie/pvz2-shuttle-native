@@ -44,7 +44,8 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static PATH_CHAR folder[2048];
 static atomic_int running;
 static unsigned long pid;
-static atomic_uint_fast64_t frames, textures, uploads, tex_bytes, failures;
+static atomic_uint_fast64_t frames, textures, uploads, tex_bytes, failures, largest_upload, reuploads;
+static atomic_uint level_id;
 static atomic_int_fast64_t heap;
 static _Atomic(const char *) scene = "startup", event = "start", fault;
 static uint64_t last_ms, last_frames;
@@ -130,13 +131,29 @@ static int unfinished(unsigned long expected)
 static void observe_exit(unsigned long code)
 {
     if (!unfinished(pid)) return;
-    const char *reason = code == 0xc000001d ? "CPU-001" :
+    const char *reason = strstr(sample, "fault=AOT-003") ? "AOT-003" :
+                         code == 0xc000001d ? "CPU-001" :
                          code == 0xc0000005 ? "CPU-002" :
                          code == 0xc0000017 ? "MEM-002" : "SYS-002";
+    /* Correlate only fixed crash markers, never import register dumps, file
+     * names, arbitrary exception descriptions or player data. */
+    PATH_CHAR log[2200];
+    path_for(log, "startup.log");
+    FILE *input = OPEN(log, READ);
+    if (input) {
+        char line[1024];
+        if (fseek(input, -65536L, SEEK_END)) rewind(input);
+        while (fgets(line, sizeof line, input)) {
+            if (strstr(line, "AOT-003: unit pc=")) { reason = "AOT-003"; break; }
+            if (strstr(line, "CRASH: signal=SIGILL")) reason = "CPU-001";
+            if (strstr(line, "CRASH: signal=SIGBUS") || strstr(line, "CRASH: signal=SIGSEGV")) reason = "CPU-002";
+        }
+        fclose(input);
+    }
     char text[1100];
     snprintf(text, sizeof text, "%s monitor_exit=%lu %s", reason, code, sample);
     append("crash.log", text);
-    update("abnormal", reason);
+    if (unfinished(pid)) update("abnormal", reason);
 }
 
 int shuttle_watch(const char *value)
@@ -233,7 +250,12 @@ void shuttle_texture(unsigned id, uint64_t bytes)
     static atomic_uint_fast64_t sizes[65536];
     if (!id || id >= 65536) return;
     uint64_t prev = atomic_exchange(&sizes[id], bytes);
-    if (bytes) { ++uploads; event = "texture-upload"; }
+    if (bytes) {
+        ++uploads;
+        if (bytes == prev) ++reuploads;
+        if (bytes > largest_upload) largest_upload = bytes;
+        event = "texture-upload";
+    }
     if (prev && !bytes) { --textures; event = "texture-free"; }
     if (!prev && bytes) ++textures;
     atomic_fetch_add(&tex_bytes, bytes - prev);
@@ -276,13 +298,15 @@ static void snapshot(void)
 #endif
     snprintf(sample, sizeof sample, "rss_mib=%llu peak_mib=%llu available_mib=%llu pressure=%s heap_mib=%lld "
              "allocation_failures=%llu textures=%llu texture_mib=%llu uploads=%llu frames=%llu fps=%.1f "
-             "frame_ms=%.2f scene=%s last=%s low_memory=%d decode_budget_mib=%u aot_loaded=%d fault=%s",
+             "frame_ms=%.2f scene=%s last=%s low_memory=%d decode_budget_mib=%u aot_loaded=%d fault=%s "
+             "largest_texture_mib=%llu same_size_reuploads=%llu level_asset=%08x",
              (unsigned long long)(rss >> 20), (unsigned long long)(peak >> 20), (unsigned long long)(avail >> 20),
              pressure ? "MEM-001" : avail ? "normal" : "unknown", heap_mib, (unsigned long long)failures,
              (unsigned long long)textures, (unsigned long long)(tex_bytes >> 20), (unsigned long long)uploads,
              (unsigned long long)count, dt ? df * 1000.0 / dt : 0, df ? (double)dt / df : 0,
              atomic_load(&scene), atomic_load(&event), atomic_load(&low),
-             (unsigned)(shuttle_texture_budget() >> 20), atomic_load(&aot_loaded), reason ? reason : "none");
+             (unsigned)(shuttle_texture_budget() >> 20), atomic_load(&aot_loaded), reason ? reason : "none",
+             (unsigned long long)(largest_upload >> 20), (unsigned long long)reuploads, atomic_load(&level_id));
     append("memory.log", sample);
     if (running) update("running", reason ?: "pending");
 }
@@ -359,20 +383,33 @@ void shuttle_session_end(int failed)
 int shuttle_diagnostic_line(const char *line)
 {
     const char *marker = NULL;
+    const char *level = strstr(line, "packages/levels/");
     if (strstr(line, "AOT-003")) { marker = "AOT-003"; fault = marker; }
     else if (strstr(line, "AOT indirect mode=cache-only")) { marker = "aot-verified"; aot_loaded = 1; }
     else if (strstr(line, "first frame presented")) { marker = "first-frame"; scene = "game"; }
     else if (strstr(line, "marketdialog.")) { marker = "market-assets"; scene = "market"; }
     else if (strstr(line, "seedchooser")) { marker = "seed-chooser"; scene = "selection"; }
     else if (strstr(line, "worldmap")) { marker = "map-assets"; scene = "map"; }
-    else if (strstr(line, "levelintro") || strstr(line, "lawnmower")) { marker = "battle-assets"; scene = "battle"; }
-    else if (strstr(line, "GPU-001")) { marker = "GPU-001"; event = marker; }
+    else if (level || strstr(line, "levelintro") || strstr(line, "lawnmower") || strstr(line, "Zomboss_")) {
+        if (level) {
+            level += strlen("packages/levels/");
+            size_t n = strspn(level, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-");
+            if (n && n <= 80 && (!strncmp(level+n, ".rton", 5) || !strncmp(level+n, ".json", 5))) {
+                uint32_t key = 2166136261u;
+                for (size_t k = 0; k < n; ++k) key = (key ^ (unsigned char)level[k]) * 16777619u;
+                level_id = key;
+            }
+        }
+        marker = "battle-assets";
+        scene = "battle";
+    }
+    else if (strstr(line, "GPU-001")) marker = "GPU-001";
     else if (strstr(line, "undefined instruction") && !fault) { marker = "CPU-001"; fault = marker; }
     if (marker && running && event != marker) {
         event = marker;
         LOCK();
         append("runtime.log", marker);
-        if (fault) append("crash.log", marker);
+        if (fault) { append("crash.log", marker); snapshot(); }
         UNLOCK();
     }
     /* The guest logs arbitrary HTTP parameters and serialized player data.

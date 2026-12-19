@@ -61,7 +61,9 @@ bool export_diagnostics(HWND owner)
     if (destination == file || _wfopen_s(&out, destination.c_str(), L"wbx") || !out) return false;
     int rows = 0;
     bool ok = fputs("PvZ 2 SHUTTLE t3 - Windows\n", out) >= 0;
-    for (const auto name : {L"shuttle-startup.log", L"shuttle-startup.fallback.log", L"shuttle-launcher.log"}) {
+    for (const auto name : {L"shuttle-startup.log", L"shuttle-startup.previous.log", L"shuttle-startup.fallback.log",
+                            L"shuttle-launcher.log", L"shuttle-runtime.log", L"shuttle-crash.log",
+                            L"shuttle-memory.log", L"shuttle-network.log"}) {
         FILE *in = nullptr;
         if (_wfopen_s(&in, launcher_log_path(name).c_str(), L"rb") || !in) continue;
         if (fprintf(out, "\n[%ls]\n", name) < 0) ok = false;

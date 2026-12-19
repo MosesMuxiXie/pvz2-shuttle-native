@@ -378,6 +378,7 @@ static void fail(NSString *message)
 {
     NSAlert *alert = [NSAlert new];
     alert.messageText = @"PvZ 2 SHUTTLE";
+    shuttle_session_end(1);
     fprintf(stderr, "SHUTTLE fatal: %s\n", message.UTF8String);
     alert.informativeText = diagnosticPath
         ? [message stringByAppendingFormat:@"\n\n%@\n%@",

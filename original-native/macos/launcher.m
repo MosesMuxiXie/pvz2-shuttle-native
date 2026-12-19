@@ -31,13 +31,21 @@ static BOOL export_diagnostics(void)
     NSString *folder = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Logs/PvZ2SHUTTLE-OriginalNative"];
     NSString *name = [NSString stringWithFormat:@"SHUTTLE-diagnostics-%@.txt", NSUUID.UUID.UUIDString];
     NSURL *destination = [NSURL fileURLWithPath:[folder stringByAppendingPathComponent:name]];
-    FILE *in = fopen([folder stringByAppendingPathComponent:@"shuttle-startup.log"].fileSystemRepresentation, "rb");
-    if (!in) return NO;
     FILE *out = fopen(destination.fileSystemRepresentation, "wbx");
-    if (!out) { fclose(in); return NO; }
-    BOOL ok = fputs("PvZ 2 SHUTTLE t3 - macOS\n", out) >= 0 && shuttle_summary_write(in, out) > 0;
-    fclose(in);
-    return !fclose(out) && ok && [NSWorkspace.sharedWorkspace openURL:destination];
+    if (!out) return NO;
+    BOOL ok = fputs("PvZ 2 SHUTTLE t3 - macOS\n", out) >= 0;
+    int rows = 0;
+    for (NSString *file in @[@"shuttle-startup.log", @"shuttle-startup.previous.log", @"shuttle-runtime.log",
+                              @"shuttle-crash.log", @"shuttle-memory.log", @"shuttle-network.log"]) {
+        FILE *in = fopen([folder stringByAppendingPathComponent:file].fileSystemRepresentation, "rb");
+        if (!in) continue;
+        if (fprintf(out, "\n[%s]\n", file.UTF8String) < 0) ok = NO;
+        int count = shuttle_summary_write(in, out);
+        fclose(in);
+        if (count < 0) ok = NO;
+        rows += count;
+    }
+    return !fclose(out) && ok && rows > 0 && [NSWorkspace.sharedWorkspace openURL:destination];
 }
 
 static BOOL valid_asset(NSDictionary *asset)

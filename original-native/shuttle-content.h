@@ -38,13 +38,35 @@ static inline bool shuttle_config(const unsigned char *p, size_t n)
     yyjson_val *key, *value;
     yyjson_obj_foreach(root, i, count, key, value) {
         const char *name = yyjson_get_str(key);
-        if (!strcmp(name, "error") || !strcmp(name, "errors") || !strcmp(name, "exception")) {
+        if (!strcasecmp(name, "error") || !strcasecmp(name, "errors") || !strcasecmp(name, "exception") ||
+            (!strcasecmp(name, "success") && yyjson_is_false(value)) ||
+            (!strcasecmp(name, "status") && yyjson_is_int(value) && yyjson_get_sint(value) >= 400)) {
             valid = false;
             break;
         }
-        if (*name && !yyjson_is_null(value) && strcmp(name, "message") && strcmp(name, "status")
-                && strcmp(name, "code") && strcmp(name, "success"))
+        if (!*name || !strcasecmp(name, "message") || !strcasecmp(name, "status") ||
+            !strcasecmp(name, "code") || !strcasecmp(name, "success")) continue;
+        /* A bare version/error envelope is not a configuration. Accept the
+         * guest's object list, a resource map or explicit update settings. */
+        if (!strcasecmp(name, "objects")) {
+            if (!yyjson_arr_size(value)) { valid = false; break; }
+            size_t j, len;
+            yyjson_val *item;
+            yyjson_arr_foreach(value, j, len, item) {
+                if (!yyjson_obj_size(yyjson_obj_get(item, "objdata")) ||
+                    !yyjson_is_str(yyjson_obj_get(item, "objclass"))) {
+                    yyjson_doc_free(doc);
+                    return false;
+                }
+            }
             valid = true;
+        } else if (yyjson_obj_size(value) || yyjson_arr_size(value) ||
+                   (!strcasecmp(name, "ForceUpdate") && yyjson_is_bool(value)) ||
+                   ((!strcasecmp(name, "ClientVersion") || !strcasecmp(name, "MinVersion") ||
+                     !strcasecmp(name, "LatestVersion") || !strcasecmp(name, "CDNConfig") ||
+                     !strcasecmp(name, "BaseURL")) && (yyjson_get_len(value) || yyjson_is_uint(value)))) {
+            valid = true;
+        }
     }
     yyjson_doc_free(doc);
     return valid;
@@ -96,6 +118,18 @@ static inline bool shuttle_tar(const unsigned char *p, size_t n)
         if (skip) { --skip; continue; }
         if (!memcmp(block, zero, sizeof block)) { ++zeros; continue; }
         if (zeros || !block[0] || block[0] == '/' || block[0] == '\\') goto done;
+        if (block[156] && block[156] != '0' && block[156] != '5') goto done;
+        /* Validate the ustar prefix and name separately before handing the
+         * archive off to the original reader. Reject links and parent paths. */
+        for (unsigned field = 0; field < 2; ++field) {
+            const unsigned char *part = block + (field ? 345 : 0);
+            unsigned limit = field ? 155 : 100;
+            for (unsigned k = 0; k < limit && part[k]; ++k) {
+                if (part[k] == '\\' || part[k] == ':' || (!k && part[k] == '/')) goto done;
+                if ((!k || part[k-1] == '/') && k + 1 < limit && part[k] == '.' && part[k+1] == '.' &&
+                    (k + 2 == limit || !part[k+2] || part[k+2] == '/')) goto done;
+            }
+        }
         uint64_t size, expected, sum = 0;
         if (!shuttle_octal(block + 124, 12, &size) || !shuttle_octal(block + 148, 8, &expected)) goto done;
         for (unsigned j = 0; j < sizeof block; ++j)

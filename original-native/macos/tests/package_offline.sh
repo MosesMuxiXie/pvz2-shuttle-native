@@ -38,8 +38,14 @@ if (( bytes >= 2147483648 )); then
     mkdir "$source_dir" "$mount_dir"
     ln "$pkg" "$source_dir/"
     hdiutil create -srcfolder "$source_dir" -volname 'PvZ 2 SHUTTLE' -format UDRO "$RUNNER_TEMP/offline.dmg"
+    hdiutil convert "$RUNNER_TEMP/offline.dmg" -format UDZO -imagekey zlib-level=9 -o "$RUNNER_TEMP/deflated.dmg"
+    image="$RUNNER_TEMP/offline.dmg"
+    raw="$(stat -f %z "$image")"
+    packed="$(stat -f %z "$RUNNER_TEMP/deflated.dmg")"
+    echo "Offline image UDRO=$raw UDZO=$packed"
+    if (( packed < raw )); then image="$RUNNER_TEMP/deflated.dmg"; fi
     name="$(basename "$pkg" .pkg)"
-    hdiutil segment -segmentSize 1800m -o "$media/$name.dmg" "$RUNNER_TEMP/offline.dmg"
+    hdiutil segment -segmentSize 1800m -o "$media/$name.dmg" "$image"
     test -s "$media/$name.dmg"
     parts=("$media"/*.dmgpart)
     test -s "${parts[0]}"
