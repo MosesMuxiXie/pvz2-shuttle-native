@@ -27,13 +27,13 @@ test('only a newer stable release with a verified exact platform asset can be in
   assert.deepEqual(release(candidate, 'original-native-26.11.1-r4', 'macOS-x86_64'), {tag, notes:'Changes',asset:{url, digest, size:500}});
   assert.equal(release(candidate, 'original-native-26.11.1-r12', 'macOS-x86_64'), null);
   assert.equal(release(candidate, 'original-native-26.11.1-r13', 'macOS-x86_64'), null);
-  const t1 = 'original-native-26.11.1-t1';
-  const t1Url = `https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/${t1}/${file}`;
-  const t1Release = {...candidate, tag_name:t1, assets:[{
-    name:file, size:500, state:'uploaded', digest, browser_download_url:t1Url,
+  const t2 = 'original-native-26.11.1-t2';
+  const t2Url = `https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/${t2}/${file}`;
+  const t2Release = {...candidate, tag_name:t2, assets:[{
+    name:file, size:500, state:'uploaded', digest, browser_download_url:t2Url,
   }]};
-  assert.equal(release(t1Release, 'original-native-26.11.1-r10', 'macOS-x86_64').tag, t1);
-  assert.equal(release(t1Release, t1, 'macOS-x86_64'), null);
+  assert.equal(release(t2Release, 'original-native-26.11.1-r10', 'macOS-x86_64').tag, t2);
+  assert.equal(release(t2Release, t2, 'macOS-x86_64'), null);
   const decimalTag = 'original-native-26.11.1-r9.2';
   const decimalName = 'PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg';
   const decimalUrl = `https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/${decimalTag}/${decimalName}`;
@@ -52,9 +52,9 @@ test('only a newer stable release with a verified exact platform asset can be in
   assert.equal(installer({...candidate.assets[0], browser_download_url:url.replace('github.com','elsewhere.example')},tag,'macOS-x86_64'),null);
 });
 
-test('t2 upgrades t1 only for the installed architecture and never downgrades', () => {
-  const t1 = 'original-native-26.11.1-t1';
+test('t3 upgrades t2 only for the installed architecture and never downgrades', () => {
   const t2 = 'original-native-26.11.1-t2';
+  const t3 = 'original-native-26.11.1-t3';
   for (const platform of ['Windows-x64', 'Windows-arm64', 'macOS-arm64', 'macOS-x86_64']) {
     const ext = platform.startsWith('Windows') ? 'exe' : 'pkg';
     const name = `PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-${platform}.${ext}`;
@@ -63,19 +63,19 @@ test('t2 upgrades t1 only for the installed architecture and never downgrades', 
       releases:[{tag:version, game_version:'26.11.1', artifacts:[{platform, size:500, sha256:digest,
         url:`https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/${version}/${name}`}]}],
     });
-    assert.equal(releaseFromManifest(entry(t2), t1, platform, true, true).asset.size, 500);
-    assert.equal(releaseFromManifest(entry(t2), t2, platform, true, true), null);
-    assert.equal(releaseFromManifest(entry(t1), t2, platform, true, true), null);
+    assert.equal(releaseFromManifest(entry(t3), t2, platform, true, true).asset.size, 500);
+    assert.equal(releaseFromManifest(entry(t3), t3, platform, true, true), null);
+    assert.equal(releaseFromManifest(entry(t2), t3, platform, true, true), null);
     const wrong = platform.endsWith('arm64') ? platform.replace('arm64', ext === 'exe' ? 'x64' : 'x86_64')
                                             : platform.replace(/x64|x86_64/, 'arm64');
-    assert.equal(releaseFromManifest(entry(t2), t1, wrong, true, true), null);
+    assert.equal(releaseFromManifest(entry(t3), t2, wrong, true, true), null);
   }
 });
 
 test('static release manifests require verification and use numeric platform-specific versions', () => {
   assert.equal(compareVersions('original-native-26.11.1-r9.10', 'original-native-26.11.1-r9.2'), 1);
-  assert.equal(compareVersions('original-native-26.11.1-t1', 'original-native-26.11.1-r10'), 1);
-  assert.equal(compareVersions('original-native-26.11.1-t2', 'original-native-26.11.1-t1'), 1);
+  assert.equal(compareVersions('original-native-26.11.1-t2', 'original-native-26.11.1-r10'), 1);
+  assert.equal(compareVersions('original-native-26.11.1-t3', 'original-native-26.11.1-t2'), 1);
   const githubAsset = (releaseTag, name) =>
     `https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/${releaseTag}/${name}`;
   const manifest = {schema:1, signature:{algorithm:'ed25519', key_id:'r10-ed25519-20261215', value:'A'.repeat(86) + '=='}, releases:[
@@ -86,18 +86,18 @@ test('static release manifests require verification and use numeric platform-spe
     {tag:'original-native-26.11.1-r10', game_version:'26.11.1', notes:'r10', artifacts:[
       {platform:'macOS-x86_64', url:githubAsset('original-native-26.11.1-r10','PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg'), size:12, sha256:digest},
     ]},
-    {tag:'original-native-26.11.1-t1', game_version:'26.11.1', notes:'t1', artifacts:[
-      {platform:'Windows-x64', url:githubAsset('original-native-26.11.1-t1','PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-x64.exe'), size:13, sha256:digest},
-      {platform:'macOS-x86_64', url:githubAsset('original-native-26.11.1-t1','PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg'), size:14, sha256:digest},
+    {tag:'original-native-26.11.1-t2', game_version:'26.11.1', notes:'t2', artifacts:[
+      {platform:'Windows-x64', url:githubAsset('original-native-26.11.1-t2','PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-x64.exe'), size:13, sha256:digest},
+      {platform:'macOS-x86_64', url:githubAsset('original-native-26.11.1-t2','PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg'), size:14, sha256:digest},
     ]},
   ]};
   assert.equal(releaseFromManifest(manifest, 'original-native-26.11.1-r9.2', 'Windows-x64'), null);
   assert.equal(releaseFromManifest(manifest, 'original-native-26.11.1-r9.2', 'Windows-x64', true).tag,
-    'original-native-26.11.1-t1');
+    'original-native-26.11.1-t2');
   assert.equal(releaseFromManifest(manifest, 'original-native-26.11.1-r9.2', 'macOS-x86_64', true).tag,
-    'original-native-26.11.1-t1');
-  assert.equal(releaseFromManifest(manifest, 'original-native-26.11.1-t1', 'Windows-x64', true), null);
-  assert.equal(releaseFromManifest(manifest, 'original-native-26.11.1-t1', 'macOS-x86_64', true), null);
+    'original-native-26.11.1-t2');
+  assert.equal(releaseFromManifest(manifest, 'original-native-26.11.1-t2', 'Windows-x64', true), null);
+  assert.equal(releaseFromManifest(manifest, 'original-native-26.11.1-t2', 'macOS-x86_64', true), null);
   const wrongArchitecture = {...manifest, releases:[{tag:'original-native-26.11.1-r10',game_version:'26.11.1',artifacts:[
     {platform:'Windows-x64',url:githubAsset('original-native-26.11.1-r10','PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-arm64.exe'),size:12,sha256:digest},
   ]}]};

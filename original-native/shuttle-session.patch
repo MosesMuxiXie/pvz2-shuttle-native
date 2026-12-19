@@ -1,0 +1,168 @@
+--- a/runtime/src/translation-layer-next/husk-tl-egl.c
++++ b/runtime/src/translation-layer-next/husk-tl-egl.c
+@@ -678,6 +678,26 @@
+  * ANGLE builds on Windows (Direct3D 11) may not, and then each upload fails with GL_INVALID_ENUM and the lawn, the plants
+  * and the zombies draw as nothing. When the extension is missing, the blocks are decoded here and uploaded as RGBA8.
+  */
++#include "shuttle-session.h"
++static void (*r_glDeleteTextures)(int, const unsigned *);
++static void w_glDeleteTextures(int n, const unsigned *ids)
++{
++    r_glDeleteTextures(n, ids);
++    if (ids) for (int i = 0; i < n; ++i) shuttle_texture(ids[i], 0);
++}
++static void track_texture(unsigned target, int level, int w, int h)
++{
++    if (!a_glGetIntegerv || target != 0x0de1 || level || w <= 0 || h <= 0) return;
++    int name = 0;
++    a_glGetIntegerv(0x8069, &name);
++    if (name > 0) shuttle_texture((unsigned)name, (uint64_t)w * h * 4);
++}
++static void (*r_glTexImage2D)(unsigned, int, int, int, int, int, unsigned, unsigned, const void *);
++static void w_glTexImage2D(unsigned t, int l, int f, int w, int h, int b, unsigned fmt, unsigned type, const void *data)
++{
++    r_glTexImage2D(t,l,f,w,h,b,fmt,type,data);
++    track_texture(t,l,w,h);
++}
+ static void (*r_glCompressedTexImage2D)(unsigned, int, unsigned, int, int, int, int, const void *);
+ static void etc1_block(const uint8_t *b, uint8_t *out, int stride)   /* one 4x4 block into RGBA rows */
+ {
+@@ -725,10 +745,21 @@
+ static void w_glCompressedTexImage2D(unsigned t, int l, unsigned f, int w, int h, int border, int size, const void *data)
+ {
+     static void (*teximage)(unsigned, int, int, int, int, int, unsigned, unsigned, const void *);
++    track_texture(t,l,w,h);
++    typedef void (*image_fn)(unsigned, int, int, int, int, int, unsigned, unsigned, const void *);
++    static image_fn part;
++    if (!teximage) teximage = a_eglGetProcAddress("glTexImage2D");
++    if (!part) part = a_eglGetProcAddress("glTexSubImage2D");
++    size_t budget = shuttle_texture_budget();
+     /* SHUTTLE uploads ASTC atlases even on D3D11 devices without ASTC. */
+     if ((f >= 0x93b0 && f <= 0x93bd) || (f >= 0x93d0 && f <= 0x93dd)) {
+         extern unsigned char *shuttle_decode_astc(unsigned, int, int, int, const void *);
++        extern int shuttle_astc_strips(unsigned, int, unsigned, int, int, int, const void *, size_t, image_fn, image_fn);
++        int sent = border ? 0 : shuttle_astc_strips(t,l,f,w,h,size,data,budget,teximage,part);
++        if (sent > 0) return;
++        if (sent < 0) { tl_log_line("GPU-001 ASTC scratch allocation failed"); return; }
+         unsigned char *rgba = shuttle_decode_astc(f, w, h, size, data);
++        if (!rgba) tl_log_line("GPU-001 ASTC decode failed");
+         if (rgba) {
+             if (!teximage) teximage = a_eglGetProcAddress("glTexImage2D");
+             if (teximage) {
+@@ -742,17 +773,28 @@
+     }
+     if (f != 0x8D64 /* GL_ETC1_RGB8_OES */ || !data || w <= 0 || h <= 0 || etc1_native()) { r_glCompressedTexImage2D(t, l, f, w, h, border, size, data); return; }
+     if (!teximage) teximage = a_eglGetProcAddress("glTexImage2D");
++    if (w > 32768 || h > 32768 || size < 0) return;
+     int bw = (w + 3) / 4, bh = (h + 3) / 4;
+     if (!teximage || size < bw * bh * 8) { r_glCompressedTexImage2D(t, l, f, w, h, border, size, data); return; }
+-    int pw = bw * 4, ph = bh * 4;
+-    uint8_t *rgba = malloc((size_t)pw * (size_t)ph * 4);
+-    if (!rgba) { r_glCompressedTexImage2D(t, l, f, w, h, border, size, data); return; }
++    int pw = bw * 4;
++    int stripe = (int)(budget / (16u * pw));
++    if (!part || stripe > bh) stripe = bh;
++    if (stripe < 1) stripe = 1;
++    uint8_t *rgba = malloc((size_t)pw * stripe * 16u);
++    if (!rgba) { tl_log_line("GPU-001 ETC1 scratch allocation failed"); return; }
++    if (stripe < bh) teximage(t, l, 0x1908, w, h, 0, 0x1908, 0x1401, NULL);
+     const uint8_t *src = data;
+-    for (int by = 0; by < bh; by++)
+-        for (int bx = 0; bx < bw; bx++, src += 8) etc1_block(src, rgba + ((size_t)by * 4 * (size_t)pw + (size_t)bx * 4) * 4, pw * 4);
+-    /* the blocks cover whole 4x4s; a smaller mip level keeps its w x h corner, rows packed tight */
+-    if (pw != w) for (int y = 1; y < h; y++) memmove(rgba + (size_t)y * (size_t)w * 4, rgba + (size_t)y * (size_t)pw * 4, (size_t)w * 4);
+-    teximage(t, l, 0x1908 /* GL_RGBA */, w, h, 0, 0x1908, 0x1401 /* GL_UNSIGNED_BYTE */, rgba);
++    for (int base = 0; base < bh; base += stripe) {
++        int rows = bh - base < stripe ? bh - base : stripe;
++        int height = h - 4 * base < 4 * rows ? h - 4 * base : 4 * rows;
++        for (int by = 0; by < rows; by++)
++            for (int bx = 0; bx < bw; bx++, src += 8)
++                etc1_block(src, rgba + ((size_t)by * pw + bx) * 16, pw * 4);
++        if (pw != w) for (int y = 1; y < height; y++)
++            memmove(rgba + (size_t)y * w * 4, rgba + (size_t)y * pw * 4, (size_t)w * 4);
++        if (stripe < bh) part(t, l, 0, 4 * base, w, height, 0x1908, 0x1401, rgba);
++        else teximage(t, l, 0x1908, w, h, 0, 0x1908, 0x1401, rgba);
++    }
+     free(rgba);
+ }
+ 
+@@ -920,7 +962,7 @@
+ 
+ #define ADAPT(name) { #name, (void *)w_##name, (void **)&r_##name }
+ static const struct { const char *name; void *wrap; void **real; } k_adapt[] = {
+-    ADAPT(glBlitFramebuffer), ADAPT(glCompressedTexImage2D), ADAPT(glTexSubImage3D), ADAPT(glCompressedTexSubImage3D), ADAPT(glCopyImageSubData),
++    ADAPT(glDeleteTextures), ADAPT(glTexImage2D), ADAPT(glBlitFramebuffer), ADAPT(glCompressedTexImage2D), ADAPT(glTexSubImage3D), ADAPT(glCompressedTexSubImage3D), ADAPT(glCopyImageSubData),
+     ADAPT(glColorMask), ADAPT(glDepthMask), ADAPT(glVertexAttribPointer), ADAPT(glUniformMatrix2fv),
+     ADAPT(glUniformMatrix3fv), ADAPT(glUniformMatrix4fv), ADAPT(glSampleCoverage), ADAPT(glGetString), ADAPT(glGetStringi), ADAPT(glCompileShader), ADAPT(glShaderSource), ADAPT(glAttachShader), ADAPT(glLinkProgram), ADAPT(glDeleteProgram), ADAPT(glGetIntegerv), ADAPT(glBindBufferBase), ADAPT(glBindBuffer), ADAPT(glBufferData), ADAPT(glBufferSubData), ADAPT(glBindBufferRange),
+     ADAPT(eglClientWaitSyncKHR), ADAPT(eglDestroySyncKHR), ADAPT(eglGetSyncAttribKHR), ADAPT(eglClientWaitSync), ADAPT(eglDestroySync),
+--- a/runtime/win/tl-win-compat.c
++++ b/runtime/win/tl-win-compat.c
+@@ -4,6 +4,7 @@
+ #include "win-compat.h"
+ /* The header is force-included before this file's first line, so its redirections are in
+  * effect here too: this file is where they end, and it must call the CRT's own. */
++#include "shuttle-session.h"
+ #undef malloc
+ #undef calloc
+ #undef realloc
+@@ -33,7 +34,8 @@
+ 
+ static void *carve(void *raw, size_t align, size_t n)
+ {
+-    if (!raw) return NULL;
++    if (!raw) { shuttle_allocated(0, 1); return NULL; }
++    shuttle_allocated((int64_t)n, 0);
+     uintptr_t p = ((uintptr_t)raw + sizeof(tl_hdr) + align - 1) & ~(uintptr_t)(align - 1);
+     tl_hdr *h = (tl_hdr *)p - 1;
+     h->raw = raw; h->size_lo = (uint32_t)n; h->magic = TL_MAGIC;
+@@ -60,7 +62,7 @@
+     return (n + step - 1) / step * step;
+ }
+ 
+-void *tl_malloc(size_t n) { size_t c = size_class(n); return carve(malloc(c + sizeof(tl_hdr)), 16, c); }
++void *tl_malloc(size_t n) { size_t c = size_class(n); return carve(c > UINT32_MAX ? NULL : malloc(c + sizeof(tl_hdr)), 16, c); }
+ void *tl_calloc(size_t n, size_t m)
+ {
+     if (m && n > SIZE_MAX / m) return NULL;
+@@ -81,6 +83,7 @@
+     if (!ours(p)) { free(p); return; }
+     tl_hdr *h = hdr_of(p);
+     void *raw = h->raw;
++    shuttle_allocated(-(int64_t)h->size_lo, 0);
+     h->magic = 0;
+     free(raw);
+ }
+@@ -101,6 +104,7 @@
+     if (align < 16) align = 16;
+     if (align & (align - 1)) return 22; /* EINVAL */
+     n = size_class(n);
++    if (n > UINT32_MAX || align > SIZE_MAX - n - sizeof(tl_hdr)) return 12;
+     void *p = carve(malloc(n + sizeof(tl_hdr) + align), align, n);
+     if (!p) return 12; /* ENOMEM */
+     *out = p;
+--- a/runtime/src/translation-layer-next/husk-tl-pvz2.c
++++ b/runtime/src/translation-layer-next/husk-tl-pvz2.c
+@@ -6346,6 +6346,12 @@
+             last_present = now_s();
+         }
+         unsigned swapped = swapBuffers(dpy, surf);
++        extern void shuttle_frame(int);
++        shuttle_frame(swapped != 0);
++        if (!swapped && presented) {
++            atomic_store(&P.loop_running, false);
++            return display_failure("eglSwapBuffers", getError());
++        }
+         if (!presented) {
+             if (!swapped) {
+                 atomic_store(&P.loop_running, false);
+--- a/runtime/win/husk-tl-bionic-win.c
++++ b/runtime/win/husk-tl-bionic-win.c
+@@ -63,6 +63,8 @@
+     int wrote = vsnprintf(line + n, sizeof(line) - (size_t)n, fmt, ap);
+     va_end(ap);
+     if (wrote < 0) strcpy(line, "LOG-001: diagnostic formatting failed");
++    extern int shuttle_diagnostic_line(const char *);
++    if (!shuttle_diagnostic_line(line)) { ReleaseSRWLockExclusive(&g_log_lock); return; }
+     size_t len = strlen(line);
+     while (len && (line[len-1] == '\r' || line[len-1] == '\n')) line[--len] = 0;
+     int bad = fputs(line, stderr) < 0 || fputc('\n', stderr) == EOF || fflush(stderr);

@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "consent-host.h"
+#include "shuttle-session.h"
 #include "battle-keys.h"
 #include "windows-icon.h"
 #include "husk-tl-pvz2.h"
@@ -709,6 +710,7 @@ static int shuttle_window_run(int argc, char **argv)
 
 int main(int crt_argc, char **crt_argv)
 {
+    if (crt_argc == 3 && !strcmp(crt_argv[1], "--watch-session")) return shuttle_watch(crt_argv[2]);
     if (crt_argc != 5) return shuttle_window_run(crt_argc, crt_argv);
     int argc = 0;
     WCHAR **wide_argv = CommandLineToArgvW(GetCommandLineW(), &argc);
@@ -726,7 +728,9 @@ int main(int crt_argc, char **crt_argv)
         return 2;
     }
     char *argv[5] = {crt_argv[0], crt_argv[1], utf8_data_dir, crt_argv[3], crt_argv[4]};
+    shuttle_session_start(NULL);
     int result = shuttle_window_run(argc, argv);
+    shuttle_session_end(result != 0);
     free(utf8_data_dir);
     LocalFree(wide_argv);
     return result;

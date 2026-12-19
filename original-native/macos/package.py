@@ -138,7 +138,7 @@ def main():
     parser.add_argument("--signer", help="rcodesign executable (defaults to native codesign)")
     parser.add_argument("--translation-probe", action="store_true",
                         help="build the Intel CI development host used to generate AOT files")
-    parser.add_argument("--aot", type=Path, help="verified t2 AOT directory containing manifest.json")
+    parser.add_argument("--aot", type=Path, help="verified t3 AOT directory containing manifest.json")
     args = parser.parse_args()
     if args.public and (args.apk or args.obb):
         parser.error("the public archive must be built without game file arguments")
@@ -154,7 +154,7 @@ def main():
     if args.aot and args.arch != "x86_64":
         raise R10Error("native ARM64 applications do not use x64 AOT components")
     if args.arch == "x86_64" and not args.aot and not args.translation_probe:
-        raise R10Error("t2 Intel packages require --aot")
+        raise R10Error("t3 Intel packages require --aot")
     suffix, size, digest = GRAPHICS[args.arch]
     graphics = build / f"macos-toolchain/electron-v38.0.0-darwin-{suffix}.zip"
     check_file(graphics, size, digest)
@@ -180,13 +180,14 @@ def main():
             stage_bundle(args.aot / "manifest.json", resources / "aot", "macOS-x86_64")
         (contents / "Info.plist").write_bytes(plistlib.dumps(dict(
             CFBundleExecutable="ShuttleNative", CFBundleIdentifier="org.pvz2shuttle.originalnative",
-            CFBundleName="PvZ 2 SHUTTLE", CFBundleShortVersionString="26.11.1", CFBundleVersion="261214",
+            CFBundleName="PvZ 2 SHUTTLE", CFBundleShortVersionString="26.11.1", CFBundleVersion="261219",
             CFBundlePackageType="APPL", LSMinimumSystemVersion="14.0", NSHighResolutionCapable=True,
             ShuttlePublicBuild=args.public, ShuttleAOT=bool(args.aot), ShuttleReleaseTag=RELEASE_TAG)))
         (resources / "GameInputs.plist").write_bytes(plistlib.dumps(GAME_INPUT_MANIFEST))
         (resources / "Launcher.html").write_text(launcher_page(), encoding="utf-8")
         notices = resources / "licenses"
         notices.mkdir()
+        shutil.copyfile(build / "yyjson-0.13.0/LICENSE", notices / "yyjson.txt")
         with ZipFile(graphics) as source:
             for name in ANGLE_LIBRARIES:
                 entry = "Electron.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Libraries/" + name

@@ -31,14 +31,14 @@ class InstallerEditionTests(unittest.TestCase):
 
     def test_desktop_release_identifiers(self):
         tag = build_installer.parse_args(["--host-only"]).release_tag
-        self.assertEqual(tag, "original-native-26.11.1-t2")
+        self.assertEqual(tag, "original-native-26.11.1-t3")
         self.assertEqual(build_installer.parse_args([
             "--host-only", "--release-tag", "original-native-26.11.1-r9.2"
         ]).release_tag, "original-native-26.11.1-r9.2")
         self.assertIn(tag, (build_installer.ROOT / "installer/launch.c").read_text(encoding="utf-8"))
-        self.assertIn("original-native-26.11.1-t2", (build_installer.ROOT / "macos/launcher.m").read_text(encoding="utf-8"))
+        self.assertIn("original-native-26.11.1-t3", (build_installer.ROOT / "macos/launcher.m").read_text(encoding="utf-8"))
         self.assertIn("RELEASE_TAG", (build_installer.ROOT / "macos/package.py").read_text(encoding="utf-8"))
-        self.assertIn("original-native-26.11.1-t2", (build_installer.ROOT / "macos/tests/package_offline.sh").read_text(encoding="utf-8"))
+        self.assertIn("original-native-26.11.1-t3", (build_installer.ROOT / "macos/tests/package_offline.sh").read_text(encoding="utf-8"))
 
     def test_signed_release_manifest_uses_stable_latest_release_asset(self):
         windows_launcher = (build_installer.ROOT / "consent-ui/shuttle-launcher.cpp").read_text(encoding="utf-8")

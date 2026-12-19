@@ -60,7 +60,7 @@ bool export_diagnostics(HWND owner)
     FILE *out = nullptr;
     if (destination == file || _wfopen_s(&out, destination.c_str(), L"wbx") || !out) return false;
     int rows = 0;
-    bool ok = fputs("PvZ 2 SHUTTLE t2 - Windows\n", out) >= 0;
+    bool ok = fputs("PvZ 2 SHUTTLE t3 - Windows\n", out) >= 0;
     for (const auto name : {L"shuttle-startup.log", L"shuttle-startup.fallback.log", L"shuttle-launcher.log"}) {
         FILE *in = nullptr;
         if (_wfopen_s(&in, launcher_log_path(name).c_str(), L"rb") || !in) continue;
@@ -617,9 +617,11 @@ struct Launcher : std::enable_shared_from_this<Launcher> {
             send(L"inputs\n{\"ready\":false,\"bundled\":false}");
         } else if (command.rfind(L"play|", 0) == 0 && ready && !downloading) {
             if ((command.size() != 8 && command.size() != 9) ||
-                (command[5] != L'0' && command[5] != L'1') || command[6] != L'|') return;
+                (command[5] != L'0' && command[5] != L'1' && command[5] != L'2') || command[6] != L'|') return;
             const auto value = command.substr(7);
             if (value != L"0" && value != L"30" && value != L"60") return;
+            if (command[5] == L'2' && value != L"30") return;
+            SetEnvironmentVariableW(L"SHUTTLE_LOW_MEMORY", command[5] == L'2' ? L"1" : L"0");
             high = command[5] == L'1';
             fps = std::stoi(value);
             launcher_log("launch-settings", high

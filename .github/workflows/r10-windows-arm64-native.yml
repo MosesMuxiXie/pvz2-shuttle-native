@@ -1,13 +1,16 @@
-name: Test t2 Windows ARM64 offline installation
+name: Test t3 Windows ARM64 offline installation
 
 on:
   push:
-    branches: [codex/t2]
+    branches: [codex/t3]
     paths:
       - '.github/workflows/r10-windows-arm64-native.yml'
       - 'original-native/build-window-arm64.sh'
       - 'original-native/apply-window-overlays.py'
-      - 'original-native/shuttle-*.patch'
+      - 'original-native/shuttle-*'
+      - 'original-native/prepare_content.py'
+      - 'original-native/launcher/**'
+      - 'original-native/window.c'
       - 'original-native/inputs.py'
       - 'original-native/installer/**'
       - 'original-native/consent-ui/**'

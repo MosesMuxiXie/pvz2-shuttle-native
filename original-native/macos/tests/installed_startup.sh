@@ -110,7 +110,7 @@ for pass in "${passes[@]}"; do
             grep -Fm1 "stage=04-launcher status=$event " "$log"
         done
     fi
-    grep -m1 'release=original-native-26.11.1-t2 .*build=261214' "$log"
+    grep -m1 'release=original-native-26.11.1-t3 .*build=261219' "$log"
     grep -m1 "architecture=$(uname -m)" "$log"
     grep -m1 'SHUTTLE diagnostics-2 session started' "$log"
     grep -Em1 'environment=processors:[0-9]+ active_processors:[0-9]+ page_size:[0-9]+ physical_memory_mib:[0-9]+' "$log"
@@ -200,8 +200,9 @@ for pass in "${passes[@]}"; do
     fi
     if grep -Eiq 'undefined instruction|cache-only mode: required|SHUTTLE fatal|AOT-003|MEM-002|CRASH: signal=' "$log"; then exit 1; fi
     if [[ "${TL_PVZ2_CDN:-}" = offline ]]; then
-        grep -Fm1 'CDN fallback (forced offline)' "$log"
-        if grep -E 'CDN live |CDN cache updated|CDN fallback ' "$log" | grep -Fv 'CDN fallback (forced offline)'; then
+        network="${log%/*}/shuttle-network.log"
+        grep -Fm1 'status=offline' "$network"
+        if grep -Eq 'status=(live|NET-00)' "$network"; then
             echo 'Unexpected CDN access in offline mode'
             exit 1
         fi

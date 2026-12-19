@@ -1,4 +1,4 @@
-"""Generate the static, platform-scoped t2 update manifest."""
+"""Generate the static, platform-scoped t3 update manifest."""
 from __future__ import annotations
 
 import argparse

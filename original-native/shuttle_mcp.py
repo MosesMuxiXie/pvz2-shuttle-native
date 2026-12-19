@@ -27,7 +27,7 @@ from aot_contract import validate_bundle
 from inputs import OBB, verify
 from r10_runtime import sha256_file
 
-ROOT = Path(__file__).resolve().parent / "build/t2/playtest"
+ROOT = Path(__file__).resolve().parent / "build/t3/playtest"
 ANDROID = Path("sdcard/Android")
 DATA = ANDROID / "data/com.ea.game.pvz2_shu/files/No_Backup"
 EXPANSION = ANDROID / "obb/com.ea.game.pvz2_shu" / OBB[0]
@@ -89,10 +89,11 @@ def copy_fixture(source, data):
 
 
 class Session:
-    def __init__(self, install, fixture, network):
+    def __init__(self, install, fixture, network, low_memory=False):
         self.id = uuid.uuid4().hex
         self.root = ROOT / self.id
         self.network = network
+        self.low_memory = low_memory
         self.runs = []
         self.job = {}
         self.worker = None
@@ -132,6 +133,8 @@ class Session:
                    TL_X64_CACHE_ONLY="1", TL_X64_OPT="0", TL_X64_JOBS="5",
                    SHUTTLE_FRAME_DIR=self.frames.name, SHUTTLE_LATEST_FRAME="1",
                    WEBVIEW2_USER_DATA_FOLDER=str(data / "cache/consent-webview2"))
+        if self.low_memory:
+            env.update(SHUTTLE_LOW_MEMORY="1", SHUTTLE_FPS_LIMIT="30", SHUTTLE_HIGH_RESOLUTION="0")
         if self.network == "offline":
             env["TL_PVZ2_CDN"] = "offline"
         info = wp.STARTUPINFO()
@@ -296,15 +299,16 @@ def content(result):
 
 
 @server.tool()
-def shuttle_start(build: Literal["t2"] = "t2", arch: Literal["x64"] = "x64",
-                  profile: Literal["empty","copy"] = "empty", network: Literal["offline","online"] = "offline"):
+def shuttle_start(build: Literal["t3"] = "t3", arch: Literal["x64"] = "x64",
+                  profile: Literal["empty","copy"] = "empty", network: Literal["offline","online"] = "offline",
+                  low_memory: bool = False):
     """Start an isolated signed candidate. Only the operator can configure fixture and media paths."""
     if network == "online" and not args.allow_online:
         raise ValueError("online tests disabled")
     if profile == "copy" and not args.fixture:
         raise ValueError("no test copy configured")
     with lock:
-        instance = Session(args.install, args.fixture if profile == "copy" else None, network)
+        instance = Session(args.install, args.fixture if profile == "copy" else None, network, low_memory)
         sessions[instance.id] = instance
         return dict(session=instance.id, build=build, arch=arch, installer_sha256=args.digest, network=network)
 

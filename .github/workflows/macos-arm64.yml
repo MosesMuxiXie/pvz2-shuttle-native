@@ -5,7 +5,7 @@ on:
     inputs:
       startup:
         type: boolean
-        description: Legacy option. No installed application starts in this workflow
+        description: Check cold and warm startup of expanded offline applications on disposable runners
         default: false
       offline:
         type: boolean
@@ -54,7 +54,7 @@ env:
 jobs:
   portable-intel:
     if: >-
-      ${{ !cancelled() && github.ref_name == 'codex/t2' && !inputs.arm_only &&
+      ${{ !cancelled() && github.ref_name == 'codex/t3' && !inputs.arm_only &&
           ((!inputs.aot_run && needs.intel-calls.result == 'success') || inputs.portable_run) }}
     needs: intel-calls
     permissions:
@@ -99,13 +99,13 @@ jobs:
           cp "$RUNNER_TEMP/intel-aot-evidence/indirect-targets.json" "$metadata/"
       - uses: actions/upload-artifact@v4
         with:
-          name: t2-intel-aot-evidence
+          name: t3-intel-aot-evidence
           path: ${{ runner.temp }}/evidence.txt
           retention-days: 1
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: t2-intel-aot-metadata
+          name: t3-intel-aot-metadata
           path: ${{ runner.temp }}/intel-aot-metadata/*
           retention-days: 1
           if-no-files-found: error
@@ -126,7 +126,7 @@ jobs:
         run: |
           test -n "$AOT_METADATA"
           [[ "$AOT_RUN" =~ ^[0-9]+$ ]]
-          test "$GITHUB_REF_NAME" = codex/t2
+          test "$GITHUB_REF_NAME" = codex/t3
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -187,14 +187,14 @@ jobs:
           (cd ScarletNX-* && patch --batch --forward -p1 < ../../macos/scarletnx-intel-jit.patch && patch --batch --forward -p1 < ../../macos/scarletnx-intel-module.patch && patch --batch --forward -p1 < ../../scarletnx-aot.patch && patch --batch --forward -p1 < ../../scarletnx-readonly-jit-cache.patch && patch --batch --forward -p1 < ../../scarletnx-portable-x64.patch && patch --batch --forward -p1 < ../../scarletnx-descriptor-coverage.patch && patch --batch --forward -p1 < ../../scarletnx-unit-diagnostics.patch && patch --batch --forward -p1 < ../../scarletnx-post-init.patch && patch --batch --forward -p1 < ../../scarletnx-portable-runtime.patch && patch --batch --forward -p1 < ../../scarletnx-jump-table-coverage.patch && patch --batch --forward -p1 < ../../macos/scarletnx-intel-pages.patch)
           cd ..
           # ScarletNX needs upstream Clang to emit ELF objects with the Darwin ABI.
-          if [[ "$GITHUB_REF_NAME" = codex/t2 && "$R10_CANDIDATE" != 1 ]]; then
+          if [[ "$GITHUB_REF_NAME" = codex/t3 && "$R10_CANDIDATE" != 1 ]]; then
             export CFLAGS="-DSHUTTLE_ARENA_TESTING=1"
             export SHUTTLE_AOT_PRODUCER=1
           fi
           CC="$llvm_bin/clang" CXX="$llvm_bin/clang++" \
             python3 macos/build_host.py --arch x86_64 --sdk "$(xcrun --sdk macosx --show-sdk-path)" \
               --clang "$(xcrun -f clang)" --lld "$(xcrun -f ld)"
-          if [[ "$GITHUB_REF_NAME" = codex/t2 && "$R10_CANDIDATE" != 1 ]]; then
+          if [[ "$GITHUB_REF_NAME" = codex/t3 && "$R10_CANDIDATE" != 1 ]]; then
             strings build/macos-x86_64/ShuttleNative | grep -F 'Intel AOT build-only initialization complete' >/dev/null
           fi
           test "$(lipo -archs build/macos-x86_64/ShuttleNative)" = x86_64
@@ -236,7 +236,7 @@ jobs:
               grep -Fq 'Intel module: anonymous code RX, rodata R' <<< "$output"
             done
           )
-          if [[ "$GITHUB_REF_NAME" = codex/t2 && "$R10_CANDIDATE" != 1 ]]; then
+          if [[ "$GITHUB_REF_NAME" = codex/t3 && "$R10_CANDIDATE" != 1 ]]; then
             probe=build/macos-x86_64/link/test_game_module
             cache="$RUNNER_TEMP/module-cache"
             for failure in ANON SEAL; do
@@ -257,14 +257,14 @@ jobs:
             test_intel_calls.c intel-calls.c intel-calls.S -o "$RUNNER_TEMP/test-intel-calls"
           "$RUNNER_TEMP/test-intel-calls"
       - uses: actions/download-artifact@v4
-        if: inputs.aot_run && github.ref_name == 'codex/t2'
+        if: inputs.aot_run && github.ref_name == 'codex/t3'
         with:
           name: r10-intel-test-module
           path: ${{ runner.temp }}
           github-token: ${{ github.token }}
           run-id: ${{ inputs.aot_run }}
       - name: Verify the transferred Intel module before packaging
-        if: inputs.aot_run && github.ref_name == 'codex/t2'
+        if: inputs.aot_run && github.ref_name == 'codex/t3'
         working-directory: original-native
         env:
           AOT_METADATA: ${{ inputs.aot_metadata }}
@@ -274,29 +274,29 @@ jobs:
           echo "R10_AOT_DIR=$RUNNER_TEMP/aot" >> "$GITHUB_ENV"
       - name: Package and inspect the Intel application
         env:
-          R10_PROBE: ${{ github.ref_name == 'codex/t2' && !inputs.aot_run && '1' || '0' }}
+          R10_PROBE: ${{ github.ref_name == 'codex/t3' && !inputs.aot_run && '1' || '0' }}
         run: bash original-native/macos/tests/package_intel.sh
       - name: Test Android checked reads
         working-directory: original-native
         run: python3 -m unittest test_darwin_stdio test_darwin_audio test_startup_report
       - name: Generate precompiled Intel components without launching the UI
-        if: github.ref_name == 'codex/t2' && !inputs.aot_run
+        if: github.ref_name == 'codex/t3' && !inputs.aot_run
         run: bash original-native/macos/tests/compile_intel.sh generate
       - uses: actions/upload-artifact@v4
-        if: github.ref_name == 'codex/t2' && !inputs.aot_run
+        if: github.ref_name == 'codex/t3' && !inputs.aot_run
         with:
           name: r10-intel-test-module
           path: ${{ runner.temp }}/r10-intel.tar
           retention-days: 1
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: github.ref_name != 'codex/t2'
+        if: github.ref_name != 'codex/t3'
         with:
           name: PvZ2SHUTTLE-macOS-x86_64
           path: original-native/build/installer/*-macOS-x86_64.pkg
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: github.ref_name == 'codex/t2' && inputs.aot_run
+        if: github.ref_name == 'codex/t3' && inputs.aot_run
         with:
           name: PvZ2SHUTTLE-macOS-x86_64
           path: original-native/build/installer/*-macOS-x86_64.pkg
@@ -386,13 +386,13 @@ jobs:
         working-directory: original-native
         run: python3 -m unittest test_darwin_stdio test_darwin_audio test_startup_report
       - uses: actions/upload-artifact@v4
-        if: github.ref_name != 'codex/t2'
+        if: github.ref_name != 'codex/t3'
         with:
           name: PvZ2SHUTTLE-macOS-arm64
           path: original-native/build/installer/*-macOS-arm64.pkg
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: github.ref_name == 'codex/t2'
+        if: github.ref_name == 'codex/t3'
         with:
           name: PvZ2SHUTTLE-macOS-arm64
           path: original-native/build/installer/*-macOS-arm64.pkg
@@ -428,3 +428,10 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
+      - name: Check startup on a disposable copy of the expanded package
+        if: inputs.startup && inputs.candidate
+        env:
+          TL_PVZ2_CDN: offline
+          SHUTTLE_TEST_APP: ${{ runner.temp }}/offline-expanded/Payload/PvZ 2 SHUTTLE.app
+          R10_PORTABLE_MODE: ${{ matrix.arch == 'x86_64' && 'signed' || '' }}
+        run: bash original-native/macos/tests/installed_startup.sh

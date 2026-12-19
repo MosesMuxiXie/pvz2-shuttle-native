@@ -43,6 +43,29 @@
         "0xe1fe18"
       ],
       "scenario": "Egypt Expand - Night 8, mid-battle"
+    },
+    {
+      "module": "libPVZ2.so",
+      "module_sha256": "3529dd6cdd3a3b92187cc8584c42903106f20083a43f6d6311713f43a4cff944",
+      "branch": "0x1b43850",
+      "table": "0x881c6c",
+      "width": 1,
+      "count": 8,
+      "anchor": "0x1b43854",
+      "shift": 2,
+      "fault": "0x1b4387c",
+      "table_bytes": "0000060a0e131a20",
+      "targets": [
+        "0x1b43854",
+        "0x1b43854",
+        "0x1b4386c",
+        "0x1b4387c",
+        "0x1b4388c",
+        "0x1b438a0",
+        "0x1b438bc",
+        "0x1b438d4"
+      ],
+      "scenario": "Market currency labels (Intel Mac, t2)"
     }
   ],
   "tables": [
@@ -334,6 +357,20 @@
         "0x47d374",
         "0x47d374",
         "0x47d3a8"
+      ]
+    },
+    {
+      "module": "libPVZ2.so",
+      "branch": "0x1b43850",
+      "targets": [
+        "0x1b43854",
+        "0x1b43854",
+        "0x1b4386c",
+        "0x1b4387c",
+        "0x1b4388c",
+        "0x1b438a0",
+        "0x1b438bc",
+        "0x1b438d4"
       ]
     }
   ]

@@ -14,6 +14,7 @@ from inputs import APK, GAME, SHUTTLE_CORE, check_file
 
 MODULES = ("libPVZ2.so", "libczProject.so", "libc++_shared.so", "libcrashlytics.so", "libNimble.so")
 FIXTURE = Path(__file__).with_name("aot-regressions.json")
+SUPPLEMENT = FIXTURE.with_name("aot-supplement.json")
 
 
 def canonical(value):
@@ -55,6 +56,13 @@ class Image:
             for slot, info, addend in struct.iter_unpack("<QQq", self.view(*self.sections[".rela.dyn"])):
                 if info == 1027:  # R_AARCH64_RELATIVE
                     self.relocations[slot] = addend
+                elif info & 0xffffffff == 257 and ".dynsym" in self.sections:  # R_AARCH64_ABS64
+                    symbols, size = self.sections[".dynsym"]
+                    offset = (info >> 32) * 24
+                    if offset + 24 <= size:
+                        _, kind, _, section, value, _ = struct.unpack("<IBBHQQ", self.view(symbols + offset, 24))
+                        if section and kind & 15 == 2 and self.start <= value + addend < self.end:
+                            self.relocations[slot] = value + addend
         self.starts = [start]
         if ".eh_frame_hdr" in self.sections:
             addr, length = self.sections[".eh_frame_hdr"]
@@ -316,7 +324,48 @@ def scan(data):
 
 
 def targets(module):
-    return sorted({v for t in module["tables"] for v in t["targets"]})
+    return sorted({v for t in module["tables"] for v in t["targets"]} | set(module.get("supplemental_returns", [])))
+
+
+def supplement(module, data, record):
+    """Pinned candidate extents are coverage hints, never proof of a caller's index range."""
+    if module["sha256"] != record["sha256"] or sha256(data).hexdigest() != record["sha256"]:
+        raise ValueError("supplement is for another library")
+    image = Image(data)
+    pending = {v["branch"]: v for v in module["unresolved"]}
+    limits = {t["table"] for t in module["tables"]} | {int(v[0], 16) for v in record["extents"].values()}
+    for key, (address, count) in record["extents"].items():
+        pc = int(key, 16)
+        index = bisect_right(image.starts, pc)
+        start = image.starts[index - 1]
+        end = image.starts[index] if index < len(image.starts) else image.end
+        _, _, table, width, anchor, shift = shape(image, pc, start)
+        if (pending.pop(pc)["reason"] != "unproven index limit" or table != int(address, 16)
+                or any(table < v < table + count * width for v in limits)):
+            raise ValueError(f"invalid supplemental table at {pc:#x}")
+        entries = image.read_targets(table, width, count, anchor, shift)
+        if width != 8 and any(not start <= x < end for x in entries):
+            raise ValueError(f"supplement leaves function at {pc:#x}")
+        module["tables"].append(dict(branch=pc, table=table, width=width, anchor=anchor, shift=shift,
+                                     proof="pinned-candidate", targets=entries))
+    module["tables"].sort(key=lambda t: t["branch"])
+    for key, kind in record["dynamic"].items():
+        row = pending[int(key, 16)]
+        if row["reason"] != "unresolved table address":
+            raise ValueError("dynamic classification disagrees with scan")
+        row["kind"] = kind
+    module["unresolved"] = list(pending.values())
+    returns = [int(pc, 16) for pc in record["blr_returns"]]
+    if returns != sorted(set(returns)) or not set(returns).issubset(module["returns"]):
+        raise ValueError("invalid supplemental BLR return")
+    module["supplemental_returns"] = returns
+    module["return_classes"] = {}
+    for pc in returns:
+        op = image.word(pc)
+        kind = ("branch" if op & 0xfc000000 == 0x14000000 else
+                "memory" if op & 0x0a000000 == 0x08000000 else
+                "move" if copied(op) is not None else "other")
+        module["return_classes"].setdefault(kind, []).append(pc)
 
 
 def validate_samples(modules):
@@ -327,7 +376,7 @@ def validate_samples(modules):
     expected = {(row["module"], int(row["branch"], 16)): [int(x, 16) for x in row["targets"]]
                 for row in reference["tables"]}
     diff = [f"{lib}+{pc:#x}" for (lib, pc), values in expected.items() if index.get((lib, pc)) != values]
-    if diff or len(expected) != 9 or len({(m, v) for (m, _), vals in expected.items() for v in vals}) != 51:
+    if diff or len(expected) != 10 or len({(m, v) for (m, _), vals in expected.items() for v in vals}) != 58:
         raise ValueError(f"incorrect switch regression map: {diff}")
 
 
@@ -376,13 +425,15 @@ def analyze(apk):
         modules = {name: scan(data) for name, data in images.items()}
     if modules[MODULES[0]]["sha256"] != GAME[2] or modules[MODULES[1]]["sha256"] != SHUTTLE_CORE[2]:
         raise ValueError("library identity mismatch")
-    validate_samples(modules)
     reference = json.loads(FIXTURE.read_bytes())
     for record in reference.get("runtime_dispatches", []):
         module = record.get("module")
         if module not in modules:
             raise ValueError("runtime dispatch fixture names an unknown library")
         apply_runtime_dispatch(modules[module], images[module], record)
+    for name, record in json.loads(SUPPLEMENT.read_bytes()).items():
+        supplement(modules[name], images[name], record)
+    validate_samples(modules)
     return dict(apk_sha256=APK[2], modules=modules)
 
 
@@ -394,6 +445,8 @@ def header(manifest):
              'static const struct { uint32_t index, offset, branch; } shuttle_indirect[] = {']
     for idx, name in enumerate(MODULES):
         owners = {v: row["branch"] for row in manifest["modules"][name]["tables"] for v in row["targets"]}
+        for pc in manifest["modules"][name].get("supplemental_returns", []):
+            owners.setdefault(pc, pc - 4)
         lines.extend(f'    {{{idx}, {v:#x}, {owners[v]:#x}}},' for v in sorted(owners))
     return "\n".join(lines + ["};", ""])
 

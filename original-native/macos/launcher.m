@@ -35,7 +35,7 @@ static BOOL export_diagnostics(void)
     if (!in) return NO;
     FILE *out = fopen(destination.fileSystemRepresentation, "wbx");
     if (!out) { fclose(in); return NO; }
-    BOOL ok = fputs("PvZ 2 SHUTTLE t2 - macOS\n", out) >= 0 && shuttle_summary_write(in, out) > 0;
+    BOOL ok = fputs("PvZ 2 SHUTTLE t3 - macOS\n", out) >= 0 && shuttle_summary_write(in, out) > 0;
     fclose(in);
     return !fclose(out) && ok && [NSWorkspace.sharedWorkspace openURL:destination];
 }
@@ -201,7 +201,9 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
                  (long)http.statusCode, (unsigned long long)bytes.length, (long)error.code,
                  value ? "true" : "false");
         shuttle_diagnostic_stage_end(stageName, stageStarted,
-            value ? "ok" : error ? "network-error" : "invalid-response", detail);
+            value ? "ok" : error.code == NSURLErrorCancelled ? "cancelled" :
+            error ? "network-error" : "invalid-response", detail);
+        if (error.code == NSURLErrorCancelled) return;
         dispatch_async(dispatch_get_main_queue(), ^{ completion(value, bytes); });
     }] resume];
 }
@@ -375,7 +377,7 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
         self.ready = YES;
         shuttle_diagnostic_event("04-launcher", "ready", "source=launcher-ui");
         NSString *tag = NSBundle.mainBundle.infoDictionary[@"ShuttleReleaseTag"];
-        [self send:@"config" data:@{@"tag":tag ?: @"original-native-26.11.1-t2", @"platform":platform} cached:NO];
+        [self send:@"config" data:@{@"tag":tag ?: @"original-native-26.11.1-t3", @"platform":platform} cached:NO];
         shuttle_launcher_set_inputs(self, self.apk);
     } else if ([action isEqual:@"inputs"] && !self.apk) {
         self.selectInputs();
@@ -407,7 +409,9 @@ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
     } else if ([action isEqual:@"play"] && self.apk && [data[@"fps"] isKindOfClass:NSNumber.class] &&
                [data[@"high"] isKindOfClass:NSNumber.class]) {
         shuttle_diagnostic_event("04-launcher", "play-accepted", "source=launcher-ui");
-        [self startWithHighResolution:[data[@"high"] boolValue] fps:[data[@"fps"] integerValue]];
+        BOOL low = [data[@"lowMemory"] isEqual:@YES];
+        setenv("SHUTTLE_LOW_MEMORY", low ? "1" : "0", 1);
+        [self startWithHighResolution:low ? NO : [data[@"high"] boolValue] fps:low ? 30 : [data[@"fps"] integerValue]];
     } else if ([action isEqual:@"download"]) {
         [self download:data];
     }

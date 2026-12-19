@@ -131,9 +131,9 @@ class IndirectTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unproven"):
             bound(image, 12, 8, 0, {})
 
-    def test_t2_report_rejects_stale_tables_and_changed_counts(self):
-        good = dict(total=9954, static=9954, post_init=9954, priority=51, detail_sha256="a"*64,
-                    targets_sha256="08f2890cc85d06cf78b203eab32629ab20117b1725863de6faf879e5ae8abb75")
+    def test_t3_report_rejects_stale_tables_and_changed_counts(self):
+        good = dict(total=11284, static=11284, post_init=11284, priority=58, detail_sha256="a"*64,
+                    targets_sha256="b3729c393883877067359f99fcf96a9ab9df92f34c19fd1f4be12e44fcc62d50")
         validate_indirect(good)
         with self.assertRaises(R10Error):
             validate_indirect(dict(good, total=9949, static=9949, post_init=9949,
@@ -166,7 +166,7 @@ class IndirectTests(unittest.TestCase):
         digest = sha256(canonical(manifest)).hexdigest()
         modules = manifest["modules"]
         count = sum(len(targets(m)) for m in modules.values())
-        validate_indirect(dict(total=count, static=count, post_init=count, priority=51,
+        validate_indirect(dict(total=count, static=count, post_init=count, priority=58,
                                targets_sha256=digest, detail_sha256="a"*64))
         self.assertIn(digest, header(manifest))
         by_pc = {row["branch"]: row["targets"] for row in modules["libPVZ2.so"]["tables"]}
@@ -178,6 +178,10 @@ class IndirectTests(unittest.TestCase):
         self.assertEqual(by_pc[0xe1fdf8], [0xe1fdfc, 0xe1fe54, 0xe1fe2c, 0xe1fe40, 0xe1fe18])
         self.assertFalse(any(row["branch"] in (0x1e0e5f0, 0xe1fdf8)
                              for row in modules["libPVZ2.so"]["unresolved"]))
-        self.assertEqual(count, 9954)
-        self.assertEqual(digest, "08f2890cc85d06cf78b203eab32629ab20117b1725863de6faf879e5ae8abb75")
-        self.assertEqual(len(targets(modules["libc++_shared.so"])), 576)
+        self.assertEqual(by_pc[0x1b43850], [0x1b43854, 0x1b43854, 0x1b4386c, 0x1b4387c,
+                                            0x1b4388c, 0x1b438a0, 0x1b438bc, 0x1b438d4])
+        self.assertEqual(len(by_pc[0x2570d04]), 10)
+        self.assertEqual(sum(len(m.get("supplemental_returns", [])) for m in modules.values()), 719)
+        self.assertEqual(count, 11284)
+        self.assertEqual(digest, "b3729c393883877067359f99fcf96a9ab9df92f34c19fd1f4be12e44fcc62d50")
+        self.assertEqual(len(targets(modules["libc++_shared.so"])), 687)

@@ -1,0 +1,561 @@
+--- a/runtime/src/translation-layer-next/husk-tl-cdn.h
++++ b/runtime/src/translation-layer-next/husk-tl-cdn.h
+@@ -7,6 +7,7 @@
+ 
+ typedef struct tl_cdn_response {
+     unsigned refs;
++    bool cached;
+     int status;
+     unsigned char *body;
+     size_t length;
+@@ -16,7 +17,12 @@
+ /* Completion owns the response, and must queue it before calling any guest code. */
+ typedef void (*tl_cdn_completion)(uint64_t token, tl_cdn_response *response);
+ bool tl_cdn_allowed_url(const char *url);
+-void tl_cdn_fetch(const char *url, const char *method, const void *body, size_t length,
++typedef struct {
++    char accept[256], language[128], content_type[128], agent[256];
++} shuttle_headers;
++void shuttle_network(uint64_t token, const char *resource, const char *status, const char *type,
++                     const unsigned char *body, size_t length, int code);
++void tl_cdn_fetch(const shuttle_headers *headers, const char *url, const char *method, const void *body, size_t length,
+                   const char *cache_path, uint64_t token, tl_cdn_completion completion);
+ char *tl_cdn_header(const tl_cdn_response *response, const char *key);
+ void tl_cdn_response_retain(tl_cdn_response *response);
+--- a/runtime/src/translation-layer-next/husk-tl-pvz2.c
++++ b/runtime/src/translation-layer-next/husk-tl-pvz2.c
+@@ -397,6 +397,10 @@
+ /* AndroidHttpProxy.GetNetworkStatus: 0 none, 1 mobile, 2 Wi-Fi.  The title
+  * polls this every frame and keeps waiting while it reads 0, so report a
+  * connected device (TL_PVZ2_NET overrides it). */
++/* Transport availability and live content are separate. Never treat a
++ * cached answer as a successful connection. Retry on the next guest request. */
++static bool shuttle_live;
++static void nb_queue(const char *action, jobj *extras);
+ static void J_http_network_status(tl_jcall *c)
+ {
+     const char *e = getenv("TL_PVZ2_NET");
+@@ -954,7 +958,7 @@
+ 
+ /* Network workers only publish responses. The GL thread delivers the guest's
+  * callbacks between frames, so no NSURLSession thread can enter the game. */
+-typedef struct { jobj *obj; uint64_t native; char url[512], method[16]; int status; long length;
++typedef struct { jobj *obj; uint64_t native; shuttle_headers request; char url[512], method[16]; int status; long length;
+                  unsigned char *body; size_t body_len; uint64_t token;
+                  tl_cdn_response *response; bool ready; } http_txn;
+ static struct { http_txn v[64]; int n; uint64_t serial; pthread_mutex_t mu; } HTX = { .mu = PTHREAD_MUTEX_INITIALIZER };
+@@ -1079,6 +1083,17 @@
+         }
+         pthread_mutex_unlock(&HTX.mu);
+         if (!obj) break;
++        if (http_active(obj, token)) {
++            char address[512] = "";
++            http_info(obj, address, sizeof address, NULL);
++            if (tl_cdn_allowed_url(address) && !strncmp(strchr(address + 8, '/') ?: "", "/main.tar.26.11", 15)) {
++                bool live = r && !r->cached;
++                if (live != shuttle_live) {
++                    shuttle_live = live;
++                    nb_queue("nimble.notification.networkStatusChange", NULL);
++                }
++            }
++        }
+         if (r) {
+             cb1_fn resp = (cb1_fn)tl_jni_native(TXN, "HttpReceivedResponse", "(J)V");
+             cbdata_fn data = (cbdata_fn)tl_jni_native(TXN, "HttpReceivedData", "(J[BI)V");
+@@ -1109,11 +1124,33 @@
+ {
+     const char *url = c->args[2].l ? S(c->args[2].l) : "";
+     http_put(c->self, (uint64_t)c->args[0].j, url, S(c->args[1].l));
+-    tl_log_line("pvz2: HTTP transaction native=%#llx %s", (unsigned long long)c->args[0].j, url);
++
+     c->ret = vi(0);
+ }
++static void J_http_set_header(tl_jcall *c)
++{
++    c->ret = vi(0);
++    if (!c->args[0].l || !c->args[1].l) return;
++    const char *key = S(c->args[0].l), *v = S(c->args[1].l);
++    if (!key || !v || !*v) return;
++    for (const unsigned char *p = (const unsigned char *)v; *p; ++p)
++        if (*p < 32 || *p > 126) return;
++    pthread_mutex_lock(&HTX.mu);
++    for (int i = 0; i < HTX.n; ++i) if (HTX.v[i].obj == c->self) {
++        shuttle_headers *h = &HTX.v[i].request;
++#define SET_HEADER(name, field) if (!strcasecmp(key, name) && strlen(v) < sizeof h->field) strcpy(h->field, v)
++        SET_HEADER("Accept", accept);
++        SET_HEADER("Accept-Language", language);
++        SET_HEADER("Content-Type", content_type);
++        SET_HEADER("User-Agent", agent);
++#undef SET_HEADER
++        break;
++    }
++    pthread_mutex_unlock(&HTX.mu);
++}
+ static void J_http_start(tl_jcall *c)
+ {
++    shuttle_headers request = {0};
+     char url[512] = "", method[16] = "GET", local[700];
+     uint64_t token = 0, native = 0; unsigned char *body = NULL; size_t length = 0;
+     pthread_mutex_lock(&HTX.mu);
+@@ -1122,6 +1159,7 @@
+         token = t->token = ++HTX.serial; native = t->native;
+         t->ready = false; tl_cdn_response_free(t->response); t->response = NULL;
+         snprintf(url, sizeof url, "%s", t->url); snprintf(method, sizeof method, "%s", t->method);
++        request = t->request;
+         length = t->body_len;
+         if (length) { body = malloc(length); if (body) memcpy(body, t->body, length); }
+         break;
+@@ -1130,14 +1168,14 @@
+     if (!tl_cdn_allowed_url(url)) {
+         typedef void (*cb1_fn)(void *, void *, int64_t);
+         cb1_fn err = (cb1_fn)tl_jni_native(TXN, "HttpTransactionError", "(J)V");
+-        tl_log_line("pvz2: HTTP fail %s (outside CDN allowlist)", url);
++        shuttle_network(token, NULL, "unsupported-service", NULL, NULL, 0, 0);
+         if (err && native) err(tl_jni_env(), c->self, (int64_t)native);
+     } else if (length && !body) {
+         http_complete(token, NULL);
+     } else {
+         const char *path = getenv("TL_PVZ2_MAIN_TAR");
+         if (!path) { snprintf(local, sizeof local, "%s/No_Backup/main.tar.26.11", P.data); path = local; }
+-        tl_cdn_fetch(url, method, body, length, path, token, http_complete);
++        tl_cdn_fetch(&request, url, method, body, length, path, token, http_complete);
+     }
+     free(body);
+     c->ret = vi(0);
+@@ -1555,7 +1593,7 @@
+     long len = 0; http_info(c->self, NULL, 0, &len);
+     c->ret = vi((int)len);
+ }
+-static void J_http_statusline(tl_jcall *c) { (void)c; c->ret = vl(str("OK")); }
++static void J_http_statusline(tl_jcall *c) { (void)c; c->ret = vl(str(http_info(c->self, NULL, 0, NULL) == 200 ? "OK" : "Unavailable")); }
+ static void J_http_header(tl_jcall *c)
+ {
+     const char *key = S(c->args[0].l);
+@@ -2027,6 +2065,7 @@
+ static void J_mtx_component(tl_jcall *c) { (void)c; c->ret = vl(tl_jni_new_object(tl_jni_class("com/ea/nimble/mtx/INimbleMTX"))); }
+ static void J_log_component(tl_jcall *c) { (void)c; c->ret = vl(tl_jni_new_object(tl_jni_class("com/ea/nimble/ILog"))); }
+ static void J_network_component(tl_jcall *c) { (void)c; c->ret = vl(tl_jni_new_object(tl_jni_class("com/ea/nimble/INetwork"))); }
++static void J_network_live(tl_jcall *c) { c->ret = vi(shuttle_live); }
+ static void J_network_status(tl_jcall *c) { (void)c; c->ret = vl(tl_jni_new_object(tl_jni_class("com/ea/nimble/Network$Status"))); }
+ static void J_nonfatal_error(tl_jcall *c)
+ {
+@@ -2092,6 +2131,7 @@
+     M(NOTIF, "getScheduledLocalNotificationsData", J_notif_scheduled_data),
+     M(NOTIF, "getTimezone", J_notif_timezone),
+     M(TXN, "SetTimeout", J_void),
++    M(TXN, "SetRequestHeader", J_http_set_header),
+     M(TXN, "SetRequestBody", J_http_set_body),
+     M(CLOUD, "Cloud_RequestAuthCode", J_cloud_request_auth_code),
+     M(ACT, "Diag_GetMemoryUsed", J_memory_used),
+@@ -2222,7 +2262,7 @@
+     M("com/ea/nimble/Log", "getComponent", J_log_component),
+     M("com/ea/nimble/Network", "getComponent", J_network_component),
+     M("com/ea/nimble/INetwork", "getStatus", J_network_status),
+-    M("com/ea/nimble/INetwork", "isNetworkWifi", J_false),
++    M("com/ea/nimble/INetwork", "isNetworkWifi", J_network_live),
+     M("com/ea/nimble/Network$Status", "ordinal", J_ignore),
+     M("java/lang/Enum", "ordinal", J_ignore),
+     M("com/ea/nimble/mtx/INimbleMTX", "refreshAvailableCatalogItems", J_void),
+@@ -2710,6 +2750,7 @@
+     tl_jni_declare(VIEW, "android/view/SurfaceView");
+     tl_jni_declare("android/view/SurfaceHolder", "java/lang/Object");
+     tl_jni_declare(HTTP, "java/lang/Object");
++    tl_jni_declare("com/ea/nimble/Error", "java/lang/Exception");
+     tl_jni_declare(TXN, "java/lang/Object");
+     tl_jni_declare(CLOUD, "java/lang/Object");
+     tl_jni_declare(PLAYC, "java/lang/Object");
+--- a/runtime/win/husk-tl-cdn-win.c
++++ b/runtime/win/husk-tl-cdn-win.c
+@@ -2,14 +2,8 @@
+ /*
+  * The game's live content on Windows (husk-tl-cdn.m on Darwin).
+  *
+- * A fetch goes to the project's own CDN over WinHTTP, with the same rules as
+- * the Mac client: https to www.pvz2shuttle.cn only, no redirects, 30 s
+- * without data and 60 s in total, the server's Date required. Every allowed URL
+- * is fetched (the content archive, the title screen's news list and its
+- * pictures). Only the content archive, /main.tar.26.11, has a local copy:
+- * its body must be a complete gzip archive before it replaces that copy, and
+- * when the network fails the saved copy answers, dated now. Any other request
+- * that fails is a plain failure. This is what the Mac client does.
++ * WinHTTP uses HTTPS, disables redirects and only replaces validated
++ * per-resource copies. Cache hits remain distinct from live responses.
+  */
+ #include "husk-tl-cdn.h"
+ 
+@@ -20,6 +14,7 @@
+ #include <string.h>
+ #include <time.h>
+ #include <zlib.h>
++#include "shuttle-content.h"
+ 
+ void tl_log_line(const char *fmt, ...);
+ 
+@@ -61,25 +56,6 @@
+     return true;
+ }
+ 
+-/* Reject partial gzip streams before replacing the last usable offline archive. */
+-static bool valid_archive(const unsigned char *b, size_t n)
+-{
+-    if (n < 2 || n > CDN_LIMIT || b[0] != 0x1f || b[1] != 0x8b) return 0;
+-    z_stream z;
+-    memset(&z, 0, sizeof(z));
+-    if (inflateInit2(&z, MAX_WBITS + 16) != Z_OK) return 0;
+-    z.next_in = (Bytef *)b; z.avail_in = (uInt)n;
+-    unsigned char out[32768];
+-    int result;
+-    do {
+-        z.next_out = out; z.avail_out = sizeof(out);
+-        result = inflate(&z, Z_NO_FLUSH);
+-    } while (result == Z_OK && z.total_out <= 128u * 1024u * 1024u);
+-    bool valid = result == Z_STREAM_END && !z.avail_in && z.total_out >= 1024;
+-    inflateEnd(&z);
+-    return valid;
+-}
+-
+ static bool valid_http_date(const char *s)
+ {
+     char wd[8] = "", mon[8] = "";
+@@ -111,12 +87,12 @@
+ }
+ 
+ /* The local copy, dated now: the offline answer and the network's fallback. */
+-static tl_cdn_response *local_answer(const char *cache, const char *why)
++static tl_cdn_response *local_answer(const char *cache, const char *name, uint64_t id)
+ {
+     unsigned char *body = NULL; size_t len = 0;
+-    if (!read_file(cache, &body, &len) || !valid_archive(body, len)) {
++    if (!read_file(cache, &body, &len) || !shuttle_valid(name, NULL, body, len)) {
+         free(body);
+-        tl_log_line("pvz2: CDN fallback (%s) -> no usable local copy", why ? why : "no network");
++        shuttle_network(id, name, "cache-miss", NULL, NULL, 0, 0);
+         return NULL;
+     }
+     headers *h = calloc(1, sizeof(*h));
+@@ -125,14 +101,17 @@
+     char length[32]; snprintf(length, sizeof(length), "%zu", len);
+     header_add(h, "date", date);
+     header_add(h, "content-length", length);
+-    header_add(h, "content-type", "application/x-tar");
+-    tl_log_line("pvz2: CDN fallback (%s) -> local copy %s (%zu bytes), Date %s", why ? why : "no network", cache, len, date);
+-    return make_response(body, len, 200, h);
++    header_add(h, "content-type", strstr(name, ".json") ? "application/json" : "application/x-tar");
++    shuttle_network(id, name, "cache-hit", NULL, body, len, 200);
++    tl_cdn_response *answer = make_response(body, len, 200, h);
++    if (answer) answer->cached = true;
++    return answer;
+ }
+ 
+ /* WinHTTP, on the worker thread: the request is synchronous there, which is
+  * what the Mac's delegate queue does asynchronously. */
+-static tl_cdn_response *http_fetch(const char *url, const char *cache, char *why, size_t whyn)
++static tl_cdn_response *http_fetch(const char *url, const char *cache, const char *name,
++                                   const shuttle_headers *hdrs, uint64_t id, char *why, size_t whyn)
+ {
+     tl_cdn_response *result = NULL;
+     HINTERNET session = NULL, connect = NULL, request = NULL;
+@@ -164,7 +143,19 @@
+     /* The Mac client checks every redirect against the allowlist. Following
+      * one here would leave the allowlist, so a redirect is a failure. */
+     DWORD off = WINHTTP_DISABLE_REDIRECTS;
+-    WinHttpSetOption(request, WINHTTP_OPTION_DISABLE_FEATURE, &off, sizeof(off));
++    if (!WinHttpSetOption(request, WINHTTP_OPTION_DISABLE_FEATURE, &off, sizeof(off))) {
++        snprintf(why, whyn, "redirect policy"); goto done;
++    }
++    const char *keys[] = {"Accept", "Accept-Language", "User-Agent", "Content-Type", "Accept-Encoding"};
++    const char *values[] = {hdrs->accept, hdrs->language, hdrs->agent, hdrs->content_type, "identity"};
++    for (unsigned i = 0; i < 5; i++) if (*values[i]) {
++        wchar_t line[320];
++        int chars = _snwprintf(line, 320, L"%hs: %hs\r\n", keys[i], values[i]);
++        if (chars <= 0 || chars >= 320 ||
++            !WinHttpAddRequestHeaders(request, line, chars, WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE)) {
++            snprintf(why, whyn, "request headers"); goto done;
++        }
++    }
+     if (!WinHttpSendRequest(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0, NULL, 0, 0, 0)) {
+         snprintf(why, whyn, "send: %lu", GetLastError()); goto done;
+     }
+@@ -174,7 +165,7 @@
+     DWORD status = 0, size = sizeof(status);
+     WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                         WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX);
+-    if (status < 200 || status >= 300) { snprintf(why, whyn, "HTTP %lu", status); goto done; }
++    if (status != 200) { snprintf(why, whyn, "HTTP %lu", status); goto done; }
+ 
+     /* The Date has to be the server's own, in the Mac client's format. Ask
+      * for the raw headers and parse them, which is what the Mac's dictionary
+@@ -231,25 +222,29 @@
+         if (!got) break;
+         len += got;
+     }
+-    if (!_strnicmp(ctype, "text/html", 9)) { snprintf(why, whyn, "expected game content, got HTML"); free(body); goto done; }
+-    if (cache && !valid_archive(body, len)) { snprintf(why, whyn, "invalid gzip archive"); free(body); goto done; }
+-
++    DWORD expected = 0, expected_size = sizeof expected;
++    bool sized = WinHttpQueryHeaders(request, WINHTTP_QUERY_CONTENT_LENGTH | WINHTTP_QUERY_FLAG_NUMBER,
++                                      NULL, &expected, &expected_size, NULL) != 0;
++    if ((sized && expected != len) || !shuttle_valid(name, ctype, body, len)) {
++        shuttle_network(id, name, "NET-002", ctype, body, len, status);
++        snprintf(why, whyn, "invalid response"); free(body); goto done;
++    }
++    shuttle_network(id, name, "live", ctype, body, len, status);
+     /* Replace the cache atomically: a sibling temporary, then a rename. */
+     if (cache) {
+         char tmp[1200];
+-        snprintf(tmp, sizeof(tmp), "%s.part", cache);
++        snprintf(tmp, sizeof(tmp), "%s.%llu.part", cache, (unsigned long long)id);
+         char dir[1200]; snprintf(dir, sizeof(dir), "%s", cache); slashes(dir);
+         char *slash = strrchr(dir, '/');
+         if (slash) { *slash = 0; char t[1200]; snprintf(t, sizeof(t), "%s", dir);
+             for (char *p = t + 1; *p; p++) if (*p == '/') { *p = 0; CreateDirectoryA(t, NULL); *p = '/'; }
+             CreateDirectoryA(t, NULL); }
+         FILE *f = fopen(tmp, "wb");
+-        if (f) { fwrite(body, 1, len, f); fclose(f); }
+-        if (!f || !MoveFileExA(tmp, cache, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
++        bool saved = f && fwrite(body, 1, len, f) == len;
++        if (f && fclose(f)) saved = false;
++        if (!saved || !MoveFileExA(tmp, cache, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+             DeleteFileA(tmp);
+-            tl_log_line("pvz2: CDN cache write failed for %s", cache);
+-        } else {
+-            tl_log_line("pvz2: CDN cache updated local copy %s", cache);
++            shuttle_network(id, name, "cache-write-failed", NULL, NULL, 0, 0);
+         }
+     }
+     headers *h = calloc(1, sizeof(*h));
+@@ -257,7 +252,6 @@
+     header_add(h, "date", date);
+     header_add(h, "content-length", length);
+     header_add(h, "content-type", ctype[0] ? ctype : "application/x-tar");
+-    tl_log_line("pvz2: CDN live %s -> %lu, %zu bytes, Date %s", url, (unsigned long)status, len, date);
+     result = make_response(body, len, (int)status, h);
+ done:
+     if (request) WinHttpCloseHandle(request);
+@@ -266,40 +260,54 @@
+     return result;
+ }
+ 
+-typedef struct { char *url, *cache; uint64_t token; tl_cdn_completion done; } job;
++typedef struct { shuttle_headers request; char *url, *cache; uint64_t token; tl_cdn_completion done; } job;
+ static DWORD WINAPI run(void *p)
+ {
+     job *j = p;
+     tl_cdn_response *r = NULL;
+     char why[160] = "";
+-    /* The content archive alone has a local copy, as on the Mac: the path must
+-     * be exactly /main.tar.26.11. Everything else is fetched and passed on. */
+-    const char *path = strchr(j->url + (strncmp(j->url, "https://", 8) ? 0 : 8), '/');
+-    size_t path_len = path ? strcspn(path, "?#") : 0;
+-    bool archive = path && path_len == strlen("/main.tar.26.11") &&
+-                   !strncmp(path, "/main.tar.26.11", path_len);
+-    const char *cache = archive ? j->cache : NULL;
++    const char *name = shuttle_resource(j->url);
++    char file[1050];
++    const char *cache = NULL;
++    if (name && j->cache && !strpbrk(j->url, "?#")) {
++        if (!strcmp(name, "main.tar.26.11")) cache = j->cache;
++        else if (snprintf(file, sizeof file, "%s.%s", j->cache, name) < (int)sizeof file) cache = file;
++    }
+     const char *mode = getenv("TL_PVZ2_CDN");
+     if (mode && !strcmp(mode, "offline"))
+         snprintf(why, sizeof(why), "forced offline");
+     else if (tl_cdn_allowed_url(j->url))
+-        r = http_fetch(j->url, cache, why, sizeof(why));
++        r = http_fetch(j->url, cache, name, &j->request, j->token, why, sizeof(why));
+     else
+         snprintf(why, sizeof(why), "URL not allowed");
+-    if (!r) r = local_answer(cache, why);
++    if (!r) {
++        if (strcmp(why, "invalid response"))
++            shuttle_network(j->token, name, !strcmp(why, "forced offline") ? "offline" :
++                            strstr(why, "12002") ? "NET-001-timeout" : "NET-001", NULL, NULL, 0,
++                            !strncmp(why, "HTTP ", 5) ? atoi(why + 5) : 0);
++        if (cache) r = local_answer(cache, name, j->token);
++    }
+     j->done(j->token, r);
+     free(j->url); free(j->cache); free(j);
+     return 0;
+ }
+ 
+-void tl_cdn_fetch(const char *url, const char *method, const void *body, size_t length,
++void tl_cdn_fetch(const shuttle_headers *headers, const char *url, const char *method, const void *body, size_t length,
+                   const char *cache_path, uint64_t token, tl_cdn_completion completion)
+ {
+-    (void)method; (void)body; (void)length;
++    (void)body;
++    if (length || strcasecmp(method, "GET") || !tl_cdn_allowed_url(url)) {
++        shuttle_network(token, NULL, "unsupported-request", NULL, NULL, 0, 0);
++        completion(token, NULL); return;
++    }
+     job *j = calloc(1, sizeof(*j));
++    if (!j) { completion(token, NULL); return; }
++    j->request = *headers;
+     j->url = _strdup(url ? url : ""); j->cache = cache_path ? _strdup(cache_path) : NULL;
+     j->token = token; j->done = completion;
+-    CloseHandle(CreateThread(NULL, 0, run, j, 0, NULL));
++    HANDLE thread = j->url ? CreateThread(NULL, 0, run, j, 0, NULL) : NULL;
++    if (thread) CloseHandle(thread);
++    else { free(j->url); free(j->cache); free(j); completion(token, NULL); }
+ }
+ 
+ char *tl_cdn_header(const tl_cdn_response *r, const char *key)
+--- a/runtime/src/translation-layer-next/husk-tl-cdn.m
++++ b/runtime/src/translation-layer-next/husk-tl-cdn.m
+@@ -2,6 +2,7 @@
+ #import <Foundation/Foundation.h>
+ #import <CommonCrypto/CommonDigest.h>
+ #include <zlib.h>
++#include "shuttle-content.h"
+ #include "husk-tl-cdn.h"
+ #include "husk-tl-bionic.h"
+ 
+@@ -35,24 +36,6 @@
+     for (unsigned i = 0; i < sizeof hash; ++i) [s appendFormat:@"%02x", hash[i]];
+     return s;
+ }
+-/* Reject partial gzip streams before replacing the last usable offline archive. */
+-static BOOL valid_archive(NSData *body)
+-{
+-    if (body.length < 2 || body.length > CDN_LIMIT) return NO;
+-    const unsigned char *b = body.bytes;
+-    if (b[0] != 0x1f || b[1] != 0x8b) return NO;
+-    z_stream z = {0};
+-    if (inflateInit2(&z, MAX_WBITS + 16) != Z_OK) return NO;
+-    z.next_in = (Bytef *)body.bytes; z.avail_in = (uInt)body.length;
+-    unsigned char out[32768]; int result;
+-    do {
+-        z.next_out = out; z.avail_out = sizeof out;
+-        result = inflate(&z, Z_NO_FLUSH);
+-    } while (result == Z_OK && z.total_out <= 128 * 1024 * 1024);
+-    BOOL valid = result == Z_STREAM_END && !z.avail_in && z.total_out >= 1024;
+-    inflateEnd(&z);
+-    return valid;
+-}
+ static NSString *metadata_path(NSString *path) { return [path stringByAppendingString:@".cdn.plist"]; }
+ static NSMutableDictionary *metadata(NSString *path)
+ {
+@@ -73,7 +56,7 @@
+     @autoreleasepool {
+         NSString *src = @(bundled_path), *dst = @(cache_path);
+         NSData *bundle = [NSData dataWithContentsOfFile:src];
+-        if (!bundle || !valid_archive(bundle)) return;
++        if (!bundle || !shuttle_tar(bundle.bytes, bundle.length)) return;
+         NSFileManager *fm = NSFileManager.defaultManager;
+         NSDictionary *source = [fm attributesOfItemAtPath:src error:nil];
+         NSDictionary *cached = [fm attributesOfItemAtPath:dst error:nil];
+@@ -137,9 +120,15 @@
+ @implementation PVCdnFetch
+ - (void)fallback:(NSString *)reason
+ {
+-    NSData *body = self.cache ? [NSData dataWithContentsOfFile:self.cache] : nil;
+-    if (!body || !valid_archive(body)) {
+-        tl_log_line("pvz2: CDN fallback (%s) -> no usable local copy", reason.UTF8String);
++    const char *name = shuttle_resource(self.url.UTF8String);
++    shuttle_network(self.token, name, [reason isEqualToString:@"forced offline"] ? "offline" :
++                    [reason isEqualToString:@"timeout"] ? "NET-001-timeout" :
++                    [reason hasPrefix:@"invalid"] || [reason hasPrefix:@"redirect"] ? "NET-002" : "NET-001",
++                    self.http.MIMEType.UTF8String, self.data.bytes, self.data.length, (int)self.http.statusCode);
++    NSData *body = self.cache && [NSFileManager.defaultManager attributesOfItemAtPath:self.cache error:nil].fileSize <= CDN_LIMIT
++        ? [NSData dataWithContentsOfFile:self.cache options:NSDataReadingMappedIfSafe error:nil] : nil;
++    if (!body || !shuttle_valid(name, NULL, body.bytes, body.length)) {
++        shuttle_network(self.token, name, "cache-miss", NULL, NULL, 0, 0);
+         self.completion(self.token, NULL);
+         return;
+     }
+@@ -149,16 +138,19 @@
+     if (!headers) headers = [NSMutableDictionary new];
+     headers[@"date"] = [date_formatter() stringFromDate:NSDate.date];
+     headers[@"content-length"] = [NSString stringWithFormat:@"%lu", (unsigned long)body.length];
+-    headers[@"content-type"] = @"application/x-tar";
+-    tl_log_line("pvz2: CDN fallback (%s) -> local copy, Date %s", reason.UTF8String, [headers[@"date"] UTF8String]);
+-    tl_log_line("pvz2: CDN local copy %s (%lu bytes)", self.cache.UTF8String, (unsigned long)body.length);
+-    self.completion(self.token, response(body, headers, 200));
++    headers[@"content-type"] = name && strstr(name, ".json") ? @"application/json" : @"application/x-tar";
++    shuttle_network(self.token, name, "cache-hit", NULL, body.bytes, body.length, 200);
++    tl_cdn_response *answer = response(body, headers, 200);
++    if (answer) answer->cached = true;
++    self.completion(self.token, answer);
+ }
+ - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task
+     willPerformHTTPRedirection:(NSHTTPURLResponse *)http newRequest:(NSURLRequest *)request
+     completionHandler:(void (^)(NSURLRequest *))completionHandler
+ {
+-    if (!allowed(request.URL)) self.failure = @"redirect outside CDN allowlist";
++    self.http = http;
++    if (!allowed(request.URL) || ![request.URL.absoluteString isEqualToString:self.url])
++        self.failure = @"redirect outside original resource";
+     completionHandler(self.failure ? nil : request);
+ }
+ - (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)task
+@@ -182,23 +174,26 @@
+     NSDateFormatter *formatter = date_formatter();
+     NSString *date = headers[@"date"];
+     NSDate *parsed = date ? [formatter dateFromString:date] : nil;
+-    NSString *failure = self.failure ?: (error ? error.localizedDescription : nil);
+-    if (!failure && (self.http.statusCode < 200 || self.http.statusCode >= 300))
++    NSString *failure = self.failure ?: (error ? (error.code == NSURLErrorTimedOut ? @"timeout" : @"transport") : nil);
++    if (!failure && (self.http.statusCode != 200))
+         failure = [NSString stringWithFormat:@"HTTP %ld", (long)self.http.statusCode];
+     if (!failure && (!parsed || ![[formatter stringFromDate:parsed] isEqualToString:date]))
+         failure = @"missing or invalid server Date";
+-    if (!failure && self.cache && !valid_archive(self.data)) failure = @"invalid gzip archive";
++    const char *name = shuttle_resource(self.url.UTF8String);
++    if (!failure && (![self.http.URL.absoluteString isEqualToString:self.url] ||
++        (self.http.expectedContentLength >= 0 && (uint64_t)self.http.expectedContentLength != self.data.length) ||
++        !shuttle_valid(name, self.http.MIMEType.UTF8String ?: "", self.data.bytes, self.data.length)))
++        failure = @"invalid content";
+     if (failure) {
+         [self fallback:failure];
+     } else {
+         if (self.cache && atomic_body(self.data, self.cache)) {
+             NSMutableDictionary *meta = metadata(self.cache);
+-            meta[@"bodyHash"] = digest(self.data); meta[@"headers"] = headers;
++            meta[@"bodyHash"] = digest(self.data); [meta removeObjectForKey:@"headers"];
+             [meta writeToFile:metadata_path(self.cache) atomically:YES];
+-            tl_log_line("pvz2: CDN cache updated local copy %s", self.cache.UTF8String);
+-        }
+-        tl_log_line("pvz2: CDN live %s -> %ld, %lu bytes, Date %s", self.url.UTF8String,
+-            (long)self.http.statusCode, (unsigned long)self.data.length, date.UTF8String);
++        }
++        shuttle_network(self.token, name, "live", self.http.MIMEType.UTF8String,
++                        self.data.bytes, self.data.length, (int)self.http.statusCode);
+         self.completion(self.token, response(self.data, headers, (int)self.http.statusCode));
+     }
+     [session finishTasksAndInvalidate];
+@@ -206,13 +201,20 @@
+ }
+ @end
+ 
+-void tl_cdn_fetch(const char *url, const char *method, const void *body, size_t length,
++void tl_cdn_fetch(const shuttle_headers *headers, const char *url, const char *method, const void *body, size_t length,
+                   const char *cache_path, uint64_t token, tl_cdn_completion completion)
+ {
+     @autoreleasepool {
+         PVCdnFetch *fetch = [PVCdnFetch new];
+         fetch.url = @(url);
+-        fetch.cache = cache_path && [[[NSURL URLWithString:fetch.url] path] isEqualToString:@"/main.tar.26.11"] ? @(cache_path) : nil;
++        const char *name = shuttle_resource(url);
++        if (length || strcasecmp(method, "GET")) {
++            shuttle_network(token, NULL, "unsupported-request", NULL, NULL, 0, 0);
++            completion(token, NULL); return;
++        }
++        if (cache_path && name && !strpbrk(url, "?#"))
++            fetch.cache = !strcmp(name, "main.tar.26.11") ? @(cache_path) :
++                [@(cache_path) stringByAppendingFormat:@".%s", name];
+         fetch.token = token; fetch.completion = completion; fetch.data = [NSMutableData new];
+         if (!tl_cdn_allowed_url(url)) { completion(token, NULL); return; }
+         const char *mode = getenv("TL_PVZ2_CDN");
+@@ -223,7 +225,11 @@
+         NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:fetch.url]
+             cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:30];
+         request.HTTPMethod = @(method);
+-        if (length) request.HTTPBody = [NSData dataWithBytes:body length:length];
++        (void)body;
++        if (*headers->accept) [request setValue:@(headers->accept) forHTTPHeaderField:@"Accept"];
++        if (*headers->language) [request setValue:@(headers->language) forHTTPHeaderField:@"Accept-Language"];
++        if (*headers->content_type) [request setValue:@(headers->content_type) forHTTPHeaderField:@"Content-Type"];
++        if (*headers->agent) [request setValue:@(headers->agent) forHTTPHeaderField:@"User-Agent"];
+         /* The .tar is itself gzip, and the guest inflates it. Do not request a second HTTP encoding. */
+         [request setValue:@"identity" forHTTPHeaderField:@"Accept-Encoding"];
+         NSURLSessionConfiguration *config = NSURLSessionConfiguration.ephemeralSessionConfiguration;

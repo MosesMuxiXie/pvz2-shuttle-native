@@ -15,7 +15,7 @@ target_link_libraries(test_game_module PRIVATE scarletnx-recompiler)
 
 add_executable(ShuttleNative ${SHUTTLE_OBJECTS})
 set_target_properties(ShuttleNative PROPERTIES LINKER_LANGUAGE CXX RUNTIME_OUTPUT_DIRECTORY "${SHUTTLE_OUTPUT}")
-target_link_libraries(ShuttleNative PRIVATE scarletnx-recompiler "${SHUTTLE_CRYPTO}" z objc resolv sqlite3)
+target_link_libraries(ShuttleNative PRIVATE scarletnx-recompiler snx_yyjson "${SHUTTLE_CRYPTO}" z objc resolv sqlite3)
 foreach(framework IN LISTS SHUTTLE_FRAMEWORKS)
     target_link_libraries(ShuttleNative PRIVATE "-framework ${framework}")
 endforeach()

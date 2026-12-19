@@ -36,16 +36,19 @@ def main():
         if sys.platform == "darwin" and platform.machine() == "x86_64":
             subprocess.run(["bash", ROOT / "macos/tests/test_intel_translation.sh", scarlet], check=True)
     subprocess.run([sys.executable, ROOT / "apply-window-overlays.py", source], check=True)
+    subprocess.run([sys.executable, ROOT / "prepare_content.py", driver], check=True)
     for name in ("shuttle-locale.inc", "shuttle-platform.inc", "shuttle-form.inc", "consent-host.h"):
         shutil.copyfile(ROOT / name, driver / name)
     # Use the same subset as upstream's AppKit host, plus SHUTTLE's own surface and form.
     manifest = (runtime / "tools/regress/pvz2-sources.sh").read_text()
     exclude = set(re.search(r'^PVZ2_UNUSED="([^"]+)"', manifest, re.M).group(1).split())
     sources = sorted(p for p in driver.glob("husk-*.?") if p.suffix in (".c", ".m") and p.name not in exclude)
+    if args.arch == "arm64":
+        sources.append(driver / "yyjson.c")
     sources.extend([runtime / "tools/pvz2-standins.c", runtime / "tools/vendor/zstd/zstddeclib.c",
                     base / "husk-tl-elf.c", base / "husk-tl-zip.c", base / "husk-tl-sound.c",
                     decoder / "astc.cpp", ROOT / "shuttle-astc.cpp", ROOT / "macos/window.m",
-                    ROOT / "macos/crash-report.c",
+                    ROOT / "macos/crash-report.c", ROOT / "shuttle-session.c",
                     ROOT / "macos/app-icon.m", ROOT / "macos/game-inputs.m", ROOT / "macos/launcher.m", ROOT / "macos/consent.mm",
                     ROOT / "macos/save-manager.m", ROOT / "save-profile.c"])
     flags = ["-target", f"{args.arch}-apple-macos14.0", "-isysroot", str(sdk), "-O1", "-fblocks",

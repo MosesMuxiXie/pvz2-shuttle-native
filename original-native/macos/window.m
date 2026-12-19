@@ -18,6 +18,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "../consent-host.h"
+#include "../shuttle-session.h"
 #include "../battle-keys.h"
 #include "crash-report.h"
 #include "husk-tl-pvz2.h"
@@ -183,6 +184,7 @@ static void start_diagnostics(void)
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);
     diagnosticPath = path;
+    shuttle_session_start(folder.fileSystemRepresentation);
     int crashHandlers = shuttle_crash_install();
 #if defined(__x86_64__)
     const char *architecture = "x86_64";
@@ -222,6 +224,7 @@ void tl_log_line(const char *format, ...)
         fputs("LOG-001: diagnostic formatting failed\n", stderr);
         return;
     }
+    if (!shuttle_diagnostic_line(line)) return;
     size_t length = (size_t)count < sizeof line ? (size_t)count : sizeof line - 1;
     while (length && (line[length-1] == '\r' || line[length-1] == '\n')) --length;
     if (!length) return;
@@ -599,6 +602,7 @@ static void fail(NSString *message)
 }
 - (void)startGameWithAPK:(NSURL *)apk dataDirectory:(NSURL *)data
 {
+    shuttle_memory_profile(getenv("SHUTTLE_LOW_MEMORY") && !strcmp(getenv("SHUTTLE_LOW_MEMORY"), "1"));
     shuttle_diagnostic_event("05-game-launch", "begin", "surface=1280x720");
     self.window.minSize = NSMakeSize(0, 0);
     [self.window setContentSize:NSMakeSize(width, height)];
@@ -740,6 +744,7 @@ static void fail(NSString *message)
 - (void)applicationWillTerminate:(NSNotification *)note
 {
     [self.telemetryTimer invalidate];
+    shuttle_session_end(0);
     fprintf(stderr, "SHUTTLE session ending; ready=%d launching=%d\n", ready, self.launching);
     shuttle_diagnostic_event("20-session", "ended", self.firstFrameLogged ? "game_had_reached_first_frame=true" : "game_had_reached_first_frame=false");
 }
@@ -789,8 +794,9 @@ int main(int argc, char **argv)
     }
 }
 #else
-int main(void)
+int main(int argc, char **argv)
 {
+    if (argc == 3 && !strcmp(argv[1], "--watch-session")) return shuttle_watch(argv[2]);
     @autoreleasepool {
         NSApplication *app = NSApplication.sharedApplication;
         [app setActivationPolicy:NSApplicationActivationPolicyRegular];

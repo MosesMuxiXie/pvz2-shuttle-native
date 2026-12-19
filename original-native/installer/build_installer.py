@@ -130,11 +130,11 @@ def stage_payload(args, stage):
     edition_flags = [] if args.host_only or args.offline else ["-DSHUTTLE_DEVELOPMENT_BUILD"]
     if args.aot_manifest:
         if arm or args.release_tag != RELEASE_TAG:
-            raise R10Error("AOT components require the t2 x64 runtime")
+            raise R10Error("AOT components require the t3 x64 runtime")
         stage_bundle(args.aot_manifest, stage / "game-data" / "aot", "Windows-x64", host)
         edition_flags.append("-DSHUTTLE_REQUIRE_AOT")
     elif not arm and (args.offline or args.host_only) and args.release_tag == RELEASE_TAG:
-        raise R10Error("t2 Windows x64 installers require --aot-manifest")
+        raise R10Error("t3 Windows x64 installers require --aot-manifest")
     edition_flags.append(f'-DSHUTTLE_RELEASE_TAG=L"{args.release_tag}"')
     if not args.host_only:
         edition_flags.append("-DSHUTTLE_BUNDLED_GAME_DATA")
@@ -166,6 +166,7 @@ def stage_payload(args, stage):
         shutil.copytree(args.clang64 / "share" / "licenses" / package, licenses / package)
     shutil.copyfile(angle_license, licenses / ANGLE_LICENSE)
     notices = [
+        (build / "yyjson-0.13.0/LICENSE", "yyjson.txt"),
         (upstream / "LICENSE", "Reflourished-Darwin-GPL.txt"),
         (build / "zlib" / "zlib-1.3.1" / "LICENSE", "zlib-1.3.1.txt"),
         (upstream / "runtime" / "win" / "licenses" / "zstd.txt", "zstd-decoder.txt"),
@@ -181,7 +182,6 @@ def stage_payload(args, stage):
             (args.clang64 / "share/licenses/openssl/LICENSE", "OpenSSL.txt"),
             (build / "ScarletNX-f5c2fa84d52f75744739c3ad8edef79217f5a42c/LICENSE", "ScarletNX-GPL-3.0.txt"),
             (build / "libdeflate-1.26/COPYING", "libdeflate.txt"),
-            (build / "yyjson-0.13.0/LICENSE", "yyjson.txt"),
         ])
     for source, name in notices:
         shutil.copyfile(source, licenses / name)
@@ -272,7 +272,7 @@ def parse_args(argv=None):
     if args.split and not args.bundle_webview2:
         parser.error("--split requires --offline --bundle-webview2")
     if args.aot_manifest and not args.aot_host:
-        parser.error("t2 Windows x64 AOT installers require --aot-host from the same build artifact")
+        parser.error("t3 Windows x64 AOT installers require --aot-host from the same build artifact")
     if args.aot_host and not args.aot_manifest:
         parser.error("--aot-host requires its matching signed --aot-manifest")
     if args.upgrade_obb and not args.host_only:

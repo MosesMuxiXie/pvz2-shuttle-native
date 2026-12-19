@@ -6,7 +6,7 @@ const onClick = (id, handler) => element(id).addEventListener('click', handler);
 const windows = window.chrome?.webview;
 const native = (action, details = {}) => {
   if (!windows) return window.webkit.messageHandlers.launcher.postMessage({action, ...details});
-  const command = action === 'play' ? `play|${Number(details.high)}|${details.fps}` :
+  const command = action === 'play' ? `play|${details.lowMemory ? 2 : Number(details.high)}|${details.fps}` :
     action === 'download' ? `download|${details.url}|${details.digest}|${details.size}` : action;
   windows.postMessage(command);
 };
@@ -103,8 +103,16 @@ onClick('import-inputs', () => {
   element('import-inputs').disabled = true;
   native('inputs');
 });
+const lowMemory = element('low-memory');
+lowMemory.addEventListener('change', () => {
+  for (const field of document.querySelectorAll('.settings fieldset')) {
+    field.disabled = lowMemory.checked;
+    field.style.opacity = lowMemory.checked ? '.5' : '';
+  }
+});
 onClick('play', () => {
   if (!inputsReady) { selectTab(element('tab-package'), true); return; }
+  if (lowMemory.checked) return native('play', {high:false, fps:30, lowMemory:true});
   native('play', {high:choice('quality') === '高画质', fps:Number(choice('fps'))});
 });
 onClick('download', () => {

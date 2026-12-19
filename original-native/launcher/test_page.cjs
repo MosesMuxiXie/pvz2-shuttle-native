@@ -57,6 +57,11 @@ const {canonicalManifestPayload} = require('./model.js');
     await page.locator('#saves').click();
     await page.locator('#play').click();
     assert.deepEqual((await sent()).slice(-2), [{action:'saves'}, {action:'play',high:true,fps:30}]);
+    await page.locator('#low-memory').check();
+    await page.locator('#play').click();
+    assert.deepEqual((await sent()).at(-1), {action:'play', high:false, fps:30, lowMemory:true});
+    await page.locator('#low-memory').uncheck();
+    assert.equal(await page.locator('input[name=quality]:checked').inputValue(), '高画质');
 
     const name = 'PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg';
     const tag = 'original-native-26.11.1-r5';

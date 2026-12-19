@@ -19,7 +19,7 @@
 #define APP_TITLE L"PvZ 2 SHUTTLE Original Native"
 #endif
 #ifndef SHUTTLE_RELEASE_TAG
-#define SHUTTLE_RELEASE_TAG L"original-native-26.11.1-t2"
+#define SHUTTLE_RELEASE_TAG L"original-native-26.11.1-t3"
 #endif
 #ifdef SHUTTLE_BUNDLED_GAME_DATA
 #define BUNDLED_GAME_DATA 1
@@ -206,6 +206,7 @@ static int start_game(const wchar_t *directory)
     HANDLE log = open_report(&inherit, diagnostic_directory, ARRAYSIZE(diagnostic_directory), &path);
     if (log == INVALID_HANDLE_VALUE)
         return show_error(L"Could not prepare game output.", GetLastError());
+    SetEnvironmentVariableW(L"SHUTTLE_LOG_DIR", *diagnostic_directory ? diagnostic_directory : directory);
     /* The launcher WebView writes its event log before this per-run log exists. */
     wchar_t launcher_log_path[MAX_PATH];
     if (!shuttle_diagnostic_log_path(launcher_log_path, ARRAYSIZE(launcher_log_path), L"shuttle-launcher.log"))

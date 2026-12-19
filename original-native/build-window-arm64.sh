@@ -36,6 +36,7 @@ fi
 bash "$root/runtime/win/fetch-zlib.sh" "$build/zlib"
 bash "$here/build-webp.sh" "$build" arm64 "$cc.exe"
 python "$here/apply-window-overlays.py" "$root"
+python "$here/prepare_content.py" "$N"
 cp "$here"/shuttle-{platform,form,locale}.inc "$here/consent-host.h" "$N/"
 decoder="$build/texture2ddecoder-1.0.6/src/Texture2DDecoder"
 sources=()
@@ -64,6 +65,10 @@ for source in "$decoder/astc.cpp" "$here/shuttle-astc.cpp"; do
     "$cxx" -O2 -std=c++17 "-I$decoder" -c "$source" -o "$object"
     objects+=("$object")
 done
+"$cc" -O2 -D_WIN32_WINNT=0x0A00 -c "$here/shuttle-session.c" -o "$obj/shuttle-session.o"
+objects+=("$obj/shuttle-session.o")
+"$cc" -O2 -c "$N/yyjson.c" -o "$obj/yyjson.o"
+objects+=("$obj/yyjson.o")
 for unit in adler32 compress crc32 deflate gzclose gzlib gzread gzwrite infback inffast inflate inftrees trees uncompr zutil; do
     "$cc" -O2 -c "$build/zlib/zlib-1.3.1/$unit.c" -o "$obj/z-$unit.o"
     "$cc" -O2 -DZ_PREFIX -Dz_errmsg=tl_guestz_errmsg -c "$build/zlib/zlib-guest/$unit.c" -o "$obj/guest-z-$unit.o"

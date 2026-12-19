@@ -10,6 +10,7 @@ if ! grep -q '^SNX_PORTABLE_AOT_TARGET:BOOL=ON$' "$s/build/lib/CMakeCache.txt"; 
     exit 1
 fi
 python "$here/apply-window-overlays.py" "$r/.."
+python "$here/prepare_content.py" "$r/src/translation-layer-next"
 python "$here/aot_indirect_targets.py" --apk "${SHUTTLE_APK:-$PWD/shuttle.apk}" --out "$PWD"
 if ! cmp -s shuttle-indirect.h "$r/win/x64/shuttle-indirect.h"; then
     cp shuttle-indirect.h "$r/win/x64/"
@@ -24,7 +25,7 @@ PY
 }
 for name in shuttle-platform.inc shuttle-form.inc shuttle-locale.inc consent-host.h; do
     target="$r/src/translation-layer-next/$name"
-    if ! same_file "$here/$name" "$target"; then
+    if [[ ! -f "$target" ]] || ! same_file "$here/$name" "$target"; then
         cp "$here/$name" "$target"
         touch "$r/src/translation-layer-next/husk-tl-pvz2.c"
     fi
@@ -49,6 +50,7 @@ sed -e 's|\$X/x64-starttest.c|$X/shuttle-window.c $X/consent-host.c $N/husk-tl-p
 bash "$here/build-textures.sh"
 python "$here/aot_contract.py" Windows-x64 --header "$(pwd)/bin/aot-format.h"
 clang -std=gnu11 -O2 -Wall -Wextra -Werror -I"$(pwd)/bin" -c "$here/shuttle-aot.c" -o "$(pwd)/bin/shuttle-aot.o"
-LDX="$(pwd)/bin/shuttle-aot.o $(pwd)/bin/astc-decode.o $(pwd)/bin/shuttle-astc.o $(pwd)/bin/windows-icon.o $(pwd)/webp-x64/libwebpdecoder.a -l:libcrypto.a -lcrypt32 -ladvapi32 -lgdi32 -lwinmm -lole32 -luuid -lwinhttp -lshell32 -lcomdlg32 -lpsapi" \
+clang -std=gnu11 -O2 -Wall -Wextra -Werror -D_WIN32_WINNT=0x0A00 -c "$here/shuttle-session.c" -o "$(pwd)/bin/shuttle-session.o"
+LDX="$(pwd)/bin/shuttle-session.o $(pwd)/bin/shuttle-aot.o $(pwd)/bin/astc-decode.o $(pwd)/bin/shuttle-astc.o $(pwd)/bin/windows-icon.o $(pwd)/webp-x64/libwebpdecoder.a -l:libcrypto.a -lbcrypt -lcrypt32 -ladvapi32 -lgdi32 -lwinmm -lole32 -luuid -lwinhttp -lshell32 -lcomdlg32 -lpsapi" \
     bash build-window-local.sh "$r" "$s" "$(pwd)/zlib" "$(pwd)/bin" starttest
 llvm-strip --strip-debug "$(pwd)/bin/shuttle-window.exe"

@@ -21,6 +21,9 @@ static BOOL test_cursor_position(POINT *point)
 #define GetCursorPos test_cursor_position
 #define main shuttle_window_main
 #include "window.c"
+void shuttle_session_start(const char *folder) { (void)folder; }
+void shuttle_session_end(int failed) { (void)failed; }
+int shuttle_watch(const char *pid) { (void)pid; return 2; }
 #undef main
 #undef GetCursorPos
 

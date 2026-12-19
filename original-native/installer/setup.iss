@@ -48,15 +48,11 @@ ArchitecturesAllowed={#InnoArch}
 ArchitecturesInstallIn64BitMode={#InnoArch}
 MinVersion=10.0
 WizardStyle=modern
-#if WebView2Bootstrap == "1"
-Compression=lzma2/normal
-LZMANumBlockThreads=8
+Compression=lzma2/max
+LZMANumBlockThreads=4
 LZMABlockSize=65536
 LZMAUseSeparateProcess=yes
-#else
-Compression=lzma2/fast
-#endif
-SolidCompression=no
+SolidCompression=yes
 #if DiskParts == "1"
 DiskSpanning=yes
 DiskSliceSize=1900000000
@@ -76,11 +72,7 @@ Source: "{code:OriginalFile|1}"; DestDir: "{app}\{#ObbFolder}"; DestName: "{#Obb
 Source: "{#StageDir}\*"; DestDir: "{app}"; Excludes: "*.obb,shuttle.apk,shuttle-window.exe"; Flags: ignoreversion recursesubdirs createallsubdirs; BeforeInstall: PreserveDestination
 #if HostOnly == "0"
 Source: "{#StageDir}\shuttle.apk"; DestDir: "{app}"; Flags: ignoreversion; Check: NeedBundledInput(0); BeforeInstall: PreserveDestination
-  #if WebView2Bootstrap == "1"
-Source: "{#StageDir}\{#ObbFolder}\{#ObbName}"; DestDir: "{app}\{#ObbFolder}"; Flags: ignoreversion; Check: NeedBundledInput(1); BeforeInstall: PreserveDestination
-  #else
-Source: "{#StageDir}\{#ObbFolder}\{#ObbName}"; DestDir: "{app}\{#ObbFolder}"; Flags: ignoreversion nocompression; Check: NeedBundledInput(1); BeforeInstall: PreserveDestination
-  #endif
+Source: "{#StageDir}\{#ObbFolder}\{#ObbName}"; DestDir: "{app}\{#ObbFolder}"; Flags: ignoreversion solidbreak; Check: NeedBundledInput(1); BeforeInstall: PreserveDestination
 #endif
 Source: "{#StageDir}\shuttle-window.exe"; DestDir: "{app}"; Flags: ignoreversion; BeforeInstall: PreserveDestination; AfterInstall: GenerateAppIcon
 Source: "{#WebView2Setup}"; DestName: "{#WebView2SetupName}"; Flags: dontcopy nocompression

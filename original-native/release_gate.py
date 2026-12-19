@@ -1,4 +1,4 @@
-"""Run the non-negotiable t2 release checks before publishing artifacts."""
+"""Run the non-negotiable t3 release checks before publishing artifacts."""
 from __future__ import annotations
 
 import argparse
@@ -154,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:
         report["errors"].append(str(exc))
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        parser.exit(1, f"t2 release gate failed: {exc}\n")
+        parser.exit(1, f"t3 release gate failed: {exc}\n")
 
 
 if __name__ == "__main__":

@@ -11,12 +11,12 @@ def manifest():
         name = f"PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-{target}{suffix}"
         artifacts.append({
             "platform": target,
-            "url": f"https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t2/{name}",
+            "url": f"https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/{name}",
             "size": 1234,
             "sha256": "sha256:" + "a" * 64,
         })
     return {"schema": 1, "releases": [{
-        "tag": "original-native-26.11.1-t2", "game_version": "26.11.1", "artifacts": artifacts,
+        "tag": "original-native-26.11.1-t3", "game_version": "26.11.1", "artifacts": artifacts,
     }]}
 
 
@@ -26,7 +26,7 @@ class ReleaseContractTests(unittest.TestCase):
 
     def test_rejects_wrong_file_name_and_host(self):
         for key, value in ((
-            "url", "https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t2/other.exe"),):
+            "url", "https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/other.exe"),):
             changed = manifest()
             changed["releases"][0]["artifacts"][0][key] = value
             with self.subTest(value=value), self.assertRaises(R10Error):

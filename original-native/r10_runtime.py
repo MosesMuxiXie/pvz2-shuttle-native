@@ -26,7 +26,7 @@ import zipfile
 
 
 R10_GAME_VERSION = "26.11.1"
-RELEASE_TAG = "original-native-26.11.1-t2"
+RELEASE_TAG = "original-native-26.11.1-t3"
 R10_SCHEMA = 1
 SUPPORTED_TARGETS = frozenset({
     "Windows-x64", "Windows-arm64", "macOS-x86_64", "macOS-arm64",
@@ -239,11 +239,11 @@ def validate_aot_manifest(
 def validate_indirect(evidence):
     if not isinstance(evidence, dict) or any(
         type(evidence.get(k)) is not int or evidence[k] != expected
-        for k, expected in (("priority", 51), ("total", 9954), ("static", 9954), ("post_init", 9954))
+        for k, expected in (("priority", 58), ("total", 11284), ("static", 11284), ("post_init", 11284))
     ) or any(not isinstance(evidence.get(k), str) or not re.fullmatch("[a-f0-9]{64}", evidence[k])
              for k in ("targets_sha256", "detail_sha256")):
         raise R10Error("incomplete indirect AOT coverage")
-    if evidence["targets_sha256"] != "08f2890cc85d06cf78b203eab32629ab20117b1725863de6faf879e5ae8abb75":
+    if evidence["targets_sha256"] != "b3729c393883877067359f99fcf96a9ab9df92f34c19fd1f4be12e44fcc62d50":
         raise R10Error("unexpected indirect target list for 26.11.1")
 
 
