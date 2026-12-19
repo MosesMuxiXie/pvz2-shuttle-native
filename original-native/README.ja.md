@@ -1,10 +1,14 @@
-# PvZ 2 SHUTTLE 26.11.1 t1 デスクトップ版
+# PvZ 2 SHUTTLE 26.11.1 t3 デスクトップ版
 
 [English](README.en.md) · [简体中文](README.zh-CN.md) · **日本語**
 
-**[t1 をダウンロード](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-t1)** · 26.11.1 の APK と 460.9 の OBB をお持ちの場合は標準版を選べます。完全オフライン版には両方のファイルが含まれています。
+**[t3 をダウンロード](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-t3)** · 26.11.1 の APK と 460.9 の OBB をお持ちの場合は標準版を選べます。完全オフライン版には両方のファイルが含まれています。
 
 Windows x64 と Intel Mac は初回起動時から署名を確認して変換済みのコードを読み込みます。Windows ARM64 と Apple シリコンではゲームコードを直接実行します。戦闘中に `A` を押すとアイテムをまとめて回収できます。
+
+**t3 の変更点** Windows x64 と Intel Mac でショップを開くと強制終了する既知の問題を修正しました。メモリに余裕がない場合は、ランチャーで「低内存模式」を選択してください。標準画質、上限 30 FPS で動作し、テクスチャの展開に使うメモリを抑えます。チェックを外すと通常の設定に戻せます。
+
+**オンラインサービスの障害** テスト時に 26.11 の設定とステージのリクエストはウェブページに転送され、メインデータの取得は HTTP 500 で失敗しました。無効なデータは破棄し、有効なキャッシュを保持します。手元のオフラインコンテンツはプレイできます。新規ダウンロードとオンラインイベントにはサーバーの復旧が必要です。完全オフライン版に含まれるゲームデータは APK と OBB です。
 
 原作 [Plants vs. Zombies 2](https://www.ea.com/games/plants-vs-zombies/plants-vs-zombies-2) は PopCap Games 開発、EA 発売 · [SHUTTLE](https://www.pvz2shuttle.cn/#follow-us-developers) は李子、华人天下游、明非的小樱花（CZ）が制作 · [デスクトップ版と各コンポーネントの作者](CREDITS.md)
 
@@ -14,14 +18,16 @@ Windows x64 と Intel Mac は初回起動時から署名を確認して変換済
 
 | お使いのパソコン | 標準版 | 完全オフライン版 |
 | --- | --- | --- |
-| Windows 10 / 11 · Intel / AMD x64 | [.exe · 437.5 MB](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-x64.exe) | [.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-x64.exe) + [-1.bin](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-x64-1.bin) + [-2.bin](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-x64-2.bin) · 2.57 GB |
-| Windows 10 / 11 · ARM64（Snapdragon など） | [.exe · 297.7 MB](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-arm64.exe) | [.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-arm64.exe) + [-1.bin](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-arm64-1.bin) + [-2.bin](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-arm64-2.bin) · 2.43 GB |
-| Apple M シリーズ搭載 Mac · macOS 14 以降 | [.pkg · 12.3 MB](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-arm64.pkg) | [.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg) · 2.09 GB |
-| Intel 搭載 Mac · macOS 15 以降 | [.pkg · 102.1 MB](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg) | [.dmg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.dmg) + [.002.dmgpart](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.002.dmgpart) · 2.18 GB |
+| Windows 10 / 11 · Intel / AMD x64 | [.exe · 401.4 MB](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-x64.exe) | [.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-x64.exe) + [-1.bin](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-x64-1.bin) + [-2.bin](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-x64-2.bin) · 2.48 GB |
+| Windows 10 / 11 · ARM64（Snapdragon など） | [.exe · 297.2 MB](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-arm64.exe) | [.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-arm64.exe) + [-1.bin](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-arm64-1.bin) + [-2.bin](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-arm64-2.bin) · 2.38 GB |
+| Apple M シリーズ搭載 Mac · macOS 14 以降 | [.pkg · 12.4 MB](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-arm64.pkg) | [.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg) · 2.09 GB |
+| Intel 搭載 Mac · macOS 15 以降 | [.pkg · 102.7 MB](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg) | [.dmg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.dmg) + [.002.dmgpart](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.002.dmgpart) · 2.18 GB |
 
-**自分の環境に合う行からどちらか一方を選びます。** Windows の完全オフライン版は `.exe` と **2 個の `.bin`** を同じフォルダに保存し、名前を変えずに `.exe` を実行します。Apple シリコン版は `.pkg` を開きます。Intel Mac 版は `.dmg` と `.002.dmgpart` を同じフォルダに置き、`.dmg` を開いて中のインストーラーを実行します。[SHA-256 チェックサム](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/SHA256SUMS.txt)
+**自分の環境に合う行からどちらか一方を選びます。** Windows の完全オフライン版は `.exe` と **2 個の `.bin`** を同じフォルダに保存し、名前を変えずに `.exe` を実行します。Apple シリコン版は `.pkg` を開きます。Intel Mac 版は `.dmg` と `.002.dmgpart` を同じフォルダに置き、`.dmg` を開いて中のインストーラーを実行します。[SHA-256 チェックサム](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/SHA256SUMS.txt)
 
-**r9 または r9.2 からの更新**ではセーブをバックアップし、ゲームを終了して t1 を手動でインストールしてください。Windows では元のインストール先を選ぶと検証済みのデータを再利用できます。以前のランチャーは `t1` タグを認識しない場合があります。
+t1 または t2 から更新する場合は、セーブをバックアップしてゲームを終了し、ランチャーで更新を確認するか、上の表から手動でインストールしてください。
+
+**r9 または r9.2 からの更新**ではセーブをバックアップし、ゲームを終了して t3 を手動でインストールしてください。Windows では元のインストール先を選ぶと検証済みのデータを再利用できます。以前のランチャーは `t3` タグを認識しない場合があります。
 
 Windows では「設定 → システム → バージョン情報」の「システムの種類」を確認してください。Mac では「 → この Mac について」でチップまたはプロセッサを確認できます。
 
@@ -62,7 +68,7 @@ Mac アプリにはアドホック署名を使用しています。インスト�
 
 ## 起動時のログ
 
-t1 では、起動の各段階、アーキテクチャ、エラーと実行時の出力を端末に記録します。起動に失敗したら `shuttle-startup.log` を保管してください。一度再起動した場合は、同じフォルダの `shuttle-startup.previous.log` を確認してください。
+強制終了した場合は、端末内の `shuttle-startup.log`、`shuttle-runtime.log`、`shuttle-memory.log`、`shuttle-network.log`、`shuttle-last-session.json` と、作成されていれば `shuttle-crash.log` を保管してください。再起動後は `shuttle-startup.previous.log` も確認してください。
 
 ランチャーでログを開いたり、診断の概要を端末に書き出したりできます。Windows で更新に失敗した場合は `shuttle-launcher.log` も確認してください。
 
@@ -102,7 +108,7 @@ A を押すたびに一度だけ回収します。一時停止中や文字入力
 
 ## Windows 11 x64 でのプレイ記録
 
-Windows 11 x64 ではオフラインプレイ、ステージクリア、リザルト表示、再起動後のセーブ読み込みを確認しました。Windows ARM64、Apple シリコン、Intel Mac はインストール、起動、詳細ログを確認しました。これらの環境でのステージ実プレイと 8 GB 端末での個別テストは行っていません。
+Windows 11 x64 でショップの各カテゴリーと商品プレビュー、最初のステージのクリア、再起動後のロード、Android セーブの復元、ゾンボス戦を確認しました。Windows ARM64 と両 Mac 版のインストールと起動は GitHub Actions で検証しました。8 GB 端末での個別テストは行っていません。 [t3 の検証記録（中国語）](RELEASE-t3.zh-CN.md)
 
 ![5 日目まで進んだ古代エジプトのマップ](screenshots/egypt-map.jpg)
 

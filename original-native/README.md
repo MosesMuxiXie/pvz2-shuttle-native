@@ -1,14 +1,18 @@
 # PvZ 2 SHUTTLE 原版桌面移植 · 构建与实测记录
 
-**[下载 SHUTTLE 26.11.1 t1](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-t1)** · Windows x64 / ARM64 · Apple Silicon / Intel Mac
+**[下载 SHUTTLE 26.11.1 t3](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-t3)** · Windows x64 / ARM64 · Apple Silicon / Intel Mac
 
-t1 在 Windows x64 和 Intel Mac 随安装包提供经过签名校验的预编译代码。Windows ARM64 与 Apple Silicon 直接运行游戏代码。Windows 已完成人工确认的离线游玩、完整关卡结算和重启读档验收。其他平台按安装、启动和本地详细日志验收。
+[t3 验收与限制](RELEASE-t3.zh-CN.md) · [t2 验收记录](RELEASE-t2.zh-CN.md)
+
+**t3 更新** 修复了 Windows x64 和 Intel Mac 已知的商店闪退。内存紧张时，可在启动器勾选「低内存模式」，以标准画质和 30 FPS 运行，减小纹理解码缓冲。取消勾选后仍可使用原有设置。
+
+**服务端阻塞** 测试时，26.11 配置和关卡请求跳转到网页，主资源包返回 HTTP 500。t3 会拒收错误内容并保留有效缓存。已有离线内容可玩，首次下载和联网活动仍取决于服务端恢复。完整离线版包含 APK 和 OBB，无法代替线上活动资源。
 
 [English player guide](README.en.md) · [简体中文玩家指南](README.zh-CN.md) · [日本語プレイヤーガイド](README.ja.md)
 
 [四个平台的硬件与磁盘空间](README.zh-CN.md#硬件与磁盘空间) · [当前源码的战斗快捷键](README.zh-CN.md#操作)。下文实测记录中的按键对应当时的版本。
 
-当前正式版为 SHUTTLE 26.11.1 t1。Windows x64 和 Intel Mac 安装包内含签名的 cache-only AOT 模块，可免去首次启动时完整翻译游戏代码。Windows ARM64 和 Apple Silicon 原生运行游戏代码。安装后可从开始菜单启动，无需安装 Android 系统或模拟器。本目录构建原生启动诊断、Windows 窗口宿主和独立安装包。开发产物在 `build/bin`，存档和测试数据位于独立数据目录。
+当前正式版为 SHUTTLE 26.11.1 t3。Windows x64 和 Intel Mac 安装包内含签名的 cache-only AOT 模块，可免去首次启动时完整翻译游戏代码。Windows ARM64 和 Apple Silicon 原生运行游戏代码。安装后可从开始菜单启动，无需安装 Android 系统或模拟器。本目录构建原生启动诊断、Windows 窗口宿主和独立安装包。开发产物在 `build/bin`，存档和测试数据位于独立数据目录。
 
 26.11.1 的 APK 报告 versionCode 460。开发版 9 的 Windows x64 Setup 在干净目录中仅接收 APK 和 460.9 OBB，安装目录没有独立核心。安装后的宿主从 APK 载入 460.11 核心，首次启动显示原版出生年月和协议表单。使用先前已提交协议的桌面配置，安装版从安卓 `ppshuttle.dat` 恢复进度，并逐字节备份原有桌面存档。在复兴时代第 2 夜用 `2` 选取豌豆射手，在第二行种植后阳光从 100 降到 25，`P` 打开原版暂停菜单。正常退出后，备份工具导出的文件与当前游戏存档逐字节相同。再次正常启动后，游戏读入已导入的进度并返回世界入口。完整的 CDN.26.11 关卡归档仍待取得。
 

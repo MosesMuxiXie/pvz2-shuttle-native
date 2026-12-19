@@ -1,0 +1,165 @@
+name: Publish t3 release assets
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: Commit targeted by the t3 release tag
+        required: true
+        type: string
+      windows_run_id:
+        description: Successful t3 Windows ARM64 build run
+        required: true
+        default: "50505725010"
+        type: string
+      macos_run_id:
+        description: Successful t3 macOS package run
+        required: true
+        default: "50505628753"
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  attach-verified-offline-packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_sha }}
+          persist-credentials: false
+
+      - name: Verify release tag, draft and successful source runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          WINDOWS_RUN_ID: ${{ inputs.windows_run_id }}
+          MACOS_RUN_ID: ${{ inputs.macos_run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=original-native-26.11.1-t3
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          git fetch --no-tags origin "refs/tags/$tag:refs/tags/$tag"
+          test "$(git rev-parse "$tag^{commit}")" = "$RELEASE_SHA"
+          release="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$tag\" and .draft == true)")"
+          test -n "$release"
+          test "$(jq -r .draft <<<"$release")" = true
+          for item in "$WINDOWS_RUN_ID:bc5a58bdda0f96dd99894236ae278318d224c000" \
+                      "$MACOS_RUN_ID:520000748aed2629bc39f23d305be5cca0283dc3"; do
+            run_id="${item%%:*}"
+            expected_sha="${item#*:}"
+            run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id")"
+            test "$(jq -r .conclusion <<<"$run")" = success
+            test "$(jq -r .head_sha <<<"$run")" = "$expected_sha"
+          done
+
+      - uses: actions/download-artifact@v4
+        with:
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.windows_run_id }}
+          github-token: ${{ github.token }}
+          name: r10-windows-arm64-offline-candidate
+          path: ${{ runner.temp }}/t3-windows-arm64
+
+      - uses: actions/download-artifact@v4
+        with:
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.macos_run_id }}
+          github-token: ${{ github.token }}
+          name: PvZ2SHUTTLE-Offline-macOS-arm64
+          path: ${{ runner.temp }}/t3-macos-arm64
+
+      - uses: actions/download-artifact@v4
+        with:
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.macos_run_id }}
+          github-token: ${{ github.token }}
+          name: PvZ2SHUTTLE-Offline-macOS-x86_64
+          path: ${{ runner.temp }}/t3-macos-x86_64
+
+      - name: Verify source artifacts and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WINDOWS_DIR: ${{ runner.temp }}/t3-windows-arm64
+          MACOS_ARM_DIR: ${{ runner.temp }}/t3-macos-arm64
+          MACOS_INTEL_DIR: ${{ runner.temp }}/t3-macos-x86_64
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=original-native-26.11.1-t3
+          sums_dir="$RUNNER_TEMP/t3-release-checksums"
+          mkdir -p "$sums_dir"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
+            --pattern SHA256SUMS.txt --dir "$sums_dir"
+          echo "fda29aa81b899c09e52248ca773adfaeeb0f2670445b5095c815790692fe1b62  $sums_dir/SHA256SUMS.txt" | sha256sum --check -
+          python3 - "$sums_dir/SHA256SUMS.txt" "$WINDOWS_DIR" "$MACOS_ARM_DIR" "$MACOS_INTEL_DIR" <<'PY'
+          import hashlib
+          import sys
+          from pathlib import Path
+
+          sums, *directories = map(Path, sys.argv[1:])
+          expected = {}
+          for line in sums.read_text(encoding="ascii").splitlines():
+              digest, name = line.split("  ", 1)
+              expected[name] = digest
+          groups = [
+              (directories[0], {
+                  "PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-arm64.exe": (2104185, "aed8df41d5bdf987deed6cad19044151562b984aba925b869ac783e693dd14d9"),
+                  "PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-arm64-1.bin": (1897895680, "0435deb661a798c10369c16529a2b640cfcd00ee8925f3429f5d93819c139f7e"),
+                  "PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-arm64-2.bin": (478549332, "a202a3f70dfc42ec9281627f1bc012806098e54669193aede8f2ab0ba38f8e9c"),
+              }),
+              (directories[1], {
+                  "PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg": (2093442327, "c9e16af65b0c88508ea3df293a506b29c8840943afb5aa86992248f6c35aaec4"),
+              }),
+              (directories[2], {
+                  "PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.dmg": (1887583039, "7ad37e19790dd180c2e21ff8556956b2620cbdf0dfb06e90bc69afb0b285890b"),
+                  "PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.002.dmgpart": (296573959, "559cd7267938a21e967dc73be6192c0ee3ed153cee49b460418d603d3378404f"),
+              }),
+          ]
+          for folder, packages in groups:
+              files = {path.name: path for path in folder.iterdir() if path.is_file()}
+              for name, (size, digest) in packages.items():
+                  path = files.pop(name)
+                  actual = hashlib.file_digest(path.open("rb"), "sha256").hexdigest()
+                  assert path.stat().st_size == size and actual == digest == expected[name], name
+              checksum = files.pop("SHA256SUMS.txt", None)
+              assert checksum, f"missing Actions checksum list in {folder}"
+              listed = {}
+              for line in checksum.read_text(encoding="ascii").splitlines():
+                  digest, name = line.split("  ", 1)
+                  listed[name.removeprefix("./")] = digest
+              assert listed == {name: digest for name, (_, digest) in packages.items()}, checksum.name
+              assert not files, f"unexpected artifact files in {folder}: {sorted(files)}"
+          PY
+          windows=("$WINDOWS_DIR"/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-arm64*)
+          mac_arm=("$MACOS_ARM_DIR"/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg)
+          mac_intel=("$MACOS_INTEL_DIR"/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64*)
+          gh release upload "$tag" "${windows[@]}" "${mac_arm[@]}" "${mac_intel[@]}" \
+            --repo "$GITHUB_REPOSITORY"
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$tag\")" > "$RUNNER_TEMP/t3-release.json"
+          python3 - "$sums_dir/SHA256SUMS.txt" "$RUNNER_TEMP/t3-release.json" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          expected = {}
+          for line in Path(sys.argv[1]).read_text(encoding="ascii").splitlines():
+              digest, name = line.split("  ", 1)
+              expected[name] = digest
+          release = json.loads(Path(sys.argv[2]).read_text())
+          assert len(expected) == 18
+          assert release["draft"] is True and release["tag_name"] == "original-native-26.11.1-t3"
+          assets = {asset["name"]: asset for asset in release["assets"]}
+          assert set(assets) == set(expected) | {"SHA256SUMS.txt"}
+          for name, digest in expected.items():
+              assert assets[name]["digest"] == "sha256:" + digest, name
+          assert all(asset["state"] == "uploaded" for asset in assets.values())
+          print(f"Verified {len(assets)} release assets against SHA256SUMS.txt")
+          PY
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,url

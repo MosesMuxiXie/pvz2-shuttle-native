@@ -1,10 +1,14 @@
-# PvZ 2 SHUTTLE 26.11.1 t1
+# PvZ 2 SHUTTLE 26.11.1 t3
 
 **English** · [简体中文](docs/README.zh-CN.md) · [日本語](docs/README.ja.md)
 
-**[Download t1](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-t1)** · Choose the standard installer if you already have the 26.11.1 APK and 460.9 OBB. The complete offline edition includes both files.
+**[Download t3](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-t3)** · Choose the standard installer if you already have the 26.11.1 APK and 460.9 OBB. The complete offline edition includes both files.
 
 Windows x64 and Intel Mac load signed, precompiled game code on first launch. Windows ARM64 and Apple silicon run the game code directly. Press `A` during a battle to collect available items.
+
+**New in t3** We fixed a known store crash on Windows x64 and Intel Mac. If memory is tight, enable low memory mode (低内存模式) in the launcher. It uses standard graphics, a 30 FPS cap and smaller texture decoding buffers. Turn it off to use your usual settings.
+
+**Online service issue** During testing, requests for 26.11 configuration and levels redirected to a web page. The main archive returned HTTP 500. The game rejects invalid content and keeps valid cached files. Existing offline content is playable. New downloads and online events still depend on the server. The complete offline installer includes the APK and OBB only as game data.
 
 [Plants vs. Zombies 2](https://www.ea.com/games/plants-vs-zombies/plants-vs-zombies-2) by PopCap Games, published by EA · [SHUTTLE](https://www.pvz2shuttle.cn/#follow-us-developers) by Plum, Hua Ren Tian Xia You and CZ · [Desktop port and component authors](original-native/CREDITS.md)
 
@@ -14,14 +18,16 @@ Windows x64 and Intel Mac load signed, precompiled game code on first launch. Wi
 
 | Your computer | Standard | Complete offline |
 | --- | --- | --- |
-| Windows 10/11 · Intel or AMD x64 | [.exe · 437.5 MB](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-x64.exe) | [.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-x64.exe) + [-1.bin](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-x64-1.bin) + [-2.bin](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-x64-2.bin) · 2.57 GB |
-| Windows 10/11 · ARM64 (such as Snapdragon) | [.exe · 297.7 MB](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-arm64.exe) | [.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-arm64.exe) + [-1.bin](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-arm64-1.bin) + [-2.bin](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-arm64-2.bin) · 2.43 GB |
-| Apple M-series Mac · macOS 14+ | [.pkg · 12.3 MB](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-arm64.pkg) | [.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg) · 2.09 GB |
-| Intel Mac · macOS 15+ | [.pkg · 102.1 MB](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg) | [.dmg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.dmg) + [.002.dmgpart](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.002.dmgpart) · 2.18 GB |
+| Windows 10/11 · Intel or AMD x64 | [.exe · 401.4 MB](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-x64.exe) | [.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-x64.exe) + [-1.bin](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-x64-1.bin) + [-2.bin](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-x64-2.bin) · 2.48 GB |
+| Windows 10/11 · ARM64 (such as Snapdragon) | [.exe · 297.2 MB](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-Windows-arm64.exe) | [.exe](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-arm64.exe) + [-1.bin](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-arm64-1.bin) + [-2.bin](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-arm64-2.bin) · 2.38 GB |
+| Apple M-series Mac · macOS 14+ | [.pkg · 12.4 MB](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-arm64.pkg) | [.pkg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg) · 2.09 GB |
+| Intel Mac · macOS 15+ | [.pkg · 102.7 MB](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Setup-26.11.1-macOS-x86_64.pkg) | [.dmg](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.dmg) + [.002.dmgpart](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.002.dmgpart) · 2.18 GB |
 
-**Choose one edition in your row.** For the Windows offline edition, download the `.exe` and **both** `.bin` files to the same folder. Keep the filenames unchanged and run the `.exe`. On Apple silicon, open the `.pkg` directly. On Intel Mac, put the `.dmg` and `.002.dmgpart` files together, open the `.dmg` and run the installer inside. [Verify SHA-256 checksums](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t1/SHA256SUMS.txt).
+**Choose one edition in your row.** For the Windows offline edition, download the `.exe` and **both** `.bin` files to the same folder. Keep the filenames unchanged and run the `.exe`. On Apple silicon, open the `.pkg` directly. On Intel Mac, put the `.dmg` and `.002.dmgpart` files together, open the `.dmg` and run the installer inside. [Verify SHA-256 checksums](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/download/original-native-26.11.1-t3/SHA256SUMS.txt).
 
-**Upgrading from r9 or r9.2?** Back up your save, close the game and install t1 manually. On Windows, choose the existing installation folder to reuse verified game files. Older launchers may not recognize the new `t1` tag.
+When updating from t1 or t2, back up your save and close the game. Check for updates in the launcher or use the installers above.
+
+**Upgrading from r9 or r9.2?** Back up your save, close the game and install t3 manually. On Windows, choose the existing installation folder to reuse verified game files. Older launchers may not recognize the new `t3` tag.
 
 On Windows, open **Settings → System → About** and check **System type**. On a Mac, open ** → About This Mac** and check the chip or processor.
 
@@ -78,7 +84,7 @@ Press A once per collection. It has no effect during a pause or text entry. Othe
 
 ## Startup diagnostics
 
-t1 records startup stages, architecture, errors and runtime output locally. Keep `shuttle-startup.log` after a failure. If you have already retried once, check `shuttle-startup.previous.log` in the same folder.
+After a crash, keep the local logs `shuttle-startup.log`, `shuttle-runtime.log`, `shuttle-memory.log`, `shuttle-network.log`, `shuttle-last-session.json` and, if present, `shuttle-crash.log`. After a restart, also check `shuttle-startup.previous.log`.
 
 The launcher can open the logs or export a local diagnostic summary. For Windows update issues, also check `shuttle-launcher.log`.
 
@@ -97,7 +103,7 @@ Choose **Restore Save** and select `pp.dat`, `ppshuttle.dat` or `pp.dat.bak`. Th
 
 ## Tested on Windows 11 x64
 
-On Windows 11 x64 we verified offline play, level completion, rewards and save loading after a restart. On Windows ARM64, Apple silicon and Intel Mac we tested installation and startup and reviewed the logs. We did not test full levels on those platforms or run a separate 8 GB device test.
+On Windows 11 x64 we tested store categories and previews, first-level completion, reloading saves, Android save import and boss battles. GitHub Actions verified installation and startup on Windows ARM64 and both Mac architectures. We did not test on an 8 GB device. [Read the t3 test report in Chinese](original-native/RELEASE-t3.zh-CN.md)
 
 <details>
 <summary>The Ancient Egypt map with Day 5 unlocked</summary>
