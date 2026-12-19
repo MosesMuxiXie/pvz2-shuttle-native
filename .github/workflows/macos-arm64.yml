@@ -273,8 +273,10 @@ jobs:
           (cd "$RUNNER_TEMP/aot" && shasum -a 256 manifest.json library-jit.cache *.intel-macos.objs coverage-report.json)
           echo "R10_AOT_DIR=$RUNNER_TEMP/aot" >> "$GITHUB_ENV"
       - name: Package and inspect the Intel application
+        # A normal push has no signed AOT input. Inspect a disposable probe
+        # there, and only upload the installer built with verified components.
         env:
-          R10_PROBE: ${{ github.ref_name == 'codex/t3' && !inputs.aot_run && '1' || '0' }}
+          R10_PROBE: ${{ !inputs.candidate && !inputs.aot_run && '1' || '0' }}
         run: bash original-native/macos/tests/package_intel.sh
       - name: Test Android checked reads
         working-directory: original-native
@@ -288,12 +290,6 @@ jobs:
           name: r10-intel-test-module
           path: ${{ runner.temp }}/r10-intel.tar
           retention-days: 1
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: github.ref_name != 'codex/t3'
-        with:
-          name: PvZ2SHUTTLE-macOS-x86_64
-          path: original-native/build/installer/*-macOS-x86_64.pkg
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: github.ref_name == 'codex/t3' && inputs.aot_run
