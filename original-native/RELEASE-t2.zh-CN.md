@@ -130,6 +130,10 @@ Mac 两种架构完成构建期测试、架构、依赖、最低系统版本、�
 | `PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-arm64.pkg` | 2,093,435,206 | `bf8bff444dcbdd5cdffda397271d61ef3cfadf4919682fff835845ad2395d7cd` |
 | `PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.002.dmgpart` | 296,290,527 | `64f1124a95d8f1047ffc9deaf063dc227f19172196d60d79aa7da4fc28953f9d` |
 | `PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64.dmg` | 1,887,448,632 | `ab1d008b01bf3ac28a270195ae2043ce6057c594a19167d53318e8726d1d58c5` |
+| `SHA256SUMS-Windows-x64.txt` | 547 | `f24a30813b1563ae52e843681dfafae4ec2a85a5018c463eea46ccad6bcd5494` |
+| `SHA256SUMS-Windows-arm64.txt` | 555 | `780b8aaa11166277c7b614004027e48388fa24a83ccf4719a4341c0eca339009` |
+| `SHA256SUMS-macOS-arm64.txt` | 254 | `8d002695509d798ddb9790b11dc70ebcdcb4a8ed5079178bdc548059c0778960` |
+| `SHA256SUMS-macOS-x86_64.txt` | 396 | `f0b615b3558a0f1c851e624b912f3df74628a49eda4138484d070a678299d839` |
 | `desktop-release-manifest.json` | 1,526 | `33808f683f35ff0a9061ea8124ee455e6a376c7818d2ab0ab9d3603a020c0873` |
 
-本地 `SHA256SUMS.txt` 覆盖以上 14 个文件，校验表自身的 SHA-256 为 `036999bf9caf86bc803c35e732a9bde0bcb6544cdcb8b5f53f5a472b9c3a04a1`。
+全局 `SHA256SUMS.txt` 覆盖 18 个安装包、架构校验表与签名清单文件。四个 `SHA256SUMS-<架构>.txt` 分别列出该架构的标准与完整离线包。全局校验表自身的 SHA-256 为 `f5452bb579de9daa6943a8e98e33696982e0ffc098cebec0de46f46c7f68d95f`。
