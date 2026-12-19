@@ -127,8 +127,11 @@ jobs:
                   assert path.stat().st_size == size and actual == digest == expected[name], name
               checksum = files.pop("SHA256SUMS.txt", None)
               assert checksum, f"missing Actions checksum list in {folder}"
-              import subprocess
-              subprocess.run(["shasum", "-a", "256", "-c", checksum.name], cwd=folder, check=True)
+              listed = {}
+              for line in checksum.read_text(encoding="ascii").splitlines():
+                  digest, name = line.split("  ", 1)
+                  listed[name.removeprefix("./")] = digest
+              assert listed == {name: digest for name, (_, digest) in packages.items()}, checksum.name
               assert not files, f"unexpected artifact files in {folder}: {sorted(files)}"
           PY
           windows=("$WINDOWS_DIR"/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-arm64*)
