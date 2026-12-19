@@ -6,9 +6,11 @@
 
 ## 版本与证据范围
 
+- 标签 `original-native-26.11.1-t3` 指向 `8147035140aef05c07bb8452d788ab4a7b991525`。[发布工作流](https://github.com/MosesMuxiXie/pvz2-shuttle-native/actions/runs/50511292097) 核对来源和离线分卷后发布了 19 个文件。公开后复核了全部文件的大小、SHA-256、最新版更新清单和五份校验表。全局校验表自身的 SHA-256 为 `fda29aa81b899c09e52248ca773adfaeeb0f2670445b5095c815790692fe1b62`。
+- 合并后，默认分支的常规 macOS 检查因缺少签名 AOT 输入而失败。`3be1a4d` 将无签名输入时的 Intel 包限定为一次性测试，禁止作为安装包上传。[复跑通过](https://github.com/MosesMuxiXie/pvz2-shuttle-native/actions/runs/50511105954)。正式包仍要求签名，发布标签及安装包未变动。
 - Windows x64 本地构建与 [Windows ARM64 原生验收](https://github.com/MosesMuxiXie/pvz2-shuttle-native/actions/runs/50505725010) 均取自 `bc5a58bdda0f96dd99894236ae278318d224c000`。Windows ARM64 从完整离线安装程序启动，在 Cobalt 100 上约 63.3 秒出现首帧，继续观察 60 秒。
 - [Intel 组件生成和跨运行器检查](https://github.com/MosesMuxiXie/pvz2-shuttle-native/actions/runs/50503648407) 和 [两种 Mac 的打包与启动](https://github.com/MosesMuxiXie/pvz2-shuttle-native/actions/runs/50505628753) 取自 `520000748aed2629bc39f23d305be5cca0283dc3`。后续两次提交只改 Windows 专用逻辑和测试。标准包在 Actions 中构建并校验。完整离线包展开后在一次性副本上验证冷、热启动，检查可见界面、音频和运行日志。Intel Mac 另做 305 秒观察并检查预编译缓存未变。
-- Windows 11 x64 本机可用物理内存总量约 32,433 MiB。其他三种平台只按 GitHub Actions 验收，没有在玩家的 8 GB Intel Mac 上复现或做商店操作。无 Apple Developer ID 签名或公证。
+- Windows 11 x64 本机物理内存总量约 32,433 MiB。其他三种平台只按 GitHub Actions 验收，没有在玩家的 8 GB Intel Mac 上复现或做商店操作。Mac 应用未使用 Apple Developer ID 签名，未公证。
 
 ## 已知商店闪退
 
