@@ -44,7 +44,9 @@ jobs:
           test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
           git fetch --no-tags origin "refs/tags/$tag:refs/tags/$tag"
           test "$(git rev-parse "$tag^{commit}")" = "$RELEASE_SHA"
-          release="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag")"
+          release="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$tag\" and .draft == true)")"
+          test -n "$release"
           test "$(jq -r .draft <<<"$release")" = true
           for item in "$WINDOWS_RUN_ID:f5329999fa5435e5d257588cc69b90387bcff6f9" \
                       "$MACOS_RUN_ID:f5329999fa5435e5d257588cc69b90387bcff6f9"; do
@@ -124,9 +126,9 @@ jobs:
                   actual = hashlib.file_digest(path.open("rb"), "sha256").hexdigest()
                   assert path.stat().st_size == size and actual == digest == expected[name], name
               checksum = files.pop("SHA256SUMS.txt", None)
-              if checksum:
-                  import subprocess
-                  subprocess.run(["shasum", "-a", "256", "-c", checksum.name], cwd=folder, check=True)
+              assert checksum, f"missing Actions checksum list in {folder}"
+              import subprocess
+              subprocess.run(["shasum", "-a", "256", "-c", checksum.name], cwd=folder, check=True)
               assert not files, f"unexpected artifact files in {folder}: {sorted(files)}"
           PY
           windows=("$WINDOWS_DIR"/PvZ2SHUTTLE-OriginalNative-Offline-Complete-Setup-26.11.1-Windows-arm64*)
@@ -134,7 +136,8 @@ jobs:
           mac_intel=("$MACOS_INTEL_DIR"/PvZ2SHUTTLE-OriginalNative-Offline-Setup-26.11.1-macOS-x86_64*)
           gh release upload "$tag" "${windows[@]}" "${mac_arm[@]}" "${mac_intel[@]}" \
             --repo "$GITHUB_REPOSITORY"
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > "$RUNNER_TEMP/t2-release.json"
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$tag\")" > "$RUNNER_TEMP/t2-release.json"
           python3 - "$sums_dir/SHA256SUMS.txt" "$RUNNER_TEMP/t2-release.json" <<'PY'
           import json
           import sys
