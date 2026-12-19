@@ -90,8 +90,12 @@ int main(int argc, char **argv) {
         result = subprocess.run([exe, "abort"], cwd=self.tmp, env=self.env, timeout=10)
         self.assertEqual(result.returncode, 42)
         for _ in range(100):
-            if json.loads(state.read_bytes())["state"] == "abnormal":
-                break
+            try:
+                if json.loads(state.read_bytes())["state"] == "abnormal":
+                    break
+            except PermissionError:
+                # MoveFileExW can deny opens during the watcher's atomic swap.
+                pass
             time.sleep(.05)
         self.assertEqual(json.loads(state.read_bytes())["reason"], "SYS-002")
         self.assertIn("monitor_exit=42", (self.tmp / "shuttle-crash.log").read_text())

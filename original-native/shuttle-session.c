@@ -102,7 +102,18 @@ static void update(const char *state, const char *reason)
     int ok = fprintf(f, "{\"version\":\"26.11.1-t3\",\"pid\":%lu,\"state\":\"%s\",\"reason\":\"%s\","
                         "\"time\":%lld,\"snapshot\":\"%s\"}\n",
                      pid, state, reason, (long long)time(NULL), sample) > 0;
-    if (!fclose(f) && ok) REPLACE(tmp, path);
+    if (fclose(f) || !ok) return;
+#ifdef _WIN32
+    /* A concurrent reader of last-session.json may deny delete-sharing.
+     * Bound the wait even when the log directory is permanently locked. */
+    for (unsigned n = 0; n < 5; ++n) {
+        if (REPLACE(tmp, path)) return;
+        DWORD error = GetLastError();
+        if (error != ERROR_ACCESS_DENIED && error != ERROR_SHARING_VIOLATION) return;
+        Sleep(10u << n);
+    }
+#endif
+    REPLACE(tmp, path);
 }
 
 static int unfinished(unsigned long expected)
