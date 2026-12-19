@@ -1,6 +1,6 @@
 # PvZ 2 SHUTTLE 26.11.1 t2 候选验收
 
-**四个平台的标准包和完整离线包共 8 套均构建成功，严格发布检查通过。** 本记录对应 [t2 计划](PLAN-t2.zh-CN.md) 和 [候选源码 f532999](https://github.com/MosesMuxiXie/pvz2-shuttle-native/commit/f5329999fa5435e5d257588cc69b90387bcff6f9)。游戏版本 26.11.1，核心 460.11，候选标识 `original-native-26.11.1-t2`。未创建或发布 GitHub Release。签名更新清单中的预定地址尚未上线。
+**正式 [GitHub Release](https://github.com/MosesMuxiXie/pvz2-shuttle-native/releases/tag/original-native-26.11.1-t2) 已发布，四个平台的标准包和完整离线包共 8 套均构建成功，严格发布检查通过。** Release 包含 13 个安装文件、4 份平台校验表、全局校验表和签名更新清单。大型 Windows ARM64 与 macOS 离线包由 [Actions 发布任务](https://github.com/MosesMuxiXie/pvz2-shuttle-native/actions/runs/50420855906)直接从已验证产物转存并复核，未下载到本机。本记录对应 [t2 计划](PLAN-t2.zh-CN.md) 和 [候选源码 f532999](https://github.com/MosesMuxiXie/pvz2-shuttle-native/commit/f5329999fa5435e5d257588cc69b90387bcff6f9)。游戏版本 26.11.1，核心 460.11，发布标签为 `original-native-26.11.1-t2`。
 
 | 平台 | 构建与校验 | 运行验收 |
 | --- | --- | --- |
